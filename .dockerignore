@@ -7,6 +7,7 @@
 **/TestResults
 e2e
 docs
-specs
+specs/*
+!specs/openapi.yaml
 plans
 branding

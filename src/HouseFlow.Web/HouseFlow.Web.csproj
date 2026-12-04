@@ -5,6 +5,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+    <!-- The WASM app is self-contained, the API docs generator (ProjectReference below, not referenced as an assembly) is not. -->
+    <ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
   </PropertyGroup>
 
   <ItemGroup>
@@ -67,6 +69,33 @@
     <Exec Condition="!Exists('$(MSBuildProjectDirectory)/node_modules')"
           Command="npm ci" WorkingDirectory="$(MSBuildProjectDirectory)" />
     <Exec Command="npm run build:css" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <!--
+    Public API documentation (#399): tools/HouseFlow.ApiDocs turns specs/openapi.yaml into two static files,
+    wwwroot/developers/houseflow-api.openapi.json (the downloadable contract) and wwwroot/developers/api-reference.json
+    (the model of the /developers/api page), both gitignored. Incremental: it re-runs only when the spec or the tool
+    sources changed. The build fails when no operation is documented or one lacks `x-summary-en`.
+    The ProjectReference only restores the tool (nothing of it flows into the WASM app: no assembly reference);
+    the target builds it through the MSBuild task, so a solution build and this target share one build of the tool.
+    In the Docker image (src/HouseFlow.WebHost/Dockerfile) the spec and the tool sit at the same relative place.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="../../tools/HouseFlow.ApiDocs/HouseFlow.ApiDocs.csproj" ReferenceOutputAssembly="false" />
+    <ApiDocsInput Include="../../specs/openapi.yaml;../../tools/HouseFlow.ApiDocs/*.csproj;../../tools/HouseFlow.ApiDocs/**/*.cs" Exclude="../../tools/HouseFlow.ApiDocs/bin/**;../../tools/HouseFlow.ApiDocs/obj/**" />
+  </ItemGroup>
+
+  <Target Name="GenerateApiDocs" BeforeTargets="BeforeBuild"
+          Inputs="@(ApiDocsInput)" Outputs="wwwroot/developers/houseflow-api.openapi.json;wwwroot/developers/api-reference.json">
+    <MSBuild Projects="../../tools/HouseFlow.ApiDocs/HouseFlow.ApiDocs.csproj" Targets="Build">
+      <Output TaskParameter="TargetOutputs" ItemName="ApiDocsToolAssembly" />
+    </MSBuild>
+    <PropertyGroup>
+      <ApiDocsDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</ApiDocsDotnet>
+      <ApiDocsDotnet Condition="'$(ApiDocsDotnet)' == ''">dotnet</ApiDocsDotnet>
+    </PropertyGroup>
+    <Message Importance="high" Text="Generating the API documentation (specs/openapi.yaml -&gt; wwwroot/developers)..." />
+    <Exec Command="&quot;$(ApiDocsDotnet)&quot; &quot;@(ApiDocsToolAssembly)&quot; &quot;$(MSBuildProjectDirectory)/../../specs/openapi.yaml&quot; &quot;$(MSBuildProjectDirectory)/wwwroot/developers&quot;" />
   </Target>
 
 </Project>

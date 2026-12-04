@@ -247,7 +247,8 @@
     "noKeys": "No API keys yet.",
     "noKeysDescription": "Create an API key to integrate HouseFlow with your systems.",
     "limitReached": "Limit of 5 keys reached. Revoke an existing key to create a new one.",
-    "new": "New key"
+    "new": "New key",
+    "docLink": "How to use a key: authentication, API address, operations"
   },
   "connectedApps": {
     "title": "Connected apps",
@@ -417,6 +418,67 @@
       "text": "For any question about the connector or your data, write to the address below. Read how we handle your data in our"
     }
   },
+  "apiDocs": {
+    "title": "HouseFlow API",
+    "intro": "This page explains how to call the HouseFlow API with an API key, for example from Home Assistant, a script or an agent: create a key, authenticate, know the limits, then the list of operations a key can call. You can also download the OpenAPI contract.",
+    "toc": {
+      "title": "On this page"
+    },
+    "key": {
+      "title": "Create an API key",
+      "text": "In your settings, “API keys” section, click “New key”, give it a name and choose its access level. The key starts with hf_ and is shown only once: copy it right away. You can revoke it at any time from the same section.",
+      "settingsLink": "Open my settings"
+    },
+    "auth": {
+      "title": "Authenticate",
+      "intro": "Send the key with every request, in one of these two headers. Replace YOUR_API_KEY with your key.",
+      "headerKey": "X-API-Key header",
+      "headerBearer": "Authorization header",
+      "bearerNote": "A Bearer token that starts with hf_ is read as an API key; any other Bearer token is read as a session token (JWT).",
+      "secret": "A key gives access to your data: never publish it (code repository, screenshot, log). If it leaks, revoke it. A revoked or unknown key gets a 401 response."
+    },
+    "baseUrl": {
+      "title": "API address",
+      "text": "The paths of the reference below are appended to this address (for example /houses):"
+    },
+    "scopes": {
+      "title": "Access levels",
+      "intro": "Each key has an access level, chosen when it is created:",
+      "readOnly": "read only: only GET requests are accepted. A POST, PUT, PATCH or DELETE gets a 403 response (code forbidden).",
+      "readWrite": "read and write.",
+      "admin": "A key never has the administrator role. The operations that are not in the reference (profile, key management, application authorisations, administration) do not accept an API key."
+    },
+    "errors": {
+      "title": "Errors",
+      "text": "Errors use the ProblemDetails format (application/problem+json). React to the HTTP status and to the code field, never to the message text. Example, for a read-only key attempting a write (fields abridged):",
+      "exampleLabel": "Error example",
+      "codes": "Generic codes by status: validation_failed (400), unauthorized (401), forbidden (403), not_found (404), rate_limited (429). The code field is absent from 5xx errors."
+    },
+    "limits": {
+      "title": "Limits",
+      "keys": "You can have at most 5 active keys: revoke one to create another.",
+      "rate": "All requests, with or without a key, are limited to 200 per minute per client (IP address; /64 prefix for IPv6). Beyond that, the API answers 429 with the code rate_limited and a Retry-After header: wait that many seconds before retrying."
+    },
+    "reference": {
+      "title": "Operation reference",
+      "intro": "The operations a key can call, grouped by resource. Each operation has a permanent link (its title).",
+      "frenchNote": "Operation titles are in English; the descriptions of operations and fields are written in French.",
+      "download": "Download the OpenAPI contract",
+      "loadError": "The operation reference could not be loaded. Reload the page, or download the OpenAPI contract above.",
+      "parameters": "Parameters",
+      "requestBody": "Request body",
+      "responses": "Responses",
+      "required": "required",
+      "optional": "optional",
+      "values": "Values:",
+      "in": {
+        "path": "path",
+        "query": "query",
+        "header": "header",
+        "cookie": "cookie"
+      }
+    }
+  },
   "legal": {
     "privacyTitle": "Privacy Policy",
     "termsTitle": "Terms of Service",
@@ -437,7 +499,8 @@
   "footer": {
     "copyright": "© HouseFlow",
     "privacy": "Privacy Policy",
-    "terms": "Terms of Service"
+    "terms": "Terms of Service",
+    "api": "Developer API"
   },
   "admin": {
     "title": "Administration",
