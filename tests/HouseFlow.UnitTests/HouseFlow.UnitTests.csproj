@@ -1,7 +1,7 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
@@ -9,11 +9,11 @@
 
   <ItemGroup>
     <PackageReference Include="FluentAssertions" Version="8.11.0" />
-    <PackageReference Include="coverlet.collector" Version="10.1.0" />
+    <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="JunitXml.TestLogger" Version="8.1.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Configuration" Version="10.0.14" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.11.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="Moq" Version="4.21.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
@@ -37,6 +37,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Components/DeviceVisuals.cs" Link="Web/Components/DeviceVisuals.cs" />
     <!-- OAuth (#304): returnUrl guard and consent-screen scopes of the /oauth pages. -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Auth/OAuthReturnUrl.cs" Link="Web/Auth/OAuthReturnUrl.cs" />
+    <!-- MCP server address shown in P11 « Connecter Claude » (#386). -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Settings/McpServerUrl.cs" Link="Web/Features/Settings/McpServerUrl.cs" />
   </ItemGroup>
 
   <ItemGroup>

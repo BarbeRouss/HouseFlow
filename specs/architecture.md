@@ -4,15 +4,22 @@
 
 | Couche | Technologie |
 |--------|-------------|
-| **Frontend** | Blazor WebAssembly (.NET 10, C#) |
+| **Frontend** | Blazor WebAssembly (.NET 11, C#) |
 | **UI** | Tailwind CSS + BlazorBlueprint (icônes Lucide) |
-| **Backend** | ASP.NET Core 10 Web API |
-| **ORM** | Entity Framework Core |
+| **Backend** | ASP.NET Core 11 Web API |
+| **ORM** | Entity Framework Core 11 + Npgsql 11 |
 | **Base de données** | PostgreSQL |
 | **Auth** | JWT (refresh token en cookie HTTP-only) ; OAuth 2.1 embarqué (OpenIddict) pour les clients MCP |
 | **Orchestration** | .NET Aspire |
 | **Conteneurs** | Docker |
 | **Déploiement** | Azure Container Apps (API) + Static Web App (frontend), Terraform |
+
+### Versions et dépendances
+
+- Cible `net11.0` partout ; SDK et images de base 11.0, épinglées par empreinte.
+- **Aucune version préliminaire (rc, preview, beta) en production**, sauf exception validée par Julien.
+- Les paquets d'une même famille (ASP.NET Core, `Microsoft.Extensions.*`, EF Core, Aspire) restent alignés sur la même version.
+- EF Core, le fournisseur Npgsql et `OpenIddict.EntityFrameworkCore` sont en 11.0 / 7.9 (#378). Le DbContext est enregistré une seule fois pour tous les environnements (`NpgsqlDataSourceBuilder` + `AddDbContext`, retry `EnableRetryOnFailure()`) : le composant client `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` est retiré (sa version 17 n'existe qu'en preview). L'hébergement Aspire (`Aspire.Hosting.*`, SDK de l'AppHost) reste en 13.6.5 ; le passage à Aspire 17 est une PR à part.
 
 ---
 

@@ -12,7 +12,7 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 5
-    labels: ["tech-debt", "security"]
+    labels: ["type:tech-debt", "security"]
     groups:
       nuget-minor-patch:
         patterns: ["*"]
@@ -23,7 +23,7 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 3
-    labels: ["tech-debt", "security"]
+    labels: ["type:tech-debt", "security"]
     groups:
       npm-web-minor-patch:
         patterns: ["*"]
@@ -34,7 +34,7 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 3
-    labels: ["tech-debt"]
+    labels: ["type:tech-debt"]
     groups:
       npm-e2e-minor-patch:
         patterns: ["*"]
