@@ -91,7 +91,7 @@ Posées par la définition du job (`infrastructure/terraform/environment/dbtools
 | `PRESERVED_EMAILS` | `dump` | comptes laissés intacts, séparés par des virgules |
 | `FORCE` | non | `restore` : `true` pour restaurer une base déjà restaurée |
 | `PG_PASSWORD` | non | **previews du homelab uniquement** : authentification par mot de passe et `PGSSLMODE=disable` (PostgreSQL privé du projet compose). Fourni, il remplace Entra : `AZURE_CLIENT_ID`, `IDENTITY_*` ne sont alors plus requis. Jamais journalisé. Absent : Entra, comme avant |
-| `DUMP_FILE` | non | **previews du homelab uniquement** : `restore` lit ce fichier local (monté) au lieu du blob : aucun appel au Storage, ni `DUMPS_*`. Le fichier est supprimé à la sortie, succès ou échec. Absent ou vide : avertissement, la base garde ses données de démo |
+| `DUMP_FILE` | non | **previews du homelab uniquement** : `restore` lit ce fichier local (monté) au lieu du blob : aucun appel au Storage, ni `DUMPS_*`. Le fichier est supprimé à la sortie, succès ou échec. Absent ou vide : avertissement, la base garde ses données de démo — sauf avec `FORCE=true` (la recette, `preview.sh up --reset`) : échec explicite |
 | `IDENTITY_ENDPOINT`, `IDENTITY_HEADER` | oui | injectés par Container Apps |
 
 La sous-commande est un **argument** (`args` du job), pas une variable : l'image n'a pas de

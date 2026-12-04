@@ -1,0 +1,12 @@
+# Conforme : un `push` sur main n'existe que pour les porteurs du droit d'écriture (la recette, #411).
+name: ok-push-main
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    if: github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
+    runs-on: houseflow-preview
+    steps:
+      - run: echo ok
