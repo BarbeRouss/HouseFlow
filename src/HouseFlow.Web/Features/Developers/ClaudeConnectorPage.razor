@@ -1,0 +1,93 @@
+@page "/{Locale}/developers/claude"
+@layout MainLayout
+@inherits AppComponentBase
+@inject AppConfig Config
+@using HouseFlow.Web.Features.Legal
+@using HouseFlow.Web.Features.Settings
+
+@* #401 — public page of the HouseFlow connector for Claude (setup and usage documentation required by the
+   Claude Connectors Directory). The URL /{locale}/developers/claude is PERMANENT: it is written in the listing,
+   never rename it. Public like the legal pages (MainLayout: no login, no redirect), static (no API call: it renders
+   without network access to the API), same reading layout as /privacy through LegalPage. No third-party asset.
+   The tool list comes from ClaudeConnectorTools (kept in sync with HouseFlowTools by a unit test). *@
+
+<LegalPage Title="@T("claudeDoc.title")" ShowVersion="false">
+    <div data-testid="claude-doc">
+        <p>@T("claudeDoc.intro")</p>
+
+        <h2>@T("claudeDoc.access.title")</h2>
+        <p>@T("claudeDoc.access.intro")</p>
+        <ul>
+            <li>@T("claudeDoc.access.houses")</li>
+            <li>@T("claudeDoc.access.devices")</li>
+            <li>@T("claudeDoc.access.maintenance")</li>
+            <li>@T("claudeDoc.access.tasks")</li>
+        </ul>
+        <p>@T("claudeDoc.access.never")</p>
+        <p>@T("claudeDoc.access.provider") <a href="/@Locale/privacy">@T("claudeDoc.privacyLink")</a>.</p>
+
+        <h2>@T("claudeDoc.add.title")</h2>
+        <h3>@T("claudeDoc.add.directoryTitle")</h3>
+        <p>@T("claudeDoc.add.directory")</p>
+        <h3>@T("claudeDoc.add.customTitle")</h3>
+        <p>@T("claudeDoc.add.customIntro")</p>
+        <pre class="mb-4 overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
+             aria-label="@T("claudeDoc.add.urlLabel")" data-testid="claude-doc-url"><code class="!bg-transparent !p-0">@ServerUrl</code></pre>
+        <ol class="mb-4 list-decimal space-y-2 pl-6" data-testid="claude-doc-steps">
+            <li>@T("claudeDoc.add.step1")</li>
+            <li>@T("claudeDoc.add.step2")</li>
+            <li>@T("claudeDoc.add.step3")</li>
+        </ol>
+        <p class="text-sm text-muted-foreground">@T("connectedApps.connectClaude.availability")</p>
+
+        <h2>@T("claudeDoc.scopes.title")</h2>
+        <p>@T("claudeDoc.scopes.intro")</p>
+        <ul>
+            <li><code>@ClaudeConnectorTools.ReadScope</code> — @T("oauth.scopes.housesRead"). @T("claudeDoc.scopes.readDetail")</li>
+            <li><code>@ClaudeConnectorTools.WriteScope</code> — @T("oauth.scopes.housesWrite"). @T("claudeDoc.scopes.writeDetail")</li>
+        </ul>
+        <p>@T("claudeDoc.scopes.never")</p>
+        <p>@T("claudeDoc.scopes.stayConnected")</p>
+
+        <h2>@T("claudeDoc.tools.title")</h2>
+        <p>@T("claudeDoc.tools.intro", new { count = ClaudeConnectorTools.All.Count })</p>
+        <h3>@T("claudeDoc.tools.readTitle") <code>@ClaudeConnectorTools.ReadScope</code></h3>
+        <ul data-testid="claude-doc-tools-read">
+            @foreach (var tool in ClaudeConnectorTools.All.Where(t => t.ReadOnly))
+            {
+                <li data-testid="claude-doc-tool"><code>@tool.Name</code> — @T(tool.DescriptionKey)</li>
+            }
+        </ul>
+        <h3>@T("claudeDoc.tools.writeTitle") <code>@ClaudeConnectorTools.WriteScope</code></h3>
+        <ul data-testid="claude-doc-tools-write">
+            @foreach (var tool in ClaudeConnectorTools.All.Where(t => !t.ReadOnly))
+            {
+                <li data-testid="claude-doc-tool"><code>@tool.Name</code> — @T(tool.DescriptionKey)</li>
+            }
+        </ul>
+
+        <h2>@T("claudeDoc.examples.title")</h2>
+        <p>@T("claudeDoc.examples.intro")</p>
+        <ul data-testid="claude-doc-examples">
+            <li>@T("claudeDoc.examples.read1") <span class="text-sm text-muted-foreground">(@T("claudeDoc.examples.readLabel"))</span></li>
+            <li>@T("claudeDoc.examples.read2") <span class="text-sm text-muted-foreground">(@T("claudeDoc.examples.readLabel"))</span></li>
+            <li>@T("claudeDoc.examples.write1") <span class="text-sm text-muted-foreground">(@T("claudeDoc.examples.writeLabel"))</span></li>
+            <li>@T("claudeDoc.examples.write2") <span class="text-sm text-muted-foreground">(@T("claudeDoc.examples.writeLabel"))</span></li>
+        </ul>
+
+        <h2>@T("claudeDoc.revoke.title")</h2>
+        <p>@T("claudeDoc.revoke.howHouseFlow")</p>
+        <p>@T("claudeDoc.revoke.effect")</p>
+        <p>@T("claudeDoc.revoke.fromClaude")</p>
+
+        <h2>@T("claudeDoc.support.title")</h2>
+        <p>@T("claudeDoc.support.text") <a href="/@Locale/privacy">@T("claudeDoc.privacyLink")</a>.</p>
+    </div>
+</LegalPage>
+
+@code {
+    [Parameter] public new string Locale { get; set; } = "fr";
+
+    /// <summary>Like the settings block: derived from the API base URL (prod: https://api.houseflow.cloud/mcp), never hard-coded.</summary>
+    private string ServerUrl => McpServerUrl.From(Config.ApiBaseUrl);
+}

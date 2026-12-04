@@ -6,7 +6,7 @@
 |---|---|
 | **Responsable de traitement** | **Rouss Consulting SRL** (service HouseFlow) |
 | **Contact vie privée** | `privacy@houseflow.cloud` |
-| **Date** | 2026-11-11 |
+| **Date** | 2026-12-04 |
 | **Version** | 1.1 |
 | **Revue** | annuelle, et à chaque ajout ou changement de sous-traitant |
 
@@ -86,12 +86,13 @@ Ces transferts sont encadrés par une double garantie :
 | **Clauses contractuelles types** de la Commission du 4 juin 2021 | **Art. 46(2)(c)** | Intégrées au DPA sous le nom de « *2021 Standard Contractual Clauses* », module **sous-traitant à sous-traitant**, entre *Microsoft Ireland Operations Limited* et *Microsoft Corporation*. Conservées comme **solution de repli** : l'invalidation successive du Safe Harbor (2015) puis du Privacy Shield (2020) commande de ne pas dépendre d'une seule décision d'adéquation. |
 | **EU Data Boundary** | — | Pour les services couverts, le DPA engage Microsoft à stocker **et traiter** les données du client au sein de l'Union européenne et de l'AELE. Garantie de localisation, distincte des deux mécanismes de transfert ci-dessus. |
 
-**Vérification périodique requise.** La certification DPF est renouvelée annuellement et peut être retirée. Sa validité doit être **vérifiée et consignée chaque année** sur la [Data Privacy Framework List](https://www.dataprivacyframework.gov/list) — la liste officielle fait foi, l'engagement contractuel de Microsoft n'en est que le reflet. Le site étant une application JavaScript, la consultation se fait **dans un navigateur** ; deux minutes, une fois par an.
+**Pas de vérification manuelle (décision du responsable du 2026-12-04, #358).** La certification DPF est renouvelée annuellement et peut être retirée ; le responsable de traitement a décidé de ne pas la contrôler manuellement. La référence est la documentation publique : le DPA Microsoft en vigueur et la [Data Privacy Framework List](https://www.dataprivacyframework.gov/list), dont la liste officielle fait foi (l'engagement contractuel de Microsoft n'en est que le reflet). Aucun résultat de vérification n'est affirmé ici.
 
 | Date de vérification | Certification DPF de Microsoft | Vérificateur |
 |---|---|---|
-| 2026-09-26 | **Engagement contractuel constaté**, non confirmé sur la liste officielle : le DPA de mai 2026 énonce la certification aux cadres EU-U.S. et Swiss-U.S. et à l'extension britannique. La vérification sur la *Data Privacy Framework List* reste à faire dans un navigateur. | Session automatisée (relevé documentaire) |
-| 2026-11-11 | **Engagement contractuel reconduit**, toujours non confirmé sur la liste officielle : l'édition de novembre 2026 reprend à l'identique la certification aux cadres EU-U.S. et Swiss-U.S. et à l'extension britannique, et l'engagement de notifier le client en cas d'impossibilité de respecter les principes du cadre. La vérification sur la *Data Privacy Framework List* reste à faire dans un navigateur. | Session automatisée (relevé documentaire) |
+| 2026-09-26 | **Engagement contractuel constaté**, non confirmé sur la liste officielle : le DPA de mai 2026 énonce la certification aux cadres EU-U.S. et Swiss-U.S. et à l'extension britannique. Aucune vérification sur la *Data Privacy Framework List* n'a été faite à cette date. | Session automatisée (relevé documentaire) |
+| 2026-11-11 | **Engagement contractuel reconduit**, toujours non confirmé sur la liste officielle : l'édition de novembre 2026 reprend à l'identique la certification aux cadres EU-U.S. et Swiss-U.S. et à l'extension britannique, et l'engagement de notifier le client en cas d'impossibilité de respecter les principes du cadre. Aucune vérification sur la *Data Privacy Framework List* n'a été faite à cette date. | Session automatisée (relevé documentaire) |
+| 2026-12-04 | **Décision du responsable (#358)** : pas de vérification manuelle. Statut inchangé : engagement contractuel constaté, non confirmé sur la liste officielle. La référence reste la *Data Privacy Framework List* et le DPA en vigueur. | Responsable de traitement (décision) |
 
 ### 2.5 Contrat de sous-traitance (Art. 28(3))
 
@@ -113,9 +114,9 @@ Le **Microsoft Products and Services Data Protection Addendum (DPA)** est le doc
 | **Édition du DPA relevée** | **Novembre 2026** — le document porte « *Last updated November 1, 2026* » et « *These commitments are binding on Microsoft as of November 1, 2026* ». C'est l'édition en vigueur à la date de relevé ci-dessous ; les éditions antérieures (mai 2026, septembre 2025, avril 2025…) restent publiées à la même adresse. L'édition de mai 2026 (effet au 22/05/2026) est celle sur laquelle la version 1.0 de ce dossier reposait. |
 | **Date de relevé** | **2026-11-11** — édition en vigueur constatée ce jour sur la page de référence, et document récupéré en anglais (`MicrosoftProductandServicesDPA(WW)(English)(November_2026)(CR).docx`). Relevé précédent : 2026-09-26 (édition de mai 2026). |
 | **Contrat Microsoft auquel le DPA est rattaché** | *[à recopier par le responsable]* — type de contrat et date d'entrée en vigueur, établis selon la [méthode du § 2.5.1](#251-comment-établir-la-date-du-contrat). Seul élément du triplet qui ne se lit pas dans le document public. |
-| **Copie archivée** | *[à faire par le responsable]* — archiver le fichier **hors du dépôt** (dépôt public), dans l'espace documentaire de Rouss Consulting SRL, puis indiquer ici **où** il est rangé — jamais son contenu. Archiver l'édition de **novembre 2026** et conserver celle de mai 2026 si elle l'a été. |
+| **Copie archivée** | Pas d'archivage manuel (décision du responsable du 2026-12-04, #358) : le DPA publié et l'archive publique de Microsoft font référence. |
 | **Référence publique** | [Microsoft Products and Services Data Protection Addendum](https://www.microsoft.com/licensing/docs/view/Microsoft-Products-and-Services-Data-Protection-Addendum-DPA) |
-| **Sous-traitants ultérieurs** | [Liste publique des sous-traitants Microsoft](https://aka.ms/subprocessor) — l'ancien lien vers `/licensing/docs/view/Microsoft-Online-Services-Subprocessor-List` redirige désormais vers l'accueil du site. Édition de la liste identifiée au 2026-11-11 : **4 novembre 2026**. **Contenu non relu** : le PDF n'est servi que par une application JavaScript (aperçu en blob) et n'a pas pu être extrait par la session automatisée. Relecture des sous-traitants ultérieurs et de leurs lieux de traitement **à faire par le responsable** dans un navigateur ; aucun nouveau sous-traitant ni changement de localisation n'est donc affirmé ni écarté ici. |
+| **Sous-traitants ultérieurs** | [Liste publique des sous-traitants Microsoft](https://aka.ms/subprocessor) — l'ancien lien vers `/licensing/docs/view/Microsoft-Online-Services-Subprocessor-List` redirige désormais vers l'accueil du site. Édition de la liste identifiée au 2026-11-11 : **4 novembre 2026**. **Contenu non relu** : le PDF n'est servi que par une application JavaScript (aperçu en blob) et n'a pas pu être extrait par la session automatisée. Pas de relecture manuelle des sous-traitants ultérieurs ni de leurs lieux de traitement (décision du responsable du 2026-12-04, #358) : la liste publique ci-dessus fait référence ; aucun nouveau sous-traitant ni changement de localisation n'est donc affirmé ni écarté ici. |
 
 **Écarts entre les éditions de mai 2026 et de novembre 2026** (comparaison du texte intégral des deux documents, relevé du 2026-11-11) :
 

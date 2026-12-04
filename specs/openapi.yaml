@@ -29,7 +29,7 @@ info:
 servers:
   - url: http://localhost:5203/api/v1
     description: Local Development Server
-  - url: https://api.houseflow.app/v1
+  - url: https://api.houseflow.cloud/api/v1
     description: Production Server
 
 tags:
@@ -251,6 +251,8 @@ paths:
     post:
       operationId: logout
       summary: Déconnexion
+      x-summary-en: Log out
+      x-houseflow-public: false
       description: |
         Révoque la session du cookie `refreshToken` : toute la famille de tokens issue du même
         login (y compris un jeton frère de la fenêtre de grâce ou un remplaçant dont la réponse
@@ -258,6 +260,7 @@ paths:
       tags: [Auth]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: |
@@ -274,6 +277,8 @@ paths:
     post:
       operationId: revokeRefreshToken
       summary: Révoquer le refresh token courant
+      x-summary-en: Revoke the current refresh token
+      x-houseflow-public: false
       description: |
         Révoque la session du cookie `refreshToken` (toute sa famille de tokens, comme
         `/auth/logout`) et efface le cookie, ainsi que le cookie de session OAuth `oauthSession`.
@@ -282,6 +287,7 @@ paths:
       tags: [Auth]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Token révoqué
@@ -305,12 +311,14 @@ paths:
     get:
       operationId: getHouses
       summary: Liste des maisons
+      x-summary-en: List houses
       description: |
         Retourne toutes les maisons de l'utilisateur avec leur score de progression.
         Utilisé pour le dashboard principal.
       tags: [Houses]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Liste des maisons avec scores
@@ -322,12 +330,14 @@ paths:
     post:
       operationId: createHouse
       summary: Créer une maison
+      x-summary-en: Create a house
       description: |
         Crée une nouvelle maison pour l'utilisateur connecté. Sans `colorKey`, la couleur est attribuée
         en rotation (voir `HouseColorKey`) — c'est `nextColorKey` de `GET /houses`.
       tags: [Houses]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -356,6 +366,7 @@ paths:
     get:
       operationId: getHouse
       summary: Détail d'une maison
+      x-summary-en: Get a house
       description: |
         Retourne les détails d'une maison avec la liste de ses appareils, leurs statuts, le rôle
         de l'appelant et ses droits (`capabilities`, règle R5).
@@ -364,6 +375,7 @@ paths:
       tags: [Houses]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Détail de la maison
@@ -379,10 +391,12 @@ paths:
     put:
       operationId: updateHouse
       summary: Modifier une maison
+      x-summary-en: Update a house
       description: Met à jour les informations d'une maison (propriétaire uniquement, R5).
       tags: [Houses]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -406,11 +420,13 @@ paths:
     delete:
       operationId: deleteHouse
       summary: Supprimer une maison
+      x-summary-en: Delete a house
       description: |
         Supprime une maison et tous ses appareils/entretiens (cascade).
       tags: [Houses]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '204':
           description: Maison supprimée
@@ -429,10 +445,12 @@ paths:
     get:
       operationId: getDevices
       summary: Liste des appareils d'une maison
+      x-summary-en: List a house's devices
       description: Retourne tous les appareils d'une maison avec leur statut.
       tags: [Devices]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Liste des appareils
@@ -450,6 +468,7 @@ paths:
     post:
       operationId: createDevice
       summary: Ajouter un appareil
+      x-summary-en: Add a device
       description: |
         Ajoute un nouvel appareil à une maison (propriétaire ou collaborateur RW).
         Avec `maintenanceType`, crée aussi son type d'entretien par défaut (catalogue M2/P06),
@@ -457,6 +476,7 @@ paths:
       tags: [Devices]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -499,11 +519,13 @@ paths:
     get:
       operationId: getDevice
       summary: Détail d'un appareil
+      x-summary-en: Get a device
       description: |
         Retourne les détails d'un appareil avec ses types d'entretien et leur statut.
       tags: [Devices]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Détail de l'appareil
@@ -519,10 +541,12 @@ paths:
     put:
       operationId: updateDevice
       summary: Modifier un appareil
+      x-summary-en: Update a device
       description: Met à jour les informations d'un appareil.
       tags: [Devices]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -546,11 +570,13 @@ paths:
     delete:
       operationId: deleteDevice
       summary: Supprimer un appareil
+      x-summary-en: Delete a device
       description: |
         Supprime un appareil et tous ses entretiens (cascade).
       tags: [Devices]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '204':
           description: Appareil supprimé
@@ -569,10 +595,12 @@ paths:
     get:
       operationId: getMaintenanceTypes
       summary: Liste des types d'entretien
+      x-summary-en: List a device's maintenance types
       description: Retourne les types d'entretien définis pour un appareil.
       tags: [MaintenanceTypes]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Liste des types d'entretien
@@ -590,12 +618,14 @@ paths:
     post:
       operationId: createMaintenanceType
       summary: Ajouter un type d'entretien
+      x-summary-en: Add a maintenance type
       description: |
         Définit un nouveau type d'entretien récurrent pour un appareil (propriétaire ou
         collaborateur RW). `lastMaintenance` applique la règle R2 (voir `LastMaintenance`).
       tags: [MaintenanceTypes]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -628,6 +658,7 @@ paths:
     put:
       operationId: updateMaintenanceType
       summary: Modifier un type d'entretien
+      x-summary-en: Update a maintenance type
       description: |
         Mise à jour partielle. Changer la périodicité recalcule l'échéance depuis le dernier
         enregistrement (l'échéance est toujours dérivée, jamais stockée). Passer à une
@@ -636,6 +667,7 @@ paths:
       tags: [MaintenanceTypes]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -659,10 +691,12 @@ paths:
     delete:
       operationId: deleteMaintenanceType
       summary: Supprimer un type d'entretien
+      x-summary-en: Delete a maintenance type
       description: Supprime un type et son historique (cascade).
       tags: [MaintenanceTypes]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '204':
           description: Type supprimé
@@ -681,6 +715,7 @@ paths:
     post:
       operationId: logMaintenance
       summary: Logger un entretien
+      x-summary-en: Log a maintenance
       description: |
         Enregistre qu'un entretien a été effectué (propriétaire, collaborateur RW, locataire).
         Met automatiquement à jour le statut du type et calcule la prochaine échéance (R2 :
@@ -689,6 +724,7 @@ paths:
       tags: [MaintenanceInstances]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -727,12 +763,14 @@ paths:
     put:
       operationId: updateMaintenanceInstance
       summary: Modifier un enregistrement d'entretien
+      x-summary-en: Update a maintenance record
       description: |
         Modification (M3) : propriétaire, collaborateur RW ou
         locataire (R5). L'échéance du type est recalculée (R2).
       tags: [MaintenanceInstances]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -756,6 +794,7 @@ paths:
     delete:
       operationId: deleteMaintenanceInstance
       summary: Supprimer un enregistrement d'entretien
+      x-summary-en: Delete a maintenance record
       description: |
         Propriétaire ou collaborateur RW (pas le locataire, R5). Supprimer le dernier
         enregistrement recalcule l'échéance depuis le précédent, ou applique la règle « sans
@@ -763,6 +802,7 @@ paths:
       tags: [MaintenanceInstances]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '204':
           description: Enregistrement supprimé
@@ -778,6 +818,7 @@ paths:
     get:
       operationId: getDashboard
       summary: Accueil (P07) — entretiens à traiter et compteurs
+      x-summary-en: "Get the dashboard: maintenances to do and counters"
       description: |
         Sur toutes les maisons visibles par l'utilisateur :
         - `tasks` : **tous** les entretiens « À traiter » (en retard + à faire dans la fenêtre « à faire » (10 % de la période),
@@ -789,6 +830,7 @@ paths:
       tags: [MaintenanceTypes]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Données de l'accueil
@@ -801,6 +843,7 @@ paths:
     get:
       operationId: getUpcomingTasks
       summary: Liste des tâches d'entretien à venir
+      x-summary-en: List upcoming maintenance tasks
       description: |
         Retourne toutes les tâches d'entretien à faire (fenêtre de 10 % de la période) ou en retard
         pour l'ensemble des maisons et appareils de l'utilisateur, triées par échéance
@@ -808,6 +851,7 @@ paths:
       tags: [MaintenanceTypes]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       parameters:
         - name: limit
           in: query
@@ -832,12 +876,14 @@ paths:
     get:
       operationId: getMaintenanceHistory
       summary: Historique des entretiens
+      x-summary-en: Get a device's maintenance history
       description: |
         Retourne l'historique de tous les entretiens d'un appareil,
         triés par date décroissante (plus récent en premier).
       tags: [MaintenanceInstances]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Historique des entretiens
@@ -859,10 +905,12 @@ paths:
     get:
       operationId: getHouseMembers
       summary: Membres d'une maison
+      x-summary-en: List a house's members
       description: Visible par tout membre de la maison (le propriétaire inclus, rôle `Owner`).
       tags: [Members]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Membres
@@ -883,9 +931,11 @@ paths:
     put:
       operationId: updateMemberRole
       summary: Changer le rôle d'un membre (propriétaire uniquement)
+      x-summary-en: Change a member's role
       tags: [Members]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -912,9 +962,11 @@ paths:
     put:
       operationId: updateMemberPermissions
       summary: Droits fins d'un locataire (propriétaire uniquement)
+      x-summary-en: Set a tenant's permissions
       tags: [Members]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -937,9 +989,11 @@ paths:
     delete:
       operationId: removeMember
       summary: Retirer un membre (propriétaire uniquement)
+      x-summary-en: Remove a member
       tags: [Members]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '204':
           description: Membre retiré
@@ -954,12 +1008,14 @@ paths:
     get:
       operationId: getAllCollaborators
       summary: Collaborateurs de toutes les maisons possédées
+      x-summary-en: List collaborators across owned houses
       description: |
         Pour chaque maison dont l'appelant est propriétaire : ses membres (hors propriétaire) et
         ses invitations en attente non expirées. Maisons partagées avec l'appelant non incluses.
       tags: [Members]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Collaborateurs par maison
@@ -974,6 +1030,7 @@ paths:
     post:
       operationId: createInvitation
       summary: Inviter quelqu'un (propriétaire ; collaborateur RW pour un locataire)
+      x-summary-en: Invite someone to a house
       description: |
         Crée une invitation pour `email` avec `role` (hors `Owner`), valable 7 jours, 20 au
         maximum en attente par maison. Le propriétaire invite tout rôle ; un collaborateur RW
@@ -985,6 +1042,7 @@ paths:
       tags: [Invitations]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -1021,6 +1079,7 @@ paths:
     get:
       operationId: getHouseInvitations
       summary: Invitations en attente (propriétaire ; collaborateur RW pour les locataires)
+      x-summary-en: List a house's pending invitations
       description: |
         Invitations non acceptées, non refusées et non annulées, y compris celles dont le
         délai est dépassé (`isExpired`, « Renvoyer » les relance), les plus récentes d'abord.
@@ -1029,6 +1088,7 @@ paths:
       tags: [Invitations]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Invitations
@@ -1073,12 +1133,14 @@ paths:
     post:
       operationId: acceptInvitation
       summary: Rejoindre la maison (P04 état B)
+      x-summary-en: Accept an invitation
       description: |
         Réservé au compte dont l'adresse e-mail est celle de l'invitation (insensible à la casse ;
         les invitations antérieures au champ `email` ne sont pas contrôlées).
       tags: [Invitations]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Invitation acceptée (idempotent pour le même utilisateur)
@@ -1103,12 +1165,14 @@ paths:
     post:
       operationId: declineInvitation
       summary: Refuser une invitation (P04 état B, « Refuser »)
+      x-summary-en: Decline an invitation
       description: |
         L'invitation passe au statut `Declined` et ne peut plus être utilisée. Comme l'acceptation,
         réservé au compte dont l'adresse e-mail est celle de l'invitation.
       tags: [Invitations]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '204':
           description: Invitation refusée
@@ -1127,9 +1191,11 @@ paths:
     delete:
       operationId: cancelInvitation
       summary: Annuler une invitation en attente (propriétaire ; collaborateur RW pour un locataire)
+      x-summary-en: Cancel a pending invitation
       tags: [Invitations]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '204':
           description: Invitation annulée (statut `Revoked`)
@@ -1150,6 +1216,7 @@ paths:
     post:
       operationId: resendInvitation
       summary: Renvoyer une invitation (propriétaire ; collaborateur RW pour un locataire)
+      x-summary-en: Resend an invitation
       description: |
         Génère un **nouveau token** (l'ancien lien cesse de fonctionner) et repousse
         l'expiration à 7 jours. Aucun email n'est envoyé : le nouveau lien est à copier.
@@ -1158,6 +1225,7 @@ paths:
       tags: [Invitations]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Invitation relancée
@@ -1189,10 +1257,12 @@ paths:
     post:
       operationId: createApiKey
       summary: Créer une clé API
+      x-summary-en: Create an API key
       description: |
         Génère une nouvelle clé API pour l'utilisateur.
         La clé complète n'est retournée qu'une seule fois dans la réponse.
         Maximum 5 clés actives par utilisateur.
+        Session utilisateur requise (JWT) : une clé API, ReadOnly ou ReadWrite, est refusée (401).
       tags: [ApiKeys]
       security:
         - bearerAuth: []
@@ -1216,7 +1286,10 @@ paths:
     get:
       operationId: listApiKeys
       summary: Lister les clés API
-      description: Retourne la liste des clés API actives de l'utilisateur (sans la clé complète).
+      x-summary-en: List API keys
+      description: |
+        Retourne la liste des clés API actives de l'utilisateur (sans la clé complète).
+        Session utilisateur requise (JWT) : une clé API est refusée (401).
       tags: [ApiKeys]
       security:
         - bearerAuth: []
@@ -1236,7 +1309,10 @@ paths:
     delete:
       operationId: revokeApiKey
       summary: Révoquer une clé API
-      description: Révoque définitivement une clé API. Les requêtes utilisant cette clé recevront une erreur 401.
+      x-summary-en: Revoke an API key
+      description: |
+        Révoque définitivement une clé API. Les requêtes utilisant cette clé recevront une erreur 401.
+        Session utilisateur requise (JWT) : une clé API est refusée (401).
       tags: [ApiKeys]
       security:
         - bearerAuth: []
@@ -1643,9 +1719,11 @@ paths:
     get:
       operationId: getUserSettings
       summary: Préférences d'affichage (thème, langue)
+      x-summary-en: Get display preferences
       tags: [Users]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       responses:
         '200':
           description: Préférences
@@ -1658,9 +1736,11 @@ paths:
     put:
       operationId: updateUserSettings
       summary: Modifier ses préférences d'affichage (/settings, section Préférences)
+      x-summary-en: Update display preferences
       tags: [Users]
       security:
         - bearerAuth: []
+        - ApiKeyAuth: []
       requestBody:
         required: true
         content:
@@ -1798,7 +1878,24 @@ components:
       type: apiKey
       in: header
       name: X-API-Key
-      description: Clé API générée depuis les paramètres utilisateur
+      description: |
+        API key created from the user settings (`POST /users/api-keys`); it starts with `hf_` and is
+        shown once, at creation. An operation that accepts a key lists `ApiKeyAuth` next to
+        `bearerAuth` in its `security`: the key is an alternative to the JWT.
+
+        Send it in either header:
+        - `X-API-Key: hf_<key>`
+        - `Authorization: Bearer hf_<key>` (a bearer token starting with `hf_` is read as a key,
+          any other bearer token as a JWT)
+
+        A key has a scope, chosen at creation:
+        - `ReadOnly`: GET only. A POST, PUT, PATCH or DELETE answers 403 (ProblemDetails,
+          `application/problem+json`, `code` = `forbidden`).
+        - `ReadWrite`: reads and writes.
+
+        A key never grants the admin role, and the operations that are not listed with `ApiKeyAuth`
+        (`/users/me*`, `/users/api-keys*`, `/oauth/*`, `/admin/*`) only accept a JWT. A revoked or unknown key
+        answers 401.
 
   parameters:
     houseId:

@@ -279,7 +279,8 @@
       "step3": "Connectez-vous à HouseFlow quand Claude l'ouvre, vérifiez les droits demandés, puis cliquez sur Autoriser.",
       "step4": "Retrouvez l'application dans la liste ci-dessous : « Révoquer » coupe son accès à tout moment.",
       "capabilities": "Claude pourra lire vos maisons, appareils et interventions. Si vous lui donnez le droit d'écriture, il pourra aussi enregistrer ou modifier des interventions et des appareils. Il ne pourra jamais rien supprimer.",
-      "availability": "La disponibilité des connecteurs personnalisés dépend de votre offre Claude."
+      "availability": "La disponibilité des connecteurs personnalisés dépend de votre offre Claude.",
+      "docLink": "Comment fonctionne le connecteur : outils, droits, révocation"
     }
   },
   "oauth": {
@@ -343,6 +344,78 @@
     "notFoundDescription": "Le lien est peut-être ancien, ou l'élément a été supprimé.",
     "forbiddenTitle": "Vous n'avez pas accès à cette page",
     "forbiddenDescription": "Elle est réservée à d'autres membres. Demandez l'accès à la personne qui gère cet espace."
+  },
+  "claudeDoc": {
+    "title": "Connecter HouseFlow à Claude",
+    "intro": "HouseFlow suit l'entretien de votre logement : maisons, appareils, interventions et échéances. Une fois connecté à Claude, vous pouvez l'interroger sur votre logement et lui faire enregistrer ce que vous avez fait, en langage courant. Cette page explique à quoi donne accès le connecteur, comment le mettre en place et comment le retirer.",
+    "privacyLink": "politique de confidentialité",
+    "access": {
+      "title": "À quoi donne accès le connecteur",
+      "intro": "Une fois que vous l'avez autorisé, Claude peut utiliser les données de votre propre compte HouseFlow, dans la limite de vos droits sur chaque maison :",
+      "houses": "vos maisons et celles partagées avec vous (nom, adresse, score d'entretien) ;",
+      "devices": "leurs appareils (chaudière, pompe à chaleur, toiture…) et leur état d'entretien ;",
+      "maintenance": "les types d'entretien de chaque appareil, leur fréquence et leurs prochaines échéances ;",
+      "tasks": "les interventions déjà réalisées (date, coût, prestataire, notes) et les prochaines tâches.",
+      "never": "Le connecteur ne donne jamais accès aux données de votre compte (adresse e-mail, mot de passe, réglages, applications connectées) ni aux données d'un autre utilisateur. Rien n'est jamais supprimé par son intermédiaire.",
+      "provider": "Les données lues par Claude sont envoyées au fournisseur de Claude, qui les traite sous sa propre responsabilité et selon sa propre politique de confidentialité, pas pour le compte de HouseFlow. N'autorisez que des applications de confiance. Plus de détails dans notre"
+    },
+    "add": {
+      "title": "Comment l'ajouter dans Claude",
+      "directoryTitle": "Depuis l'annuaire",
+      "directory": "Dans Claude, ouvrez l'annuaire des connecteurs, cherchez « HouseFlow », cliquez sur Connecter, connectez-vous à HouseFlow, vérifiez les droits demandés puis cliquez sur Autoriser.",
+      "customTitle": "Comme connecteur personnalisé",
+      "customIntro": "Vous pouvez aussi ajouter HouseFlow à partir de son adresse. Voici l'adresse du serveur MCP à donner à Claude :",
+      "urlLabel": "Adresse du serveur MCP",
+      "step1": "Dans Claude, ouvrez les réglages, rubrique Connecteurs.",
+      "step2": "Ajoutez un connecteur personnalisé, nommé par exemple « HouseFlow », et collez l'adresse ci-dessus.",
+      "step3": "Connectez-vous à HouseFlow quand Claude l'ouvre, vérifiez les droits demandés, puis cliquez sur Autoriser."
+    },
+    "scopes": {
+      "title": "Les droits que vous accordez",
+      "intro": "Sur l'écran de consentement de HouseFlow, vous choisissez ce que Claude peut faire. Chaque droit est une case que vous pouvez cocher ou décocher :",
+      "readDetail": "Lecture seule : Claude peut consulter mais ne modifie rien.",
+      "writeDetail": "Lecture et écriture : Claude peut aussi ajouter et modifier des appareils et des interventions.",
+      "never": "Même avec le droit d'écriture, le connecteur ne peut jamais rien supprimer : ni maison, ni appareil, ni intervention.",
+      "stayConnected": "Une fois autorisé, Claude reste connecté sans vous redemander votre accord, jusqu'à ce que vous révoquiez l'accès."
+    },
+    "tools": {
+      "title": "Ce que Claude peut faire : les outils",
+      "intro": "Le connecteur propose {count} outils à Claude. Aucun ne supprime quoi que ce soit.",
+      "readTitle": "Outils de lecture, droit",
+      "writeTitle": "Outils d'écriture, droit"
+    },
+    "tool": {
+      "list_houses": "liste vos maisons avec leur score d'entretien.",
+      "get_house": "donne le détail d'une maison : adresse, score et appareils avec leur état.",
+      "list_devices": "liste les appareils d'une maison avec leur état d'entretien.",
+      "get_device": "donne le détail d'un appareil : ses types d'entretien et leurs prochaines échéances.",
+      "list_interventions": "donne l'historique des interventions réalisées sur un appareil, avec le total dépensé.",
+      "list_upcoming_tasks": "liste les prochaines tâches d'entretien de toutes vos maisons, celles en retard d'abord.",
+      "log_intervention": "enregistre une intervention d'entretien réalisée (date, coût, prestataire, notes).",
+      "update_intervention": "corrige une intervention déjà enregistrée (date, coût, prestataire ou notes).",
+      "create_device": "ajoute un appareil à une maison.",
+      "update_device": "modifie le nom, le type, la marque, le modèle ou la date d'installation d'un appareil."
+    },
+    "examples": {
+      "title": "Exemples de demandes",
+      "intro": "Une fois connecté, vous pouvez taper dans Claude des demandes comme celles-ci :",
+      "readLabel": "lecture",
+      "writeLabel": "écriture",
+      "read1": "« Quelles tâches d'entretien arrivent dans les prochaines semaines ? »",
+      "read2": "« Quand ma chaudière a-t-elle été entretenue pour la dernière fois, et combien ai-je dépensé dessus jusqu'ici ? »",
+      "write1": "« Note que ma chaudière a été entretenue hier par Dupont Chauffage pour 120 €. »",
+      "write2": "« Ajoute une pompe à chaleur à ma maison principale, installée le 15 mars 2024. »"
+    },
+    "revoke": {
+      "title": "Comment révoquer l'accès",
+      "howHouseFlow": "Dans HouseFlow, ouvrez Réglages, puis Applications connectées, cliquez sur « Révoquer » en face de l'application et confirmez.",
+      "effect": "L'accès s'arrête immédiatement : les jetons de l'application ne fonctionnent plus et elle ne peut plus rien lire ni modifier. Pour la réutiliser, il faudra l'autoriser de nouveau.",
+      "fromClaude": "Vous pouvez aussi retirer le connecteur côté Claude, dans ses réglages de connecteurs. Pour être sûr que l'accès est aussi coupé côté HouseFlow, révoquez-le également dans HouseFlow."
+    },
+    "support": {
+      "title": "Assistance",
+      "text": "Pour toute question sur le connecteur ou sur vos données, écrivez à l'adresse ci-dessous. Voyez comment nous traitons vos données dans notre"
+    }
   },
   "legal": {
     "privacyTitle": "Politique de confidentialité",

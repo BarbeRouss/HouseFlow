@@ -30,7 +30,8 @@ public static class McpSetup
 
         services.AddMcpServer()
             .WithHttpTransport(options => options.Stateless = true) // no session to keep: every call re-authenticates
-            .WithTools<HouseFlowTools>();
+            .WithTools<HouseFlowTools>()
+            .WithArgumentValidation();
 
         return services;
     }
