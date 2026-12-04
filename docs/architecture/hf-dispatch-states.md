@@ -6,22 +6,55 @@ GitHub webhooks), defined by BarbeRouss (Julien) on this branch. Once agreed, it
 `3df54bc` and earlier) and, for now, in [`hf-dispatch-flow.bpmn`](hf-dispatch-flow.bpmn).
 
 Notation: the diagrams read from left to right, in areas (who holds the item). Arrows carry no text, everything
-is in a box.
+is in a box. Solid arrows go forward, dashed arrows are the trips back.
 
 - **Entry** (dark, pill): an event that starts the flow.
-- **Status** (blue, bold, rounded): the state of the item on GitHub (labels, open or closed).
+- **Status** (blue, bold, rounded): the state of the item on GitHub (label, PR state, open or closed). The number
+  is the row of the status table.
 - **Question** (yellow, dashed, italic): the agent who decides and the question; it is followed by a diamond.
-- **Action** (green, square): what someone does to move on; after a diamond, the answer comes first, in brackets.
+- **Action** (green, square): what someone does to move on; when it starts with brackets, it is taken only in
+  that case.
 
 `task <agent>` = turn handed to an agent by hf-dispatch.
 
+## Statuses
+
+An issue carries exactly **one** `status:*` label, and no other workflow label: there is no `needs:*`. Each status
+names the one who must act, so the label alone tells who works on the issue. A PR carries no label: its status is
+read on GitHub (draft, checks, reviews).
+
+| # | Issue status | PR status | Who must act |
+|---|---|---|---|
+| 1 | `status:spec` | none, or draft | product |
+| 2 | `status:architecture` | none, or draft | architect |
+| 3 | `status:ready` | none, or draft | dev (queued, by priority) |
+| 4 | `status:in-progress` | none, or draft | dev (implements, or resumes its PR) |
+| 5 | `status:in-review` | CI running | GitHub Actions |
+| 6 | `status:in-review` | To fix (checks red, conflict, changes requested) | dev |
+| 7 | `status:in-review` | Waiting for the review slot | hf-dispatch |
+| 8 | `status:in-review` | In review | review and product |
+| 9 | `status:in-review` | Approved | GitHub auto-merge |
+| 10 | Closed | Merged | nobody |
+| — | Closed (duplicate, dropped) | none, or closed without merge | nobody |
+| — | `status:waiting-dependency` | none | nobody; architect closes the parent once the sub-issues are closed |
+| — | `status:waiting-decision` | none, or draft | BarbeRouss |
+| — | no issue (Dependabot) | rows 5 to 9, or draft with `status:waiting-decision` on the PR | as above; BarbeRouss in draft |
+
+Two rules keep the two columns consistent:
+
+- **`status:in-review`**: the issue carries it if and only if its PR is open and not in draft.
+- **Draft PR**: it exists only after a trip back (rows 1 to 4 and `status:waiting-decision`). Before the first
+  `status:in-review` there is no PR.
+
 ## Issue lifecycle
 
-Linear flow: an issue always goes through several agents, in this order: **product** (functional spec) →
-**architect** (technical review, the only one who makes an issue ready) → **dev** (PR, with its own lifecycle) →
-closed when the PR is merged. Every kind of issue (feature, bug, tech debt) and every sub-issue goes through
-every step. The labels always tell who must act next (see *Labels*), so the work can resume from GitHub alone.
-Arrows going back to the left are the trips back (questions to product or architect).
+Linear flow, rows 1 to 10: **product** (functional spec) → **architect** (technical review, the only one who
+makes an issue ready) → **dev** (implementation, then the PR) → closed when the PR is merged. Every kind of issue
+(feature, bug, tech debt) and every sub-issue goes through every step.
+
+Trips back are a plain change of status, always to row 1 or 2: a functional question goes to `status:spec`, a
+technical question to `status:architecture`. The issue then goes forward again through every step. A PR that is
+already open goes to draft in the same move, and dev resumes it when the issue is back in `status:in-progress`.
 
 ```mermaid
 flowchart LR
@@ -34,206 +67,207 @@ flowchart LR
 
     subgraph Product
         aTaskProduct["hf-dispatch: task product"]
-        qDuplicate["product:<br/>is it a duplicate?"]
-        cDuplicate{" "}
-        aCloseDuplicate["[yes]<br/>product closes the issue"]
-        aSetSpec["[no]<br/>product sets status:spec"]
-        Spec("status:spec<br/>product writes the functional spec")
-        NeedsProduct("status:spec + needs:product<br/>product answers architect or dev")
-        aSpecWritten["spec written:<br/>product sets needs:architect"]
-        aProductAnswers["product answers,<br/>sets needs:architect"]
+        aSetSpec["[new]<br/>product sets status:spec"]
+        aCloseDuplicate["[duplicate]<br/>product closes the issue"]
+        S1("1 · status:spec<br/>product writes the spec,<br/>or answers a functional question")
+        aSpecDone["spec written or question answered:<br/>product sets status:architecture"]
     end
 
     subgraph Architect
-        NeedsArchitect("status:spec + needs:architect<br/>architect reviews")
-        aTaskArchitect["hf-dispatch: task architect"]
-        qArchitect["architect:<br/>what is the verdict?"]
-        cArchitect{" "}
-        aAskProduct["[question for product]<br/>architect sets needs:product"]
+        S2("2 · status:architecture<br/>architect reviews,<br/>or answers a technical question")
+        aSetReady["[agreed]<br/>architect sets status:ready"]
         aSplit["[too big]<br/>architect creates the sub-issues (with claude),<br/>sets status:waiting-dependency"]
         WaitingDependency("status:waiting-dependency<br/>split, no PR")
-        aAutoClose["all sub-issues closed:<br/>hf-dispatch: task architect,<br/>architect closes the parent"]
-        aSetReady["[agreed]<br/>architect sets status:ready"]
+        aCloseParent["all sub-issues closed:<br/>hf-dispatch: task architect,<br/>architect closes the parent"]
     end
 
-    subgraph Implementation
-        Ready("status:ready")
-        aTaskDev["hf-dispatch: task dev (highest priority first),<br/>dev sets status:in-progress"]
-        InProgress("status:in-progress<br/>dev implements")
-        qClear["dev:<br/>clear enough to build?"]
-        cClear{" "}
-        aFunctionalGap["[functional gap]<br/>dev comments, no PR,<br/>sets status:spec + needs:product"]
-        aTechnicalGap["[technical gap]<br/>dev comments, no PR,<br/>sets status:spec + needs:architect"]
-        aOpenPr["[yes]<br/>dev creates branch + PR,<br/>sets status:in-review"]
-        InReview("status:in-review<br/>PR lifecycle")
-        qPr["How did the PR end?"]
-        cPr{" "}
-        aSpecWrong["[spec wrong]<br/>product puts the PR in draft,<br/>sets status:spec"]
-        aDesignWrong["[design wrong]<br/>review puts the PR in draft,<br/>sets status:spec + needs:architect"]
-        aMerged["[merged]<br/>GitHub closes the issue<br/>(Closes keyword in the PR)"]
-        aDevBlocked["[dev blocked]<br/>dev puts the PR in draft,<br/>sets status:spec + needs:product<br/>or needs:architect"]
-        aPrClosed["[closed without merge]<br/>whoever closed it sets status:spec<br/>+ needs:product / needs:architect,<br/>or closes the issue"]
+    subgraph Dev
+        S3("3 · status:ready<br/>queued for dev, by priority")
+        aTaskDev["hf-dispatch: task dev,<br/>dev sets status:in-progress"]
+        S4("4 · status:in-progress<br/>dev implements,<br/>or resumes its draft PR")
+        aOpenPr["dev opens the PR<br/>(or marks its draft PR ready for review),<br/>sets status:in-review"]
     end
 
-    subgraph Done ["Closed"]
-        Closed(("Closed"))
+    subgraph InReview ["status:in-review (PR open, not in draft)"]
+        S5("5 · CI running<br/>GitHub Actions")
+        aRed["[checks red or conflict]<br/>hf-dispatch: task dev"]
+        S6("6 · To fix<br/>dev")
+        aPush["dev fixes and pushes"]
+        aGreen["[checks green]<br/>hf-dispatch queues the PR"]
+        S7("7 · Waiting for the review slot<br/>hf-dispatch")
+        aSlot["slot free:<br/>hf-dispatch: task review<br/>and task product"]
+        S8("8 · In review<br/>review (code) and product (preview)")
+        aChanges["[changes requested]<br/>hf-dispatch: task dev"]
+        aApprove["[both approve]<br/>2 approvals on the PR"]
+        S9("9 · Approved<br/>GitHub auto-merge")
+        aAutoMerge["GitHub merges the PR,<br/>Closes #n closes the issue"]
     end
 
-    eWithout --> Outside --> aAddClaude --> aTaskProduct
-    eWith --> aTaskProduct
-    aTaskProduct --> qDuplicate --> cDuplicate
-    cDuplicate --> aCloseDuplicate --> Closed
-    cDuplicate --> aSetSpec --> Spec --> aSpecWritten --> NeedsArchitect
-
-    NeedsArchitect --> aTaskArchitect --> qArchitect --> cArchitect
-    cArchitect --> aAskProduct --> NeedsProduct --> aProductAnswers --> NeedsArchitect
-    cArchitect --> aSplit --> WaitingDependency --> aAutoClose --> Closed
-    cArchitect --> aSetReady --> Ready
-
-    Ready --> aTaskDev --> InProgress --> qClear --> cClear
-    cClear --> aOpenPr --> InReview
-    cClear --> aFunctionalGap --> NeedsProduct
-    cClear --> aTechnicalGap --> NeedsArchitect
-    InReview --> qPr --> cPr
-    cPr --> aMerged --> Closed
-    cPr --> aSpecWrong --> Spec
-    cPr --> aDesignWrong --> NeedsArchitect
-    cPr --> aDevBlocked
-    aDevBlocked --> NeedsProduct
-    aDevBlocked --> NeedsArchitect
-    cPr --> aPrClosed
-    aPrClosed --> NeedsProduct
-    aPrClosed --> NeedsArchitect
-    aPrClosed --> Closed
-
-    classDef entry fill:#1f2937,stroke:#111827,color:#ffffff,font-weight:bold
-    classDef status fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#0b2a6b,font-weight:bold
-    classDef action fill:#e6f4ea,stroke:#2f855a,color:#14532d
-    classDef question fill:#fff4d6,stroke:#b7791f,stroke-dasharray:4 3,color:#5a3e00,font-style:italic
-    classDef choice fill:#ffffff,stroke:#b7791f
-
-    class eWith,eWithout entry
-    class Outside,Spec,NeedsProduct,NeedsArchitect,WaitingDependency,Ready,InProgress,InReview,Closed status
-    class qDuplicate,qArchitect,qClear,qPr question
-    class cDuplicate,cArchitect,cClear,cPr choice
-    class aAddClaude,aTaskProduct,aCloseDuplicate,aSetSpec,aSpecWritten,aProductAnswers,aTaskArchitect,aAskProduct,aSplit,aAutoClose,aSetReady,aTaskDev,aFunctionalGap,aTechnicalGap,aOpenPr,aSpecWrong,aDesignWrong,aDevBlocked,aPrClosed,aMerged action
-```
-
-When an issue comes back to `status:ready` after a trip back from its PR, dev resumes the existing branch and the
-draft PR (or reopens the closed PR) instead of starting again. When BarbeRouss closes an issue whose PR is still
-open, hf-dispatch wakes dev, who closes the PR.
-
-### Waiting for BarbeRouss (at any step)
-
-At every step, an agent who is not certain asks BarbeRouss instead of guessing. The `status:*` does not change:
-the issue resumes at the same step, with the same agent. During `status:in-review` the question goes on the PR,
-which goes to draft (see the PR lifecycle); once answered, the agent who asked marks the PR ready for review
-again and hf-dispatch re-evaluates it from the CI step.
-
-```mermaid
-flowchart LR
-    subgraph Agent ["Agent of the current step"]
-        AnyStatus("Any status<br/>the agent of this step is working")
-        qCertain["agent:<br/>certain enough to go on?"]
-        cCertain{" "}
-        aGoOn["[yes]<br/>the agent goes on with the step<br/>(main diagram)"]
-        aAsk["[no]<br/>the agent asks in a comment,<br/>sets needs:BarbeRouss and stops"]
+    subgraph Back ["Trips back"]
+        bSpec["functional question, or spec wrong:<br/>the agent comments, puts the PR (if any) in draft,<br/>sets status:spec"]
+        bArchitecture["technical question, or design wrong:<br/>the agent comments, puts the PR (if any) in draft,<br/>sets status:architecture"]
     end
 
-    subgraph Owner ["BarbeRouss"]
-        WaitingBarbeRouss("same status + needs:BarbeRouss<br/>waiting for BarbeRouss")
-        aComment["BarbeRouss comments<br/>(no label to change)"]
-    end
-
-    subgraph Back ["Agent who asked"]
-        aTaskAsker["hf-dispatch: task to the agent who asked"]
-        qAnswer["agent who asked:<br/>what does BarbeRouss answer?"]
-        cAnswer{" "}
-        aResume["[answered]<br/>the agent removes needs:BarbeRouss<br/>and resumes the step"]
-        aAskAgain["[not answered yet]<br/>the agent asks again,<br/>needs:BarbeRouss kept"]
+    subgraph Decision ["Waiting for BarbeRouss (from any status)"]
+        AnyStatus("Any status<br/>the agent of this step is not certain")
+        aAsk["the agent asks in a comment on the issue,<br/>puts the PR (if any) in draft,<br/>sets status:waiting-decision"]
+        WaitingDecision("status:waiting-decision<br/>BarbeRouss")
+        aAnswer["BarbeRouss comments on the issue:<br/>hf-dispatch: task to the agent who asked<br/>(read in the issue history)"]
+        aRestore["[answered]<br/>the agent sets the previous status again<br/>and resumes the step"]
         aDrop["[dropped]<br/>the agent closes the issue"]
     end
 
     subgraph Done ["Closed"]
-        Closed(("Closed"))
+        S10(("10 · Closed"))
     end
 
-    AnyStatus --> qCertain --> cCertain
-    cCertain --> aGoOn
-    cCertain --> aAsk --> WaitingBarbeRouss --> aComment --> aTaskAsker --> qAnswer --> cAnswer
-    cAnswer --> aResume --> AnyStatus
-    cAnswer --> aAskAgain --> WaitingBarbeRouss
-    cAnswer --> aDrop --> Closed
+    eWithout --> Outside --> aAddClaude --> aTaskProduct
+    eWith --> aTaskProduct
+    aTaskProduct --> aSetSpec --> S1
+    aTaskProduct --> aCloseDuplicate --> S10
+    S1 --> aSpecDone --> S2
 
+    S2 --> aSetReady --> S3
+    S2 --> aSplit --> WaitingDependency --> aCloseParent --> S10
+
+    S3 --> aTaskDev --> S4 --> aOpenPr --> S5
+
+    S5 --> aRed --> S6 --> aPush --> S5
+    S5 --> aGreen --> S7 --> aSlot --> S8
+    S8 --> aChanges --> S6
+    S8 --> aApprove --> S9 --> aAutoMerge --> S10
+
+    S2 -.-> bSpec
+    S4 -.-> bSpec
+    S6 -.-> bSpec
+    S8 -.-> bSpec
+    bSpec -.-> S1
+    S4 -.-> bArchitecture
+    S6 -.-> bArchitecture
+    S8 -.-> bArchitecture
+    bArchitecture -.-> S2
+
+    AnyStatus --> aAsk --> WaitingDecision --> aAnswer
+    aAnswer --> aRestore -.-> AnyStatus
+    aAnswer --> aDrop --> S10
+
+    classDef entry fill:#1f2937,stroke:#111827,color:#ffffff,font-weight:bold
     classDef status fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px,color:#0b2a6b,font-weight:bold
     classDef action fill:#e6f4ea,stroke:#2f855a,color:#14532d
-    classDef question fill:#fff4d6,stroke:#b7791f,stroke-dasharray:4 3,color:#5a3e00,font-style:italic
-    classDef choice fill:#ffffff,stroke:#b7791f
 
-    class AnyStatus,WaitingBarbeRouss,Closed status
-    class qCertain,qAnswer question
-    class cCertain,cAnswer choice
-    class aGoOn,aAsk,aComment,aTaskAsker,aResume,aAskAgain,aDrop action
+    class eWith,eWithout entry
+    class Outside,S1,S2,S3,S4,S5,S6,S7,S8,S9,S10,WaitingDependency,WaitingDecision,AnyStatus status
+    class aAddClaude,aTaskProduct,aSetSpec,aCloseDuplicate,aSpecDone,aSetReady,aSplit,aCloseParent,aTaskDev,aOpenPr,aRed,aPush,aGreen,aSlot,aChanges,aApprove,aAutoMerge,bSpec,bArchitecture,aAsk,aAnswer,aRestore,aDrop action
 ```
+
+Transitions, forward:
+
+| From | To | Who | When |
+|---|---|---|---|
+| issue opened with `claude` | 1 `status:spec` | product | not a duplicate (a duplicate is closed) |
+| 1 `status:spec` | 2 `status:architecture` | product | spec written, or question answered |
+| 2 `status:architecture` | 3 `status:ready` | architect | spec and design agreed |
+| 2 `status:architecture` | `status:waiting-dependency` | architect | too big: split in sub-issues |
+| `status:waiting-dependency` | Closed | architect | all sub-issues closed |
+| 3 `status:ready` | 4 `status:in-progress` | dev | dev takes the issue (highest priority first) |
+| 4 `status:in-progress` | 5 `status:in-review`, CI running | dev | PR opened, or draft PR marked ready for review |
+| 5 CI running | 6 To fix | hf-dispatch wakes dev | checks red, or conflict with main |
+| 6 To fix | 5 CI running | dev | fix pushed |
+| 5 CI running | 7 Waiting for the review slot | hf-dispatch | checks green |
+| 7 Waiting for the review slot | 8 In review | hf-dispatch | slot free, PR up to date with main |
+| 8 In review | 6 To fix | hf-dispatch wakes dev | changes requested |
+| 8 In review | 9 Approved | review and product | both approve |
+| 9 Approved | 10 Closed | GitHub | auto-merge, `Closes #n` |
+
+Transitions, back (the PR, if any, goes to draft in the same move):
+
+| From | To | Who | When |
+|---|---|---|---|
+| 2 `status:architecture` | 1 `status:spec` | architect | question for product |
+| 4 `status:in-progress` | 1 `status:spec` | dev | functional gap |
+| 4 `status:in-progress` | 2 `status:architecture` | dev | technical gap |
+| 6 To fix | 1 `status:spec` or 2 `status:architecture` | dev | dev cannot fix without an answer |
+| 8 In review | 1 `status:spec` | product | spec wrong |
+| 8 In review | 2 `status:architecture` | review | design wrong |
+| any status | `status:waiting-decision` | the agent of the step | not certain: asks BarbeRouss |
+| `status:waiting-decision` | the previous status | the agent who asked | BarbeRouss answered |
+
+After a trip back, dev resumes the existing branch and the draft PR (or reopens the closed PR) instead of starting
+again. When BarbeRouss closes an issue whose PR is still open, hf-dispatch wakes dev, who closes the PR.
+
+### Waiting for BarbeRouss (at any step)
+
+At every step, an agent who is not certain asks BarbeRouss instead of guessing: it comments, sets
+`status:waiting-decision` and stops.
+
+**Questions and answers live on the issue only**, never on the PR, even when the question comes up during the
+PR (dev fixing, review or product reviewing): BarbeRouss follows the issue and has one place to answer. The only
+exception is a Dependabot PR, which has no issue: the question and the label go on the PR.
+
+The label no longer tells which step the issue was at; the **history of the issue** does. The event that set
+`status:waiting-decision` gives the agent who asked (its author: each agent acts under its own GitHub App) and
+the previous status (the `status:*` label removed in the same move). Nothing else is stored. When BarbeRouss comments on the issue, hf-dispatch reads that
+event and wakes the agent who asked: if the answer is there, it sets the previous status again and resumes the
+step; if not, it asks again and keeps `status:waiting-decision`; if BarbeRouss drops the issue, it closes it.
+
+During `status:in-review` the PR goes to draft in the same move, so it frees the review slot and dev is free for
+another issue. Once answered, the agent who asked sets `status:in-review` again and marks the PR ready for
+review; hf-dispatch re-evaluates it from the CI step.
 
 ## Labels
 
 - `claude`: entry gate. Only issues carrying it are handled by the agents. Set by BarbeRouss, and by architect on
   the sub-issues it creates.
-- One `status:*` and at most one `needs:*` at a time. `decision:julien` and `needs:julien` are replaced by
-  `needs:BarbeRouss` (one label for everything BarbeRouss must answer, including any cost).
-
-Allowed combinations:
-
-- `status:spec` alone (product is writing), or with exactly one of `needs:product`, `needs:architect`,
-  `needs:BarbeRouss`;
-- `status:ready`, `status:in-progress`, `status:waiting-dependency`: alone, or with `needs:BarbeRouss`;
-- `status:in-review`: alone; questions raised during the PR go on the PR (see the PR lifecycle).
+- Exactly one `status:*` at a time, among `status:spec`, `status:architecture`, `status:ready`,
+  `status:in-progress`, `status:in-review`, `status:waiting-dependency`, `status:waiting-decision`. No
+  combination: `needs:product`, `needs:architect`, `needs:BarbeRouss` and `decision:julien` are removed.
+  `status:waiting-decision` covers everything BarbeRouss must answer, including any cost.
+- A PR carries no workflow label. Only exception: a Dependabot PR, which has no issue, carries
+  `status:waiting-decision` itself while it waits for BarbeRouss.
 
 Who may set what:
 
-- product: `status:spec`, `needs:architect`, `needs:BarbeRouss`; closes duplicates. Never `status:ready`.
-  From a PR whose spec is wrong: puts the PR in draft and sets `status:spec` on the issue.
-- architect: `needs:product`, `needs:BarbeRouss`, `status:ready`, `status:waiting-dependency`; creates sub-issues
-  (with `claude`); closes a parent whose sub-issues are all closed.
-- dev: `status:in-progress`, then `status:in-review` (PR opened) or `status:spec` + `needs:product` /
-  `needs:architect` (no PR); `needs:BarbeRouss` on the issue or the PR.
-- review: on the PR, `needs:BarbeRouss`. From a PR whose design is wrong: puts the PR in draft and sets
-  `status:spec` + `needs:architect` on the issue.
-- BarbeRouss: adds `claude`, otherwise only comments; the agent who asked removes `needs:BarbeRouss`.
+- product: `status:spec` (new issue, or from a PR whose spec is wrong), `status:architecture`,
+  `status:waiting-decision`; closes duplicates. Never `status:ready`.
+- architect: `status:spec` (question for product), `status:ready`, `status:waiting-dependency`,
+  `status:waiting-decision`; creates sub-issues (with `claude`); closes a parent whose sub-issues are all closed.
+- dev: `status:in-progress`, `status:in-review` (PR opened or marked ready for review), `status:spec` or
+  `status:architecture` (gap, or blocked on its PR), `status:waiting-decision`.
+- review: `status:architecture` (from a PR whose design is wrong), `status:waiting-decision`.
+- BarbeRouss: adds `claude`, otherwise only comments; the agent who asked sets the previous status again.
 
 Enforcement: agents do not edit labels with raw `gh` commands. They use one command (in the `gh` wrapper of
-`hf-agents`), e.g. `hf-state <n> <status> [<needs>] --reason "..."`, which checks the role, the combination and
-the transition from the current state, swaps the old labels for the new ones in one go, and posts the reason
-as a comment (reused by the Discord notification). Raw label edits are refused by the wrapper. hf-dispatch also
-checks every labeled webhook and reports an invalid combination on Discord; it never fixes labels itself.
+`hf-agents`), e.g. `hf-state <n> <status> --reason "..."`, which checks the role and the transition from the
+current status, swaps the old label for the new one in one go, puts the PR in draft when the issue leaves
+`status:in-review` backwards, and posts the reason as a comment (reused by the Discord notification). Raw label
+edits are refused by the wrapper. hf-dispatch also checks every labeled webhook and reports on Discord an issue
+with no status, several statuses, or a status that does not match its PR; it never fixes labels itself.
 
 ### Transitions per role (spec of `hf-state`)
 
-Implemented in `/usr/local/bin/hf-state` on `houseflow-dev` (2026-11-23). A state is `<status>` or
-`<status>+<needs>`, `-` = no status yet. On top of these, every agent may add `needs:BarbeRouss` to the current
-status at any step, and remove it once answered (the step does not change).
+A state is the status without its `status:` prefix, `-` = no status yet. Leaving `in-review` backwards also puts
+the PR in draft; entering `in-review` needs an open PR and marks it ready for review.
 
 | Role | From | To |
 |---|---|---|
 | product | `-` | `spec` |
-| product | `spec`, `spec+product` | `spec+architect` |
-| product | `spec+product` | `spec` |
+| product | `spec` | `architecture` |
 | product | `in-review`, `ready` | `spec` (spec wrong, found during the PR) |
-| product | `-`, `spec`, `spec+product` | closed (duplicate, dropped) |
-| architect | `spec+architect` | `spec+product`, `ready`, `waiting-dependency` |
-| architect | `spec` | `spec+architect` (restoring its step after an answer) |
-| architect | `waiting-dependency` | `ready`, `spec+architect`, closed |
-| dev | `ready` | `in-progress`, `spec+product`, `spec+architect` |
-| dev | `in-progress` | `in-review`, `spec+product`, `spec+architect`, `ready` |
-| dev | `in-review` | `spec+product`, `spec+architect`, `in-progress` |
+| product | `-`, `spec` | closed (duplicate, dropped) |
+| architect | `architecture` | `spec`, `ready`, `waiting-dependency` |
+| architect | `waiting-dependency` | `ready`, `architecture`, closed |
+| dev | `ready` | `in-progress`, `spec`, `architecture` |
+| dev | `in-progress` | `in-review`, `spec`, `architecture`, `ready` |
+| dev | `in-review` | `spec`, `architecture`, `in-progress` |
 | dev | `ready`, `in-progress`, `in-review` | closed (dropped by BarbeRouss) |
-| review | `in-review` | `spec+architect` (design wrong) |
+| review | `in-review` | `architecture` (design wrong) |
+| the agent of the step | any status | `waiting-decision` |
+| the agent who asked | `waiting-decision` | the status it replaced (read in the issue history), or closed |
 
-On a PR, dev, review and product may only add or remove `needs:BarbeRouss` (adding it also puts the PR in draft),
-put the PR in draft, mark it ready for review, or close it. New issues (`hf-state new`) are created by architect
-(sub-issues, linked with the GitHub sub-issues API) and product, with `claude` and no other workflow label.
-The `gh` wrapper of `hf-agents` refuses any other write of `claude`, `status:*`, `needs:*` or `decision:*`.
+On a PR, dev, review and product may only put it in draft, mark it ready for review, or close it; they set no
+label on it, except `status:waiting-decision` on a Dependabot PR. New issues (`hf-state new`) are created by
+architect (sub-issues, linked with the GitHub sub-issues API) and product, with `claude` and no other workflow
+label. The `gh` wrapper of `hf-agents` refuses any other write of `claude` or `status:*`.
 
 ## Who changes labels
 
@@ -246,12 +280,62 @@ writes to GitHub: no label, no comment, no close, no `@dependabot rebase`. Every
 deterministic one (closing a parent whose sub-issues are closed, closing the PR of a closed issue), is a task given
 to an agent, so that the agent's judgement applies and the change is notified like any other.
 
+## hf-dispatch: triggers and actions
+
+Every webhook follows the same path: it is stored in SQLite before hf-dispatch answers GitHub (a second copy of
+the same delivery is ignored), then hf-dispatch reads the real state of the issue or PR on GitHub, then it
+creates a task for an agent if one is needed. Each agent runs one turn at a time; its other tasks wait.
+
+On an issue:
+
+| Trigger | What hf-dispatch does |
+|---|---|
+| Issue opened with `claude`, or `claude` added | task product (close a duplicate, or set `status:spec`) |
+| `status:spec` set | task product |
+| `status:architecture` set | task architect |
+| `status:ready` set | the issue enters dev's work list; task dev when dev is free |
+| `status:in-progress`, `status:in-review`, `status:waiting-dependency` set | no task |
+| `status:waiting-decision` set | no task; the Discord notification mentions BarbeRouss |
+| Any workflow label change | Discord notification; report if the issue has no status, several statuses, or a status that does not match its PR |
+| Comment from BarbeRouss on the issue | task to the agent that owns the issue (see *Comment routing*) |
+| Sub-issue closed | if every sub-issue of the parent is closed: task architect, who closes the parent |
+| Issue closed while its PR is open | task dev, who closes the PR |
+
+On a PR:
+
+| Trigger | What hf-dispatch does |
+|---|---|
+| PR opened, push, or PR marked ready for review | nothing: it waits for the end of the CI |
+| CI finished, checks red | task dev `fix-ci` |
+| CI finished, conflict with main | task dev `update-branch` |
+| CI finished, checks green | the PR enters the queue of the review slot |
+| Review slot free | the slot goes to the first PR of the queue; behind main: task dev `update-branch` (slot kept); up to date: task review and task product |
+| Verdict from review or product | it waits until both verdicts are in on the same commit |
+| Both verdicts in, changes requested | it frees the slot; task dev `fix-review` with both sets of comments |
+| Both verdicts in, both approve | nothing if auto-merge is enabled on the PR (GitHub merges); otherwise task review `merge`, who enables it |
+| review or product turn ended without a verdict | it asks for the verdict again |
+| PR put in draft | it frees the slot and ignores the PR |
+| PR merged or closed | it frees the slot, gives it to the next PR, re-evaluates dev's work list |
+| Pipeline of `main` failed | task dev `fix-main` (its PR goes first in the slot queue); Discord message |
+
+Outside GitHub:
+
+| Trigger | What hf-dispatch does |
+|---|---|
+| Startup | processes the webhooks not processed yet; rebuilds dev's work list from GitHub |
+| Every 30 minutes, and at startup | asks GitHub to redeliver the failed webhooks; retries the tasks in `error`; re-evaluates every open PR and every open issue with `claude` from GitHub, and frees the slot if its holder is no longer open |
+| Agent turn ended, success | gives this agent its next task |
+| Agent turn ended, failure (quota, timeout, crash) | task in `error`, Discord message, retried 30 minutes later |
+
+There is no scheduled agent turn: the daily log of product is removed (BarbeRouss follows the work on Discord).
+
 ## Comment routing
 
-A comment from BarbeRouss goes to the agent that owns the item in its current state: product in `status:spec`
-(alone or with `needs:product`), architect with `needs:architect`, the agent who asked with `needs:BarbeRouss`,
-dev in `status:in-progress`, and dev for a comment on a PR (dev owns the PR). If that agent is busy, hf-dispatch
-waits for the end of its turn, then starts it again with the new comment.
+A comment from BarbeRouss goes to the agent that owns the item in its current status: product in `status:spec`,
+architect in `status:architecture` and `status:waiting-dependency`, dev in `status:ready` and
+`status:in-progress`, the agent who asked in `status:waiting-decision`, and dev for a comment on a PR (dev owns
+the PR). If that agent is busy, hf-dispatch waits for the end of its turn, then starts it again with the new
+comment.
 
 ## Priority
 
@@ -283,17 +367,19 @@ the workflow move without opening GitHub. One message per action (label events f
 item within a few seconds are grouped), with the actor, what changed, a link to the item and its title, and the
 reason (first line of the comment the agent wrote with the change). Examples:
 
-- **dev** set `needs:architect` on issue [#306 MCP 3/4: write tools](https://github.com/BarbeRouss/HouseFlow/issues/306):
+- **dev** set `status:architecture` on issue [#306 MCP 3/4: write tools](https://github.com/BarbeRouss/HouseFlow/issues/306):
   "the scope of update_device is unclear: which fields can be changed?"
-- **architect** set `status:ready` and removed `needs:BarbeRouss` on issue #350: "BarbeRouss's answer applied,
+- **architect** set `status:ready` (was `status:waiting-decision`) on issue #350: "BarbeRouss's answer applied,
   spec complete."
 
-Labels set on a PR are notified the same way as labels set on an issue. `needs:BarbeRouss` also mentions
-BarbeRouss (except at night).
+The label set on a Dependabot PR is notified the same way as labels set on an issue. `status:waiting-decision`
+also mentions BarbeRouss, day and night.
 
-## PR lifecycle
+## PR detail (rows 5 to 9)
 
-Starts when dev opens the PR (issue in `status:in-review`) or when Dependabot opens one (no issue). Autonomous:
+Zoom on `status:in-review`: the same statuses as in the issue lifecycle, with the decisions hf-dispatch and the
+agents take between them. Starts when dev opens the PR or marks it ready for review (issue in
+`status:in-review`), or when Dependabot opens one (no issue). Autonomous:
 BarbeRouss is not needed to merge, and never opens a PR. dev owns the PR until it is green: it runs the unit tests
 locally and pushes, GitHub Actions run the E2E tests and deploy the preview (`https://<n>.pr.houseflow.cloud`).
 Once the CI is green, the PR waits for the **review slot**; review (code) and product (functional, in a browser on
@@ -314,13 +400,13 @@ flowchart LR
         qFixable["dev:<br/>can I fix it?"]
         cFixable{" "}
         aPush["[yes]<br/>dev runs the unit tests locally,<br/>pushes"]
-        aPark["[no, blocked]<br/>dev puts the PR in draft,<br/>sets the right needs:*"]
+        aPark["[no, blocked]<br/>dev puts the PR in draft,<br/>sets status:spec, status:architecture<br/>or status:waiting-decision on the issue"]
         aBehind["[behind main]<br/>hf-dispatch: task dev update-branch<br/>(slot kept)"]
         aUpdate["dev merges main,<br/>runs the unit tests, pushes"]
     end
 
     subgraph CI ["CI (GitHub Actions)"]
-        CiRunning("CI running<br/>build, unit, integration, E2E,<br/>preview deployed")
+        CiRunning("5 · CI running<br/>build, unit, integration, E2E,<br/>preview deployed")
         qCi["hf-dispatch:<br/>checks and mergeability?"]
         cCi{" "}
     end
@@ -329,7 +415,7 @@ flowchart LR
         qSlot["hf-dispatch:<br/>review slot free,<br/>or already this PR?"]
         cSlot{" "}
         aWaitSlot["[held by another PR]<br/>queued: fix-main first,<br/>then issue priority, then oldest"]
-        WaitSlot("Waiting for the review slot<br/>dev free for another issue")
+        WaitSlot("7 · Waiting for the review slot<br/>dev free for another issue")
         aTakeSlot["[free]<br/>hf-dispatch gives the slot<br/>to this PR"]
         qBehind["hf-dispatch:<br/>up to date with main?"]
         cBehind{" "}
@@ -351,15 +437,15 @@ flowchart LR
     end
 
     subgraph Merge
-        Approved("Approved<br/>by review and product")
+        Approved("9 · Approved<br/>by review and product")
         aAutoMerge["GitHub auto-merge<br/>(2 approvals, up to date,<br/>required checks green),<br/>slot freed"]
     end
 
     subgraph Parked ["Draft: blocks nothing"]
-        aSendBack["[sent back]<br/>product (spec wrong) or review (design wrong)<br/>puts the PR in draft, sets status:spec<br/>(+ needs:architect for design)<br/>Dependabot PR: closed instead"]
+        aSendBack["[sent back]<br/>product (spec wrong) or review (design wrong)<br/>puts the PR in draft, sets status:spec (spec)<br/>or status:architecture (design) on the issue<br/>Dependabot PR: draft + status:waiting-decision<br/>on the PR, BarbeRouss decides"]
         Draft("PR in draft<br/>slot freed, dev free")
-        aResume["issue ready again:<br/>hf-dispatch: task dev resume<br/>(counts in the 3-PR limit)"]
-        aAnswered["BarbeRouss answered:<br/>the agent who asked<br/>removes needs:BarbeRouss"]
+        aResume["issue back in status:ready:<br/>hf-dispatch: task dev resume,<br/>dev sets status:in-progress,<br/>then status:in-review"]
+        aAnswered["BarbeRouss answered:<br/>the agent who asked<br/>sets status:in-review again"]
         aReadyForReview["the agent marks the PR<br/>ready for review"]
     end
 
@@ -415,34 +501,48 @@ Rules:
   updating a branch dismisses its approvals: without the lock, every merge would put the other PRs behind and send
   them back to review. The PR holding the slot is brought up to date first (the update is inside the slot), then
   reviewed, then merged. Quality first: throughput is limited to one PR per update + CI + reviews cycle.
+- **Inside the slot**: there is one slot, and the PR holding it is in one of four states: being updated with
+  main by dev (slot kept), CI running after that update (row 5), in review (row 8), approved and waiting for
+  GitHub auto-merge (row 9). A PR to fix (row 6) never holds the slot.
 - **Slot queue**: a PR that fixes a red `main` (`fix-main`) goes first, then issue priority (`priority:high` >
   `medium` > `low`; Dependabot PRs count as `low`), then oldest first.
 - **The slot is freed** as soon as the PR no longer waits for its reviewers: merged, changes requested, CI red or
-  conflict after an update, draft, `needs:BarbeRouss`, closed. hf-dispatch then gives it to the next green PR. A
+  conflict after an update, draft, closed. hf-dispatch then gives it to the next green PR. A
   PR that lost the slot after changes requested is reviewed again anyway, so losing its place costs nothing.
+- **Safeguards on the slot**: no timeout and no priority given to the reviews of the slot holder. An event
+  missed while hf-dispatch was down (PR closed, merged, put in draft) is replayed (see *Delivery guarantees*) and
+  frees the slot then; the 30-minute re-evaluation from GitHub frees a slot whose holder is no longer open; a
+  failed review or product turn is retried after 30 minutes. The slot can stay held while review or product are
+  busy with another turn: accepted, the project is small and they have the capacity.
+- **Auto-merge**: review enables GitHub auto-merge on the PR when it approves (dev's PRs and Dependabot PRs
+  alike). If both approvals are on the head commit and auto-merge is not enabled, hf-dispatch gives review a
+  `merge` task to enable it.
 - **Verdicts**: a review or product turn on a PR always ends with a verdict: approve, request changes, or send
   back; a plain comment is not a verdict and hf-dispatch asks again. Verdicts are short turns: the reviewers
   unblock the slot quickly, they do not defer. hf-dispatch waits for **both** verdicts before acting, so dev gets
   both sets of comments in one `fix-review` and nobody reviews a commit that is about to change. Any send-back
   wins over the other verdict; otherwise any request changes wins over an approve.
 - **Draft blocks nothing**: a PR in draft is ignored by hf-dispatch and never holds the slot. dev puts the PR in
-  draft when it is blocked, with the right `needs:*`: `needs:BarbeRouss` on the PR, or `status:spec` +
-  `needs:product` / `needs:architect` on the issue. product (spec wrong) and review (design wrong) do the same.
-  Leaving draft is always done by an agent (`ready for review`), then hf-dispatch re-evaluates the PR from the CI
-  step: it goes through the slot queue again.
-- **needs:BarbeRouss**: dev, review and product may set it on the PR at any step (see *Waiting for BarbeRouss*);
-  the PR goes to draft and frees the slot. Once answered, the agent who asked removes the label and marks the PR
-  ready for review.
-- **Loops**: no hard cap. The agent sets `needs:BarbeRouss` when it goes round in circles: the same check still red
+  draft when it is blocked, and the issue leaves `status:in-review` in the same move: `status:spec`,
+  `status:architecture` or `status:waiting-decision`. product (spec wrong) and review (design wrong) do the same.
+  Leaving draft is always done by an agent (`ready for review`, with `status:in-review` on the issue), then
+  hf-dispatch re-evaluates the PR from the CI step: it goes through the slot queue again.
+- **status:waiting-decision**: dev, review and product may set it on the issue at any step of the PR (see
+  *Waiting for BarbeRouss*), with the question on the issue, not on the PR; the PR goes to draft and frees the
+  slot. Once answered, the agent who asked sets
+  `status:in-review` again and marks the PR ready for review.
+- **Loops**: no hard cap. The agent sets `status:waiting-decision` when it goes round in circles: the same check still red
   after 2 `fix-ci`, or a 3rd round of change requests. hf-dispatch counts them from GitHub (failed runs per head
   commit, `CHANGES_REQUESTED` reviews) and says it in the task.
 - **New commit**: any push that changes the diff (fix-ci, fix-review, conflict) asks for both reviews again.
 - **Closing without merge**: anyone (an agent or BarbeRouss) may close a PR, as long as the issue reflects it in
-  the same move: `status:spec` + `needs:product` / `needs:architect` (work to redo, branch kept) or the issue
-  closed (dropped). If BarbeRouss closes the issue first, hf-dispatch wakes dev, who closes its PR. hf-dispatch
+  the same move: `status:spec` or `status:architecture` (work to redo, branch kept) or the issue closed
+  (dropped). If BarbeRouss closes the issue first, hf-dispatch wakes dev, who closes its PR. hf-dispatch
   reports on Discord an issue left in `status:in-review` with no open PR.
-- **Dependabot PRs** follow the same lifecycle, without an issue: no `status:*`, send-back = close the PR with a
-  comment. dev never pushes on a Dependabot branch (Dependabot would stop maintaining it): dev's `update-branch`
+- **Dependabot PRs** follow the same lifecycle, without an issue: no `status:*` except
+  `status:waiting-decision` on the PR itself while it waits for BarbeRouss. A Dependabot PR refused by review or
+  product is never closed silently: the reviewer comments the reason, puts the PR in draft and sets
+  `status:waiting-decision` on it, so BarbeRouss is mentioned on Discord and decides (close it, or have it fixed). dev never pushes on a Dependabot branch (Dependabot would stop maintaining it): dev's `update-branch`
   turn is a `@dependabot rebase` comment. product's functional review is a smoke test of the preview.
 
 ## dev work list
@@ -456,30 +556,35 @@ rebuilt from GitHub at startup, GitHub stays the source of truth), in this order
 2. Draft PRs to resume: issue back in `status:ready`.
 3. New issues in `status:ready`: `priority:high`, then `priority:medium`, then `priority:low`, oldest first.
 
-**Limit: 3 non-draft PRs opened by dev** (Dependabot PRs do not count). Items 2 and 3 wait while dev is at the
-limit; item 1 is always taken. This is the backpressure of the slot: dev stops opening PRs when the queue is
-full, and the agents that review them catch up.
+There is no limit on the number of PRs dev has open: the order above is enough, since a PR that needs dev always
+comes before new work.
 
 dev does not wait inside a turn: it pushes and ends its turn; hf-dispatch wakes it up again from the webhooks (CI
 result, review verdict).
 
-## Implementation status (2026-11-23)
+## Implementation status (2026-12-04)
 
-Implemented in `hf-dispatch` v2 (`/opt/hf-dispatch/hf_dispatch.py` on `houseflow-dev`; v1 kept as
-`hf_dispatch_v1.py.bak_hermes_20261123`), `hf-state` and the agents' SOUL files:
+`hf-dispatch` v2 (`/opt/hf-dispatch/hf_dispatch.py` on `houseflow-dev`, 2026-11-23), `hf-state` and the agents'
+SOUL files implement the previous version of this document (commit `640c7e0`): `status:*` combined with
+`needs:product` / `needs:architect` / `needs:BarbeRouss`.
 
-- issue lifecycle by labels, `claude` gate, `needs:BarbeRouss` (renamed from `needs:julien`; `decision:julien`
-  removed from open items), `status:waiting-dependency` with the GitHub sub-issues API;
-- comment routing, asker read from the label history;
-- PR lifecycle with the review slot, both verdicts before acting, draft blocks nothing, `fix-main/*` first;
-- dev work list instead of `pick` (PRs needing dev, drafts to resume, in-progress issues without PR, ready
-  issues by priority), limit 3 non-draft dev PRs;
-- webhooks stored in SQLite before the answer, redelivery of failed app deliveries, failed turns retried after
-  30 min;
-- Discord: one message per `hf-state` call, invalid label combinations reported, `needs:BarbeRouss` mentions
-  BarbeRouss in daytime.
+Not implemented yet (changes of 2026-12-04):
 
-Choices made where the spec was silent:
+- one status per issue: `status:architecture` and `status:waiting-decision` added, every `needs:*` removed
+  (issue plan, allowed transitions, comment routing, task instructions, SOUL files);
+- a question raised during a PR: PR in draft and `status:waiting-decision` on the issue, no label on the PR
+  (Dependabot PRs excepted, also when review or product refuses one);
+- return from `status:waiting-decision`: asker and previous status read from the issue history (the old
+  `needs:BarbeRouss` must still be recognised for the issues migrated by hand);
+- report on Discord an issue in `status:in-review` whose PR is in draft, or an open non-draft PR whose issue is
+  not in `status:in-review`;
+- no limit on dev's open PRs (`dev_pr_limit` removed);
+- product daily removed (schedule, `daily` task kind, `meta` table);
+- `status:waiting-decision` mentions BarbeRouss day and night;
+- GitHub labels: create the two new ones, migrate the open issues and PRs, delete `needs:product`,
+  `needs:architect`, `needs:BarbeRouss`, `decision:julien`; `CLAUDE.md` updated in the same move.
+
+Already in the code and kept:
 
 - **Loop guards.** A PR task is given at most twice per head commit (`fix-review` once); an issue task is not
   given again if the agent already had a successful turn of that kind after the last label change. A stuck item
@@ -488,4 +593,5 @@ Choices made where the spec was silent:
   issues from GitHub (same guards, so it only catches what a lost event left behind).
 - **Before each turn** hf-dispatch re-reads GitHub and cancels the task if the item moved meanwhile.
 - **Issue linked to a PR**: `Closes #n` in the PR body, else the number in the branch name (`feature/<n>-...`).
+- **Caps**: a number of turns per agent and per day, and 45 minutes per turn (configuration of hf-dispatch).
 - Not done: the BPMN (still the old flow), automatic tests of hf-dispatch.
