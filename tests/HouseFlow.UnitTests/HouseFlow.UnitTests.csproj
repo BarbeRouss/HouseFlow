@@ -39,6 +39,8 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Auth/OAuthReturnUrl.cs" Link="Web/Auth/OAuthReturnUrl.cs" />
     <!-- MCP server address shown in P11 « Connecter Claude » (#386). -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Settings/McpServerUrl.cs" Link="Web/Features/Settings/McpServerUrl.cs" />
+    <!-- Tools documented on the public connector page (#401), kept in sync with HouseFlowTools by a test. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Developers/ClaudeConnectorTools.cs" Link="Web/Features/Developers/ClaudeConnectorTools.cs" />
   </ItemGroup>
 
   <ItemGroup>
