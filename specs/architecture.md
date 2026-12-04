@@ -182,6 +182,34 @@ Le SDK officiel `ModelContextProtocol.AspNetCore` expose, dans `HouseFlow.API`, 
 
 Implémentation : `src/HouseFlow.API/Mcp/` ; tests `tests/HouseFlow.IntegrationTests/Mcp/`. En production, Terraform (`infrastructure/terraform/environment/apps.tf`, local `oauth_env`) fixe `OAuth__Issuer=https://api.houseflow.cloud` et `OAuth__Resources__0=https://api.houseflow.cloud/mcp` sur l'API de la seule instance permanente (valeurs publiques, hors Key Vault, 0 $). Les environnements de PR ne les portent pas : leurs métadonnées annoncent leur propre hôte (`api-<n>.pr.houseflow.cloud`).
 
+### Deux serveurs MCP, un seul processus
+
+L'API héberge **deux** serveurs MCP : un seul `AddMcpServer()` (même SDK, même conteneur, aucune ressource Azure en plus), dont l'identité
+et les tools sont choisis **à chaque requête** d'après le chemin (`ConfigureSessionOptions`, mode stateless : appelé à chaque requête ;
+`McpSetup.ConfigureServer`).
+
+| | `/mcp` — « HouseFlow: my houses » | `/mcp-docs` — « HouseFlow API documentation (public, no user data) » |
+|---|---|---|
+| Nom annoncé | `houseflow` | `houseflow-api-docs` |
+| Contenu | les données de l'utilisateur (maisons, appareils, interventions) : les 10 tools de `HouseFlowTools` | la documentation publique de l'API : 4 tools de `ApiDocsTools` (`list_operations`, `get_operation`, `search_documentation`, `get_authentication_guide`), tous en lecture seule |
+| Accès | OAuth uniquement (`houses:read` / `houses:write`), 401 + métadonnées RFC 9728, ressource OAuth | **anonyme**, aucun identifiant accepté ; ni 401, ni ressource OAuth (`OAuth__Resources__*` inchangé) |
+| Audit | une ligne `AuditLogs` par appel | aucune (pas d'utilisateur : `ApiDocsTools` n'a ni `McpCaller` ni `DbContext`) |
+| Limite | limite globale (200/min par client) | `RateLimitPolicies.PublicDocs` : 60/min par client (IPv4 ou /64 IPv6, fenêtre en mémoire, aucune donnée personnelle conservée) ; au-delà : 429 `rate_limited` + `Retry-After` |
+
+- **`/mcp-docs` est un chemin frère de `/mcp`, pas `/mcp/docs`** : le défi 401 et la ressource OAuth se déclenchent sur `StartsWithSegments("/mcp")`,
+  un sous-chemin les aurait hérités. À conserver : aucune route `/mcp/...` ne doit servir de contenu public.
+- **Même source que la page `/{locale}/developers/api`** : `api-reference.json`, généré à chaque build depuis `specs/openapi.yaml` par
+  `tools/HouseFlow.ApiDocs` (cible MSBuild `GenerateApiDocs` de `HouseFlow.API.csproj`, sortie sous `obj/`), embarqué dans l'assembly
+  et chargé une fois au démarrage dans `ApiDocsCatalog` (singleton immuable). Aucune copie écrite à la main ; publier un changement de contrat
+  = redéployer l'API (comme la page). Le filtre est celui du générateur : une opération qui refuse les clés d'API (`ApiKeyAuth` absent ou
+  `x-houseflow-public: false`) n'est ni listée, ni cherchable, ni renvoyée par `get_operation`.
+- **Aucun identifiant n'est utilisé** : un middleware (`UseHouseFlowMcpDocsAnonymous`), placé avant `UseAuthentication`, retire `Authorization`,
+  `X-API-Key` et `Cookie` des requêtes `/mcp-docs` : une clé n'est pas validée (pas d'accès base, `LastUsedAt` inchangé), ni rattachée à la requête, ni journalisée.
+- **Réponses bornées et lisibles par un agent** : `list_operations` et `search_documentation` paginent (`page` ≥ 1, `pageSize` 20 par défaut, 50 au plus, clampé ;
+  `total`, `nextPage` nul à la fin) ; opération inconnue → erreur d'outil « Operation 'x' not found. Use list_operations or search_documentation… » (jamais un 500) ;
+  recherche sans résultat → liste vide + `message`. Les descriptions des tools sont en anglais ; les résumés d'opération sont renvoyés en français et en anglais.
+
+
 ---
 
 ## Déploiement

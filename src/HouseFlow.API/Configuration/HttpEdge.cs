@@ -39,6 +39,13 @@ public static class RateLimitPolicies
     /// registration is anonymous (RFC 7591, as MCP clients expect) and writes to the database.
     /// </summary>
     public const string ClientRegistration = "oauth-registration";
+
+    /// <summary>
+    /// Public documentation MCP server (<c>/mcp-docs</c>, #396): 60 per minute per client. Anonymous and read-only
+    /// (an in-memory catalog, no database); an agent chaining a few calls per task stays far below it, the limit
+    /// only caps scraping and abuse.
+    /// </summary>
+    public const string PublicDocs = "public-docs";
 }
 
 /// <summary>
@@ -161,6 +168,7 @@ public static class HttpEdge
         options.AddPolicy(RateLimitPolicies.Session, ctx => PerClient(ctx, permitsPerMinute: 60));
         options.AddPolicy(RateLimitPolicies.Token, ctx => PerClient(ctx, permitsPerMinute: 30));
         options.AddPolicy(RateLimitPolicies.ClientRegistration, ctx => PerClient(ctx, permitsPerMinute: 5));
+        options.AddPolicy(RateLimitPolicies.PublicDocs, ctx => PerClient(ctx, permitsPerMinute: 60));
 
         // Global fallback: 200 requests per minute per client.
         options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(ctx => PerClient(ctx, permitsPerMinute: 200));

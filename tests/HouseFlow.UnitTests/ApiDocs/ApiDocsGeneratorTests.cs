@@ -88,7 +88,7 @@ public class ApiDocsGeneratorTests
         components:
           securitySchemes:
             bearerAuth: { type: http, scheme: bearer }
-            ApiKeyAuth: { type: apiKey, in: header, name: X-API-Key }
+            ApiKeyAuth: { type: apiKey, in: header, name: X-API-Key, description: Cle d'API (hf_...) }
           parameters:
             houseId:
               name: houseId
@@ -236,6 +236,22 @@ public class ApiDocsGeneratorTests
     }
 
     // ------------------------------------------------------------------ digest
+
+    [Fact]
+    public void Digest_CarriesTheAuthenticationGuide_AndTheScopeEachOperationNeeds()
+    {
+        var spec = Spec();
+
+        var digest = ApiDocsGenerator.Digest(spec, ApiDocsGenerator.Select(spec));
+
+        var authentication = digest["authentication"]!;
+        authentication["header"]!.GetValue<string>().Should().Be("X-API-Key");
+        authentication["description"]!.GetValue<string>().Should().Be("Cle d'API (hf_...)");
+        authentication["scopes"]!.AsArray().Select(s => s!.GetValue<string>()).Should().Equal("ReadOnly", "ReadWrite");
+        digest["tags"]![0]!["operations"]!.AsArray()
+            .Select(o => (o!["operationId"]!.GetValue<string>(), o["requiredScope"]!.GetValue<string>()))
+            .Should().Equal(("getHouses", "ReadOnly"), ("createHouse", "ReadWrite"), ("getHouse", "ReadOnly"));
+    }
 
     [Fact]
     public void Digest_GroupsByTag_WithSummariesAnchorsAndMergedParameters()

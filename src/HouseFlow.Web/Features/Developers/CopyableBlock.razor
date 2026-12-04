@@ -1,0 +1,85 @@
+@inherits AppComponentBase
+@inject IJSRuntime JS
+
+@* #396 — a read-only block (URL, configuration snippet) with a « Copier » button, for the public documentation page.
+   The block scrolls inside itself (mobile, long lines), as the <pre> blocks of the page; the copy behaviour is the one
+   of ConnectClaudeBlock (« Copié » for ~2 s announced by an aria-live region, a discreet hint when the clipboard is
+   refused). Test ids: {TestId} (the text), {TestId}-copy (the button), {TestId}-status (the live region). *@
+<div class="mb-4">
+    <div class="mb-1 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-sm font-semibold text-foreground">@Label</span>
+        <button type="button" class="hf-btn hf-btn-outline min-h-11 shrink-0" data-testid="@(TestId)-copy"
+                aria-label="@(_copied ? T("apiDocs.mcp.copied") : T("apiDocs.mcp.copy")) — @Label"
+                @onclick="CopyAsync">
+            <LucideIcon Name="@(_copied ? "check" : "copy")" Size="16" />
+            @(_copied ? T("apiDocs.mcp.copied") : T("apiDocs.mcp.copy"))
+        </button>
+    </div>
+    <pre class="overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
+         aria-label="@Label" data-testid="@TestId"><code class="!bg-transparent !p-0">@Text</code></pre>
+    <p class="mt-1 min-h-5 text-[13px] text-muted-foreground" aria-live="polite" data-testid="@(TestId)-status">
+        @if (_copied)
+        {
+            @T("apiDocs.mcp.copiedStatus")
+        }
+        else if (_copyFailed)
+        {
+            @T("apiDocs.mcp.copyError")
+        }
+    </p>
+</div>
+
+@code {
+    private static readonly TimeSpan CopiedFor = TimeSpan.FromSeconds(2);
+
+    [Parameter, EditorRequired] public string Text { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string TestId { get; set; } = "";
+
+    private CancellationTokenSource? _reset;
+    private bool _copied;
+    private bool _copyFailed;
+    private bool _disposed;
+
+    private async Task CopyAsync()
+    {
+        _reset?.Cancel();
+        _reset?.Dispose();
+        _reset = null;
+
+        bool ok;
+        try
+        {
+            ok = await JS.InvokeAsync<bool>("hf.tryCopyToClipboard", Text);
+        }
+        catch (JSException)
+        {
+            ok = false;
+        }
+        if (_disposed) return;
+
+        _copied = ok;
+        _copyFailed = !ok;
+        await InvokeAsync(StateHasChanged);
+        if (!ok) return;
+
+        var reset = _reset = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(CopiedFor, reset.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        _copied = false;
+    }
+
+    public override void Dispose()
+    {
+        _disposed = true;
+        _reset?.Cancel();
+        _reset?.Dispose();
+        base.Dispose();
+    }
+}

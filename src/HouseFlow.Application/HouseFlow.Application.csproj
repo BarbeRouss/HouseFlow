@@ -24,7 +24,7 @@
   <Target Name="GenerateContracts" BeforeTargets="BeforeCompile"
           Inputs="$(MSBuildThisFileDirectory)../../specs/openapi.yaml"
           Outputs="$(MSBuildThisFileDirectory)Generated/Contracts.g.cs"
-          Condition="Exists('$(MSBuildThisFileDirectory)../../specs/openapi.yaml')">
+          Condition="Exists('$(MSBuildThisFileDirectory)../../specs/openapi.yaml') And '$(SkipNswagGeneration)' != 'true'">
     <Exec Command="dotnet nswag run $(MSBuildThisFileDirectory)../../nswag-dtos.json" WorkingDirectory="$(MSBuildThisFileDirectory)../../" />
   </Target>
 

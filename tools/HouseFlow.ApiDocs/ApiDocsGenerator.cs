@@ -36,6 +36,9 @@ public static class ApiDocsGenerator
     public const string PublicExtension = "x-houseflow-public";
     public const string EnglishSummaryExtension = "x-summary-en";
 
+    public const string ReadOnlyScope = "ReadOnly";
+    public const string ReadWriteScope = "ReadWrite";
+
     /// <summary>Depth of the inlined schemas: number of nested <c>$ref</c> expansions along a path.</summary>
     public const int MaxSchemaDepth = 3;
 
@@ -247,12 +250,33 @@ public static class ApiDocsGenerator
         var digest = new JsonObject
         {
             ["baseUrl"] = ProductionServer(spec),
+            ["authentication"] = Authentication(spec),
             ["generatedFrom"] = spec["info"]?["version"]?.GetValue<string>(),
             ["tags"] = tags,
         };
         StripNulls(digest);
         return digest;
     }
+
+    /// <summary>
+    /// The authentication guide of the MCP documentation server (#396): the header, the <c>ApiKeyAuth</c> description of
+    /// the contract (shown as written) and the key scopes.
+    /// </summary>
+    private static JsonObject Authentication(JsonObject spec)
+    {
+        var scheme = spec["components"]?["securitySchemes"]?[ApiKeyScheme] as JsonObject
+            ?? throw new ApiDocsException($"The contract has no '{ApiKeyScheme}' security scheme.");
+        return new JsonObject
+        {
+            ["header"] = scheme["name"]?.DeepClone() ?? "X-API-Key",
+            ["description"] = scheme["description"]?.DeepClone(),
+            ["scopes"] = new JsonArray(ReadOnlyScope, ReadWriteScope),
+        };
+    }
+
+    /// <summary>Scope an API key needs for the operation: <c>ReadOnly</c> for a GET, <c>ReadWrite</c> otherwise (the rule of the contract).</summary>
+    public static string RequiredScope(string method) =>
+        method.Equals("get", StringComparison.OrdinalIgnoreCase) ? ReadOnlyScope : ReadWriteScope;
 
     /// <summary>Drops the properties with no value, so the consumers never meet a <c>null</c> description.</summary>
     private static void StripNulls(JsonNode? node)
@@ -286,6 +310,7 @@ public static class ApiDocsGenerator
             ["method"] = op.Method.ToUpperInvariant(),
             ["path"] = op.Path,
             ["operationId"] = o["operationId"]?.DeepClone(),
+            ["requiredScope"] = RequiredScope(op.Method),
             ["summary"] = new JsonObject
             {
                 ["fr"] = o["summary"]?.GetValue<string>() ?? o[EnglishSummaryExtension]!.GetValue<string>(),
