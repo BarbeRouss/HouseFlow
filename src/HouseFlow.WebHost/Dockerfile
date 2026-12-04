@@ -25,8 +25,13 @@ FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:65f3c7c6a25a239ab3e6719f2896147e7b
 WORKDIR /src
 COPY src/HouseFlow.Web/HouseFlow.Web.csproj HouseFlow.Web/
 COPY src/HouseFlow.WebHost/HouseFlow.WebHost.csproj HouseFlow.WebHost/
+# The API documentation generator (#399): HouseFlow.Web.csproj references it and runs it against the contract,
+# both at the same relative place as in the repository (../../tools, ../../specs from /src/HouseFlow.Web).
+COPY tools/HouseFlow.ApiDocs/HouseFlow.ApiDocs.csproj /tools/HouseFlow.ApiDocs/
 RUN dotnet restore HouseFlow.WebHost/HouseFlow.WebHost.csproj
 
+COPY tools/HouseFlow.ApiDocs/ /tools/HouseFlow.ApiDocs/
+COPY specs/openapi.yaml /specs/openapi.yaml
 COPY src/HouseFlow.Web/ HouseFlow.Web/
 COPY src/HouseFlow.WebHost/ HouseFlow.WebHost/
 COPY --from=css /web/wwwroot/css/app.css HouseFlow.Web/wwwroot/css/app.css

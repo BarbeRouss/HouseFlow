@@ -39,6 +39,10 @@ appsettings.Staging.json
 # port is only known at run time (Aspire assigns it dynamically per environment/worktree).
 src/HouseFlow.Web/wwwroot/appsettings.json
 
+# Generated at every build by HouseFlow.Web's GenerateApiDocs MSBuild target from specs/openapi.yaml
+# (tools/HouseFlow.ApiDocs, #399): the downloadable contract and the model of /developers/api.
+src/HouseFlow.Web/wwwroot/developers/
+
 # OS files
 .DS_Store
 Thumbs.db

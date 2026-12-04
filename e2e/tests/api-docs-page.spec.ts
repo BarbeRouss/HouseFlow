@@ -1,0 +1,105 @@
+import { test as base, expect, Page } from '@playwright/test';
+import { addRefreshCookie, registerViaApi } from '../fixtures/auth';
+
+/**
+ * #399 — public API documentation page: /{locale}/developers/api. Reachable without login, FR/EN,
+ * the narrative sections render at once, the operation reference comes from the static file generated at
+ * build time from specs/openapi.yaml (/developers/api-reference.json), the contract is downloadable.
+ * Linked from the public footer and from the P11 « Clés API » section.
+ */
+const doc = (page: Page) => page.getByTestId('api-docs');
+
+for (const [locale, title, auth] of [
+  ['fr', 'API HouseFlow', "S'authentifier"],
+  ['en', 'HouseFlow API', 'Authenticate'],
+] as const) {
+  base(`/${locale}/developers/api s'affiche sans connexion, avec l'authentification et des opérations ancrées`, async ({ page }) => {
+    await page.goto(`/${locale}/developers/api`);
+    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(new RegExp(`/${locale}/developers/api$`)); // not redirected to the login
+
+    await expect(page.getByRole('heading', { level: 2, name: auth })).toBeVisible();
+    await expect(page.getByTestId('api-docs-curl-key')).toContainText('X-API-Key');
+    await expect(page.getByTestId('api-docs-curl-key')).toContainText('YOUR_API_KEY');
+    await expect(page.getByTestId('api-docs-curl-bearer')).toContainText('Authorization: Bearer');
+
+    // Reference rendered from the generated static file: grouped by tag, one anchor per operation.
+    const operations = page.getByTestId('api-operation');
+    await expect(operations.first()).toBeVisible({ timeout: 30_000 });
+    expect(await operations.count()).toBeGreaterThan(10);
+    await expect(page.locator('#op-get-houses')).toBeVisible();
+    await expect(page.getByTestId('api-docs-base-url')).toHaveText(/^https:\/\/.+\/api\/v1$/);
+    await expect(page.getByTestId('api-docs-toc-tags').locator('a').first()).toBeVisible();
+
+    const text = await doc(page).innerText();
+    expect(text, 'a missing translation shows its key').not.toContain('apiDocs.');
+    expect(text).toContain('200');
+    expect(text).toContain('rate_limited');
+    await expect(page.getByTestId('api-docs-download')).toHaveAttribute('href', '/developers/houseflow-api.openapi.json');
+    await expect(page.getByTestId('api-docs-settings-link')).toHaveAttribute('href', `/${locale}/settings#api`);
+    if (locale === 'en') await expect(page.getByTestId('api-docs-french-note')).toBeVisible();
+    else await expect(page.getByTestId('api-docs-french-note')).toHaveCount(0);
+  });
+}
+
+base("une ancre d'opération ouvre la page sur l'opération, une fois la référence chargée", async ({ page }) => {
+  await page.goto('/en/developers/api#op-post-houses');
+  const operation = page.locator('#op-post-houses');
+  await expect(operation).toBeVisible({ timeout: 30_000 });
+  await expect(operation).toBeInViewport();
+  // Schemas are rendered when the block is opened.
+  await operation.getByTestId('api-operation-body').locator('summary').click();
+  await expect(operation.getByTestId('api-operation-body')).toContainText('name');
+});
+
+base('le contrat OpenAPI téléchargeable est un document OpenAPI 3 limité aux opérations accessibles par clé', async ({ request }) => {
+  const res = await request.get('/developers/houseflow-api.openapi.json');
+  expect(res.status()).toBe(200);
+  const contract = await res.json();
+  expect(contract.openapi).toMatch(/^3\./);
+  expect(Object.keys(contract.paths).length).toBeGreaterThan(0);
+  expect(contract.servers).toHaveLength(1);
+  expect(contract.servers[0].url).toMatch(/^https:\/\//);
+  expect(Object.keys(contract.components.securitySchemes)).toEqual(['ApiKeyAuth']);
+  expect(contract.paths['/auth/logout']).toBeUndefined(); // x-houseflow-public: false
+  expect(contract.paths['/users/me']).toBeUndefined(); // JWT only
+});
+
+base('la page défile dans ses propres blocs sans élargir la page (mobile)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/en/developers/api');
+  await expect(page.getByTestId('api-operation').first()).toBeVisible({ timeout: 30_000 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+base('le pied de page public renvoie vers la documentation dans la langue courante', async ({ page }) => {
+  await page.goto('/en/privacy');
+  const link = page.getByTestId('footer-api-docs');
+  await expect(link).toBeVisible({ timeout: 30_000 });
+  await expect(link).toHaveAttribute('href', '/en/developers/api');
+  await link.click();
+  await expect(page).toHaveURL(/\/en\/developers\/api$/);
+});
+
+const test = base.extend<{ settings: Page }>({
+  settings: async ({ page, request }, use) => {
+    const user = await registerViaApi(request, { firstName: 'Doc', lastName: 'Api' });
+    await addRefreshCookie(page.context(), user.refreshCookie);
+    await use(page);
+  },
+});
+
+test.describe('Lien depuis « Clés API »', () => {
+  for (const locale of ['fr', 'en'] as const) {
+    test(`la section des réglages renvoie vers la page dans la langue courante (${locale})`, async ({ settings: page }) => {
+      await page.goto(`/${locale}/settings#api`);
+      const link = page.getByTestId('api-keys-doc-link');
+      await expect(link).toBeVisible({ timeout: 30_000 });
+      await expect(link).toHaveAttribute('href', `/${locale}/developers/api`);
+      await link.click();
+      await expect(page).toHaveURL(new RegExp(`/${locale}/developers/api$`));
+      await expect(page.getByTestId('api-docs')).toBeVisible({ timeout: 30_000 }); // a signed-in user sees the same page
+    });
+  }
+});

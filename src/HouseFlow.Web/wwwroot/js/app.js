@@ -368,6 +368,16 @@
         }
     };
 
+    // --- public API documentation (Features/Developers/ApiDocsPage.razor, #399) ---
+    // The operation reference is rendered after a same-origin fetch: the browser looked for #op-… before it existed.
+    window.hf.docs = {
+        scrollToHash: function () {
+            const hash = decodeURIComponent((location.hash || '').slice(1));
+            const target = hash && document.getElementById(hash);
+            if (target) target.scrollIntoView();
+        }
+    };
+
     // --- OAuth consent screen (Features/OAuth/OAuthConsent.razor): DoubleClickjacking ---
     // « Autoriser » is armed only once the screen has been in front of the user for a moment. The
     // screen can be loaded in a window kept behind another one, then brought to the front between
