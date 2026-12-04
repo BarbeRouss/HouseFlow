@@ -149,7 +149,7 @@ ajouter son propre workflow avec `runs-on: houseflow-preview`. Les règles 1 à 
 contributeur honnête**, pas contre une PR hostile. La barrière contre un fork hostile est le **réglage GitHub
 « Require approval for all outside collaborators »** (règle 4), plus le fait qu'aucun secret du dépôt ne se
 trouve sur la LXC (règle 5). Ce réglage s'applique dès l'enregistrement du runner, indépendamment de cette
-fusion : il est à relever en premier.
+fusion ; il a été relevé le 2026-12-04 (voir le tableau ci-dessous).
 
 Règles 1 à 3 : appliquées par le workflow et vérifiées par `scripts/ci/check-self-hosted-guard.sh`
 (job `Self-hosted Runner Guard` de `pr.yml`, avec son test sur des exemples fautifs). Règles 4 et 5 : la
@@ -170,11 +170,11 @@ barrière effective.
    `PREVIEW_ROOT` (fichiers 0600).
 
 Réglages GitHub à relever (l'App des agents n'a pas le droit de les lire : Julien/Vision, par
-Settings → Actions ou `gh api`). **Non encore relevés** : à compléter avec la date et la valeur lue.
+Settings → Actions ou `gh api`). Les lignes à `—` ne sont pas encore relevées : à compléter avec la date et la valeur lue.
 
 | Réglage | Valeur attendue | Relevé (date, valeur) |
 |---|---|---|
-| Actions → General → « Fork pull request workflows from outside collaborators » | *Require approval for all outside collaborators* | — |
+| Actions → General → « Fork pull request workflows from outside collaborators » | *Require approval for all outside collaborators* | 2026-12-04, *Require approval for all outside collaborators* (confirmé par Julien, #357) |
 | Settings → Actions → Runners | un runner au niveau du dépôt, label unique `houseflow-preview` | — |
 | « Allow GitHub Actions to create and approve pull requests » | inchangé | — |
 | Environnement `preview-homelab` | sans secret ; variables `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `DUMPS_READER_CLIENT_ID` | — |
