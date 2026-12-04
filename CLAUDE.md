@@ -70,8 +70,14 @@ tasks/                  # Connaissances de projet
   `deploy/preview/README.md`, `docs/design/02-previews-homelab.md`). Aucune PR ne crée de ressource Azure :
   l'ancienne preview Azure par PR (`pr-preview.yml`, reaper, `pr.tfvars`) a été supprimée (#353).
 - **Production : Azure**, via `pipeline.yml` sur `main` (plan, approbation `prod-approval` par Julien seul, apply).
-- **Preprod Azure : à venir (#350)**, reportée ; elle sera reconstruite depuis l'historique git. Ne pas la
-  recréer sans l'issue.
+- **Preprod Azure : à la demande (#350)** — jobs `approve-preprod` et `preprod-*` de `pipeline.yml`,
+  `instances/preprod.tfvars`, `reaper.yml`, `scripts/ci/destroy-environment.sh`. Aucune PR n'y touche : c'est la
+  version de `main` en cours de livraison qui est déployée, sur la topologie de production (région et SKU de
+  `variables.tf`, sans repli) dans la souscription jetable, **seulement si** Julien approuve `preprod-approval`.
+  Après `plan-prod`, deux approbations attendent en parallèle dans le même run : `prod-approval` (prod directe)
+  et `preprod-approval` (preprod d'abord, puis `prod-approval` dans le même run). La prod ne dépend jamais de la
+  preprod. Un seul environnement à nom stable (`rg-houseflow-preprod`), détruit en fin de run, filet `reaper.yml`
+  (TTL de 4 h). L'environnement GitHub `preprod-approval` (reviewer Julien, branche `main`) est à créer à la main.
 - Toute ressource Azure supplémentaire, tout SKU ou service payant passe par Julien (`status:waiting-decision`, coût
   mensuel estimé) avant d'être créé.
 

@@ -11,19 +11,69 @@ Azure paie en plus un Flexible Server, un CAE, une Static Web App et des logs.
 
 ## Décision
 
-| | PREVIEW (toute PR du dépôt, hors Dependabot) | PREPROD (PR d'infrastructure) | PROD |
+| | PREVIEW (toute PR du dépôt, hors Dependabot) | PREPROD (`main`, à la demande) | PROD |
 |---|---|---|---|
-| Où | LXC `houseflow-preview` (arm64, 6 Gio, VLAN 150) | souscription Azure jetable — **à venir (#350)** | Azure |
-| Pile | projet compose `pr-<n>` : web, api, postgres, restore du dump | topologie de prod | inchangée |
-| Noms | `<n>.pr.houseflow.cloud`, `api-<n>.pr.houseflow.cloud` | `pr-<n>.houseflow.cloud` | inchangés |
-| Fin | `down` à la fermeture + TTL 7 jours | destruction + TTL 4 h | — |
-| Plafond | aucun (alerte mémoire `PreviewHostMemoryHigh`) | 2 CAE | — |
+| Où | LXC `houseflow-preview` (arm64, 6 Gio, VLAN 150) | souscription Azure jetable — **livrée (#350)** | Azure |
+| Pile | projet compose `pr-<n>` : web, api, postgres, restore du dump | topologie de prod, un seul environnement | inchangée |
+| Noms | `<n>.pr.houseflow.cloud`, `api-<n>.pr.houseflow.cloud` | `preprod.houseflow.cloud`, `api-preprod.houseflow.cloud` | inchangés |
+| Fin | `down` à la fermeture + TTL 7 jours | destruction en fin de run + TTL 4 h | — |
+| Plafond | aucun (alerte mémoire `PreviewHostMemoryHigh`) | 2 CAE (orphelin ou suppression en cours) | — |
 
-**État au 2026-11-13.** Le code des previews Azure est retiré (#353) : `pr-preview.yml`, `reaper.yml`,
-`destroy-environment.sh` et `instances/pr.tfvars` n'existent plus, et plus aucune PR ne crée de ressource Azure
-(les restes ont été détruits avant la suppression). La colonne PREPROD ci-dessus est la cible de #350,
-**reportée** (décision de Julien du 2026-11-12 : le MCP d'abord) : elle sera reconstruite depuis l'historique git.
-D'ici là : previews sur le homelab, production sur Azure, pas d'environnement Azure intermédiaire.
+**État au 2026-11-25.** Le code des previews Azure a été retiré (#353) : plus aucune PR ne crée de ressource Azure.
+La preprod (#350) a été reconstruite depuis l'historique git (`git show ebd2f6f^:<chemin>`), mais sous une autre
+forme que l'ancienne preview par PR : voir la section suivante.
+
+## Preprod Azure : la version de `main`, à la demande
+
+**Décision de BarbeRouss du 2026-11-25 (option C, #350, PR #387)** : « On a ainsi la dernière version de main,
+vraiment celle qui part en prod. » La preprod n'est pas déclenchée par une PR (ni par des chemins d'infra, ni par
+un label) : c'est un étage du pipeline de livraison.
+
+**Décision de BarbeRouss du 2026-12-04, qui remplace le caractère obligatoire** : la preprod ne tourne que sur
+demande. Le plan de production tourne toujours ; BarbeRouss choisit ensuite entre la preprod d'abord et la prod
+directe, et peut enchaîner de la preprod à la prod dans le même run. La prod n'est jamais bloquée par une preprod
+obligatoire, et aucune ressource Azure de preprod n'est créée sans sa demande.
+
+Mécanisme : après `plan-prod`, **deux approbations attendent en parallèle dans le même run** (« Review deployments »),
+`prod-approval` (existante) et `preprod-approval` (nouvelle, reviewer BarbeRouss, branche `main`, aucun secret). Une
+approbation GitHub ne transporte pas de valeur et un push sur `main` n'a pas d'entrée : deux environnements sont la
+seule mécanique native qui porte le choix dans un seul run.
+
+- Prod directe : approuver `prod-approval`, rejeter `preprod-approval`. Aucun job preprod, aucune connexion Azure
+  `preview`.
+- Preprod d'abord : approuver `preprod-approval` seul. Les jobs `preprod-*` déploient la version de `main` en cours
+  de livraison (les images du job `build` de ce run) sur la topologie de production, dans la souscription jetable.
+  `prod-approval` reste en attente dans le même run ; la preprod vérifiée, l'approuver : pas de second pipeline.
+- `approve-prod` et `apply-prod` ne dépendent d'aucun job preprod : une preprod en échec ou indisponible n'empêche
+  pas la prod.
+- Si `preprod-approval` est laissée en attente (prod directe sans rejet), rien n'est créé et la prod n'est pas
+  bloquée ; le prochain push sur `main` périme les deux approbations.
+
+Pourquoi : le code se teste très bien sur le homelab (la preview de chaque PR) ; Azure ne sert qu'à éprouver ce qui
+est propre à Azure, sur ce qui part réellement en production. Plus de preprod par PR, plus de label `preprod`.
+
+Fonctionnement :
+
+- Un seul environnement, à nom stable (`rg-houseflow-preprod`, `preprod.houseflow.cloud`, `api-preprod.houseflow.cloud` :
+  un seul niveau sous la zone, le certificat est un wildcard), state propre (`environment|dns|custom-domains-preprod.tfstate`).
+- Topologie de production, **sans repli** de région ni de SKU. Un refus de capacité (`SkuNotAvailable`,
+  `RegionalAllocationFailed`, …) est une erreur explicite dans le résumé du run, sans effet sur la prod.
+- Plafond de 2 Container Apps Environments dans la région avant tout `apply` (un orphelin, un CAE en suppression).
+- Propriété : deux runs peuvent viser la preprod en même temps (l'un attend l'approbation, l'autre arrive sur `main`).
+  Le tag `owner-run` du resource group (`scripts/ci/preprod-owner.sh`) dit lequel la détient ; le plus récent la
+  reprend, le périmé n'y touche plus. Sans lui, la destruction du run périmé détruirait la preprod du run récent.
+- Destruction : `preprod-destroy`, seulement si la preprod a été créée, une fois le run terminé côté prod
+  (`apply-prod` réussi ou non, `prod-approval` rejetée, annulée ou périmée) ; la prod n'attend pas. Filet : `reaper.yml` (tag `ttl`, 4 h glissantes, souscription jetable seulement).
+  Si `prod-approval` est donnée plus de 4 h après la preprod, elle a disparu : le plan de production reste valide, le résumé donne
+  l'échéance.
+- Coût : aucun nouveau service ni SKU (Flexible Server B1ms ≈ 13 €/mois s'il tournait en continu, CAE en
+  consommation, Static Web App Free) ; un seul environnement, quelques heures, seulement quand BarbeRouss la demande : < 5 €/mois en pratique.
+
+Contrepartie assumée : une erreur d'infrastructure n'est vue qu'**après** le merge, sur `main`, et seulement si la
+preprod est demandée.
+`plan-prod` montre l'effet sur la prod existante ; la preprod prouve que le code produit un environnement qui marche
+depuis zéro. Une reprise d'environnement encore vivant ne prouve pas la création depuis zéro : celle-ci est éprouvée
+dès que la preprod a expiré (TTL 4 h), ce qui est le cas de la plupart des runs.
 
 ## Chaîne réseau
 
@@ -77,8 +127,8 @@ La suppression à la fermeture et le reaper tournent avec le script de la branch
 
 ## Compromis assumés
 
-- Une PR d'infrastructure aura deux environnements (preview + preprod) : le fonctionnel se valide sur la
-  preview, la preprod ne prouve que l'infrastructure.
+- La preprod arrive tard (après le merge) : le fonctionnel se valide sur la preview de la PR, la preprod ne prouve que
+  l'infrastructure et la livraison de la version exacte de `main`.
 - Pas de TLS entre l'API et PostgreSQL en preview (réseau Docker interne du projet, données pseudonymisées,
   durée bornée).
 - La LXC est un point unique : si elle tombe, plus de preview. Acceptable pour de la validation, pas pour la prod.
