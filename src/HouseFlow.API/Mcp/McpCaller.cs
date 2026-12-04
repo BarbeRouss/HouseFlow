@@ -43,7 +43,8 @@ public sealed class McpCaller
     {
         var http = _accessor.HttpContext ?? throw new McpException("No HTTP context.");
         if (!http.User.HasScope(requiredScope))
-            throw new McpException($"This tool requires the '{requiredScope}' scope.");
+            throw new McpException($"This tool requires the '{requiredScope}' scope. " +
+                $"Reconnect HouseFlow in your MCP client and grant {(requiredScope == Application.OAuth.OAuthScopes.HousesWrite ? "write" : "read")} access.");
         if (!Guid.TryParse(http.User.GetClaim(Claims.Subject), out var userId))
             throw new McpException("The token has no valid subject.");
 
