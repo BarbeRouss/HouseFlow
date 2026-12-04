@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.Json.Nodes;
 
 namespace HouseFlow.API.Mcp;
@@ -11,8 +13,10 @@ public sealed record ApiDocsOperationSummary(
 /// <summary>A title in both languages of the contract: French (<c>summary</c>) and English (<c>x-summary-en</c>).</summary>
 public sealed record ApiDocsText(string Fr, string En);
 
-/// <summary>One page of a list. <see cref="NextPage"/> is null on the last one; <see cref="Message"/> explains an empty page.</summary>
-public sealed record ApiDocsPage<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total, int? NextPage, string? Message);
+/// <summary>One page of a list. <see cref="NextPage"/> is null on the last one; <see cref="Message"/> explains an empty page.
+/// <c>nextPage</c> is always serialized (explicit <c>null</c> on the last page): the MCP serializer otherwise omits nulls.</summary>
+public sealed record ApiDocsPage<T>(IReadOnlyList<T> Items, int Page, int PageSize, int Total,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? NextPage, string? Message);
 
 /// <summary>
 /// The public API documentation as the MCP documentation server serves it (#396): the very file the

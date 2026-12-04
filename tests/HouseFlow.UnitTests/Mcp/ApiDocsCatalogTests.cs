@@ -32,6 +32,15 @@ public class ApiDocsCatalogTests
     private static ApiDocsCatalog Small() => new(Json);
 
     [Fact]
+    public void LastPage_SerializesNextPageAsExplicitNull_WithTheMcpSerializerOptions()
+    {
+        var json = System.Text.Json.JsonSerializer.Serialize(Small().List(null, 2, 2), McpJsonUtilities.DefaultOptions);
+
+        System.Text.Json.JsonDocument.Parse(json).RootElement.GetProperty("nextPage").ValueKind
+            .Should().Be(System.Text.Json.JsonValueKind.Null);
+    }
+
+    [Fact]
     public void List_ReturnsTheOperationsInOrder_WithPaginationMetadata()
     {
         var page = Small().List(null, 1, 2);
