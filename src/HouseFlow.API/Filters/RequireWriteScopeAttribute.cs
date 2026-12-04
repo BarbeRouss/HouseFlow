@@ -35,10 +35,9 @@ public class ApiKeyScopeEnforcementFilter : IAuthorizationFilter
 
         if (scopeClaim.Value == "ReadOnly")
         {
-            context.Result = new ObjectResult(new { error = "This API key has read-only access. A ReadWrite key is required for this operation." })
-            {
-                StatusCode = StatusCodes.Status403Forbidden
-            };
+            // ProblemDetails with code `forbidden`, like every other 403 of the API (specs/openapi.yaml, ApiKeyAuth).
+            context.Result = ApiProblem.Create(context.HttpContext, StatusCodes.Status403Forbidden,
+                "This API key has read-only access. A ReadWrite key is required for this operation.");
         }
     }
 }

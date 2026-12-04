@@ -178,4 +178,52 @@ public class ApiConsistencyTests
             $"houseflow-data-export-{before:yyyy-MM-dd}.json",
             $"houseflow-data-export-{after:yyyy-MM-dd}.json");
     }
+
+    // ---------------------------------------------------------------- API keys (#398)
+    // The contract side (which operation lists ApiKeyAuth) is locked by the unit test
+    // ApiKeySecurityContractTests; these check the documented behaviour on a real host.
+
+    private async Task<string> CreateApiKeyAsync(HttpClient jwtClient, string scope)
+    {
+        var response = await jwtClient.PostAsJsonAsync("/api/v1/users/api-keys",
+            new CreateApiKeyRequestDto($"Contract {scope}", scope));
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var key = (await response.Content.ReadAsJsonAsync<CreateApiKeyResponseDto>())!.Key;
+        key.Should().StartWith("hf_");
+        return key;
+    }
+
+    [Fact]
+    public async Task ReadWriteApiKey_InXApiKeyHeader_ListsHouses()
+    {
+        var key = await CreateApiKeyAsync(await RegisterAsync(), "ReadWrite");
+        var client = _fixture.CreateApiClient();
+        client.DefaultRequestHeaders.Add("X-API-Key", key);
+
+        (await client.GetAsync("/api/v1/houses")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ReadWriteApiKey_AsBearerToken_ListsHouses()
+    {
+        var key = await CreateApiKeyAsync(await RegisterAsync(), "ReadWrite");
+        var client = _fixture.CreateApiClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", key);
+
+        (await client.GetAsync("/api/v1/houses")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task ReadOnlyApiKey_OnAWrite_Is403ProblemJson_WithCode()
+    {
+        var key = await CreateApiKeyAsync(await RegisterAsync(), "ReadOnly");
+        var client = _fixture.CreateApiClient();
+        client.DefaultRequestHeaders.Add("X-API-Key", key);
+
+        (await client.GetAsync("/api/v1/houses")).StatusCode.Should().Be(HttpStatusCode.OK, "a ReadOnly key reads");
+        var response = await client.PostAsJsonAsync("/api/v1/houses",
+            new CreateHouseRequestDto(colorKey: null, address: null, city: null, name: "Refusée", zipCode: null));
+
+        await ShouldBeProblemAsync(response, HttpStatusCode.Forbidden, ErrorCodes.Forbidden);
+    }
 }
