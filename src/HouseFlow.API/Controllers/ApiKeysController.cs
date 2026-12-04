@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Interfaces;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -8,7 +9,8 @@ namespace HouseFlow.API.Controllers;
 
 [ApiController]
 [Route("api/v1/users/api-keys")]
-[Authorize]
+// Key management is an account operation: user session (JWT) only, never an API key (#406).
+[Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 public class ApiKeysController : ControllerBase
 {
     private readonly IApiKeyService _apiKeyService;
