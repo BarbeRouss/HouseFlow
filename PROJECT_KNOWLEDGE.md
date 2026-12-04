@@ -34,7 +34,7 @@
 Cible décrite dans `specs/infrastructure.md` (une racine Terraform, deux souscriptions) — détail
 complet là-bas, résumé ici. **Qui héberge quoi** : les previews de PR tournent sur le **homelab**
 (`preview.yml`, #348) ; **Azure porte la production et la preprod** (#350 : la version de `main` en cours de livraison,
-déployée par `pipeline.yml` avant l'approbation prod). Il n'existe pas d'environnement Azure par PR (retiré par #353) :
+déployée par `pipeline.yml` à la demande, dans le même run que la prod). Il n'existe pas d'environnement Azure par PR (retiré par #353) :
 
 
 - **Terraform** (`infrastructure/terraform/`) — une racine `environment/`, instanciée par
@@ -74,7 +74,7 @@ déployée par `pipeline.yml` avant l'approbation prod). Il n'existe pas d'envir
   `preview-homelab` (previews du homelab) et `preview` (souscription jetable : la preprod, #350, et le reaper)
 - **Workflow d'infrastructure** : `pipeline.yml` (merge `main` → build, shared, certificat, plan prod,
   approbation, apply prod, DNS et domaines de prod) avec, depuis #350, les jobs `preprod-*` (preprod Azure de la
-  version de `main` en cours de livraison, avant l'approbation) ; `reaper.yml` + `scripts/ci/destroy-environment.sh`
+  version de `main` en cours de livraison, à la demande via l'approbation `preprod-approval`) ; `reaper.yml` + `scripts/ci/destroy-environment.sh`
   (destruction par tag `ttl`, souscription jetable seulement). `pr-preview.yml` et `instances/pr.tfvars` (un
   environnement Azure complet par PR) ont été supprimés par #353. Les previews de PR sont portées par
   `preview.yml` / `preview-reaper.yml` (homelab)
@@ -752,38 +752,47 @@ Front seul : aucune API, migration ni donnée nouvelle (RGPD : texte statique, p
 - Front : `ApiService.GetOAuthClientAsync` encode les deux valeurs en requête. `OAuthConsent.razor` inchangé. Autres routes : aucune ne porte de `client_id` en chemin (`DELETE /oauth/authorizations/{id}` prend le GUID du consentement).
 - Tests : intégration (CIMD en requête → 200, inconnu → 404, absent/vide → 400, DCR → 200) ; E2E `oauth-consent.spec.ts` (requête simulée CIMD sur la nouvelle forme). Preuve réelle : validation manuelle de BarbeRouss après déploiement.
 
-## Recent Changes (2026-11-25) — Preprod Azure depuis `main`, avant l'approbation prod (#350, 3/4 de #348)
+## Recent Changes (2026-12-04) — Preprod Azure à la demande depuis `main`, dans le même run que la prod (#350, 3/4 de #348)
 
-Décision de BarbeRouss du 2026-11-25 (option C, commentaire sur la PR #387) : plus de preprod par PR, la version de
-`main` qui part réellement en prod est éprouvée sur Azure d'abord. Reconstruite depuis `git show ebd2f6f^:<chemin>`
-(commit de #353). Raison, contrepartie (une erreur d'infra n'est vue qu'après le merge) et cas limites :
+Décisions de BarbeRouss : 2026-11-25 (option C, commentaire sur la PR #387) — plus de preprod par PR, c'est la version de
+`main` qui part réellement en prod qui est éprouvée sur Azure ; **2026-12-04 — la preprod ne tourne que sur demande** (plan
+de prod toujours, choix prod directe / preprod d'abord, enchaînement dans le même run, prod jamais bloquée, rien créé sans
+sa demande). Reconstruite depuis `git show ebd2f6f^:<chemin>` (commit de #353). Raison, contrepartie et cas limites :
 `docs/design/02-previews-homelab.md`, section « Preprod Azure ».
 
-- **`pipeline.yml`** — jobs `preprod-infra` → `preprod-dns` (verrou `ovh-dns-zone`) → `preprod-deploy`, en parallèle de
-  `apply-shared → certificate → plan-prod` (ils ne dépendent que de `detect` et `build`) ; `approve-prod` exige
-  `preprod-deploy` réussi, sauf `workflow_dispatch` avec l'entrée `skip_preprod` (jamais sur un push). `preprod-destroy`
-  (verrou `ovh-dns-zone`) puis `preprod-verify-cleanup` s'exécutent une fois le run terminé, `apply-prod` réussi ou non. Sautés
-  (aucune connexion Azure) quand `build` est sauté : cron du certificat, push de documentation seule.
+- **Choix : deux approbations en parallèle après `plan-prod`** — `approve-prod` (environnement `prod-approval`, existant) et
+  `approve-preprod` (nouvel environnement GitHub `preprod-approval`, reviewer BarbeRouss, branche `main`, aucun secret : l'OIDC
+  reste sur `preview`). Prod directe : approuver `prod-approval`, rejeter `preprod-approval`. Preprod d'abord : approuver
+  `preprod-approval` seul, puis `prod-approval` dans le même run. Groupes de concurrence distincts (`approve`, `approve-preprod`) ;
+  un push sur `main` périme les deux. Le résumé de `plan-prod` rappelle le choix. **`approve-prod` / `apply-prod` ne dépendent
+  d'aucun job preprod** ; `skip_preprod` supprimé.
+- **`pipeline.yml`** — `preprod-infra` → `preprod-dns` (verrou `ovh-dns-zone`) → `preprod-deploy`, après `approve-preprod` ;
+  `preprod-destroy` (verrou `ovh-dns-zone`, seulement si `preprod-infra` a tourné) puis `preprod-verify-cleanup` une fois le
+  run terminé côté prod (`apply-prod` réussi ou non, `prod-approval` rejetée, annulée ou périmée). Sautés (aucune connexion
+  Azure) quand `build` est sauté : cron du certificat, push de documentation seule. **À créer à la main une fois** :
+  l'environnement `preprod-approval` (sans lui, GitHub le crée sans reviewer et la preprod partirait sans approbation).
 - **Un seul environnement, nom stable** `preprod` : `rg-houseflow-preprod`, hôtes `preprod` / `api-preprod` (un niveau
   sous la zone : wildcard), images `needs.build.outputs.version` (jamais `latest`), frontend = l'artefact `wwwroot` du
   job `build`. Topologie de prod sans repli (`instances/preprod.tfvars` : ni région ni SKU, `bastion_enabled = false`,
-  `demo_mode = true`) ; un refus de capacité donne « capacité Azure indisponible pour la preprod, relancer plus tard ».
+  `demo_mode = true`) ; un refus de capacité donne « capacité Azure indisponible pour la preprod, relancer plus tard » (sans
+  effet sur la prod).
 - **Plafond** `MAX_PREPROD_ENVS: 2` (Container Apps Environments de la région, ceux en `Deleting` comptent) avant
   tout `apply` sur un resource group absent ; un RG en `Deleting` est attendu (`az group wait --deleted`) ; un state
   périmé est effacé avant la création. Une étape informative écrit le quota régional (`az containerapp list-usages`) et
   la disponibilité du B1ms dans le résumé.
 - **Propriété (`owner-run`)** — variable Terraform `owner_run` (défaut vide, tag `owner-run` posé seulement sur une
   instance à échéance : la prod est inchangée) et `scripts/ci/preprod-owner.sh` (`claim` à la reprise, `state`,
-  `require` avant le DNS et le déploiement). Sans ce tag, la destruction d'un run périmé (approbation périmée par un
-  push plus récent) détruirait la preprod du run récent.
+  `require` avant le DNS et le déploiement). Sans ce tag, la destruction d'un run périmé détruirait la preprod d'un run
+  plus récent qui l'a demandée aussi.
 - **Fumée** (`/alive` et `appsettings.json` pointant sur l'API), résumé avec URLs, compte de démo et échéance.
 - **Filet** : `reaper.yml` (toutes les heures, souscription jetable, tag `ttl` expiré, 4 h glissantes) ;
   `scripts/ci/destroy-environment.sh` et `scripts/ci/sweep-managed-rg.sh` (resource group `ME_cae-…`).
-- Supprimés par rapport à la première version de la PR : `preprod.yml` (déclenché par `pull_request`), `preprod-comment.sh`,
-  détection de chemins d'infra, label `preprod`.
-- Preuves (CI de la PR : `actionlint`, `terraform fmt/validate`, `shellcheck`) puis, au premier run sur `main` : preprod
-  créée ou erreur de capacité explicite, run `skip_preprod=true`, push de documentation seule (jobs `skipped`), RG et
-  enregistrements OVH absents après le run. Hors périmètre : `preview.yml` (homelab) inchangé.
+- Supprimés par rapport aux versions précédentes de la PR : `preprod.yml` (déclenché par `pull_request`), `preprod-comment.sh`,
+  détection de chemins d'infra, label `preprod`, `skip_preprod`, preprod obligatoire avant `approve-prod`.
+- Preuves (CI de la PR : `actionlint`, `terraform fmt/validate`, `shellcheck`) puis, au premier run sur `main` : chemin
+  « preprod d'abord » (preprod créée ou erreur de capacité explicite, puis `apply-prod` dans le même run, puis RG et
+  enregistrements OVH absents), chemin « prod directe » (aucun job preprod), push de documentation seule (aucune approbation).
+  Hors périmètre : `preview.yml` (homelab) inchangé.
 
 ## Recent Changes (2026-11-23) — .NET 11 étape 2 : EF Core 11, Npgsql 11 (#378, suite de #377)
 

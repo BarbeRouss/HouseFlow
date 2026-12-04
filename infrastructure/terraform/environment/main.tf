@@ -6,8 +6,8 @@
 #   name = prod       expires_at = ""       → la production, permanente
 #   name = preprod   expires_at = <date>   → un environnement à échéance (la preprod, #350)
 #
-# `prod` et la preprod (`pipeline.yml`, #350 : la version de `main` en cours de livraison, avant l'approbation
-# de la prod) sont déployées ; il n'y a pas d'environnement Azure par PR (retiré par #353) : leurs previews
+# `prod` et la preprod (`pipeline.yml`, #350 : la version de `main` en cours de livraison, à la demande,
+# dans le même run que la prod) sont déployées ; il n'y a pas d'environnement Azure par PR (retiré par #353) : leurs previews
 # tournent sur le homelab.
 #
 # La prod n'est pas un cas particulier du code : c'est l'instance dont

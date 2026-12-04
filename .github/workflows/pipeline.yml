@@ -2,16 +2,23 @@ name: Pipeline
 
 # La livraison en production :
 #
-#   detect → build ─┬→ apply-shared → certificate → plan-prod ─┐
-#                   └→ preprod-infra → preprod-dns → preprod-deploy ─┴→ APPROBATION → apply-prod
-#                        → apply-prod-dns → apply-prod-custom-domains
-#                                       preprod-destroy (une fois le run terminé, toujours)
+#   detect → build → apply-shared → certificate → plan-prod ─┬→ approve-prod (prod-approval) → apply-prod
+#                                                            │     → apply-prod-dns → apply-prod-custom-domains
+#                                                            └→ approve-preprod (preprod-approval)
+#                                                                  → preprod-infra → preprod-dns → preprod-deploy
+#                                   preprod-destroy (une fois le run terminé côté prod, si la preprod a été créée)
 #
-# L'approbation arrive après le plan ET après la preprod (#350) : la version de `main` qui
-# s'apprête à partir en prod est d'abord déployée sur la topologie de production, dans la
-# souscription Azure jetable, en parallèle de `plan-prod`. Les PR n'utilisent pas Azure : leur
-# preview fonctionnelle tourne sur le homelab (`preview.yml`). Décision de BarbeRouss du
-# 2026-11-25 (option C), voir docs/design/02-previews-homelab.md.
+# La preprod est À LA DEMANDE (#350, décision de BarbeRouss du 2026-12-04). Le plan de prod tourne toujours ;
+# ensuite DEUX approbations attendent en parallèle dans le même run (écran « Review deployments ») :
+#   - prod directe   : approuver `prod-approval` et rejeter `preprod-approval` ;
+#   - preprod d'abord : approuver `preprod-approval` seul ; `prod-approval` reste en attente dans le MÊME run ;
+#     la preprod vérifiée, approuver `prod-approval` : pas de second pipeline.
+# Une approbation GitHub ne transporte pas de valeur et un push sur `main` n'a pas d'entrée : deux
+# environnements sont la seule mécanique native qui porte ce choix dans un seul run.
+# `approve-prod` et `apply-prod` ne dépendent d'AUCUN job preprod : la prod n'est jamais bloquée par la preprod,
+# ni par son échec. Aucune ressource Azure de preprod, aucune connexion Azure `preview`, tant que
+# `preprod-approval` n'est pas approuvée. Les PR n'utilisent pas Azure : leur preview fonctionnelle tourne sur
+# le homelab (`preview.yml`). Voir docs/design/02-previews-homelab.md.
 #
 # La preprod prouve que le code produit un environnement qui marche, depuis zéro — jamais que ce
 # même code appliqué à l'état existant de la prod est inoffensif. Un `replace` du serveur
@@ -19,15 +26,16 @@ name: Pipeline
 # `apply-prod` applique CE fichier de plan, pas un nouveau — si l'état a bougé entre la
 # lecture et l'approbation, Terraform refuse.
 #
-# Une erreur d'infra n'est vue qu'après le merge, sur `main`, avant l'approbation. Si la preprod est
-# indisponible (capacité Azure), un déclenchement manuel avec `skip_preprod` livre quand même :
-# un push sur `main` passe toujours par elle.
+# Une erreur d'infra n'est vue qu'après le merge, sur `main`, et seulement si la preprod est demandée.
+# Une approbation `preprod-approval` laissée en attente (prod directe sans rejet) ne crée rien et ne
+# bloque pas la prod : le prochain push sur `main` la périme.
 #
 # `apply-shared` n'est pas derrière l'approbation : il doit tourner avant pour que le
 # plan soit calculable, et `tf-plan-guard.sh` rejette déjà toute destruction protégée.
 #
-# Concurrence : `approve` avec annulation (un nouveau push périme l'approbation en
-# attente), `ovh-dns-zone` en file d'attente réelle (`queue: max`) sur ce qui ÉCRIT
+# Concurrence : `approve` et `approve-preprod` avec annulation (un nouveau push périme les
+# approbations en attente ; deux groupes distincts, sinon les deux jobs du même run
+# s'annuleraient), `ovh-dns-zone` en file d'attente réelle (`queue: max`) sur ce qui ÉCRIT
 # dans la zone OVH, et rien d'autre — `apply-prod-dns`, `preprod-dns` et `preprod-destroy` ici
 # (#350). Chaque environnement y pose ses propres
 # enregistrements et l'API OVH refuse une modification pendant qu'une autre est en
@@ -54,10 +62,6 @@ on:
         default: false
       allow_dns_destroy:
         description: "Autoriser la suppression d'enregistrements DNS de prod (garde-fou de `apply-prod-dns`)"
-        type: boolean
-        default: false
-      skip_preprod:
-        description: "Sauter la preprod (Azure indisponible pour elle) : la prod passe directement à l'approbation. Réservé au déclenchement manuel"
         type: boolean
         default: false
   schedule:
@@ -135,7 +139,6 @@ jobs:
           EVENT: ${{ github.event_name }}
           FORCE_INFRA: ${{ inputs.force_infra }}
           FORCE_CERT: ${{ inputs.force_certificate }}
-          SKIP_PREPROD: ${{ inputs.skip_preprod }}
           FILTER_OUTCOME: ${{ steps.filter.outcome }}
           F_SHARED: ${{ steps.filter.outputs.shared }}
           F_ENVIRONMENT: ${{ steps.filter.outputs.environment }}
@@ -201,10 +204,6 @@ jobs:
             echo "| app | $app |"
             echo ""
             echo "build : \`$build\` · certificat forcé : \`$certificate_forced\`"
-            if [ "$EVENT" = "workflow_dispatch" ] && [ "${SKIP_PREPROD:-false}" = "true" ]; then
-              echo ""
-              echo "**Preprod sautée sur demande** (\`skip_preprod\`) : la version n'est pas éprouvée sur Azure avant l'approbation."
-            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ── Build ────────────────────────────────────────────────────────────────
@@ -614,6 +613,8 @@ jobs:
           {
             echo "### Plan de production — à lire avant d'approuver"
             echo ""
+            echo "**Choix** : approuver \`prod-approval\` pour livrer directement, ou \`preprod-approval\` pour passer d'abord par la preprod (puis \`prod-approval\` dans ce même run). Rejeter l'approbation non utilisée."
+            echo ""
             echo '```terraform'
             # Tronqué : le résumé d'un run est plafonné à 1 Mo, et un plan complet
             # de création initiale le dépasse. L'artefact `plan-prod` contient tout.
@@ -633,13 +634,36 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # ── Approbation de la preprod ────────────────────────────────────────────
+  # Copie d'`approve-prod` : mêmes conditions, environnement `preprod-approval` (reviewer requis, branche
+  # `main`, aucun secret : l'OIDC reste sur `preview`). Groupe de concurrence DISTINCT d'`approve` : deux
+  # jobs du même run dans le même groupe s'annuleraient. Un nouveau push sur `main` périme les deux.
+  # Rejeter cette approbation = « prod directe » : aucun job preprod ne part.
+  approve-preprod:
+    name: Approbation preprod
+    needs: [detect, plan-prod]
+    if: >-
+      always() && !cancelled()
+      && github.ref == 'refs/heads/main'
+      && needs.detect.result == 'success'
+      && needs.plan-prod.result == 'success'
+    runs-on: ubuntu-latest
+    environment: preprod-approval
+    timeout-minutes: 2
+    concurrency:
+      group: approve-preprod
+      cancel-in-progress: true
+    steps:
+      - run: echo "Preprod demandée, la version de ce run est déployée sur Azure (jetable) avant, ou sans, la prod."
+
   # ── Preprod ──────────────────────────────────────────────────────────────
   #
-  # La version de `main` qui s'apprête à partir en prod est d'abord déployée sur la topologie de PRODUCTION,
-  # dans la souscription Azure jetable (environnement GitHub `preview`, OIDC existant), avec les images du
-  # job `build` de CE run. Elle tourne en parallèle de `apply-shared → certificate → plan-prod` : elle ne
-  # dépend que de `detect` et `build`. `approve-prod` n'est lancé que si elle a réussi (#350).
+  # À LA DEMANDE (#350) : la version de `main` qui s'apprête à partir en prod est déployée sur la topologie de
+  # PRODUCTION, dans la souscription Azure jetable (environnement GitHub `preview`, OIDC existant), avec les
+  # images du job `build` de CE run, UNIQUEMENT si `preprod-approval` est approuvée. Elle part après
+  # `plan-prod`, en parallèle de `approve-prod` ; la prod ne dépend d'aucun de ces jobs.
   #
+  #   approve-preprod  —               approbation (preprod-approval)     groupe `approve-preprod`
   #   preprod-infra    environment     Azure, données, frontend           groupe `preprod`
   #   preprod-dns      dns             écritures OVH                      groupe `ovh-dns-zone`
   #   preprod-deploy   custom-domains  liaisons Azure, fumée, résumé      groupe `preprod`
@@ -658,15 +682,14 @@ jobs:
   # constaté ») ; noté ici avec sa date quand il a été lu — 2026-11-25 : pas encore lu.
   preprod-infra:
     name: Preprod - Infrastructure
-    needs: [detect, build]
-    # `skip_preprod` n'existe que sur `workflow_dispatch` : sur un push, l'expression vaut faux, la preprod
-    # ne peut pas être contournée. Le cron du certificat n'a pas de `build` : il saute la preprod comme
-    # `plan-prod`.
+    needs: [detect, build, approve-preprod]
+    # Rien ne part sans `preprod-approval` approuvée (rejetée, périmée ou jamais donnée : sauté). Le cron du
+    # certificat et un push de documentation seule n'ont pas de `build` : pas de plan, pas d'approbation.
     if: >-
       always() && !cancelled()
       && needs.detect.result == 'success'
       && needs.build.result == 'success'
-      && !(github.event_name == 'workflow_dispatch' && inputs.skip_preprod)
+      && needs.approve-preprod.result == 'success'
     runs-on: ubuntu-latest
     environment: preview
     timeout-minutes: 90
@@ -874,7 +897,7 @@ jobs:
               {
                 echo "### Preprod : $msg"
                 echo ""
-                echo "Azure a refusé la capacité demandée (topologie de production, aucun repli de région ni de SKU). Les ressources déjà créées seront reprises au prochain run, ou détruites par la destruction de fin de run ou par le reaper après l'échéance de 4 h. La production n'attend pas : relancer ce run, ou le lancer à la main avec \`skip_preprod\`."
+                echo "Azure a refusé la capacité demandée (topologie de production, aucun repli de région ni de SKU). Les ressources déjà créées seront reprises au prochain run, ou détruites par la destruction de fin de run ou par le reaper après l'échéance de 4 h. La production n'est pas bloquée : \`prod-approval\` reste approuvable."
                 echo ""
                 echo '```'
                 grep -E 'SkuNotAvailable|RegionalAllocationFailed|ZonalAllocationFailed|MaxNumberOfRegionalEnvironmentsInSubExceeded' "$log" | head -n 5
@@ -955,7 +978,7 @@ jobs:
             [ "$RESTORE" = "failure" ] && echo "- étape en échec : **restauration du dump pseudonymisé**"
             [ "$FRONTEND" = "failure" ] && echo "- étape en échec : **déploiement du frontend**"
             echo ""
-            echo "\`approve-prod\` ne part pas. Pour livrer sans preprod : relancer à la main avec \`skip_preprod\`."
+            echo "La production n'est pas bloquée : \`prod-approval\` reste approuvable."
           } >> "$GITHUB_STEP_SUMMARY"
 
   preprod-dns:
@@ -1126,9 +1149,9 @@ jobs:
             echo ""
             echo "- fumée : \`$API/alive\` répond, \`$FRONTEND\` sert une configuration qui pointe sur l'API"
             echo "- compte de démonstration : \`demo@demo.com\` / \`Demo@2026!\`"
-            echo "- disponible jusqu'à **$(date -u -d "$EXPIRES_AT" '+%H:%M UTC')** (échéance \`$EXPIRES_AT\`), puis détruite par le reaper. Si l'approbation attend plus longtemps, le lien sera mort : le plan de production reste valide."
+            echo "- disponible jusqu'à **$(date -u -d "$EXPIRES_AT" '+%H:%M UTC')** (échéance \`$EXPIRES_AT\`), puis détruite par le reaper. Si \`prod-approval\` est donnée plus tard, le lien sera mort : le plan de production reste valide."
             echo ""
-            echo "À parcourir avant d'approuver le plan de production ci-dessus. Détruite à la fin du run."
+            echo "À parcourir avant d'approuver \`prod-approval\` (même run). Détruite à la fin du run."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Étape en échec
@@ -1143,12 +1166,13 @@ jobs:
             [ "$DOMAINS" = "failure" ] && echo "- étape en échec : **liaison des domaines personnalisés**"
             [ "$SMOKE" = "failure" ] && echo "- étape en échec : **test de fumée**"
             echo ""
-            echo "\`approve-prod\` ne part pas. Pour livrer sans preprod : relancer à la main avec \`skip_preprod\`."
+            echo "La production n'est pas bloquée : \`prod-approval\` reste approuvable."
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ── Destruction de la preprod ────────────────────────────────────────────
-  # Une fois le run terminé : après `apply-prod` (réussi ou non), ou si l'approbation est refusée, annulée
-  # ou périmée par un push plus récent. La prod n'attend pas cette destruction (`apply-prod-dns` et
+  # Seulement si la preprod a été demandée et créée (`preprod-infra` exécuté). Une fois le run terminé côté
+  # prod : après `apply-prod` (réussi ou non), ou si `prod-approval` est refusée, annulée ou périmée par un
+  # push plus récent (la preprod approuvée puis la prod rejetée est détruite aussi). La prod n'attend pas cette destruction (`apply-prod-dns` et
   # `apply-prod-custom-domains` n'en dépendent pas).
   #
   # `destroy-environment.sh` retire les enregistrements OVH puis demande la suppression du resource group
@@ -1268,22 +1292,19 @@ jobs:
   # ── Approbation ──────────────────────────────────────────────────────────
   approve-prod:
     name: Approbation prod
-    needs: [detect, plan-prod, preprod-deploy]
+    needs: [detect, plan-prod]
     # `always() && !cancelled()` comme `plan-prod` : sans lui, ce job hérite du
     # saut de `apply-shared` et `certificate` par la chaîne de dépendances, et
     # la production n'est jamais déployée — avec un run qui conclut `success`.
     # Constaté sur un push qui ne touchait que la racine `environment`.
     #
-    # La preprod doit avoir réussi (#350) : plan lu ET version éprouvée, puis approbation.
-    # Seul un déclenchement manuel avec `skip_preprod` contourne l'échec : un push sur
-    # `main` passe toujours par elle.
+    # Aucune dépendance à la preprod (#350) : elle est à la demande, la prod n'est jamais bloquée par
+    # elle ni par son échec. Plan lu, puis approbation.
     if: >-
       always() && !cancelled()
       && github.ref == 'refs/heads/main'
       && needs.detect.result == 'success'
       && needs.plan-prod.result == 'success'
-      && (needs.preprod-deploy.result == 'success'
-          || (github.event_name == 'workflow_dispatch' && inputs.skip_preprod))
     runs-on: ubuntu-latest
     environment: prod-approval
     timeout-minutes: 2

@@ -12,7 +12,7 @@ guide n'est que la procédure pour passer d'une souscription vide à un premier 
 
 > **Où tourne quoi (#353, #350).** Azure porte la **production** et la **preprod**. Les previews de PR tournent sur le
 > homelab (`preview.yml`, §5b pour leur seul accès à Azure : la lecture du dump). La preprod est la version de `main`
-> en cours de livraison, déployée par `pipeline.yml` (jobs `preprod-*`) avant l'approbation de la production ; il
+> en cours de livraison, déployée par `pipeline.yml` (jobs `preprod-*`) à la demande, dans le même run que la production ; il
 > n'existe pas d'environnement Azure par PR. La souscription « jetable », son service principal `sp-preview` et
 > l'environnement GitHub `preview` sont ceux de la preprod et de `reaper.yml`.
 
@@ -812,8 +812,10 @@ le signale et réussit. Procédure et logs : [`dbtools/README.md`](../dbtools/RE
 
 Le chemin « environnement jetable » se vérifie de bout en bout au premier run de `pipeline.yml` sur `main` : les jobs
 `preprod-*` créent `rg-houseflow-preprod`, restaurent le dump, lient les domaines et passent la fumée, puis
-`preprod-destroy` détruit le tout une fois le run terminé. Pour livrer sans preprod (capacité Azure indisponible) :
-`gh workflow run pipeline.yml --repo $GITHUB_REPO --ref main -f skip_preprod=true`.
+`preprod-destroy` détruit le tout une fois le run terminé côté prod. Ces jobs ne partent que si
+`preprod-approval` est approuvée (« Review deployments » du run, en parallèle de `prod-approval`) ; pour livrer
+sans preprod, approuver `prod-approval` et rejeter `preprod-approval`. L'environnement GitHub `preprod-approval`
+est à créer une fois (Settings > Environments : reviewer requis = Julien, branche `main` seule, aucun secret).
 
 Pour ré-émettre le certificat sans attendre le cron mensuel :
 

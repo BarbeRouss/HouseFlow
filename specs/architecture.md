@@ -196,7 +196,8 @@ Lance : API (.NET) + Frontend (Blazor WASM) + PostgreSQL (Docker), orchestrés p
 
 Azure porte la **production** et la **preprod** (#350). Les previews de pull request tournent sur le homelab
 (voir « Previews de PR sur le homelab »). La preprod est la version de `main` en cours de livraison, déployée
-par `pipeline.yml` avant l'approbation de la production ; il n'existe pas d'environnement Azure par PR.
+par `pipeline.yml` **à la demande** de BarbeRouss, dans le même run que la production ; il n'existe pas
+d'environnement Azure par PR.
 
 **Infrastructure :** Terraform (`infrastructure/terraform/`), une racine `environment/`
 instanciée par un `name` et un jeu de variables dans `instances/` — complétée, pour le DNS, par
@@ -212,7 +213,8 @@ rg-houseflow-shared-*  kv-houseflow · id-houseflow-cert-* · id-houseflow-dumps
 ```
 
 La production est permanente. La preprod (un seul environnement à nom stable) n'existe que le temps d'une
-livraison : créée avant l'approbation, détruite une fois le run terminé (TTL glissant de 4 h en filet).
+livraison, et seulement si `preprod-approval` est approuvée : détruite une fois le run terminé côté prod
+(TTL glissant de 4 h en filet).
 
 **Données hors production :** une copie **pseudonymisée** de la prod de la nuit. Le job `dbtools dump`
 de la production pseudonymise une copie de la base (tous les comptes sauf une allow-list), la vérifie, et
@@ -254,12 +256,14 @@ L'approbation arrive **après** le plan : un environnement créé depuis zéro p
 une infrastructure qui fonctionne, jamais que ce même code appliqué à l'état existant de la production
 est inoffensif.
 
-Les PR sont validées sur la preview du homelab. Avant l'approbation, la **preprod Azure** (#350) déploie la
-version de `main` qui s'apprête à partir en production (mêmes images, même `terraform apply` que la production,
-région et SKU de la prod sans repli) en parallèle du plan de production : `approve-prod` n'est lancé que si elle a
-réussi (`skip_preprod` sur un déclenchement manuel pour livrer quand même). Elle est détruite une fois le run
-terminé. Une erreur d'infrastructure est donc vue après le merge, avant l'approbation : décision de BarbeRouss du
-2026-11-25, voir `docs/design/02-previews-homelab.md`.
+Les PR sont validées sur la preview du homelab. Sur `main`, le plan de production tourne toujours ; deux
+approbations attendent alors en parallèle dans le même run : `prod-approval` (prod directe) et `preprod-approval`
+(passer d'abord par la **preprod Azure**, #350 : la version de `main` qui s'apprête à partir en production, mêmes
+images, même `terraform apply` que la production, région et SKU de la prod sans repli, puis `prod-approval` dans ce
+même run). La production ne dépend jamais de la preprod ; aucune ressource Azure de preprod n'est créée sans
+demande ; elle est détruite une fois le run terminé côté prod. Une erreur d'infrastructure n'est vue qu'après le
+merge, et seulement si la preprod est demandée : décisions de BarbeRouss du 2026-11-25 (preprod depuis `main`) et du
+2026-12-04 (à la demande), voir `docs/design/02-previews-homelab.md`.
 
 **Protections :** rôle Azure custom `HouseFlow Deployer` plutôt que Contributor et sans droit
 d'attribution de rôle, Azure Policy (allowlist de types + SKU PostgreSQL restreints), lock

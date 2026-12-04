@@ -6,7 +6,7 @@ aucun statut d'avancement. Domaine : `houseflow.cloud`. Région : `westeurope`. 
 **Où tourne quoi.** Les previews de pull request tournent sur le **homelab** (docker compose sur la
 LXC `houseflow-preview`, issue #348 : `docs/design/02-previews-homelab.md`, `deploy/preview/README.md`),
 pas sur Azure. Azure porte la **production** et la **preprod** (#350) : la version de `main` qui s'apprête à
-partir en production, déployée avant l'approbation sous la forme « environnement complet et autonome » décrite
+partir en production, déployée à la demande (avant ou sans la prod, même run) sous la forme « environnement complet et autonome » décrite
 ci-dessous. Il n'existe pas d'environnement Azure par PR.
 
 ## Principes
@@ -15,7 +15,7 @@ ci-dessous. Il n'existe pas d'environnement Azure par PR.
    serveur PostgreSQL, son Container Apps Environment, son identité. Rien de ce qui peut être
    dupliqué n'est partagé. C'est ce qui rendra un changement d'infrastructure éprouvable avant la
    production : une montée de version majeure de PostgreSQL, un changement de SKU ou de subnet
-   s'applique d'abord sur la preprod (#350), avant l'approbation, jamais sur celui qui porte la production faute
+   peut s'appliquer d'abord sur la preprod (#350, à la demande), jamais sur celui qui porte la production faute
    d'autre cible.
 2. **La production n'est pas un cas particulier du code.** C'est l'instance de la racine
    Terraform dont l'échéance (`expires_at`) est vide : le verrou du resource group et le réplica d'API
@@ -285,30 +285,39 @@ entre-temps, Terraform refuse plutôt que d'appliquer autre chose que ce qui a �
 soit calculable — mais son garde-fou (`scripts/ci/tf-plan-guard.sh`) rejette toute destruction de
 ressource protégée.
 
-**La preprod (#350).** Décision de BarbeRouss du 2026-11-25 (option C ; raison et contrepartie dans
-`docs/design/02-previews-homelab.md`) : la version de `main` en cours de livraison est déployée sur la topologie de
-production, dans la souscription jetable, avant l'approbation. Jobs `preprod-infra` → `preprod-dns` →
-`preprod-deploy` (environnement GitHub `preview`, mêmes trois racines que la prod : `environment`, `dns` sous le
-verrou `ovh-dns-zone`, `custom-domains`), en parallèle de `plan-prod` ; `approve-prod` exige leur succès. Elle n'a
-lieu que quand le run livre quelque chose (`build` réussi) : le cron du certificat et un push de documentation seule
-la sautent, sans connexion Azure.
+**La preprod (#350), à la demande.** Décisions de BarbeRouss du 2026-11-25 (option C : depuis `main`) et du
+2026-12-04 (à la demande ; raison et contrepartie dans `docs/design/02-previews-homelab.md`). Le plan de
+production tourne toujours. Ensuite **deux approbations attendent en parallèle dans le même run** : `prod-approval`
+(`approve-prod`) et `preprod-approval` (`approve-preprod`). Prod directe : approuver `prod-approval`, rejeter
+`preprod-approval`. Preprod d'abord : approuver `preprod-approval` seul, puis `prod-approval` dans le même run une
+fois la preprod vérifiée. La version de `main` en cours de livraison est alors déployée sur la topologie de
+production, dans la souscription jetable : jobs `preprod-infra` → `preprod-dns` → `preprod-deploy` (environnement
+GitHub `preview`, mêmes trois racines que la prod : `environment`, `dns` sous le verrou `ovh-dns-zone`,
+`custom-domains`). `approve-prod` et `apply-prod` ne dépendent d'aucun job preprod : la prod n'est jamais bloquée,
+même par une preprod en échec. Aucune ressource ni connexion Azure `preview` sans `preprod-approval`. Rien de tout
+cela quand le run ne livre rien (`build` sauté : cron du certificat, push de documentation seule).
+
+L'environnement GitHub `preprod-approval` (reviewer requis : BarbeRouss, branche `main` seule, aucun secret : l'OIDC
+reste sur `preview`) est à créer une fois dans Settings > Environments ; sans lui, GitHub le crée sans reviewer et
+la preprod partirait sans approbation.
 
 - **Un seul environnement, à nom stable** (`rg-houseflow-preprod`, hôtes `preprod` et `api-preprod`), construit avec
   les images du job `build` du même run (jamais `latest`). Reprise d'un environnement vivant ou création depuis zéro ;
   échéance glissante de 4 h (tag `ttl`), dump pseudonymisé restauré, fumée (`/alive`, frontend servi avec la bonne
   `ApiBaseUrl`).
 - **Sans repli** de région ou de SKU : un refus de capacité est une erreur explicite (« capacité Azure indisponible
-  pour la preprod, relancer plus tard »). `skip_preprod` (déclenchement manuel seulement) livre quand même.
+  pour la preprod, relancer plus tard »), sans effet sur la prod, qui reste approuvable.
 - **Plafond** de 2 Container Apps Environments dans la région (`MAX_PREPROD_ENVS`, ceux en suppression comptent), sauf
   si la preprod existe déjà.
 - **Propriété** : le tag `owner-run` (variable Terraform `owner_run`, jamais posé en production) désigne le run qui
   détient la preprod ; `scripts/ci/preprod-owner.sh` le pose à la reprise et le vérifie avant le DNS, le déploiement
   et la destruction. Un run périmé ne détruit pas la preprod d'un run plus récent.
 - **Destruction** : `preprod-destroy` (`destroy-environment.sh` : enregistrements OVH, puis `az group delete`, puis blobs
-  de state) une fois le run terminé, puis `preprod-verify-cleanup` (`sweep-managed-rg.sh` : attend la suppression et
+  de state) une fois le run terminé côté prod (prod appliquée, échouée, rejetée ou périmée) et seulement si la preprod a été
+  créée, puis `preprod-verify-cleanup` (`sweep-managed-rg.sh` : attend la suppression et
   supprime le resource group `ME_cae-…` s'il subsiste). La prod n'attend pas. Filet : `reaper.yml` (toutes les heures,
   souscription jetable seulement, tag `ttl` expiré ; jamais la production, jamais les previews du homelab).
-- Une erreur d'infrastructure n'est vue qu'après le merge, avant l'approbation ; une preprod encore vivante qu'on
+- Une erreur d'infrastructure n'est vue qu'après le merge, et seulement si la preprod est demandée ; une preprod encore vivante qu'on
   reprend ne prouve pas la création depuis zéro (éprouvée dès qu'elle a expiré).
 
 ## Bootstrap (manuel, une fois — détail dans `docs/azure-setup-guide.md`)
