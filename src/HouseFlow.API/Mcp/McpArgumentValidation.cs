@@ -31,11 +31,30 @@ public static class McpArgumentValidation
     public static IMcpServerBuilder WithArgumentValidation(this IMcpServerBuilder builder) =>
         builder.WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
         {
-            var error = Validate(context.Params?.Name, context.Params?.Arguments);
-            return error is null
-                ? await next(context, cancellationToken)
-                : new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = error }] };
+            var tool = context.Params?.Name;
+            var error = Validate(tool, context.Params?.Arguments);
+            if (error is not null)
+                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = error }] };
+
+            var result = await next(context, cancellationToken);
+            if (result.IsError == true)
+                foreach (var block in result.Content.OfType<TextContentBlock>())
+                    block.Text = StripSdkPrefix(tool, block.Text);
+            return result;
         }));
+
+    /// <summary>
+    /// The SDK prefixes the message of an <c>McpException</c> with "An error occurred invoking '&lt;tool&gt;': ". Our messages
+    /// are written for the model and already say what to do, so they are returned as is. An unexpected exception keeps
+    /// the SDK's generic text (it has no ": " after the tool name), which hides its details.
+    /// </summary>
+    public static string StripSdkPrefix(string? tool, string? text)
+    {
+        var prefix = $"An error occurred invoking '{tool}': ";
+        return tool is not null && text is not null && text.StartsWith(prefix, StringComparison.Ordinal)
+            ? text[prefix.Length..]
+            : text ?? string.Empty;
+    }
 
     /// <summary>The error message for the arguments of a call, or null when they can be bound. Unknown tools are left to the SDK.</summary>
     public static string? Validate(string? tool, IDictionary<string, JsonElement>? arguments)

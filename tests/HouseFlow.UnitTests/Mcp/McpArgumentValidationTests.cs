@@ -110,4 +110,13 @@ public class McpArgumentValidationTests
     [Fact]
     public void NoArguments_OnATool_WithRequiredParameters_IsReported() =>
         McpArgumentValidation.Validate("get_device", null).Should().Be("'deviceId' is required. Call list_devices to get valid ids.");
+
+    [Fact]
+    public void StripSdkPrefix_KeepsOurMessage_AndLeavesTheGenericErrorAlone()
+    {
+        McpArgumentValidation.StripSdkPrefix("get_house", "An error occurred invoking 'get_house': House not found.").Should().Be("House not found.");
+        McpArgumentValidation.StripSdkPrefix("get_house", "An error occurred invoking 'get_house'.").Should().Be("An error occurred invoking 'get_house'.");
+        McpArgumentValidation.StripSdkPrefix("get_device", "An error occurred invoking 'get_house': x").Should().Be("An error occurred invoking 'get_house': x");
+        McpArgumentValidation.StripSdkPrefix(null, "x").Should().Be("x");
+    }
 }
