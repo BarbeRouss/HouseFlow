@@ -279,7 +279,8 @@
       "step3": "Sign in to HouseFlow when Claude opens it, check the access requested, then click Allow.",
       "step4": "Find the application in the list below: “Revoke” cuts its access at any time.",
       "capabilities": "Claude will be able to read your houses, devices and interventions. If you give it write access, it can also record or edit interventions and devices. It can never delete anything.",
-      "availability": "The availability of custom connectors depends on your Claude plan."
+      "availability": "The availability of custom connectors depends on your Claude plan.",
+      "docLink": "How the connector works: tools, access, revocation"
     }
   },
   "oauth": {
@@ -343,6 +344,78 @@
     "notFoundDescription": "The link may be old, or the item has been deleted.",
     "forbiddenTitle": "You don't have access to this page",
     "forbiddenDescription": "It is reserved for other members. Ask the person who manages it for access."
+  },
+  "claudeDoc": {
+    "title": "Connect HouseFlow to Claude",
+    "intro": "HouseFlow keeps the maintenance of your home on track: houses, devices, interventions and due dates. Once you connect it to Claude, you can ask Claude about your home and have it record what you did, in plain language. This page explains what the connector gives access to, how to set it up and how to remove it.",
+    "privacyLink": "Privacy Policy",
+    "access": {
+      "title": "What the connector gives access to",
+      "intro": "Once you have authorised it, Claude can use the data of your own HouseFlow account, within your rights on each house:",
+      "houses": "your houses and those shared with you (name, address, maintenance score);",
+      "devices": "their devices (boiler, heat pump, roof…) and their maintenance status;",
+      "maintenance": "the maintenance types of each device, how often they are due and their next due dates;",
+      "tasks": "the interventions already carried out (date, cost, provider, notes) and the upcoming tasks.",
+      "never": "The connector never gives access to your account data (email address, password, settings, connected applications) or to any other user's data. Nothing is ever deleted through it.",
+      "provider": "The data Claude reads is sent to Claude's provider, which processes it under its own responsibility and its own privacy policy, not on behalf of HouseFlow. Authorise only applications you trust. More in our"
+    },
+    "add": {
+      "title": "How to add it in Claude",
+      "directoryTitle": "From the directory",
+      "directory": "In Claude, open the connectors directory, search for “HouseFlow”, click Connect, sign in to HouseFlow, check the access requested and click Allow.",
+      "customTitle": "As a custom connector",
+      "customIntro": "You can also add HouseFlow by its address. This is the MCP server address to give to Claude:",
+      "urlLabel": "MCP server address",
+      "step1": "In Claude, open the settings, Connectors section.",
+      "step2": "Add a custom connector, named for example “HouseFlow”, and paste the address above.",
+      "step3": "Sign in to HouseFlow when Claude opens it, check the access requested, then click Allow."
+    },
+    "scopes": {
+      "title": "The access you grant",
+      "intro": "On the HouseFlow consent screen, you choose what Claude may do. Each access is a box you can tick or untick:",
+      "readDetail": "Read-only: Claude can look but cannot change anything.",
+      "writeDetail": "Read and write: Claude can also add and edit devices and interventions.",
+      "never": "Even with write access, the connector can never delete anything: no house, device or intervention.",
+      "stayConnected": "Once you have allowed it, Claude stays connected without asking you again, until you revoke the access."
+    },
+    "tools": {
+      "title": "What Claude can do: the tools",
+      "intro": "The connector offers Claude {count} tools. None of them deletes anything.",
+      "readTitle": "Read tools, access",
+      "writeTitle": "Write tools, access"
+    },
+    "tool": {
+      "list_houses": "lists your houses with their maintenance score.",
+      "get_house": "gives the details of one house: address, score and devices with their status.",
+      "list_devices": "lists the devices of a house with their maintenance status.",
+      "get_device": "gives the details of one device: its maintenance types and their next due dates.",
+      "list_interventions": "gives the history of the interventions carried out on a device, with the total spent.",
+      "list_upcoming_tasks": "lists the next maintenance tasks across all your houses, overdue ones first.",
+      "log_intervention": "records a maintenance intervention that was carried out (date, cost, provider, notes).",
+      "update_intervention": "corrects an intervention already recorded (date, cost, provider or notes).",
+      "create_device": "adds a device to a house.",
+      "update_device": "changes the name, type, brand, model or installation day of a device."
+    },
+    "examples": {
+      "title": "Examples of requests",
+      "intro": "Once connected, you can type requests like these in Claude:",
+      "readLabel": "read",
+      "writeLabel": "write",
+      "read1": "“Which maintenance tasks are coming up in the next weeks?”",
+      "read2": "“When was my boiler last serviced, and how much have I spent on it so far?”",
+      "write1": "“Log that my boiler was serviced yesterday by Dupont Heating for €120.”",
+      "write2": "“Add a heat pump to my main house, installed on 15 March 2024.”"
+    },
+    "revoke": {
+      "title": "How to revoke access",
+      "howHouseFlow": "In HouseFlow, open Settings, then Connected apps, click “Revoke” next to the application and confirm.",
+      "effect": "The access stops immediately: the application's tokens no longer work, and it can no longer read or change anything. To use it again, you will have to authorise it again.",
+      "fromClaude": "You can also remove the connector from Claude's side, in its connectors settings. To be sure the access is cut on HouseFlow's side too, revoke it in HouseFlow as well."
+    },
+    "support": {
+      "title": "Support",
+      "text": "For any question about the connector or your data, write to the address below. Read how we handle your data in our"
+    }
   },
   "legal": {
     "privacyTitle": "Privacy Policy",

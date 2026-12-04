@@ -31,9 +31,12 @@
 <div class="hf-gutter mx-auto flex w-full max-w-reading flex-col gap-[22px] pb-14 pt-7">
     <div>
         <h1 class="hf-h1 text-foreground">@Title</h1>
-        <p class="mt-2.5 text-sm text-muted-foreground">
-            @T("legal.lastUpdated", new { date = LegalConstants.PolicyVersion })
-        </p>
+        @if (ShowVersion)
+        {
+            <p class="mt-2.5 text-sm text-muted-foreground">
+                @T("legal.lastUpdated", new { date = LegalConstants.PolicyVersion })
+            </p>
+        }
     </div>
 
     <article @ref="_article" class="legal-content text-foreground">
@@ -47,6 +50,9 @@
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    /// <summary>The « Version … — last updated … » line: legal documents only (#401: the connector page is documentation, not a legal text).</summary>
+    [Parameter] public bool ShowVersion { get; set; } = true;
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
