@@ -536,6 +536,7 @@ namespace HouseFlow.API.Generated
         /// Génère une nouvelle clé API pour l'utilisateur.
         /// <br/>La clé complète n'est retournée qu'une seule fois dans la réponse.
         /// <br/>Maximum 5 clés actives par utilisateur.
+        /// <br/>Session utilisateur requise (JWT) : une clé API, ReadOnly ou ReadWrite, est refusée (401).
         /// </remarks>
         /// <returns>Clé API créée</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("users/api-keys", Name = "createApiKey")]
@@ -546,6 +547,7 @@ namespace HouseFlow.API.Generated
         /// </summary>
         /// <remarks>
         /// Retourne la liste des clés API actives de l'utilisateur (sans la clé complète).
+        /// <br/>Session utilisateur requise (JWT) : une clé API est refusée (401).
         /// </remarks>
         /// <returns>Liste des clés API</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("users/api-keys", Name = "listApiKeys")]
@@ -556,6 +558,7 @@ namespace HouseFlow.API.Generated
         /// </summary>
         /// <remarks>
         /// Révoque définitivement une clé API. Les requêtes utilisant cette clé recevront une erreur 401.
+        /// <br/>Session utilisateur requise (JWT) : une clé API est refusée (401).
         /// </remarks>
         /// <returns>Clé révoquée</returns>
         [Microsoft.AspNetCore.Mvc.HttpDelete, Microsoft.AspNetCore.Mvc.Route("users/api-keys/{id}", Name = "revokeApiKey")]
