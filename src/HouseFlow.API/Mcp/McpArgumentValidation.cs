@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
@@ -27,34 +28,36 @@ public static class McpArgumentValidation
 
     private static readonly Lazy<IReadOnlyDictionary<string, Parameter[]>> Tools = new(Discover);
 
-    /// <summary>Wires the validation in front of every <c>tools/call</c>.</summary>
+    /// <summary>Wires the validation in front of every <c>tools/call</c> and returns our tool errors as they are written.</summary>
     public static IMcpServerBuilder WithArgumentValidation(this IMcpServerBuilder builder) =>
-        builder.WithRequestFilters(filters => filters.AddCallToolFilter(next => async (context, cancellationToken) =>
-        {
-            var tool = context.Params?.Name;
-            var error = Validate(tool, context.Params?.Arguments);
-            if (error is not null)
-                return new CallToolResult { IsError = true, Content = [new TextContentBlock { Text = error }] };
-
-            var result = await next(context, cancellationToken);
-            if (result.IsError == true)
-                foreach (var block in result.Content.OfType<TextContentBlock>())
-                    block.Text = StripSdkPrefix(tool, block.Text);
-            return result;
-        }));
+        builder.WithRequestFilters(filters => filters.AddCallToolFilter(next => (context, cancellationToken) =>
+            RunAsync(context.Params?.Name, context.Params?.Arguments, () => next(context, cancellationToken))));
 
     /// <summary>
-    /// The SDK prefixes the message of an <c>McpException</c> with "An error occurred invoking '&lt;tool&gt;': ". Our messages
-    /// are written for the model and already say what to do, so they are returned as is. An unexpected exception keeps
-    /// the SDK's generic text (it has no ": " after the tool name), which hides its details.
+    /// Validates the arguments, then runs the tool. The SDK turns an <c>McpException</c> into
+    /// "An error occurred invoking '&lt;tool&gt;': &lt;message&gt;" in a handler that wraps the filters, so the exception is
+    /// caught here to return its message as is: our messages are written for the model and already say what to do. Any
+    /// other exception is left to the SDK, whose generic text hides its details.
     /// </summary>
-    public static string StripSdkPrefix(string? tool, string? text)
+    public static async ValueTask<CallToolResult> RunAsync(
+        string? tool, IDictionary<string, JsonElement>? arguments, Func<ValueTask<CallToolResult>> next)
     {
-        var prefix = $"An error occurred invoking '{tool}': ";
-        return tool is not null && text is not null && text.StartsWith(prefix, StringComparison.Ordinal)
-            ? text[prefix.Length..]
-            : text ?? string.Empty;
+        var error = Validate(tool, arguments);
+        if (error is not null)
+            return ErrorResult(error);
+
+        try
+        {
+            return await next();
+        }
+        catch (McpException e) when (e is not McpProtocolException)
+        {
+            return ErrorResult(e.Message);
+        }
     }
+
+    private static CallToolResult ErrorResult(string message) =>
+        new() { IsError = true, Content = [new TextContentBlock { Text = message }] };
 
     /// <summary>The error message for the arguments of a call, or null when they can be bound. Unknown tools are left to the SDK.</summary>
     public static string? Validate(string? tool, IDictionary<string, JsonElement>? arguments)

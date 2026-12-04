@@ -2,6 +2,8 @@ using System.Reflection;
 using System.Text.Json;
 using FluentAssertions;
 using HouseFlow.API.Mcp;
+using ModelContextProtocol;
+using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
 
 namespace HouseFlow.UnitTests.Mcp;
@@ -111,12 +113,45 @@ public class McpArgumentValidationTests
     public void NoArguments_OnATool_WithRequiredParameters_IsReported() =>
         McpArgumentValidation.Validate("get_device", null).Should().Be("'deviceId' is required. Call list_devices to get valid ids.");
 
+    private static readonly IDictionary<string, JsonElement> HouseArgs = Args($"{{\"houseId\":\"{ValidId}\"}}");
+
     [Fact]
-    public void StripSdkPrefix_KeepsOurMessage_AndLeavesTheGenericErrorAlone()
+    public async Task Run_ReturnsTheMessageOfAnMcpException_AsIs()
     {
-        McpArgumentValidation.StripSdkPrefix("get_house", "An error occurred invoking 'get_house': House not found.").Should().Be("House not found.");
-        McpArgumentValidation.StripSdkPrefix("get_house", "An error occurred invoking 'get_house'.").Should().Be("An error occurred invoking 'get_house'.");
-        McpArgumentValidation.StripSdkPrefix("get_device", "An error occurred invoking 'get_house': x").Should().Be("An error occurred invoking 'get_house': x");
-        McpArgumentValidation.StripSdkPrefix(null, "x").Should().Be("x");
+        var result = await McpArgumentValidation.RunAsync("get_house", HouseArgs,
+            () => throw new McpException("House not found."));
+
+        result.IsError.Should().BeTrue();
+        result.Content.OfType<TextContentBlock>().Single().Text.Should().Be("House not found.");
+    }
+
+    [Fact]
+    public async Task Run_LeavesOtherExceptions_ToTheSdk()
+    {
+        var protocol = () => McpArgumentValidation.RunAsync("get_house", HouseArgs,
+            () => throw new McpProtocolException("bad", McpErrorCode.InvalidParams)).AsTask();
+        var unexpected = () => McpArgumentValidation.RunAsync("get_house", HouseArgs,
+            () => throw new InvalidOperationException("secret detail")).AsTask();
+
+        await protocol.Should().ThrowAsync<McpProtocolException>();
+        await unexpected.Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task Run_ReportsAnInvalidArgument_WithoutCallingTheTool()
+    {
+        var called = false;
+        var result = await McpArgumentValidation.RunAsync("get_house", Args("{\"houseId\":\"nope\"}"),
+            () => { called = true; return ValueTask.FromResult(new CallToolResult()); });
+
+        called.Should().BeFalse();
+        result.IsError.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Run_PassesASuccessfulResult_Through()
+    {
+        var expected = new CallToolResult();
+        (await McpArgumentValidation.RunAsync("get_house", HouseArgs, () => ValueTask.FromResult(expected))).Should().BeSameAs(expected);
     }
 }
