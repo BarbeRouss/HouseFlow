@@ -31,4 +31,21 @@ public class McpServerUrlTests
     [InlineData("ftp://api.houseflow.cloud")]
     public void From_IsEmptyWhenTheApiBaseUrlIsNotAbsoluteHttp(string? apiBaseUrl) =>
         McpServerUrl.From(apiBaseUrl).Should().BeEmpty();
+
+    [Theory]
+    [InlineData("https://api.houseflow.cloud", "https://api.houseflow.cloud/mcp-docs")]
+    [InlineData("https://api.houseflow.cloud/", "https://api.houseflow.cloud/mcp-docs")]
+    [InlineData("https://API.HouseFlow.cloud:443", "https://api.houseflow.cloud/mcp-docs")]
+    [InlineData("http://localhost:5203", "http://localhost:5203/mcp-docs")]
+    [InlineData("https://houseflow.example/base/", "https://houseflow.example/base/mcp-docs")]
+    public void DocsFrom_AppendsTheDocumentationPath_ASiblingOfMcpNotASubPath(string apiBaseUrl, string expected) =>
+        McpServerUrl.DocsFrom(apiBaseUrl).Should().Be(expected);
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("/api")]
+    [InlineData("ftp://api.houseflow.cloud")]
+    public void DocsFrom_IsEmptyWhenTheApiBaseUrlIsNotAbsoluteHttp(string? apiBaseUrl) =>
+        McpServerUrl.DocsFrom(apiBaseUrl).Should().BeEmpty();
 }
