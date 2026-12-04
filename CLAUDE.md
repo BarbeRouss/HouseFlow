@@ -78,7 +78,7 @@ tasks/                  # Connaissances de projet
   et `preprod-approval` (preprod d'abord, puis `prod-approval` dans le même run). La prod ne dépend jamais de la
   preprod. Un seul environnement à nom stable (`rg-houseflow-preprod`), détruit en fin de run, filet `reaper.yml`
   (TTL de 4 h). L'environnement GitHub `preprod-approval` (reviewer Julien, branche `main`) est à créer à la main.
-- Toute ressource Azure supplémentaire, tout SKU ou service payant passe par Julien (`decision:julien`, coût
+- Toute ressource Azure supplémentaire, tout SKU ou service payant passe par Julien (`status:waiting-decision`, coût
   mensuel estimé) avant d'être créé.
 
 ## Task Management → GitHub Issues
@@ -113,10 +113,11 @@ Les issues #132 à #139 (RGPD) sont la référence de qualité attendue.
 - **Milestone** : le lot de travail en cours (ex. `RGPD Compliance`). Une milestone dont
   toutes les issues sont fermées se ferme aussi — on ne laisse pas traîner des milestones vides
 - `preview` est réservé aux PRs et posé automatiquement par `preview.yml` — ne pas y toucher
-- `claude` : **label abandonné** (décision de Julien du 2026-11-05). Le workflow `claude-issue.yml` et la
-  routine « Correction issue HouseFlow » sont supprimés ; ne plus poser ce label. Le travail est repris par
-  l'équipe d'agents (product, architect, dev, review), lancée par `hf-dispatch`, qui suit les labels
-  `status:*` / `needs:*` et dialogue par commentaires d'issue et de PR
+- `claude` : **porte d'entrée du circuit des agents** (décision de BarbeRouss du 2026-11-23). Seules les
+  issues qui le portent sont traitées par l'équipe (product, architect, dev, review), lancée par `hf-dispatch`.
+  Le circuit, les labels `status:*` (un seul par issue, qui désigne celui qui doit agir) et qui peut les
+  changer sont décrits dans `docs/architecture/hf-dispatch-states.md` ; les agents ne changent ces labels
+  qu'avec `hf-state`. Il n'y a plus de label `needs:*`
 
 ### Le rôle de `specs/`
 `specs/` décrit le produit et l'architecture de façon durable (le QUOI). Il ne porte
@@ -153,8 +154,9 @@ Quand l'utilisateur dit « implémente » ou « go », ou quand un agent de l'é
    - **Agent automatisé** (personne pour répondre en direct) : si une info nécessaire manque ou
      qu'un choix ambigu bloque une implémentation sûre (comportement attendu flou, critère
      d'acceptation incomplet, choix technique non tranché), **poser la question en commentaire
-     sur l'issue** (`gh issue comment`) avec le label d'attente adapté (`needs:product`,
-     `needs:architect` ou `needs:julien`) et **s'arrêter sans coder ni pousser** — ne jamais
+     sur l'issue** (`gh issue comment`) et passer l'issue au statut de celui qui doit répondre (`status:spec`
+     pour product, `status:architecture` pour architect, `status:waiting-decision` pour Julien, via
+     `hf-state`), puis **s'arrêter sans coder ni pousser** — ne jamais
      deviner à la place de l'utilisateur. Un tour ultérieur relit les commentaires et peut
      repartir d'une réponse donnée entre-temps.
 2. Créer une branche nommée `feature/<n>-<sujet-en-kebab-case>`
