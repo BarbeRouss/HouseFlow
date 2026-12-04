@@ -43,11 +43,25 @@ public sealed class HouseFlowTools
         return new Page<T>([.. all.Skip(skip).Take(take)], all.Count, skip, skip + take < all.Count);
     }
 
+    /// <summary>What an id parameter designates: it drives the not-found message, so the model knows what to look up.</summary>
+    private enum Target { House, Device, MaintenanceType, Intervention }
+
+    private static string NotFoundMessage(Target target) => target switch
+    {
+        Target.House => "House not found, or you have no access to it. Call list_houses to get valid ids.",
+        Target.Device => "Device not found, or you have no access to it. Call list_devices to get valid ids.",
+        Target.MaintenanceType => "Maintenance type not found, or you have no access to it. Call get_device to get valid ids.",
+        Target.Intervention => "Intervention not found, or you have no access to it. Call list_interventions to get valid ids.",
+        _ => throw new ArgumentOutOfRangeException(nameof(target))
+    };
+
+    private static McpException NotFound(Target target) => new(NotFoundMessage(target));
+
     /// <summary>
     /// A house or device the user cannot see is reported exactly like one that does not exist, as the
     /// REST API does: no way to probe for other households' ids.
     /// </summary>
-    private static async Task<object> Guarded(Func<Task<object>> call)
+    private static async Task<object> Guarded(Target target, Func<Task<object>> call)
     {
         try
         {
@@ -55,11 +69,11 @@ public sealed class HouseFlowTools
         }
         catch (Exception e) when (e is UnauthorizedAccessException or KeyNotFoundException)
         {
-            throw new McpException("Not found, or you have no access to it.");
+            throw NotFound(target);
         }
     }
 
-    [McpServerTool(Name = "list_houses", ReadOnly = true, Destructive = false), Description(
+    [McpServerTool(Name = "list_houses", Title = "List houses", ReadOnly = true, Destructive = false), Description(
         "Lists the houses the user can access (owned or shared with them), with their maintenance score. " +
         "Start here: the returned house ids are needed by the other tools.")]
     public async Task<object> ListHouses(
@@ -72,18 +86,18 @@ public sealed class HouseFlowTools
         return new { GlobalScore = result.GlobalScore, Houses = Paginate(result.Houses, limit, offset) };
     }
 
-    [McpServerTool(Name = "get_house", ReadOnly = true, Destructive = false), Description(
+    [McpServerTool(Name = "get_house", Title = "Get house", ReadOnly = true, Destructive = false), Description(
         "Details of one house (address, score, devices with their status). Use an id from list_houses.")]
     public async Task<object> GetHouse(
         [Description("Id of the house.")] Guid houseId,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("get_house", OAuthScopes.HousesRead, cancellationToken);
-        return await Guarded(async () => await _houses.GetHouseDetailAsync(houseId, userId)
+        return await Guarded(Target.House, async () => await _houses.GetHouseDetailAsync(houseId, userId)
             ?? throw new KeyNotFoundException());
     }
 
-    [McpServerTool(Name = "list_devices", ReadOnly = true, Destructive = false), Description(
+    [McpServerTool(Name = "list_devices", Title = "List devices", ReadOnly = true, Destructive = false), Description(
         "Lists the devices (boiler, heat pump, roof...) of a house with their maintenance status. " +
         "Use a house id from list_houses.")]
     public async Task<object> ListDevices(
@@ -93,10 +107,10 @@ public sealed class HouseFlowTools
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("list_devices", OAuthScopes.HousesRead, cancellationToken);
-        return await Guarded(async () => Paginate(await _devices.GetHouseDevicesAsync(houseId, userId), limit, offset));
+        return await Guarded(Target.House, async () => Paginate(await _devices.GetHouseDevicesAsync(houseId, userId), limit, offset));
     }
 
-    [McpServerTool(Name = "get_device", ReadOnly = true, Destructive = false), Description(
+    [McpServerTool(Name = "get_device", Title = "Get device", ReadOnly = true, Destructive = false), Description(
         "Details of one device: its maintenance types (what must be done and how often) and their next due dates. " +
         "Use a device id from list_devices.")]
     public async Task<object> GetDevice(
@@ -104,11 +118,11 @@ public sealed class HouseFlowTools
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("get_device", OAuthScopes.HousesRead, cancellationToken);
-        return await Guarded(async () => await _devices.GetDeviceDetailAsync(deviceId, userId)
+        return await Guarded(Target.Device, async () => await _devices.GetDeviceDetailAsync(deviceId, userId)
             ?? throw new KeyNotFoundException());
     }
 
-    [McpServerTool(Name = "list_interventions", ReadOnly = true, Destructive = false), Description(
+    [McpServerTool(Name = "list_interventions", Title = "List interventions", ReadOnly = true, Destructive = false), Description(
         "History of the maintenance interventions already carried out on a device (date, cost, provider, notes), " +
         "most recent first, with the total spent. Use a device id from list_devices.")]
     public async Task<object> ListInterventions(
@@ -118,14 +132,14 @@ public sealed class HouseFlowTools
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("list_interventions", OAuthScopes.HousesRead, cancellationToken);
-        return await Guarded(async () =>
+        return await Guarded(Target.Device, async () =>
         {
             var history = await _maintenance.GetDeviceMaintenanceHistoryAsync(deviceId, userId);
             return (object)new { history.TotalSpent, Interventions = Paginate(history.Instances, limit, offset) };
         });
     }
 
-    [McpServerTool(Name = "list_upcoming_tasks", ReadOnly = true, Destructive = false), Description(
+    [McpServerTool(Name = "list_upcoming_tasks", Title = "List upcoming tasks", ReadOnly = true, Destructive = false), Description(
         "The next maintenance tasks to carry out across all the user's houses, overdue ones first, " +
         "with the number of overdue and pending tasks.")]
     public async Task<object> ListUpcomingTasks(
@@ -170,11 +184,11 @@ public sealed class HouseFlowTools
     }
 
     /// <summary>A business rule of the service (e.g. date in the future) is reported to the model as is.</summary>
-    private static async Task<object> Guarded(Func<Task<object>> call, bool businessRules)
+    private static async Task<object> Guarded(Target target, Func<Task<object>> call, bool businessRules)
     {
         try
         {
-            return await Guarded(call);
+            return await Guarded(target, call);
         }
         catch (InvalidOperationException e) when (businessRules)
         {
@@ -182,7 +196,7 @@ public sealed class HouseFlowTools
         }
     }
 
-    [McpServerTool(Name = "log_intervention", ReadOnly = false, Destructive = false, Idempotent = false), Description(
+    [McpServerTool(Name = "log_intervention", Title = "Log an intervention", ReadOnly = false, Destructive = false, Idempotent = false), Description(
         "Records a maintenance intervention that was carried out (e.g. a boiler service done yesterday). " +
         "Needs the id of the maintenance type from get_device (what was done on which device). " +
         "Creates a new entry each time it is called: check list_interventions first rather than calling it twice. " +
@@ -203,10 +217,10 @@ public sealed class HouseFlowTools
         CheckLength(notes, "notes", MaxNotesLength);
 
         var request = new LogMaintenanceRequestDto(cost, day, notes, provider);
-        return await Guarded(async () => await _maintenance.LogMaintenanceAsync(maintenanceTypeId, request, userId), businessRules: true);
+        return await Guarded(Target.MaintenanceType, async () => await _maintenance.LogMaintenanceAsync(maintenanceTypeId, request, userId), businessRules: true);
     }
 
-    [McpServerTool(Name = "update_intervention", ReadOnly = false, Destructive = false, Idempotent = true), Description(
+    [McpServerTool(Name = "update_intervention", Title = "Update an intervention", ReadOnly = false, Destructive = false, Idempotent = true), Description(
         "Corrects an intervention already recorded (wrong date, cost, provider or notes). " +
         "Needs the device id and the intervention id, both from list_interventions. " +
         "Only the fields you pass are changed; the others keep their value. To empty the provider or the notes, pass an " +
@@ -230,24 +244,24 @@ public sealed class HouseFlowTools
         if (day is null && cost is null && provider is null && notes is null)
             throw new McpException("Pass at least one of 'date', 'cost', 'provider' or 'notes' to change.");
 
-        return await Guarded(async () =>
+        return await Guarded(Target.Device, async () =>
         {
             // The service replaces every optional field: start from the current values so that an omitted
             // argument means "unchanged", whatever the model forgot to repeat. The history is access-checked.
             var history = await _maintenance.GetDeviceMaintenanceHistoryAsync(deviceId, userId);
             var current = history.Instances.FirstOrDefault(i => i.Id == interventionId)
-                ?? throw new KeyNotFoundException();
+                ?? throw NotFound(Target.Intervention);
             var request = new UpdateMaintenanceInstanceRequestDto(
                 day,
                 cost ?? current.Cost,
                 provider ?? current.Provider,
                 notes ?? current.Notes);
             return await _maintenance.UpdateMaintenanceInstanceAsync(interventionId, request, userId)
-                ?? throw new KeyNotFoundException();
+                ?? throw NotFound(Target.Intervention);
         }, businessRules: true);
     }
 
-    [McpServerTool(Name = "create_device", ReadOnly = false, Destructive = false, Idempotent = false), Description(
+    [McpServerTool(Name = "create_device", Title = "Add a device", ReadOnly = false, Destructive = false, Idempotent = false), Description(
         "Adds a device (boiler, heat pump, smoke detector...) to a house. Use a house id from list_houses. " +
         "Creates a new device each time it is called: check list_devices first rather than calling it twice. " +
         "'type' is the kind of device, e.g. \"Chaudière Gaz\", \"Pompe à Chaleur\", \"VMC\" or \"Autre\". " +
@@ -273,10 +287,10 @@ public sealed class HouseFlowTools
         DateTime? installed = installDate is null ? null : ParseDay(installDate, "installDate");
 
         var request = new CreateDeviceRequestDto(brand, installed, null, model, name.Trim(), type.Trim());
-        return await Guarded(async () => await _devices.CreateDeviceAsync(houseId, request, userId));
+        return await Guarded(Target.House, async () => await _devices.CreateDeviceAsync(houseId, request, userId));
     }
 
-    [McpServerTool(Name = "update_device", ReadOnly = false, Destructive = false, Idempotent = true), Description(
+    [McpServerTool(Name = "update_device", Title = "Update a device", ReadOnly = false, Destructive = false, Idempotent = true), Description(
         "Changes the name, type, brand, model or installation day of a device. Use a device id from list_devices. " +
         "Only the fields you pass are changed; the others keep their value. To empty the brand or the model, pass an " +
         "empty string. Only call it for a change the user actually asked for.")]
@@ -301,7 +315,7 @@ public sealed class HouseFlowTools
         if (name is null && type is null && brand is null && model is null && installed is null)
             throw new McpException("Pass at least one of 'name', 'type', 'brand', 'model' or 'installDate' to change.");
 
-        return await Guarded(async () =>
+        return await Guarded(Target.Device, async () =>
         {
             // The service replaces brand, model and install day: start from the current values (access-checked).
             var current = await _devices.GetDeviceDetailAsync(deviceId, userId) ?? throw new KeyNotFoundException();

@@ -24,6 +24,12 @@ public class McpServerTests
         _oauth = new OAuthTestClient(fixture);
     }
 
+    private const string HouseNotFound = "House not found, or you have no access to it. Call list_houses to get valid ids.";
+    private const string DeviceNotFound = "Device not found, or you have no access to it. Call list_devices to get valid ids.";
+    private const string MaintenanceTypeNotFound = "Maintenance type not found, or you have no access to it. Call get_device to get valid ids.";
+    private const string InterventionNotFound = "Intervention not found, or you have no access to it. Call list_interventions to get valid ids.";
+    private const string WriteScopeMessage = "This tool requires the 'houses:write' scope. Reconnect HouseFlow in your MCP client and grant write access.";
+
     private static readonly string[] WriteTools = ["log_intervention", "update_intervention", "create_device", "update_device"];
 
     private async Task<(TestUser User, string Token)> ConnectedUserAsync(string scope = "houses:read")
@@ -151,7 +157,21 @@ public class McpServerTests
         tools.Select(t => t.GetProperty("name").GetString()).Should().BeEquivalentTo(
             "list_houses", "get_house", "list_devices", "get_device", "list_interventions", "list_upcoming_tasks",
             "log_intervention", "update_intervention", "create_device", "update_device");
+        tools.Should().HaveCount(10);
         tools.Should().OnlyContain(t => t.GetProperty("description").GetString()!.Length > 20);
+        // Directory review criteria (#400): every tool has a title and explicit hints.
+        tools.Should().OnlyContain(t => !string.IsNullOrWhiteSpace(t.GetProperty("annotations").GetProperty("title").GetString()));
+        foreach (var tool in tools)
+        {
+            var annotations = tool.GetProperty("annotations");
+            annotations.TryGetProperty("readOnlyHint", out var readOnlyHint).Should().BeTrue();
+            annotations.TryGetProperty("destructiveHint", out var destructiveHint).Should().BeTrue();
+            readOnlyHint.ValueKind.Should().BeOneOf(JsonValueKind.True, JsonValueKind.False);
+            destructiveHint.ValueKind.Should().BeOneOf(JsonValueKind.True, JsonValueKind.False);
+        }
+        tools.Select(t => t.GetProperty("annotations").GetProperty("title").GetString()).Should().BeEquivalentTo(
+            "List houses", "Get house", "List devices", "Get device", "List interventions", "List upcoming tasks",
+            "Log an intervention", "Update an intervention", "Add a device", "Update a device");
         tools.Should().OnlyContain(t => !t.GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
         foreach (var tool in tools)
             tool.GetProperty("annotations").GetProperty("readOnlyHint").GetBoolean()
@@ -267,7 +287,7 @@ public class McpServerTests
 
         var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId, date = Yesterday })));
 
-        error.Should().Contain("houses:write");
+        error.Should().Be(WriteScopeMessage);
         await using var db = await _fixture.CreateDbContextAsync();
         (await db.MaintenanceInstances.AnyAsync(i => i.MaintenanceTypeId == typeId)).Should().BeFalse();
     }
@@ -301,7 +321,7 @@ public class McpServerTests
 
         var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId, date = Yesterday })));
 
-        error.Should().Contain("Not found");
+        error.Should().Be(MaintenanceTypeNotFound);
         await using var db = await _fixture.CreateDbContextAsync();
         (await db.MaintenanceInstances.AnyAsync(i => i.MaintenanceTypeId == typeId)).Should().BeFalse();
     }
@@ -365,7 +385,7 @@ public class McpServerTests
 
         var error = await ErrorTextAsync(await McpAsync(token, ToolCall(tool, args)));
 
-        error.Should().Contain("houses:write");
+        error.Should().Be(WriteScopeMessage);
         await using var db = await _fixture.CreateDbContextAsync();
         (await db.Devices.CountAsync(d => d.HouseId == houseId)).Should().Be(1);
         (await db.Devices.SingleAsync(d => d.Id == deviceId)).Name.Should().Be("Chaudière MCP");
@@ -416,7 +436,7 @@ public class McpServerTests
 
         var error = await ErrorTextAsync(await McpAsync(token, ToolCall("update_intervention", new { deviceId, interventionId, cost = 1 })));
 
-        error.Should().Contain("Not found");
+        error.Should().Be(DeviceNotFound);
         await using var db = await _fixture.CreateDbContextAsync();
         (await db.MaintenanceInstances.AsNoTracking().SingleAsync(i => i.Id == interventionId)).Cost.Should().Be(100m);
     }
@@ -429,7 +449,7 @@ public class McpServerTests
 
         var error = await ErrorTextAsync(await McpAsync(token, ToolCall("update_intervention", new { deviceId, interventionId = Guid.NewGuid(), cost = 1 })));
 
-        error.Should().Contain("Not found");
+        error.Should().Be(InterventionNotFound);
     }
 
     [Theory]
@@ -484,7 +504,7 @@ public class McpServerTests
 
         var error = await ErrorTextAsync(await McpAsync(token, ToolCall("create_device", new { houseId, name = "Intrus", type = "VMC" })));
 
-        error.Should().Contain("Not found");
+        error.Should().Be(HouseNotFound);
         await using var db = await _fixture.CreateDbContextAsync();
         (await db.Devices.CountAsync(d => d.HouseId == houseId)).Should().Be(1);
     }
@@ -565,7 +585,7 @@ public class McpServerTests
 
         var error = await ErrorTextAsync(await McpAsync(token, ToolCall("update_device", new { deviceId, name = "Piraté" })));
 
-        error.Should().Contain("Not found");
+        error.Should().Be(DeviceNotFound);
         await using var db = await _fixture.CreateDbContextAsync();
         (await db.Devices.AsNoTracking().SingleAsync(d => d.Id == deviceId)).Name.Should().Be("Chaudière MCP");
     }
@@ -584,5 +604,124 @@ public class McpServerTests
         error.Should().Contain(expected);
         await using var db = await _fixture.CreateDbContextAsync();
         (await db.Devices.AsNoTracking().SingleAsync(d => d.Id == deviceId)).Name.Should().Be("Chaudière MCP");
+    }
+
+    // ----- actionable errors for the Claude directory (#400) -----
+
+    [Fact]
+    public async Task UnknownId_OnEachToolThatTakesOne_SaysWhatWasNotFound_AndWhatToCall()
+    {
+        var (user, token) = await ConnectedUserAsync("houses:read houses:write");
+        var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
+        var unknown = Guid.NewGuid();
+
+        var cases = new (string Tool, object Args, string Expected)[]
+        {
+            ("get_house", new { houseId = unknown }, HouseNotFound),
+            ("list_devices", new { houseId = unknown }, HouseNotFound),
+            ("get_device", new { deviceId = unknown }, DeviceNotFound),
+            ("list_interventions", new { deviceId = unknown }, DeviceNotFound),
+            ("log_intervention", new { maintenanceTypeId = unknown, date = Yesterday }, MaintenanceTypeNotFound),
+            ("update_intervention", new { deviceId = unknown, interventionId = unknown, cost = 1 }, DeviceNotFound),
+            ("update_intervention", new { deviceId, interventionId = unknown, cost = 1 }, InterventionNotFound),
+            ("create_device", new { houseId = unknown, name = "VMC", type = "VMC" }, HouseNotFound),
+            ("update_device", new { deviceId = unknown, name = "VMC" }, DeviceNotFound),
+        };
+        foreach (var (tool, args, expected) in cases)
+            (await ErrorTextAsync(await McpAsync(token, ToolCall(tool, args)))).Should().Be(expected, tool);
+    }
+
+    [Fact]
+    public async Task AnotherUsersId_GivesExactlyTheSameMessageAsAnIdThatDoesNotExist()
+    {
+        var (owner, _) = await ConnectedUserAsync();
+        var (_, intruderToken) = await ConnectedUserAsync("houses:read houses:write");
+        var (houseId, deviceId) = await CreateHouseWithDeviceAsync(owner);
+        var typeId = await CreateMaintenanceTypeAsync(owner, deviceId);
+        var unknown = Guid.NewGuid();
+
+        var pairs = new (string Tool, object Foreign, object Unknown)[]
+        {
+            ("get_house", new { houseId }, new { houseId = unknown }),
+            ("list_devices", new { houseId }, new { houseId = unknown }),
+            ("get_device", new { deviceId }, new { deviceId = unknown }),
+            ("list_interventions", new { deviceId }, new { deviceId = unknown }),
+            ("log_intervention", new { maintenanceTypeId = typeId, date = Yesterday }, new { maintenanceTypeId = unknown, date = Yesterday }),
+            ("update_intervention", new { deviceId, interventionId = Guid.NewGuid(), cost = 1 }, new { deviceId = unknown, interventionId = Guid.NewGuid(), cost = 1 }),
+            ("create_device", new { houseId, name = "VMC", type = "VMC" }, new { houseId = unknown, name = "VMC", type = "VMC" }),
+            ("update_device", new { deviceId, name = "VMC" }, new { deviceId = unknown, name = "VMC" }),
+        };
+        foreach (var (tool, foreign, missing) in pairs)
+        {
+            var foreignMessage = await ErrorTextAsync(await McpAsync(intruderToken, ToolCall(tool, foreign)));
+            var missingMessage = await ErrorTextAsync(await McpAsync(intruderToken, ToolCall(tool, missing)));
+            foreignMessage.Should().Be(missingMessage, tool);
+        }
+    }
+
+    [Theory]
+    [InlineData("get_house", "houseId", "list_houses")]
+    [InlineData("list_devices", "houseId", "list_houses")]
+    [InlineData("get_device", "deviceId", "list_devices")]
+    [InlineData("list_interventions", "deviceId", "list_devices")]
+    [InlineData("log_intervention", "maintenanceTypeId", "get_device")]
+    [InlineData("update_intervention", "deviceId", "list_devices")]
+    [InlineData("create_device", "houseId", "list_houses")]
+    [InlineData("update_device", "deviceId", "list_devices")]
+    public async Task MalformedOrMissingId_NamesTheParameter_AndWhereToGetAValidOne(string tool, string parameter, string hintTool)
+    {
+        var (_, token) = await ConnectedUserAsync("houses:read houses:write");
+        var arguments = new Dictionary<string, object>
+        {
+            ["houseId"] = Guid.NewGuid(), ["deviceId"] = Guid.NewGuid(), ["maintenanceTypeId"] = Guid.NewGuid(),
+            ["interventionId"] = Guid.NewGuid(), ["date"] = Yesterday, ["name"] = "VMC", ["type"] = "VMC", ["cost"] = 1
+        };
+
+        var malformed = new Dictionary<string, object>(arguments) { [parameter] = "not-a-guid" };
+        (await ErrorTextAsync(await McpAsync(token, ToolCall(tool, malformed))))
+            .Should().Be($"'{parameter}' must be a valid id. Call {hintTool} to get valid ids.");
+
+        var missing = new Dictionary<string, object>(arguments);
+        missing.Remove(parameter);
+        (await ErrorTextAsync(await McpAsync(token, ToolCall(tool, missing))))
+            .Should().Be($"'{parameter}' is required. Call {hintTool} to get valid ids.");
+    }
+
+    [Fact]
+    public async Task UpdateIntervention_MalformedInterventionId_NamesTheParameter()
+    {
+        var (user, token) = await ConnectedUserAsync("houses:read houses:write");
+        var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
+
+        (await ErrorTextAsync(await McpAsync(token, ToolCall("update_intervention", new { deviceId, interventionId = "x", cost = 1 }))))
+            .Should().Be("'interventionId' must be a valid id. Call list_interventions to get valid ids.");
+    }
+
+    [Fact]
+    public async Task WrongJsonType_OrMissingRequiredParameter_IsNamed_NotAGenericSdkError()
+    {
+        var (user, token) = await ConnectedUserAsync("houses:read houses:write");
+        var (houseId, deviceId) = await CreateHouseWithDeviceAsync(user);
+        var typeId = await CreateMaintenanceTypeAsync(user, deviceId);
+
+        (await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId, date = Yesterday, cost = "abc" }))))
+            .Should().Be("'cost' must be a number.");
+        (await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId }))))
+            .Should().Be("'date' is required.");
+        (await ErrorTextAsync(await McpAsync(token, ToolCall("create_device", new { houseId, type = "VMC" }))))
+            .Should().Be("'name' is required.");
+        (await ErrorTextAsync(await McpAsync(token, ToolCall("list_houses", new { limit = "many" }))))
+            .Should().Be("'limit' must be an integer.");
+    }
+
+    [Fact]
+    public async Task ReadTool_WithAnotherUsersIdAndReadScope_NeverLeaksAGenericError()
+    {
+        var (owner, _) = await ConnectedUserAsync();
+        var (_, intruderToken) = await ConnectedUserAsync();
+        var (houseId, _) = await CreateHouseWithDeviceAsync(owner);
+
+        (await ErrorTextAsync(await McpAsync(intruderToken, ToolCall("get_house", new { houseId }))))
+            .Should().NotContain("An error occurred").And.Be(HouseNotFound);
     }
 }
