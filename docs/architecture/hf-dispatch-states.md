@@ -571,25 +571,24 @@ result, review verdict).
 
 ## Implementation status (2026-12-04)
 
-`hf-dispatch` v2 (`/opt/hf-dispatch/hf_dispatch.py` on `houseflow-dev`, 2026-11-23), `hf-state` and the agents'
-SOUL files implement the previous version of this document (commit `640c7e0`): `status:*` combined with
-`needs:product` / `needs:architect` / `needs:BarbeRouss`.
+Implemented in `hf-dispatch` v3 (`/opt/hf-dispatch/hf_dispatch.py` on `houseflow-dev`, in production since
+2026-12-04 15:30; the v2 files are kept beside the new ones with the suffix `.bak_hermes_20261204`), `hf-state`,
+the `gh` wrapper and the agents' SOUL files:
 
-Not implemented yet (changes of 2026-12-04):
+- one status per issue (`status:architecture` and `status:waiting-decision` added), no `needs:*` anywhere;
+- a question raised during a PR puts the PR in draft and the issue in `status:waiting-decision`; no label on a
+  PR, Dependabot PRs excepted;
+- return from `status:waiting-decision` with `hf-state <n> --resume`: asker and previous status read from the
+  issue history (the old `needs:julien` / `needs:BarbeRouss` events are still recognised);
+- Discord report when an issue in `status:in-review` and its PR disagree (draft, or no open PR);
+- no limit on dev's open PRs, product daily removed (schedule, `daily` task kind, `meta` table),
+  `status:waiting-decision` mentions BarbeRouss day and night;
+- GitHub labels migrated the same day: the 7 open issues moved to `status:waiting-decision` under the identity
+  of the agent who had asked, `needs:BarbeRouss` removed from the 3 draft PRs, then `needs:product`,
+  `needs:architect`, `needs:BarbeRouss` and `decision:julien` deleted from the repository.
 
-- one status per issue: `status:architecture` and `status:waiting-decision` added, every `needs:*` removed
-  (issue plan, allowed transitions, comment routing, task instructions, SOUL files);
-- a question raised during a PR: PR in draft and `status:waiting-decision` on the issue, no label on the PR
-  (Dependabot PRs excepted, also when review or product refuses one);
-- return from `status:waiting-decision`: asker and previous status read from the issue history (the old
-  `needs:BarbeRouss` must still be recognised for the issues migrated by hand);
-- report on Discord an issue in `status:in-review` whose PR is in draft, or an open non-draft PR whose issue is
-  not in `status:in-review`;
-- no limit on dev's open PRs (`dev_pr_limit` removed);
-- product daily removed (schedule, `daily` task kind, `meta` table);
-- `status:waiting-decision` mentions BarbeRouss day and night;
-- GitHub labels: create the two new ones, migrate the open issues and PRs, delete `needs:product`,
-  `needs:architect`, `needs:BarbeRouss`, `decision:julien`; `CLAUDE.md` updated in the same move.
+Checked at the switch: 27 unit tests of hf-dispatch, a dry start on a copy of the database, `hf-state` in dry
+mode on the real issues, the 24 webhooks received during the one-minute stop redelivered and processed.
 
 Already in the code and kept:
 
