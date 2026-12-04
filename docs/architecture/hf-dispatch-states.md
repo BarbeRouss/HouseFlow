@@ -241,7 +241,9 @@ Enforcement: agents do not edit labels with raw `gh` commands. They use one comm
 current status, swaps the old label for the new one in one go, puts the PR in draft when the issue leaves
 `status:in-review` backwards, and posts the reason as a comment (reused by the Discord notification). Raw label
 edits are refused by the wrapper. hf-dispatch also checks every labeled webhook and reports on Discord an issue
-with no status, several statuses, or a status that does not match its PR; it never fixes labels itself.
+left with no status by a label removal, with several statuses, or with a status that does not match its PR; it
+never fixes labels itself. A new issue with `claude` and no status yet is normal (product has not passed) and is
+not reported.
 
 ### Transitions per role (spec of `hf-state`)
 
@@ -264,8 +266,13 @@ the PR in draft; entering `in-review` needs an open PR and marks it ready for re
 | the agent of the step | any status | `waiting-decision` |
 | the agent who asked | `waiting-decision` | the status it replaced (read in the issue history), or closed |
 
+`hf-state <n> --resume` is the return from `waiting-decision`: it reads the issue history and sets the status
+that `status:waiting-decision` replaced, so the agent does not have to find it itself.
+
 On a PR, dev, review and product may only put it in draft, mark it ready for review, or close it; they set no
-label on it, except `status:waiting-decision` on a Dependabot PR. New issues (`hf-state new`) are created by
+label on it, except `status:waiting-decision` on a Dependabot PR. On the PR of an issue, `--draft` and `--ready`
+are refused when they would break the invariant (`status:in-review` if and only if the PR is open and not in
+draft): the agent changes the status of the issue, which puts the PR in draft or marks it ready for review. New issues (`hf-state new`) are created by
 architect (sub-issues, linked with the GitHub sub-issues API) and product, with `claude` and no other workflow
 label. The `gh` wrapper of `hf-agents` refuses any other write of `claude` or `status:*`.
 
@@ -296,7 +303,7 @@ On an issue:
 | `status:ready` set | the issue enters dev's work list; task dev when dev is free |
 | `status:in-progress`, `status:in-review`, `status:waiting-dependency` set | no task |
 | `status:waiting-decision` set | no task; the Discord notification mentions BarbeRouss |
-| Any workflow label change | Discord notification; report if the issue has no status, several statuses, or a status that does not match its PR |
+| Any workflow label change | Discord notification; report if a label removal left the issue with no status, or if it has several statuses or a status that does not match its PR |
 | Comment from BarbeRouss on the issue | task to the agent that owns the issue (see *Comment routing*) |
 | Sub-issue closed | if every sub-issue of the parent is closed: task architect, who closes the parent |
 | Issue closed while its PR is open | task dev, who closes the PR |
