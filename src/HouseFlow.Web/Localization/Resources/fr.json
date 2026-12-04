@@ -281,7 +281,8 @@
       "step4": "Retrouvez l'application dans la liste ci-dessous : « Révoquer » coupe son accès à tout moment.",
       "capabilities": "Claude pourra lire vos maisons, appareils et interventions. Si vous lui donnez le droit d'écriture, il pourra aussi enregistrer ou modifier des interventions et des appareils. Il ne pourra jamais rien supprimer.",
       "availability": "La disponibilité des connecteurs personnalisés dépend de votre offre Claude.",
-      "docLink": "Comment fonctionne le connecteur : outils, droits, révocation"
+      "docLink": "Comment fonctionne le connecteur : outils, droits, révocation",
+      "docsServer": "Le serveur public de documentation de l'API est un autre serveur, à l'adresse {url} : il ne demande aucune connexion et ne donne pas accès à vos données. Ne l'ajoutez pas pour lire vos maisons."
     }
   },
   "oauth": {
@@ -458,6 +459,19 @@
       "title": "Limites",
       "keys": "Vous pouvez avoir 5 clés actives au plus : révoquez-en une pour en créer une autre.",
       "rate": "Toutes les requêtes, avec ou sans clé, sont limitées à 200 par minute et par client (adresse IP ; préfixe /64 en IPv6). Au-delà, l'API répond 429 avec le code rate_limited et un en-tête Retry-After : attendez ce délai (en secondes) avant de réessayer."
+    },
+    "mcp": {
+      "title": "Serveur MCP de documentation",
+      "intro": "Un agent IA (Claude, Claude Code ou tout client MCP) peut lire cette documentation seul grâce à un serveur MCP public : lister les opérations accessibles avec une clé, en obtenir une en détail, chercher par mot-clé et lire le guide d'authentification. Il ne demande ni clé ni connexion, et il ne donne accès aux données de personne. Il répond au plus 60 fois par minute et par client.",
+      "urlLabel": "Adresse du serveur MCP de documentation",
+      "configLabel": "Configuration du client MCP (JSON)",
+      "copy": "Copier",
+      "copied": "Copié",
+      "copiedStatus": "Copié dans le presse-papiers.",
+      "copyError": "Copie impossible, sélectionnez le texte et copiez-le à la main.",
+      "howTo": "Ajoutez l'adresse comme serveur MCP distant (HTTP) dans votre client, ou collez la configuration ci-dessus dans son fichier de réglages MCP. Aucun identifiant n'est nécessaire : n'envoyez pas votre clé API à ce serveur.",
+      "distinction": "À ne pas confondre avec le serveur HouseFlow de vos propres maisons, qui demande une connexion et donne accès à vos données.",
+      "settingsLink": "Connecter Claude à mes maisons"
     },
     "reference": {
       "title": "Référence des opérations",

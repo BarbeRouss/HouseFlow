@@ -36,6 +36,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\HouseFlow.AppHost\HouseFlow.AppHost.csproj" />
     <ProjectReference Include="..\..\src\HouseFlow.API\HouseFlow.API.csproj" />
+    <!-- The contract as the documentation generator reads it: the MCP documentation server (#396) is compared with it. -->
+    <ProjectReference Include="..\..\tools\HouseFlow.ApiDocs\HouseFlow.ApiDocs.csproj" />
   </ItemGroup>
 
 </Project>

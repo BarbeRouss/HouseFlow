@@ -65,6 +65,43 @@ base('le contrat OpenAPI téléchargeable est un document OpenAPI 3 limité aux 
   expect(contract.paths['/users/me']).toBeUndefined(); // JWT only
 });
 
+// #396 — the MCP documentation server: its address and a client configuration, copyable, FR/EN, no overflow on mobile.
+for (const [locale, copied, distinction] of [
+  ['fr', 'Copié', 'Connecter Claude à mes maisons'],
+  ['en', 'Copied', 'Connect Claude to my houses'],
+] as const) {
+  base(`/${locale}/developers/api présente le serveur MCP de documentation, copiable, distinct de celui des maisons`, async ({ page }) => {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.goto(`/${locale}/developers/api`);
+    const mcp = page.getByTestId('api-docs-mcp');
+    await expect(mcp).toBeVisible({ timeout: 30_000 });
+
+    const url = page.getByTestId('api-docs-mcp-url');
+    await expect(url).toHaveText(/^https?:\/\/.+\/mcp-docs$/);
+    await expect(url).not.toContainText('/mcp/'); // a sibling of /mcp (the OAuth resource), not a sub-path
+    await expect(page.getByTestId('api-docs-mcp-config')).toContainText('"url": "' + (await url.innerText()) + '"');
+    await expect(page.getByTestId('api-docs-mcp-settings-link')).toHaveAttribute('href', `/${locale}/settings#applications`);
+    await expect(page.getByTestId('api-docs-mcp-settings-link')).toHaveText(distinction);
+
+    const copy = page.getByTestId('api-docs-mcp-url-copy');
+    await copy.click();
+    await expect(copy).toContainText(copied);
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await url.innerText());
+
+    const text = await page.getByTestId('api-docs').innerText();
+    expect(text, 'a missing translation shows its key').not.toContain('apiDocs.mcp');
+  });
+}
+
+base('le bloc MCP défile dans ses propres blocs sans élargir la page (mobile)', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/en/developers/api');
+  await expect(page.getByTestId('api-docs-mcp-config')).toBeVisible({ timeout: 30_000 });
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await expect(page.getByTestId('api-docs-mcp-url-copy')).toBeVisible();
+});
+
 base('la page défile dans ses propres blocs sans élargir la page (mobile)', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   await page.goto('/en/developers/api');

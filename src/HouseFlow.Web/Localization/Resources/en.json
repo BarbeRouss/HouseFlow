@@ -281,7 +281,8 @@
       "step4": "Find the application in the list below: “Revoke” cuts its access at any time.",
       "capabilities": "Claude will be able to read your houses, devices and interventions. If you give it write access, it can also record or edit interventions and devices. It can never delete anything.",
       "availability": "The availability of custom connectors depends on your Claude plan.",
-      "docLink": "How the connector works: tools, access, revocation"
+      "docLink": "How the connector works: tools, access, revocation",
+      "docsServer": "The public documentation server for the API is a different one, at {url}: it needs no sign-in and gives no access to your data. Do not add it to read your houses."
     }
   },
   "oauth": {
@@ -458,6 +459,19 @@
       "title": "Limits",
       "keys": "You can have at most 5 active keys: revoke one to create another.",
       "rate": "All requests, with or without a key, are limited to 200 per minute per client (IP address; /64 prefix for IPv6). Beyond that, the API answers 429 with the code rate_limited and a Retry-After header: wait that many seconds before retrying."
+    },
+    "mcp": {
+      "title": "Documentation MCP server",
+      "intro": "An AI agent (Claude, Claude Code or any MCP client) can read this documentation by itself through a public MCP server: list the operations a key can call, get one in full, search by keyword, and read the authentication guide. It needs no key and no sign-in, and it gives no access to anyone's data. It answers at most 60 requests per minute per client.",
+      "urlLabel": "Address of the documentation MCP server",
+      "configLabel": "MCP client configuration (JSON)",
+      "copy": "Copy",
+      "copied": "Copied",
+      "copiedStatus": "Copied to the clipboard.",
+      "copyError": "Copy failed, select the text and copy it by hand.",
+      "howTo": "Add the address as a remote (HTTP) MCP server in your client, or paste the configuration above into its MCP settings file. No credential is needed: do not send your API key to this server.",
+      "distinction": "Not to be confused with the HouseFlow server for your own houses, which requires you to sign in and gives access to your data.",
+      "settingsLink": "Connect Claude to my houses"
     },
     "reference": {
       "title": "Operation reference",

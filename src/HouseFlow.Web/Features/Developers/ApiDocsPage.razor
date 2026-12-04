@@ -3,7 +3,9 @@
 @inherits AppComponentBase
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime JS
+@inject AppConfig Config
 @using HouseFlow.Web.Features.Legal
+@using HouseFlow.Web.Features.Settings
 
 @* #399 — public documentation of the HouseFlow API for people who hold an API key (Home Assistant, a script, an
    agent). The URL /{locale}/developers/api is PERMANENT. Public like the legal pages (MainLayout: no login, no
@@ -25,6 +27,10 @@
                 <li><a href="#scopes">@T("apiDocs.scopes.title")</a></li>
                 <li><a href="#errors">@T("apiDocs.errors.title")</a></li>
                 <li><a href="#limits">@T("apiDocs.limits.title")</a></li>
+                @if (McpUrl.Length > 0)
+                {
+                    <li><a href="#mcp-server">@T("apiDocs.mcp.title")</a></li>
+                }
                 <li>
                     <a href="#reference">@T("apiDocs.reference.title")</a>
                     @if (_reference is not null)
@@ -80,6 +86,20 @@
             <li>@T("apiDocs.limits.rate")</li>
         </ul>
 
+        @if (McpUrl.Length > 0)
+        {
+            @* #396: the MCP server of this documentation (public, no user data), not to be mistaken for the « my houses » one. *@
+            <h2 id="mcp-server" data-testid="api-docs-mcp">@T("apiDocs.mcp.title")</h2>
+            <p>@T("apiDocs.mcp.intro")</p>
+            <CopyableBlock Text="@McpUrl" Label="@T("apiDocs.mcp.urlLabel")" TestId="api-docs-mcp-url" />
+            <CopyableBlock Text="@McpClientConfig" Label="@T("apiDocs.mcp.configLabel")" TestId="api-docs-mcp-config" />
+            <p>@T("apiDocs.mcp.howTo")</p>
+            <p class="rounded-xl bg-card px-3.5 py-3 text-sm" data-testid="api-docs-mcp-distinction">
+                @T("apiDocs.mcp.distinction")
+                <a href="/@Locale/settings#applications" data-testid="api-docs-mcp-settings-link">@T("apiDocs.mcp.settingsLink")</a>
+            </p>
+        }
+
         <h2 id="reference">@T("apiDocs.reference.title")</h2>
         <p>@T("apiDocs.reference.intro")</p>
         @if (Locale == "en")
@@ -122,6 +142,11 @@
     private ApiReference? _reference;
     private bool _failed;
     private bool _scrollToHash;
+
+    // The documentation MCP server of the API this front talks to (#396): production, preview or local.
+    private string McpUrl => McpServerUrl.DocsFrom(Config.ApiBaseUrl);
+
+    private string McpClientConfig => "{\n  \"mcpServers\": {\n    \"houseflow-api-docs\": {\n      \"type\": \"http\",\n      \"url\": \"" + McpUrl + "\"\n    }\n  }\n}";
 
     private string BaseUrl => _reference?.BaseUrl is { Length: > 0 } url ? url : "BASE_URL";
 

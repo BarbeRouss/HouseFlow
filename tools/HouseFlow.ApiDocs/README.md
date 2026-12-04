@@ -30,6 +30,11 @@ format stable: consumers deserialize it.
 {
   "baseUrl": "https://api.houseflow.cloud/api/v1",   // production server of the contract
   "generatedFrom": "1.0.0",                           // info.version of the contract
+  "authentication": {                                 // read by the MCP documentation server (#396)
+    "header": "X-API-Key",
+    "description": "…",                               // description of the ApiKeyAuth scheme, as written in the contract
+    "scopes": [ "ReadOnly", "ReadWrite" ]
+  },
   "tags": [                                           // contract order, only tags with a documented operation
     {
       "name": "Houses",
@@ -40,6 +45,7 @@ format stable: consumers deserialize it.
           "method": "GET",                            // upper case
           "path": "/houses/{houseId}",                // relative to baseUrl
           "operationId": "getHouse",
+          "requiredScope": "ReadOnly",                // ReadOnly for a GET, ReadWrite otherwise
           "summary": { "fr": "…", "en": "…" },        // en = x-summary-en
           "description": "…",                         // French (optional)
           "parameters": [ { "name", "in", "required", "description", "schema" } ],

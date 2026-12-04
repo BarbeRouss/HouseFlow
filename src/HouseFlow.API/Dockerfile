@@ -9,18 +9,25 @@ COPY src/HouseFlow.Core/HouseFlow.Core.csproj HouseFlow.Core/
 COPY src/HouseFlow.Application/HouseFlow.Application.csproj HouseFlow.Application/
 COPY src/HouseFlow.Infrastructure/HouseFlow.Infrastructure.csproj HouseFlow.Infrastructure/
 COPY src/HouseFlow.API/HouseFlow.API.csproj HouseFlow.API/
+# The API documentation generator (#396): HouseFlow.API.csproj references it and runs it against the contract,
+# both at the same relative place as in the repository (../../tools, ../../specs from /src/HouseFlow.API).
+COPY tools/HouseFlow.ApiDocs/HouseFlow.ApiDocs.csproj /tools/HouseFlow.ApiDocs/
 RUN dotnet restore HouseFlow.API/HouseFlow.API.csproj
 
 COPY src/HouseFlow.Core/ HouseFlow.Core/
 COPY src/HouseFlow.Application/ HouseFlow.Application/
 COPY src/HouseFlow.Infrastructure/ HouseFlow.Infrastructure/
 COPY src/HouseFlow.API/ HouseFlow.API/
+COPY tools/HouseFlow.ApiDocs/ /tools/HouseFlow.ApiDocs/
+COPY specs/openapi.yaml /specs/openapi.yaml
+# The nswag outputs (Generated/*.g.cs) are committed: the image has no nswag tool, so the spec is here for the
+# documentation generator only (SkipNswagGeneration, see the csproj files).
 # HouseFlow.Application.csproj compiles ../../ContractAliases.cs (repo root); the
 # projects live under /src, so the file must sit at /ContractAliases.cs.
 COPY ContractAliases.cs /ContractAliases.cs
 # No --no-restore: the Dapper.AOT source-generator package isn't reliably present
 # from the csproj-only restore layer above, so let publish restore the full graph.
-RUN dotnet publish HouseFlow.API/HouseFlow.API.csproj -c Release -o /app/publish
+RUN dotnet publish HouseFlow.API/HouseFlow.API.csproj -c Release -o /app/publish -p:SkipNswagGeneration=true
 
 FROM runtime
 COPY --from=build /app/publish .

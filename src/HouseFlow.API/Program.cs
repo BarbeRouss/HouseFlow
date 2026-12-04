@@ -478,6 +478,7 @@ if (ApexRedirectOptions.From(app.Configuration) is { Enabled: true } apexRedirec
 app.UseHouseFlowHttpEdge(rateLimitingEnabled);
 
 app.UseHouseFlowMcpChallenge();
+app.UseHouseFlowMcpDocsAnonymous(); // /mcp-docs takes no credential: stripped before any authentication handler sees it
 app.UseAuthentication();
 app.UseAuthorization();
 

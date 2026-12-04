@@ -28,7 +28,7 @@ public class ApiKeySecurityContractTests
     private const string ApiPrefix = "api/v1";
 
     private static readonly Type[] IgnoredControllers = [typeof(OAuthConnectController)]; // /connect/*: OAuth RFC endpoints
-    private static readonly string[] IgnoredSpecPrefixes = ["/connect", "/mcp", "/.well-known", "/health"];
+    private static readonly string[] IgnoredSpecPrefixes = ["/connect", "/mcp", "/mcp-docs", "/.well-known", "/health"];
 
     private sealed record Action(string Method, string Path, string Name, bool AcceptsApiKey);
 

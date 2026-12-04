@@ -41,6 +41,16 @@ test.describe('Connecter Claude — URL du serveur MCP', () => {
     await expect(empty).toContainText('Suivez les étapes ci-dessus pour connecter Claude');
   });
 
+  test("le bloc dit où est le serveur de documentation, et qu'il ne donne pas accès aux données (#396)", async ({ settings: page }) => {
+    await page.goto('/fr/settings#applications');
+    const docs = page.getByTestId('connect-claude-docs-server');
+    await expect(docs).toBeVisible({ timeout: 30_000 });
+    await expect(docs).toContainText('ne donne pas accès à vos données');
+    await expect(docs).toContainText(/\/mcp-docs/);
+    // The address to copy is still the one of the data server, never the documentation one.
+    await expect(url(page)).toHaveValue(/\/mcp$/);
+  });
+
   test("le bloc reste affiché avec une liste remplie et avec une liste en erreur", async ({ settings: page }) => {
     await page.route(AUTHORIZATIONS, (route) =>
       route.request().method() === 'GET'
