@@ -111,6 +111,10 @@
             </ul>
         </ChildContent>
     </AsyncSection>
+
+    @* #399: the public documentation of the API (authentication, base URL, operations), in the current locale. *@
+    <a href="/@Locale/developers/api" class="inline-flex min-h-11 items-center text-sm font-semibold text-primary-text underline-offset-2 hover:underline"
+       data-testid="api-keys-doc-link">@T("apiKeys.docLink")</a>
 </div>
 
 <ConfirmDialog Open="@(_revoke is not null)" OnClose="CloseRevoke"

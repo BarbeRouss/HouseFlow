@@ -10,6 +10,7 @@
       "/js/*",
       "/fonts/*",
       "/icons/*",
+      "/developers/*",
       "/_framework/*",
       "/*.{png,svg,ico,json,webmanifest,wasm,dll,dat,blat,br,woff,woff2,webp}"
     ]

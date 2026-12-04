@@ -44,6 +44,8 @@ builder.Services.AddScoped<AuthMessageHandler>();
 builder.Services.AddHttpClient("api", client => client.BaseAddress = new Uri(apiBaseUrl))
     .AddHttpMessageHandler<AuthMessageHandler>();
 builder.Services.AddScoped(sp => sp.GetRequiredService<IHttpClientFactory>().CreateClient("api"));
+// Static files served next to the app (same origin, no auth): the generated API reference of /developers/api (#399).
+builder.Services.AddHttpClient("static", client => client.BaseAddress = new Uri(builder.HostEnvironment.BaseAddress));
 builder.Services.AddScoped<ApiService>();
 
 // App services.
