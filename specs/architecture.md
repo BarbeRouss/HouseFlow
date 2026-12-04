@@ -278,6 +278,7 @@ merge main ──► build ──► apply-shared ──► certificat        pi
                      ──► apply-prod      applique CE plan, pas un nouveau
 
 PR ouverte/poussée ──► preview docker compose sur le homelab   preview.yml (voir plus bas)
+push sur main      ──► recette (homelab, permanente)           recette.yml, à côté de la livraison (voir plus bas)
 ```
 
 L'approbation arrive **après** le plan : un environnement créé depuis zéro prouve que le code produit
@@ -318,6 +319,13 @@ PR fermée          ─▶ preview.yml : cleanup-preview (down) + cleanup-regist
 horaire            ─▶ preview-reaper.yml : TTL glissant 7 jours, PR fermées, purge GHCR
 ```
 
+- **Recette permanente (#411)** : `recette.yml` déploie chaque push sur `main` sur
+  `https://recette.pr.houseflow.cloud` (API `https://api-recette.pr.houseflow.cloud`), même pile et même runner que
+  les previews (projet compose `recette`, images `…:recette`), sans approbation ni ressource Azure. La base est
+  recréée à chaque déploiement depuis le dump pseudonymisé de la nuit, puis les migrations de `main` s'appliquent.
+  Jamais ramassée par le reaper ni par la fermeture d'une PR ; indépendante de `pipeline.yml` (la preprod Azure,
+  `prod-approval` et la prod se comportent comme avant). Colonnes : PREVIEW (PR) / RECETTE (`main`, permanente,
+  homelab) / PREPROD (`main`, à la demande, Azure) / PROD (Azure). Voir `docs/design/02-previews-homelab.md`.
 - **Build hors de la LXC** : les trois images `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:pr-<n>`
   sont construites en `linux/arm64` natif sur `ubuntu-24.04-arm` ; la LXC ne fait que les tirer
   (`preview.sh up`), jamais de `docker build`.

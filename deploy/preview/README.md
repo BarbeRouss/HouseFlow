@@ -42,9 +42,9 @@ client ─ HTTPS ─▶ Traefik du homelab ─ HTTP ─▶ Traefik de la LXC ─
 ## Commandes
 
 ```bash
-scripts/preview/preview.sh up [--no-pull] <n> [<dump>]   # déploie la PR <n>
-scripts/preview/preview.sh down <n>                      # la supprime
-scripts/preview/preview.sh ls                            # previews et date du dernier déploiement
+scripts/preview/preview.sh up [--no-pull] [--reset] <id> [<dump>]   # déploie la PR <id> (ou la recette)
+scripts/preview/preview.sh down <id>                     # la supprime
+scripts/preview/preview.sh ls                            # previews, recette, date du dernier déploiement
 scripts/preview/preview.sh reap <ttl_heures>             # supprime les plus vieilles, purge les images
 ```
 
@@ -56,6 +56,15 @@ re-restaurer** (marqueur `__dbtools_restore` de dbtools) ni changer les secrets 
 rejouées. Sans `<dump>`, une base jamais restaurée garde les données de démo (`DEMO_MODE`). Le dump est
 copié dans l'état du projet, supprimé par dbtools après la restauration (succès ou échec) puis par le
 script ; le fichier de l'appelant n'est pas touché, c'est à lui de le supprimer.
+
+**`up --reset`** (la recette, voir plus bas) : recrée la base depuis le dump même si elle a déjà été restaurée
+(`FORCE=true` pour `dbtools restore`), avec `--force-recreate` pour que la restauration s'exécute à coup sûr. Exige
+un dump non vide : sinon `up` s'arrête **avant** le pull et tout arrêt de la pile en service, et `dbtools` échoue
+(pas de repli sur des données de démo ou sur celles du déploiement précédent).
+
+**`<id>`** : un numéro de PR (projet `pr-<n>`) ou `recette` (projet `recette`, état `$PREVIEW_ROOT/recette/`, images
+taguées `recette`). Seul le premier est sous `pr-*` : `reap`, le reaper et la fermeture d'une PR ne voient jamais la
+recette ; `ls` la liste à part (`recette … (permanente)`), `down recette` ne se fait qu'à la main.
 
 **`down`** : `compose down -v` (conteneurs, volume, réseau du projet), suppression des images `pr-<n>` et du
 répertoire d'état. Idempotent.
@@ -200,6 +209,30 @@ PREVIEW_HOMELAB_PROXY=<adresse> scripts/preview/preview.sh up --no-pull $N [<dum
 `--no-pull` garde les images déjà présentes et ne tire que celles qui manquent (l'image PostgreSQL, la
 première fois). Un build complet est lourd pour la LXC (CPU lent, 6 Gio partagés) : c'est un repli, pas
 le chemin normal.
+
+## Recette (`recette.yml`, #411)
+
+`.github/workflows/recette.yml`, déclenché par `push` sur `main` et `workflow_dispatch` (sans paramètre), déploie
+chaque commit de `main` sur **https://recette.pr.houseflow.cloud** (API : `https://api-recette.pr.houseflow.cloud`),
+sans approbation, sans ressource Azure, sans DNS ni réglage de Traefik (wildcard `*.pr.houseflow.cloud`).
+Indépendant de `pipeline.yml` : aucun `needs` commun, la recette ne bloque ni la preprod Azure ni la production.
+
+| Job | Où | Rôle |
+|---|---|---|
+| `build` | `ubuntu-24.04-arm` | 3 images `linux/arm64` poussées sur `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:recette` |
+| `deploy` | runner LXC | dump (OIDC, **à chaque fois**, échec explicite s'il est illisible ou vide), `preview.sh up --reset recette`, `scripts/preview/verify.sh recette` (front, API, `appsettings.json`, CORS) |
+| `report` | hébergé | environnement GitHub `recette` (commit, statut, lien) et résumé du run : adresse, commit, PR fusionnée, date du dump ; **échoue si le déploiement a échoué** |
+
+- Un push plus récent annule le déploiement en cours (`concurrency: recette`) ; la restauration est une
+  transaction, annuler un `up` est sans risque.
+- Les données sont **recréées à chaque déploiement** depuis le dump de la nuit, puis les migrations de `main` sont
+  appliquées : ce qui est saisi pendant une recette est perdu au déploiement suivant. Mode démo actif.
+- Si le déploiement échoue avant le remplacement de la pile (images ou dump indisponibles), la recette précédente
+  reste en service ; pendant le remplacement, l'API est indisponible quelques dizaines de secondes.
+- Même sécurité que les previews : environnement `preview-homelab` (même sujet OIDC), aucun secret du dépôt, jobs
+  conditionnés à `github.repository` et `refs/heads/main`. L'environnement GitHub `recette` est créé par GitHub au
+  premier run (ni secret ni règle de protection).
+- Redéployer sans nouveau push : *Actions → Recette (homelab) → Run workflow* sur `main`.
 
 ## Vérifier une preview
 

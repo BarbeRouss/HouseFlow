@@ -298,43 +298,10 @@ jobs:
           scripts/preview/preview.sh up "$PR" "${dump[@]}"
 
       # Ce que product va ouvrir : le front et l'API répondent bien À TRAVERS le Traefik local, par
-      # leur nom d'hôte. Sans cette étape un déploiement « réussi » pourrait ne rien servir.
+      # leur nom d'hôte, et le CORS du front vers l'API est autorisé. Sans cette étape un déploiement
+      # « réussi » pourrait ne rien servir. Le script est partagé avec la recette (recette.yml).
       - name: Vérifier que la preview répond
-        run: |
-          set -euo pipefail
-          front="$PR.$PREVIEW_ZONE"
-          api="api-$PR.$PREVIEW_ZONE"
-
-          code() { curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -H "Host: $1" "http://localhost$2" 2>/dev/null || true; }
-
-          wait_for() {
-            local host="$1" path="$2" got=""
-            for _ in $(seq 1 24); do
-              got=$(code "$host" "$path")
-              [ "$got" = "200" ] && { echo "OK  http://$host$path → 200"; return 0; }
-              sleep 5
-            done
-            echo "::error::http://$host$path (via le Traefik local) répond « ${got:-aucune réponse} », attendu 200"
-            return 1
-          }
-
-          fail=0
-          wait_for "$front" "/" || fail=1
-          wait_for "$api" "/health" || fail=1
-
-          # Le front doit pointer sur l'API de CETTE preview (configuration posée au démarrage).
-          if config=$(curl -fsS --max-time 10 -H "Host: $front" "http://localhost/appsettings.json"); then
-            echo "appsettings.json : $config"
-            jq -e --arg u "https://$api" '.ApiBaseUrl == $u' <<<"$config" >/dev/null ||
-              { echo "::error::le front ne pointe pas sur https://$api"; fail=1; }
-          else
-            echo "::error::http://$front/appsettings.json ne répond pas"; fail=1
-          fi
-
-          if [ "$fail" -ne 0 ]; then
-            docker compose -p "pr-$PR" ps -a || true
-            exit 1
-          fi
+        run: scripts/preview/verify.sh "$PR"
 
       - name: Résumé
         run: |

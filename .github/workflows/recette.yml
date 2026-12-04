@@ -1,0 +1,270 @@
+name: Recette (homelab)
+
+# La recette : un environnement PERMANENT sur la LXC `houseflow-preview` du homelab, toujours à jour avec
+# `main` (issue #411) — https://recette.pr.houseflow.cloud et https://api-recette.pr.houseflow.cloud.
+# Elle sert à valider la version exacte qui part en production sans attendre ni payer Azure ; la
+# preprod Azure (#350, à la demande) ne sert plus qu'à éprouver ce qui est propre à Azure.
+#
+#   build     (hébergé arm64) 3 images linux/arm64 natives → GHCR, `houseflow-preview-*:recette`
+#   deploy    (runner LXC)    dump (OIDC), `preview.sh up --reset recette` : base recréée depuis le dump du
+#                             jour, puis migrations de `main` ; vérification (front, API, CORS)
+#   report    (hébergé)       environnement GitHub `recette` (dernier déploiement : commit, statut, lien) et
+#                             résumé du run : adresse, commit, PR fusionnée, date du dump ; rouge si la
+#                             recette est hors service
+#
+# INDÉPENDANCE — ce workflow est un chemin À CÔTÉ de la livraison, pas une étape : il n'a aucun lien avec
+# `pipeline.yml` (aucun `needs`, aucune approbation, aucune ressource Azure). Un échec de la recette
+# n'empêche ni le plan, ni les approbations, ni la preprod Azure, ni la production ; et inversement.
+#
+# DONNÉES — à chaque déploiement, la base est recréée depuis `db-dumps/latest.dump` (le dump pseudonymisé de
+# la nuit, celui des previews). Ce qui a été saisi pendant une recette est perdu au déploiement suivant.
+# Dump illisible, vide ou absent : le déploiement échoue, la recette précédente reste en service (la
+# restauration est une seule transaction, `dbtools`).
+#
+# PLUSIEURS PUSHS — `concurrency` : le run le plus récent remplace celui en cours. Annuler un déploiement
+# en route est sans risque : le suivant redéploie tout.
+#
+# SÉCURITÉ — le dépôt est public et le runner de la LXC est persistant (docs/design/02-previews-homelab.md).
+#   - Déclencheurs : `push` sur `main` et `workflow_dispatch`, qui n'existent que pour les porteurs du droit
+#     d'écriture sur le dépôt. Aucun `pull_request`, `pull_request_target`, `issue_comment`, `workflow_run`.
+#   - Chaque job porte la condition « dépôt BarbeRouss/HouseFlow ET branche main » : un `workflow_dispatch`
+#     lancé depuis une autre branche, ou un fork qui pousse sur sa propre `main`, n'exécute rien.
+#   - Aucun secret du dépôt : `GITHUB_TOKEN` (droits minimaux par job) et OIDC pour le seul dump.
+#   - `scripts/ci/check-self-hosted-guard.sh` (appelé par `pr.yml`) valide ce fichier.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: recette
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_REPO: ghcr.io/barberouss/houseflow-preview
+  # Le dump pseudonymisé que la prod publie chaque nuit. Lu avec `id-houseflow-dumps-reader` :
+  # lecture seule sur ce conteneur.
+  DUMPS_ACCOUNT: sthouseflowtfstateprod
+  PREVIEW_ZONE: pr.houseflow.cloud
+  RECETTE_URL: https://recette.pr.houseflow.cloud
+  RECETTE_API_URL: https://api-recette.pr.houseflow.cloud
+
+jobs:
+  # ── Images arm64, sur un runner hébergé ─────────────────────────────────────
+  # Jamais sur la LXC (CPU lent, mémoire partagée avec les previews en service). Natif arm64.
+  build:
+    name: Build arm64 (${{ matrix.image }})
+    if: github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - image: api
+            file: src/HouseFlow.API/Dockerfile
+            context: .
+          - image: web
+            file: src/HouseFlow.WebHost/Dockerfile
+            context: .
+          - image: dbtools
+            file: dbtools/Dockerfile
+            context: dbtools
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Setup Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Login GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # `provenance`/`sbom` désactivés (comme preview.yml) : sinon BuildKit pousse un manifeste
+      # d'attestation sans tag à côté de l'image. Les anciennes versions du tag `recette` deviennent
+      # sans tag et sont purgées par `purge-preview-images.sh orphans` ; ce script ne touche jamais au tag
+      # `recette` lui-même (il ne reconnaît que `pr-<n>`).
+      - name: Construire et pousser (linux/arm64)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ env.IMAGE_REPO }}-${{ matrix.image }}:recette
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=preview-${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=preview-${{ matrix.image }}
+
+  # ── Déploiement sur la LXC ──────────────────────────────────────────────────
+  # Seul job qui lit le dump (OIDC). Aucune commande `docker build` : `preview.sh up` tire, il ne
+  # construit jamais. Le runner n'a pas `gh` : tout ce qui parle à l'API GitHub est dans `report`.
+  deploy:
+    name: Deploy recette (LXC)
+    needs: build
+    if: github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
+    runs-on: houseflow-preview
+    # Le même environnement que les previews : il porte le subject OIDC
+    # `repo:BarbeRouss/HouseFlow:environment:preview-homelab` de l'identifiant fédéré et les variables
+    # AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, DUMPS_READER_CLIENT_ID. Aucun nouvel identifiant fédéré.
+    environment: preview-homelab
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    outputs:
+      dump_date: ${{ steps.dump.outputs.date }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      # Le dump et la session Azure vivent dans le répertoire temporaire du job, supprimé par la
+      # dernière étape : rien de tout cela ne reste sur la machine entre deux jobs.
+      - name: Répertoire de travail du job
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "$RUNNER_TEMP/dump" "$RUNNER_TEMP/azure"
+          {
+            echo "AZURE_CONFIG_DIR=$RUNNER_TEMP/azure"
+            echo "DEPLOY_STARTED=$(date +%s)"
+          } >> "$GITHUB_ENV"
+
+      - name: Login GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Variables Azure de l'environnement preview-homelab
+        env:
+          TENANT: ${{ vars.AZURE_TENANT_ID }}
+          SUBSCRIPTION: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          CLIENT: ${{ vars.DUMPS_READER_CLIENT_ID }}
+        run: |
+          missing=""
+          [ -n "$TENANT" ] || missing="$missing AZURE_TENANT_ID"
+          [ -n "$SUBSCRIPTION" ] || missing="$missing AZURE_SUBSCRIPTION_ID"
+          [ -n "$CLIENT" ] || missing="$missing DUMPS_READER_CLIENT_ID"
+          if [ -n "$missing" ]; then
+            echo "::error::variables manquantes dans l'environnement GitHub preview-homelab :$missing (docs/azure-setup-guide.md §5b)"
+            exit 1
+          fi
+
+      - name: Azure Login (OIDC, lecture seule du dump)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ vars.DUMPS_READER_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      # À CHAQUE déploiement, contrairement aux previews de PR (une seule restauration) : la recette
+      # repart du dump le plus récent. Un téléchargement en échec ou un fichier vide arrête le job ici,
+      # avant que la recette en service ne soit touchée.
+      - name: Télécharger le dump pseudonymisé
+        id: dump
+        run: |
+          set -euo pipefail
+          umask 077
+          dump="$RUNNER_TEMP/dump/latest.dump"
+          az storage blob download --auth-mode login \
+            --account-name "$DUMPS_ACCOUNT" --container-name db-dumps --name latest.dump \
+            --file "$dump" --no-progress --only-show-errors -o none ||
+            { echo "::error::dump pseudonymisé illisible (db-dumps/latest.dump) : la recette n'est pas déployée"; exit 1; }
+          [ -s "$dump" ] || { echo "::error::dump pseudonymisé vide (db-dumps/latest.dump) : la recette n'est pas déployée"; exit 1; }
+          date=$(az storage blob show --auth-mode login \
+            --account-name "$DUMPS_ACCOUNT" --container-name db-dumps --name latest.dump \
+            --query properties.lastModified -o tsv --only-show-errors)
+          echo "Dump : $(stat -c %s "$dump") octets, publié le $date"
+          echo "date=$date" >> "$GITHUB_OUTPUT"
+
+      - name: Déployer la pile (pull des images, restauration, migrations)
+        run: scripts/preview/preview.sh up --reset recette "$RUNNER_TEMP/dump/latest.dump"
+
+      - name: Vérifier que la recette répond
+        run: scripts/preview/verify.sh recette
+
+      - name: Nettoyer le dump et les sessions
+        if: always()
+        run: |
+          rm -rf "$RUNNER_TEMP/dump" "$RUNNER_TEMP/azure"
+          docker logout ghcr.io >/dev/null 2>&1 || true
+
+  # ── Environnement GitHub et résumé ──────────────────────────────────────────
+  # Le job est rattaché à l'environnement `recette` : la page « Environnements » du dépôt montre son
+  # dernier déploiement (commit, statut, lien). Si le déploiement n'a pas abouti, ce job échoue
+  # volontairement : run rouge, déploiement d'environnement en échec, jamais de faux « vert ».
+  # L'environnement est créé par GitHub au premier run ; il n'a ni secret ni règle de protection.
+  report:
+    name: Environnement recette
+    needs: [build, deploy]
+    if: >-
+      !cancelled() && github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment:
+      name: recette
+      url: https://recette.pr.houseflow.cloud
+    permissions:
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      BUILD_RESULT: ${{ needs.build.result }}
+      DEPLOY_RESULT: ${{ needs.deploy.result }}
+      DUMP_DATE: ${{ needs.deploy.outputs.dump_date }}
+    steps:
+      - name: Résumé du run
+        run: |
+          set -euo pipefail
+          pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] | select(. != null) | "#\(.number) — \(.title)"' 2>/dev/null || true)
+          {
+            if [ "$DEPLOY_RESULT" = "success" ]; then
+              echo "### Recette déployée"
+            else
+              echo "### Recette HORS SERVICE — déploiement échoué"
+            fi
+            echo
+            echo "- Front : $RECETTE_URL"
+            echo "- API : $RECETTE_API_URL"
+            echo "- Commit : \`${SHA:0:7}\` (${GITHUB_SERVER_URL}/${REPO}/commit/${SHA})"
+            echo "- PR fusionnée : ${pr:-aucune (push direct)}"
+            if [ "$DEPLOY_RESULT" = "success" ]; then
+              echo "- Données : dump pseudonymisé publié le \`${DUMP_DATE:-inconnu}\`, migrations de \`main\` appliquées"
+              echo "- Compte de démonstration : \`demo@demo.com\` (connexion démo, sans compte réel)"
+            else
+              echo "- Build des images : \`$BUILD_RESULT\` ; déploiement : \`$DEPLOY_RESULT\`"
+              echo "- Cause : voir les logs du job « Deploy recette (LXC) » du [run]($RUN_URL). La recette précédente reste en service si l'échec a eu lieu avant son remplacement (images ou dump indisponibles) ; sinon elle est à l'arrêt."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$DEPLOY_RESULT" != "success" ]; then
+            echo "::error::recette hors service : build des images « $BUILD_RESULT », déploiement « $DEPLOY_RESULT »"
+            exit 1
+          fi
