@@ -4,7 +4,7 @@
 created by the service at startup. GitHub stays the source of truth for issues, PRs, labels and reviews: the
 database only holds what GitHub does not (webhooks received, agent tasks and turns, the review slot, loop
 guards). `ref` is an issue or PR number of `BarbeRouss/HouseFlow`; times are Unix seconds (UTC).
-State of hf-dispatch v2, 2026-11-23.
+State of hf-dispatch v3, 2026-12-04.
 
 ```mermaid
 erDiagram
@@ -26,7 +26,7 @@ erDiagram
         INTEGER id PK
         INTEGER webhook_id FK "webhook that created the task, NULL for timers"
         TEXT agent "product, architect, dev, review"
-        TEXT kind "spec, answer, analyse, close-parent, implement, resume, fix-ci, update-branch, fix-review, review, functional-review, merge, close-pr, fix-main, comment, daily"
+        TEXT kind "spec, answer, analyse, close-parent, implement, resume, fix-ci, update-branch, fix-review, review, functional-review, merge, close-pr, fix-main, comment"
         INTEGER ref
         INTEGER prio "lower runs first"
         TEXT state "pending, running, done, error, cancelled"
@@ -66,10 +66,6 @@ erDiagram
         TEXT k PK "Discord report already sent (stuck item, invalid labels)"
         REAL at
     }
-    meta {
-        TEXT k PK "daily"
-        TEXT v "date of the last product daily"
-    }
 ```
 
 - A webhook is inserted in `webhooks` (state `inbox`) **before** hf-dispatch answers GitHub; the worker then
@@ -80,4 +76,5 @@ erDiagram
 - `status.json` (same directory) is a snapshot for the dashboard and the agents; turn logs are
   `/var/lib/hf-dispatch/logs/run-<run id>-<agent>.log`.
 - Left from v1, no longer used: `deliveries`, `train`, `adopted`, `asks`, `changes`, `fixci`, `after_merge`,
-  `backlog`. They can be dropped once v2 has run for a while.
+  `backlog`. They can be dropped once v3 has run for a while. `meta`, which held
+  the date of the last product daily, was dropped with v3.
