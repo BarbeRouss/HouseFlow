@@ -6,8 +6,8 @@
 
   <ItemGroup>
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.15" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
   </ItemGroup>
 
@@ -24,7 +24,7 @@
   <Target Name="GenerateContracts" BeforeTargets="BeforeCompile"
           Inputs="$(MSBuildThisFileDirectory)../../specs/openapi.yaml"
           Outputs="$(MSBuildThisFileDirectory)Generated/Contracts.g.cs"
-          Condition="Exists('$(MSBuildThisFileDirectory)../../specs/openapi.yaml')">
+          Condition="Exists('$(MSBuildThisFileDirectory)../../specs/openapi.yaml') And '$(SkipNswagGeneration)' != 'true'">
     <Exec Command="dotnet nswag run $(MSBuildThisFileDirectory)../../nswag-dtos.json" WorkingDirectory="$(MSBuildThisFileDirectory)../../" />
   </Target>
 

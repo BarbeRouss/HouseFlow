@@ -1,0 +1,75 @@
+@inherits AppComponentBase
+
+@* #399 — body of a digested schema (api-reference.json): enum values, then the properties as a nested list, the
+   items of an array, the alternatives of a oneOf/anyOf. The caller prints the type line of the schema itself.
+   Rendered only when the operation's <details> has been opened (see ApiOperationView). *@
+@if (Schema is not null)
+{
+    @if (Schema.Enum is { Count: > 0 })
+    {
+        <p class="!mb-1 text-[13px] text-muted-foreground">
+            @T("apiDocs.reference.values")
+            @foreach (var value in Schema.EnumValues())
+            {
+                <code class="mr-1">@value</code>
+            }
+        </p>
+    }
+
+    @if (Schema.Properties is { Count: > 0 })
+    {
+        <div role="list" class="flex flex-col gap-2 @(Nested ? "mt-2 border-l border-border pl-3" : "")">
+            @foreach (var (name, property) in Schema.Properties)
+            {
+                <div role="listitem" class="min-w-0">
+                    <div class="flex flex-wrap items-baseline gap-x-2">
+                        <code class="break-all">@name</code>
+                        <span class="text-[13px] text-muted-foreground">@property.TypeLabel()</span>
+                        @if (Schema.IsRequired(name))
+                        {
+                            <span class="text-[12px] font-semibold text-warning">@T("apiDocs.reference.required")</span>
+                        }
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(property.Description))
+                    {
+                        <p class="!m-0 whitespace-pre-line text-[13px] leading-snug text-muted-foreground">@property.Description.Trim()</p>
+                    }
+                    <ApiSchemaView Schema="property" Nested="true" />
+                </div>
+            }
+        </div>
+    }
+
+    @if (Schema.Items is { HasChildren: true } || Schema.Items?.Enum is { Count: > 0 })
+    {
+        <ApiSchemaView Schema="Schema.Items" Nested="Nested" />
+    }
+
+    @if (Schema.AdditionalProperties is { } values && (values.HasChildren || values.Enum is { Count: > 0 }))
+    {
+        <ApiSchemaView Schema="values" Nested="true" />
+    }
+
+    @foreach (var group in new[] { Schema.OneOf, Schema.AnyOf, Schema.AllOf })
+    {
+        @if (group is { Count: > 0 })
+        {
+            <div role="list" class="mt-2 flex flex-col gap-2 border-l border-border pl-3">
+                @foreach (var alternative in group)
+                {
+                    <div role="listitem" class="min-w-0">
+                        <span class="text-[13px] text-muted-foreground">@alternative.TypeLabel()</span>
+                        <ApiSchemaView Schema="alternative" Nested="true" />
+                    </div>
+                }
+            </div>
+        }
+    }
+}
+
+@code {
+    [Parameter] public ApiSchemaDoc? Schema { get; set; }
+
+    /// <summary>Inside a property: indented under its name.</summary>
+    [Parameter] public bool Nested { get; set; }
+}

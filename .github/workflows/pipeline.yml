@@ -1,32 +1,52 @@
 name: Pipeline
 
-# La livraison en production :
+# Delivery to production:
 #
-#   detect → build → apply-shared → certificate → plan-prod → APPROBATION → apply-prod
-#     → apply-prod-dns → apply-prod-custom-domains
+#   detect → build → apply-shared → certificate → plan-prod ─┬→ approve-prod (prod-approval) → apply-prod
+#                                                            │     → apply-prod-dns → apply-prod-custom-domains
+#                                                            │                      → bastion-stopped (the SSH bastion is stopped by default, #384)
+#                                                            └→ approve-preprod (preprod-approval)
+#                                                                  → preprod-infra → preprod-dns → preprod-deploy
+#                                   preprod-destroy (once the run is finished on the prod side, if the preprod was created)
 #
-# L'approbation arrive après le plan, et c'est tout l'intérêt. Un environnement créé
-# depuis zéro (la preprod à venir, #350) prouve que le code produit une infrastructure qui
-# marche, jamais que ce même code appliqué à l'état existant de la prod est inoffensif.
-# Un `replace` du serveur PostgreSQL n'apparaît que dans un plan contre la prod.
-# `apply-prod` applique CE fichier de plan, pas un nouveau — si l'état a bougé entre la
-# lecture et l'approbation, Terraform refuse.
+# The preprod is ON DEMAND (#350, BarbeRouss's decision of 2026-12-04). The prod plan always runs;
+# then TWO approvals wait in parallel in the same run ("Review deployments" screen):
+#   - direct prod    : approve `prod-approval` and reject `preprod-approval`;
+#   - preprod first  : approve `preprod-approval` alone; `prod-approval` stays pending in the SAME run;
+#     once the preprod is verified, approve `prod-approval`: no second pipeline.
+# A GitHub approval carries no value and a push on `main` has no input: two
+# environments are the only native mechanism that carries this choice in a single run.
+# `approve-prod` and `apply-prod` depend on NO preprod job: prod is never blocked by the preprod,
+# nor by its failure. No preprod Azure resource, no `preview` Azure connection, as long as
+# `preprod-approval` is not approved. PRs do not use Azure: their functional preview runs on
+# the homelab (`preview.yml`). See docs/design/02-previews-homelab.md.
 #
-# `apply-shared` n'est pas derrière l'approbation : il doit tourner avant pour que le
-# plan soit calculable, et `tf-plan-guard.sh` rejette déjà toute destruction protégée.
+# The preprod proves that the code produces an environment that works, from scratch — never that this
+# same code applied to the existing state of prod is harmless. A `replace` of the PostgreSQL
+# server only appears in a plan against prod, hence the plan before the approval.
+# `apply-prod` applies THIS plan file, not a new one — if the state moved between the
+# read and the approval, Terraform refuses.
 #
-# Concurrence : `approve` avec annulation (un nouveau push périme l'approbation en
-# attente), `ovh-dns-zone` en file d'attente réelle (`queue: max`) sur ce qui ÉCRIT
-# dans la zone OVH, et rien d'autre — `apply-prod-dns` ici (la preprod, #350, rejoindra
-# le groupe). Chaque environnement y pose ses propres
-# enregistrements et l'API OVH refuse une modification pendant qu'une autre est en
-# cours. Le verrou ne couvre que ces écritures, quelques secondes : un groupe de
-# concurrence GitHub garde par défaut (`queue: single`) au plus un job en attente et
-# annule le suivant, ce qui a fait annuler des jobs plus longs que prévu (#226,
-# #238). `queue: max` (#252) garde jusqu'à 100 jobs en attente et les exécute dans
-# l'ordre, sans annulation — incompatible avec `cancel-in-progress: true`, jamais
-# utilisé sur ces trois jobs. Rien au niveau du workflow : un run bloqué sur une
-# approbation retiendrait le groupe et interbloquerait le suivant.
+# An infra error is only seen after the merge, on `main`, and only if the preprod is requested.
+# A `preprod-approval` left pending (direct prod without a rejection) creates nothing and does not
+# block prod: the next push on `main` supersedes it.
+#
+# `apply-shared` is not behind the approval: it must run before so that the
+# plan can be computed, and `tf-plan-guard.sh` already rejects any protected destruction.
+#
+# Concurrency: `approve` and `approve-preprod` with cancellation (a new push supersedes the pending
+# approvals; two distinct groups, otherwise the two jobs of the same run would
+# cancel each other), `ovh-dns-zone` as a real queue (`queue: max`) on whatever WRITES
+# to the OVH zone, and nothing else — `apply-prod-dns`, `preprod-dns` and `preprod-destroy` here
+# (#350). Each environment sets its own
+# records there and the OVH API refuses a change while another one is in
+# progress. The lock only covers these writes, a few seconds: a GitHub concurrency group
+# by default (`queue: single`) keeps at most one pending job and cancels the next one,
+# which cancelled jobs that were longer than expected (#226,
+# #238). `queue: max` (#252) keeps up to 100 pending jobs and runs them in
+# order, without cancellation — incompatible with `cancel-in-progress: true`, never
+# used on these jobs. Nothing at the workflow level: a run blocked on an
+# approval would hold the group and deadlock the next one.
 
 on:
   push:
@@ -34,19 +54,19 @@ on:
   workflow_dispatch:
     inputs:
       force_infra:
-        description: "Appliquer l'infrastructure, sans tenir compte des chemins modifiés"
+        description: "Apply the infrastructure, regardless of the changed paths"
         type: boolean
         default: false
       force_certificate:
-        description: "Ré-émettre le certificat même s'il est encore valide"
+        description: "Reissue the certificate even if it is still valid"
         type: boolean
         default: false
       allow_dns_destroy:
-        description: "Autoriser la suppression d'enregistrements DNS de prod (garde-fou de `apply-prod-dns`)"
+        description: "Allow the deletion of prod DNS records (guard of `apply-prod-dns`)"
         type: boolean
         default: false
   schedule:
-    # Renouvellement du certificat : 1er de chaque mois, 03:00 UTC.
+    # Certificate renewal: 1st of every month, 03:00 UTC.
     - cron: "0 3 1 * *"
 
 permissions:
@@ -56,25 +76,25 @@ env:
   TF_VERSION: "1.9"
   TF_IN_AUTOMATION: "true"
   DOMAIN: houseflow.cloud
-  # Unique au niveau mondial et réservé sept jours après une suppression : d'où
-  # la variable, qui permet de repartir sous un autre nom sans attendre la purge.
+  # Globally unique and reserved for seven days after a deletion: hence
+  # the variable, which allows starting again under another name without waiting for the purge.
   KEY_VAULT: ${{ vars.KEY_VAULT_NAME || 'kv-houseflow' }}
   TF_ROOT: infrastructure/terraform/environment
-  # Le storage des states de la souscription de production. En dur plutôt qu'en
-  # secret : ce n'est pas un identifiant d'accès — le compte refuse l'accès
-  # anonyme, et son plan de données exige AAD plus un rôle sur le conteneur. En
-  # secret, un oubli le rendait vide sans erreur, et `terraform init` échouait
-  # sans dire ce qui manquait.
+  # The state storage of the production subscription. Hard-coded rather than a
+  # secret: it is not an access credential — the account refuses anonymous
+  # access, and its data plane requires AAD plus a role on the container. As a
+  # secret, an omission made it empty without an error, and `terraform init` failed
+  # without saying what was missing.
   TFSTATE_ACCOUNT: sthouseflowtfstateprod
-  # Resource group partagé de CETTE souscription — porte son nom, comme
-  # TFSTATE_ACCOUNT, pour la même raison : la racine `environment` sert aussi
-  # la souscription jetable, où il s'appelle rg-houseflow-shared-ephemeral.
+  # Shared resource group of THIS subscription — carries its name, like
+  # TFSTATE_ACCOUNT, for the same reason: the `environment` root also serves
+  # the disposable subscription, where it is called rg-houseflow-shared-ephemeral.
   SHARED_RG: rg-houseflow-shared-prod
 
 jobs:
-  # ── Détection ────────────────────────────────────────────────────────────
+  # ── Detection ────────────────────────────────────────────────────────────
   detect:
-    name: Détection des changements
+    name: Detect changes
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -92,7 +112,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Filtres de chemins
+      - name: Path filters
         id: filter
         if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
@@ -114,7 +134,7 @@ jobs:
               - 'dbtools/**'
               - '.github/workflows/pipeline.yml'
 
-      - name: Décision
+      - name: Decision
         id: decide
         env:
           EVENT: ${{ github.event_name }}
@@ -132,13 +152,13 @@ jobs:
 
           case "$EVENT" in
             schedule)
-              # Cron mensuel : uniquement le certificat, rien à construire ni à appliquer.
+              # Monthly cron: only the certificate, nothing to build or apply.
               build=false
               certificate_forced=true
               ;;
             workflow_dispatch)
-              # Un run manuel est intentionnel : on construit, même sans force_infra
-              # (redéploiement de l'app à l'identique).
+              # A manual run is intentional: we build, even without force_infra
+              # (redeployment of the app as is).
               if [ "$FORCE_CERT" = "true" ]; then
                 certificate_forced=true
               fi
@@ -151,15 +171,15 @@ jobs:
                 shared="$F_SHARED"; environment="$F_ENVIRONMENT"
                 app="$F_APP"
               else
-                # Base inconnue (premier push, force-push) : on ne devine pas, on applique tout.
+                # Unknown base (first push, force-push): we do not guess, we apply everything.
                 shared=true; environment=true; app=true
               fi
               ;;
           esac
 
-          # Un push qui ne touche que la documentation ne déploie rien : sans ce
-          # garde-fou il consommerait un tag CalVer et demanderait une approbation
-          # prod pour une modification qui ne change rien au déployé.
+          # A push that only touches the documentation deploys nothing: without this
+          # guard it would consume a CalVer tag and ask for a prod
+          # approval for a change that changes nothing in what is deployed.
           if [ "$EVENT" = "push" ]; then
             build=false
             for flag in "$shared" "$environment" "$app"; do
@@ -176,26 +196,26 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
           {
-            echo "### Détection ($EVENT)"
+            echo "### Detection ($EVENT)"
             echo ""
-            echo "| Périmètre | Concerné |"
+            echo "| Scope | Affected |"
             echo "|---|---|"
             echo "| shared | $shared |"
             echo "| environment | $environment |"
             echo "| app | $app |"
             echo ""
-            echo "build : \`$build\` · certificat forcé : \`$certificate_forced\`"
+            echo "build: \`$build\` · certificate forced: \`$certificate_forced\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
   # ── Build ────────────────────────────────────────────────────────────────
   build:
-    name: Build & push des artefacts
+    name: Build & push artifacts
     needs: detect
     if: needs.detect.outputs.build == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write # réservation du tag CalVer
+      contents: write # CalVer tag reservation
       packages: write
     outputs:
       version: ${{ steps.version.outputs.tag }}
@@ -206,7 +226,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Noms des images
+      - name: Image names
         id: images
         run: |
           set -euo pipefail
@@ -216,13 +236,13 @@ jobs:
             echo "dbtools=ghcr.io/${OWNER}/houseflow-dbtools"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Réserver le tag CalVer
+      - name: Reserve the CalVer tag
         id: version
         run: |
           set -euo pipefail
-          # Le tag est réservé AVANT de construire, et c'est le push vers le remote
-          # qui arbitre : deux runs concurrents ne peuvent pas choisir le même
-          # numéro (l'un des deux est rejeté et passe au suivant).
+          # The tag is reserved BEFORE building, and it is the push to the remote
+          # that arbitrates: two concurrent runs cannot pick the same
+          # number (one of them is rejected and moves on to the next).
           git fetch --tags --quiet origin
           BASE_TAG=$(date +%Y.%m.%d)
           COUNTER=1
@@ -235,12 +255,12 @@ jobs:
             COUNTER=$((COUNTER + 1))
             TAG="${BASE_TAG}-${COUNTER}"
             if [ "$COUNTER" -gt 50 ]; then
-              echo "::error::Impossible de réserver un tag CalVer pour $BASE_TAG"
+              echo "::error::Unable to reserve a CalVer tag for $BASE_TAG"
               exit 1
             fi
           done
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "Version : $TAG"
+          echo "Version: $TAG"
 
       - name: Login GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -249,12 +269,12 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Construire les images
+      - name: Build the images
         run: |
           docker build -t api:latest -f src/HouseFlow.API/Dockerfile .
           docker build -t dbtools:latest dbtools
 
-      - name: Taguer & pousser les images
+      - name: Tag & push the images
         env:
           VERSION: ${{ steps.version.outputs.tag }}
           API_IMAGE: ${{ steps.images.outputs.api }}
@@ -271,20 +291,20 @@ jobs:
           push_both api:latest "$API_IMAGE"
           push_both dbtools:latest "$DBTOOLS_IMAGE"
 
-      # Le frontend n'est plus une image : Blazor WebAssembly est entièrement statique
-      # et part sur une Static Web App. Le wwwroot est publié une fois, sans URL d'API
-      # : celle-ci n'est connue qu'après `terraform apply`, et c'est l'étape de
-      # déploiement qui écrit `appsettings.json` (voir scripts/ci/write-runtime-config.sh).
-      # Compiler l'URL ici rendrait l'artefact propre à un environnement.
+      # The frontend is no longer an image: Blazor WebAssembly is entirely static
+      # and goes to a Static Web App. The wwwroot is published once, without an API URL:
+      # the latter is only known after `terraform apply`, and it is the deployment
+      # step that writes `appsettings.json` (see scripts/ci/write-runtime-config.sh).
+      # Compiling the URL here would make the artifact specific to one environment.
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: "11.0.x"
 
-      - name: Publier le frontend Blazor
+      - name: Publish the Blazor frontend
         run: dotnet publish src/HouseFlow.Web -c Release -o publish --nologo
 
-      - name: Téléverser le wwwroot
+      - name: Upload the wwwroot
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wwwroot
@@ -308,9 +328,9 @@ jobs:
       cancel-in-progress: false
 
     env:
-      # Posés au niveau du job et non de chaque étape : toutes les invocations de
-      # `terraform` et d'`az` de ce job en ont besoin, et les recopier douze fois
-      # garantissait surtout qu'un jour l'une des copies diverge.
+      # Set at the job level and not on each step: all the `terraform` and `az`
+      # invocations of this job need them, and copying them twelve times
+      # mostly guaranteed that one day one of the copies would diverge.
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
@@ -337,15 +357,15 @@ jobs:
           terraform init -input=false \
             -backend-config="storage_account_name=$TFSTATE_ACCOUNT"
 
-      - name: Plan, garde-fou, apply
+      - name: Plan, guard, apply
         working-directory: infrastructure/terraform/shared
         env:
           TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-          # Le compte de state est une ressource de la stack shared (storage.tf) :
-          # sans cette variable, `terraform plan` échoue (variable sans défaut).
+          # The state account is a resource of the shared stack (storage.tf):
+          # without this variable, `terraform plan` fails (variable without a default).
           TF_VAR_tfstate_storage_account_name: ${{ env.TFSTATE_ACCOUNT }}
-          # Sans cette ligne, changer KEY_VAULT_NAME ferait diverger le coffre que
-          # Terraform crée de celui où le job `certificate` importe.
+          # Without this line, changing KEY_VAULT_NAME would make the vault that
+          # Terraform creates diverge from the one where the `certificate` job imports.
           TF_VAR_key_vault_name: ${{ vars.KEY_VAULT_NAME || 'kv-houseflow' }}
         run: |
           set -euo pipefail
@@ -354,14 +374,14 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/tf-plan-guard.sh" protected plan.json
           terraform apply -input=false tfplan
 
-  # ── Certificat wildcard ──────────────────────────────────────────────────
+  # ── Wildcard certificate ─────────────────────────────────────────────────
   certificate:
-    name: Certificat *.houseflow.cloud
+    name: Certificate *.houseflow.cloud
     needs: [detect, apply-shared]
-    # Après un apply de `shared` (le Key Vault vient peut-être d'être créé), sur le
-    # cron mensuel, ou sur dispatch avec force_certificate. Les CAE référencent le
-    # certificat DANS Key Vault : il n'y a plus rien à uploader après l'émission,
-    # une nouvelle version est reprise sans redéploiement.
+    # After an apply of `shared` (the Key Vault may have just been created), on the
+    # monthly cron, or on dispatch with force_certificate. The CAEs reference the
+    # certificate IN Key Vault: there is nothing left to upload after issuance,
+    # a new version is picked up without redeployment.
     if: >-
       always() && !cancelled()
       && needs.detect.result == 'success'
@@ -378,27 +398,27 @@ jobs:
       cancel-in-progress: false
 
     env:
-      # Doit rester égal au nom du certificat dans le stack shared.
+      # Must stay equal to the certificate name in the shared stack.
       CERT_NAME: wildcard-houseflow-cloud
       ACME_ACCOUNT_SECRET: acme-account
       RENEW_BEFORE_DAYS: "30"
       LEGO_VERSION: "5.5.1"
-      # Constante, et non une variable de dépôt : le garde-fou ci-dessous ne
-      # détecte un certificat de staging que s'il est comparé à une
-      # configuration de production. Une variable posée sur le staging puis
-      # oubliée rendrait donc la détection aveugle, et la prod servirait
-      # indéfiniment un certificat que les navigateurs rejettent, avec un job
-      # vert. Basculer demande une modification de cette ligne — visible dans
-      # l'historique, et annulée par le merge suivant.
+      # A constant, and not a repository variable: the guard below only
+      # detects a staging certificate if it is compared to a
+      # production configuration. A variable set to staging then
+      # forgotten would therefore blind the detection, and prod would serve
+      # indefinitely a certificate that browsers reject, with a green
+      # job. Switching requires editing this line — visible in the
+      # history, and reverted by the next merge.
       #
       #   staging : https://acme-staging-v02.api.letsencrypt.org/directory
       ACME_SERVER: https://acme-v02.api.letsencrypt.org/directory
       ACME_EMAIL: ${{ vars.LETSENCRYPT_EMAIL || 'admin@houseflow.cloud' }}
 
-      # lego résout le défi DNS-01 en posant un TXT dans la zone OVH : sans ces
-      # credentials, l'émission échoue à la validation. Ce job n'appelle pas
-      # Terraform — il ne lui faut donc aucune variable ARM_*, `azure/login`
-      # suffit à `az keyvault`.
+      # lego solves the DNS-01 challenge by setting a TXT in the OVH zone: without these
+      # credentials, issuance fails at validation. This job does not call
+      # Terraform — so it needs no ARM_* variable, `azure/login`
+      # is enough for `az keyvault`.
       OVH_ENDPOINT: ovh-eu
       OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
       OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
@@ -414,7 +434,7 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Faut-il (ré)émettre ?
+      - name: Is (re)issuance needed?
         id: decide
         env:
           FORCE: ${{ inputs.force_certificate }}
@@ -425,45 +445,45 @@ jobs:
           if [ "${FORCE:-false}" = "true" ]; then
             need=true; reason="force"
           elif ! az keyvault certificate show --vault-name "$KEY_VAULT" -n "$CERT_NAME" -o none 2>/dev/null; then
-            need=true; reason="aucun certificat dans Key Vault"
+            need=true; reason="no certificate in Key Vault"
           else
             expires=$(az keyvault certificate show --vault-name "$KEY_VAULT" -n "$CERT_NAME" --query attributes.expires -o tsv)
             days=$(( ( $(date -d "$expires" +%s) - $(date +%s) ) / 86400 ))
             az keyvault certificate download --vault-name "$KEY_VAULT" -n "$CERT_NAME" -f current.pem -e PEM
             issuer=$(openssl x509 -in current.pem -noout -issuer)
-            echo "Certificat présent : expire dans $days jours — $issuer"
+            echo "Certificate present: expires in $days days — $issuer"
             if [ "$days" -le "$RENEW_BEFORE_DAYS" ]; then
-              need=true; reason="expire dans $days jours"
+              need=true; reason="expires in $days days"
             elif echo "$issuer" | grep -qi staging && ! echo "$ACME_SERVER" | grep -q staging; then
-              need=true; reason="certificat de staging alors que la production est configurée"
+              need=true; reason="staging certificate while production is configured"
             fi
           fi
           echo "need=$need" >> "$GITHUB_OUTPUT"
-          echo "Émission nécessaire : $need ${reason:+($reason)}"
+          echo "Issuance needed: $need ${reason:+($reason)}"
 
-      - name: Installer lego
+      - name: Install lego
         if: steps.decide.outputs.need == 'true'
         run: |
           set -euo pipefail
-          # Version épinglée : la v5 a déplacé les options globales sous `run`,
-          # un "latest" implicite a déjà cassé ce job une fois.
+          # Pinned version: v5 moved the global options under `run`,
+          # an implicit "latest" already broke this job once.
           curl -fsSL -o lego.tar.gz "https://github.com/go-acme/lego/releases/download/v${LEGO_VERSION}/lego_v${LEGO_VERSION}_linux_amd64.tar.gz"
           tar -xzf lego.tar.gz lego
           ./lego --version
 
-      - name: Restaurer le compte ACME
+      - name: Restore the ACME account
         if: steps.decide.outputs.need == 'true'
         run: |
           set -euo pipefail
-          # Réutiliser le compte évite d'en créer un à chaque émission (Let's
-          # Encrypt limite les créations par IP, et les runners partagent les leurs).
+          # Reusing the account avoids creating one on every issuance (Let's
+          # Encrypt limits creations per IP, and the runners share theirs).
           if az keyvault secret download --vault-name "$KEY_VAULT" -n "$ACME_ACCOUNT_SECRET" -f account.tgz -e base64 2>/dev/null; then
-            tar -xzf account.tgz && echo "Compte ACME restauré depuis Key Vault."
+            tar -xzf account.tgz && echo "ACME account restored from Key Vault."
           else
-            echo "Aucun compte ACME en Key Vault : lego en créera un."
+            echo "No ACME account in Key Vault: lego will create one."
           fi
 
-      - name: Émettre le certificat (Let's Encrypt, DNS-01 OVH)
+      - name: Issue the certificate (Let's Encrypt, DNS-01 OVH)
         if: steps.decide.outputs.need == 'true'
         env:
           OVH_PROPAGATION_TIMEOUT: "900"
@@ -477,7 +497,7 @@ jobs:
             --cert.name wildcard
           openssl x509 -in .lego/certificates/wildcard.crt -noout -subject -issuer -dates
 
-      - name: Sauvegarder le compte ACME
+      - name: Save the ACME account
         if: steps.decide.outputs.need == 'true'
         run: |
           set -euo pipefail
@@ -485,13 +505,13 @@ jobs:
           az keyvault secret set --vault-name "$KEY_VAULT" -n "$ACME_ACCOUNT_SECRET" -f account.tgz -e base64 -o none
           rm -f account.tgz
 
-      - name: Importer dans Key Vault
+      - name: Import into Key Vault
         if: steps.decide.outputs.need == 'true'
         run: |
           set -euo pipefail
           pass=$(openssl rand -base64 32)
-          # Algorithmes "legacy" (3DES/SHA1) : OpenSSL 3 exporte par défaut en
-          # AES-256/SHA-256, que Key Vault et Container Apps rejettent
+          # "legacy" algorithms (3DES/SHA1): OpenSSL 3 exports by default in
+          # AES-256/SHA-256, which Key Vault and Container Apps reject
           # ("Certificate invalid, or password is incorrect").
           openssl pkcs12 -export -out cert.pfx \
             -inkey .lego/certificates/wildcard.key \
@@ -500,20 +520,20 @@ jobs:
             -passout "pass:$pass"
           az keyvault certificate import --vault-name "$KEY_VAULT" -n "$CERT_NAME" -f cert.pfx --password "$pass" -o none
           rm -f cert.pfx
-          echo "Certificat importé dans $KEY_VAULT/$CERT_NAME — les CAE le référencent, rien à propager."
+          echo "Certificate imported into $KEY_VAULT/$CERT_NAME — the CAEs reference it, nothing to propagate."
 
 
-  # ── Plan de production ───────────────────────────────────────────────────
+  # ── Production plan ──────────────────────────────────────────────────────
   plan-prod:
-    name: Plan prod
+    name: Prod plan
     needs: [detect, build, apply-shared, certificate]
-    # Planifier AVANT d'approuver, et non l'inverse. Un environnement de PR est
-    # toujours créé depuis zéro : il prouve que le code produit une infrastructure
-    # qui fonctionne, jamais que ce code appliqué à l'état existant de la prod est
-    # inoffensif. Un changement de SKU qui remplace le serveur, un subnet modifié
-    # qui recrée le CAE — rien de tout cela n'apparaît dans un environnement neuf,
-    # et seul un plan contre la prod le montre. C'est ce plan que l'approbation
-    # qui suit donne à lire.
+    # Plan BEFORE approving, and not the other way round. A PR environment is
+    # always created from scratch: it proves that the code produces working
+    # infrastructure, never that this code applied to the existing state of prod is
+    # harmless. A SKU change that replaces the server, a modified subnet
+    # that recreates the CAE — none of this shows up in a new environment,
+    # and only a plan against prod shows it. This is the plan that the approval
+    # which follows gives to read.
     if: >-
       always() && !cancelled()
       && needs.detect.result == 'success'
@@ -528,15 +548,15 @@ jobs:
       contents: read
 
     env:
-      # Posés au niveau du job et non de chaque étape : toutes les invocations de
-      # `terraform` et d'`az` de ce job en ont besoin, et les recopier douze fois
-      # garantissait surtout qu'un jour l'une des copies diverge.
+      # Set at the job level and not on each step: all the `terraform` and `az`
+      # invocations of this job need them, and copying them twelve times
+      # mostly guaranteed that one day one of the copies would diverge.
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_USE_OIDC: "true"
-      # Credentials OVH lus par le provider depuis l'environnement — jamais en
-      # variable Terraform, qui les ferait fuiter dans le plan et le state.
+      # OVH credentials read by the provider from the environment — never as a
+      # Terraform variable, which would leak them into the plan and the state.
       OVH_ENDPOINT: ovh-eu
       OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
       OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
@@ -581,29 +601,31 @@ jobs:
           set -euo pipefail
           terraform plan -input=false -out=tfplan -var-file=instances/prod.tfvars
           terraform show -json tfplan > plan.json
-          # Le garde-fou échoue sur toute destruction ou tout remplacement d'une
-          # ressource protégée : il rejette AVANT l'approbation ce qu'un humain
-          # pourrait laisser passer en lisant trop vite.
+          # The guard fails on any destruction or replacement of a
+          # protected resource: it rejects BEFORE the approval what a human
+          # might let through by reading too fast.
           bash "$GITHUB_WORKSPACE/scripts/ci/tf-plan-guard.sh" protected plan.json
 
-      - name: Publier le plan
+      - name: Publish the plan
         working-directory: ${{ env.TF_ROOT }}
         run: |
           set -euo pipefail
           terraform show -no-color tfplan > plan.txt
           {
-            echo "### Plan de production — à lire avant d'approuver"
+            echo "### Production plan — to read before approving"
+            echo ""
+            echo "**Choice**: approve \`prod-approval\` to deliver directly, or \`preprod-approval\` to go through the preprod first (then \`prod-approval\` in this same run). Reject the approval you do not use."
             echo ""
             echo '```terraform'
-            # Tronqué : le résumé d'un run est plafonné à 1 Mo, et un plan complet
-            # de création initiale le dépasse. L'artefact `plan-prod` contient tout.
+            # Truncated: a run summary is capped at 1 MB, and a full plan
+            # of an initial creation exceeds it. The `plan-prod` artifact contains everything.
             head -c 900000 plan.txt
             echo '```'
             echo ""
-            echo "Plan complet : artefact \`plan-prod\` de ce run."
+            echo "Full plan: \`plan-prod\` artifact of this run."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Archiver le plan
+      - name: Archive the plan
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: plan-prod
@@ -613,14 +635,672 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  # ── Approbation ──────────────────────────────────────────────────────────
-  approve-prod:
-    name: Approbation prod
+  # ── Preprod approval ─────────────────────────────────────────────────────
+  # Copy of `approve-prod`: same conditions, `preprod-approval` environment (required reviewer, `main`
+  # branch, no secret: OIDC stays on `preview`). DISTINCT concurrency group from `approve`: two
+  # jobs of the same run in the same group would cancel each other. A new push on `main` supersedes both.
+  # Rejecting this approval = "direct prod": no preprod job starts.
+  approve-preprod:
+    name: Preprod approval
     needs: [detect, plan-prod]
-    # `always() && !cancelled()` comme `plan-prod` : sans lui, ce job hérite du
-    # saut de `apply-shared` et `certificate` par la chaîne de dépendances, et
-    # la production n'est jamais déployée — avec un run qui conclut `success`.
-    # Constaté sur un push qui ne touchait que la racine `environment`.
+    if: >-
+      always() && !cancelled()
+      && github.ref == 'refs/heads/main'
+      && needs.detect.result == 'success'
+      && needs.plan-prod.result == 'success'
+    runs-on: ubuntu-latest
+    environment: preprod-approval
+    timeout-minutes: 2
+    concurrency:
+      group: approve-preprod
+      cancel-in-progress: true
+    steps:
+      - run: echo "Preprod requested, the version of this run is deployed on Azure (disposable) before, or without, prod."
+
+  # ── Preprod ──────────────────────────────────────────────────────────────
+  #
+  # ON DEMAND (#350): the `main` version that is about to go to prod is deployed on the PRODUCTION topology,
+  # in the disposable Azure subscription (GitHub environment `preview`, existing OIDC), with the
+  # images of the `build` job of THIS run, ONLY if `preprod-approval` is approved. It starts after
+  # `plan-prod`, in parallel with `approve-prod`; prod depends on none of these jobs.
+  #
+  #   approve-preprod  —               approval (preprod-approval)        group `approve-preprod`
+  #   preprod-infra    environment     Azure, data, frontend              group `preprod`
+  #   preprod-dns      dns             OVH writes                         group `ovh-dns-zone`
+  #   preprod-deploy   custom-domains  Azure bindings, smoke test, summary group `preprod`
+  #   preprod-destroy  —               destruction, after prod            group `ovh-dns-zone`
+  #   preprod-verify-cleanup           waits for the deletion, ME_cae-…   outside the lock
+  #
+  # A single environment, with a stable name (`rg-houseflow-preprod`, hosts `preprod` and `api-preprod`: a single
+  # level under the zone, the certificate is a wildcard): never two simultaneous preprods. Two runs can
+  # target it at the same time: the `owner-run` tag of the resource group says which one holds it (see
+  # `scripts/ci/preprod-owner.sh`); the most recent one takes it over, the superseded one no longer touches it.
+  #
+  # No global lock nor cancellation: `cancel-in-progress: false` everywhere, an interrupted `terraform apply`
+  # leaves a locked state. The safety net is `reaper.yml` (`ttl` tag, sliding 4 h).
+  #
+  # Regional quota actually observed: see the `preprod-infra` job summary ("Observed regional quota"
+  # step); noted here with its date once it has been read — 2026-11-25: not read yet.
+  preprod-infra:
+    name: Preprod - Infrastructure
+    needs: [detect, build, approve-preprod]
+    # Nothing starts without `preprod-approval` approved (rejected, superseded or never given: skipped). The
+    # certificate cron and a documentation-only push have no `build`: no plan, no approval.
+    if: >-
+      always() && !cancelled()
+      && needs.detect.result == 'success'
+      && needs.build.result == 'success'
+      && needs.approve-preprod.result == 'success'
+    runs-on: ubuntu-latest
+    environment: preview
+    timeout-minutes: 90
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: preprod
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      expires_at: ${{ steps.params.outputs.expires_at }}
+      api_url: ${{ steps.urls.outputs.api_url }}
+      frontend_url: ${{ steps.urls.outputs.frontend_url }}
+
+    env:
+      # The DISPOSABLE subscription: these values replace, for this job, those of the workflow (production).
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      TFSTATE_ACCOUNT: sthouseflowtfstateeph
+      SHARED_RG: rg-houseflow-shared-ephemeral
+      # The storage that holds db-dumps, however, is the production one: that is where the nightly dump is
+      # published. The environment only reads latest.dump there, with the id-houseflow-dumps-reader identity of the
+      # disposable subscription (Storage Blob Data Reader).
+      DUMPS_ACCOUNT: sthouseflowtfstateprod
+      PREPROD_NAME: preprod
+      # Ceiling of Container Apps Environments in the preprod region (disposable subscription): an
+      # orphan or a CAE still being deleted. It is the regional quota, not the cost, that bounds this
+      # number.
+      MAX_PREPROD_ENVS: "2"
+      # Sliding four hours: the deadline is pushed back on every deployment; a forgotten preprod
+      # (cancelled run, approval never given) shuts down four hours after its last deployment.
+      TTL_HOURS: "4"
+      # `environment` no longer writes to the OVH zone, but keeps the provider while the pre-#238
+      # states destroy their records (see `environment/main.tf`): it still needs
+      # its credentials.
+      OVH_ENDPOINT: ovh-eu
+      OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
+      OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
+      OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
+    defaults:
+      run:
+        working-directory: ${{ env.TF_ROOT }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Instance parameters
+        id: params
+        run: |
+          set -euo pipefail
+          echo "expires_at=$(date -u -d "+${TTL_HOURS} hours" +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Before any `terraform apply`. Three cases, depending on the resource group state:
+      #   being deleted → wait for it to disappear, then create;
+      #   absent        → CAE ceiling, stale state erased, creation from scratch;
+      #   alive         → TAKEOVER: the `owner-run` tag goes to this run BEFORE anything else, then apply on
+      #                   the same state (new images, deadline pushed back).
+      - name: Create or take over the environment
+        id: mode
+        run: |
+          set -euo pipefail
+          az config set extension.use_dynamic_install=yes_without_prompt extension.dynamic_install_allow_preview=true >/dev/null
+          rg="rg-houseflow-$PREPROD_NAME"
+
+          state=$(az group show --name "$rg" --query properties.provisioningState -o tsv 2>/dev/null || true)
+          if [ "$state" = "Deleting" ]; then
+            echo "$rg is being deleted: waiting."
+            az group wait --name "$rg" --deleted --timeout 2400 || {
+              echo "::error::$rg is still being deleted after 40 min — rerun this job later."
+              {
+                echo "### Preprod: stopped"
+                echo ""
+                echo "The resource group \`$rg\` is still being deleted. Rerun this job later."
+              } >> "$GITHUB_STEP_SUMMARY"
+              exit 1
+            }
+            state=""
+          fi
+
+          if [ -n "$state" ]; then
+            echo "mode=resume" >> "$GITHUB_OUTPUT"
+            echo "$rg exists (state $state): takeover, ceiling not applicable."
+            bash "$GITHUB_WORKSPACE/scripts/ci/preprod-owner.sh" claim "$GITHUB_RUN_ID"
+            exit 0
+          fi
+
+          echo "mode=create" >> "$GITHUB_OUTPUT"
+
+          # The target region is the one Terraform will use: `location` from the preprod tfvars, failing
+          # that the default of `variables.tf` (like production). Azure returns "West Europe": we
+          # compare ignoring case and spaces.
+          location=$(sed -n 's/^location[[:space:]]*=[[:space:]]*"\(.*\)".*/\1/p' instances/preprod.tfvars | head -n 1)
+          if [ -z "$location" ]; then
+            location=$(awk '/^variable "location"/ {in_block=1} in_block && /default/ {gsub(/[" ]/, "", $3); print $3; exit}' variables.tf)
+          fi
+          [ -n "$location" ] || { echo "::error::preprod region not found (instances/preprod.tfvars, variables.tf)"; exit 1; }
+          location=$(tr '[:upper:]' '[:lower:]' <<<"$location" | tr -d ' ')
+
+          # All the CAEs of the disposable subscription in the region, including those being deleted
+          # (`Deleting` state): they still consume quota.
+          envs=$(az containerapp env list --query "[].{name:name, location:location, state:properties.provisioningState}" -o json)
+          count=$(jq --arg loc "$location" '[.[] | select((.location | ascii_downcase | gsub(" "; "")) == $loc)] | length' <<<"$envs")
+          echo "Container Apps Environments in $location: $count (ceiling $MAX_PREPROD_ENVS)"
+          {
+            echo "### Environment ceiling"
+            echo ""
+            echo "Container Apps Environments in \`$location\`: **$count** / $MAX_PREPROD_ENVS (those being deleted count)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$count" -ge "$MAX_PREPROD_ENVS" ]; then
+            msg="ceiling of $MAX_PREPROD_ENVS Container Apps Environments reached in $location ($count, including those being deleted). A CAE being deleted counts too: rerun this job in a few minutes."
+            echo "::error::$msg"
+            { echo ""; echo "**Stopped: $msg**"; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
+          # No resource group: a remaining state would describe destroyed resources (destruction
+          # by `az group delete`, which does not go through Terraform). Terraform would start from a wrong base.
+          for root in environment dns custom-domains; do
+            az storage blob delete \
+              --account-name "$TFSTATE_ACCOUNT" --container-name tfstate \
+              --name "$root-$PREPROD_NAME.tfstate" --auth-mode login >/dev/null 2>&1 || true
+          done
+
+      # Informative, never blocking: measures the regional quota and the availability of the PostgreSQL SKU of the
+      # production topology, so that a capacity failure is readable (and the real quota
+      # can be noted at the top of this job).
+      - name: Observed regional quota
+        if: steps.mode.outputs.mode == 'create'
+        continue-on-error: true
+        run: |
+          set -uo pipefail
+          location=$(sed -n 's/^location[[:space:]]*=[[:space:]]*"\(.*\)".*/\1/p' instances/preprod.tfvars | head -n 1)
+          [ -n "$location" ] || location=$(awk '/^variable "location"/ {in_block=1} in_block && /default/ {gsub(/[" ]/, "", $3); print $3; exit}' variables.tf)
+          {
+            echo "### Observed Azure capacity ($(date -u +%F)) — \`$location\`"
+            echo ""
+            echo "Container Apps quotas of the subscription (\`az containerapp list-usages\`):"
+            echo '```json'
+            az containerapp list-usages --location "$location" -o json 2>&1 | head -c 3000
+            echo ""
+            echo '```'
+            echo ""
+            echo "PostgreSQL Flexible Server B1ms SKU (\`az postgres flexible-server list-skus\`):"
+            echo '```json'
+            az postgres flexible-server list-skus --location "$location" \
+              --query "[?contains(name, 'B1ms')]" -o json 2>&1 | head -c 3000
+            echo ""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Init
+        run: |
+          terraform init -input=false \
+            -backend-config="storage_account_name=$TFSTATE_ACCOUNT" \
+            -backend-config="resource_group_name=$SHARED_RG" \
+            -backend-config="key=environment-$PREPROD_NAME.tfstate"
+
+      - name: Terraform Apply
+        id: apply
+        env:
+          TF_VAR_subscription_id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          TF_VAR_key_vault_name: ${{ vars.KEY_VAULT_NAME || 'kv-houseflow' }}
+          TF_VAR_entra_admin_object_id: ${{ secrets.ENTRA_ADMIN_OBJECT_ID }}
+          TF_VAR_entra_admin_name: ${{ secrets.ENTRA_ADMIN_NAME }}
+          TF_VAR_ghcr_pat: ${{ secrets.GHCR_PAT }}
+          TF_VAR_jwt_key: ${{ secrets.JWT_KEY }}
+          TF_VAR_dumps_storage_account_name: ${{ env.DUMPS_ACCOUNT }}
+          # The images built by the `build` job of this run — never `latest`: it is what will go
+          # to production that is exercised.
+          TF_VAR_image_tag: ${{ needs.build.outputs.version }}
+          EXPIRES_AT: ${{ steps.params.outputs.expires_at }}
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/terraform-apply.log"
+          # The database is not created by a SQL dbtools job: the environment has its own server,
+          # so Terraform creates the database directly.
+          if ! terraform apply -input=false -auto-approve \
+            -var-file=instances/preprod.tfvars \
+            -var="name=$PREPROD_NAME" \
+            -var="frontend_host=$PREPROD_NAME" \
+            -var="api_host=api-$PREPROD_NAME" \
+            -var="expires_at=$EXPIRES_AT" \
+            -var="owner_run=$GITHUB_RUN_ID" 2>&1 | tee "$log"; then
+            # A capacity refusal is not a code bug: dedicated message, and above all NO fallback to
+            # another region or another SKU (the preprod exercises the production topology).
+            if grep -Eq 'SkuNotAvailable|RegionalAllocationFailed|ZonalAllocationFailed|MaxNumberOfRegionalEnvironmentsInSubExceeded' "$log"; then
+              msg="Azure capacity unavailable for the preprod, rerun later"
+              echo "::error::$msg"
+              {
+                echo "### Preprod: $msg"
+                echo ""
+                echo "Azure refused the requested capacity (production topology, no region or SKU fallback). The resources already created will be picked up at the next run, or destroyed by the end-of-run destruction or by the reaper after the 4 h deadline. Production is not blocked: \`prod-approval\` can still be approved."
+                echo ""
+                echo '```'
+                grep -E 'SkuNotAvailable|RegionalAllocationFailed|ZonalAllocationFailed|MaxNumberOfRegionalEnvironmentsInSubExceeded' "$log" | head -n 5
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
+            exit 1
+          fi
+
+      # Before the smoke test: it is on prod data that the version must prove it starts. The job
+      # only restores when the environment is created (it sets a marker in the database); on a
+      # takeover it returns immediately.
+      - name: Restore the pseudonymized prod data
+        id: restore
+        run: |
+          set -euo pipefail
+          rg=$(terraform output -raw resource_group_name)
+          # The job's lines are copied into this log once the execution has finished.
+          DBTOOLS_LOG_WORKSPACE=$(terraform output -raw log_analytics_workspace_id) \
+            bash "$GITHUB_WORKSPACE/scripts/ci/run-dbtools-job.sh" \
+            "$(terraform output -raw dbtools_job_name)" "$rg"
+
+          # The restored database is at the migration level of prod: restarting the API reruns its
+          # `--migrate` init container, which applies this version's migrations to it. No effect on a
+          # takeover where nothing was restored.
+          app=$(terraform output -raw api_app_name)
+          revision=$(az containerapp show -n "$app" -g "$rg" --query properties.latestRevisionName -o tsv)
+          az containerapp revision restart -n "$app" -g "$rg" --revision "$revision" -o none
+          echo "API $app restarted (revision $revision)."
+
+      - name: Preprod URLs
+        id: urls
+        run: |
+          set -euo pipefail
+          echo "api_url=$(terraform output -raw api_url)" >> "$GITHUB_OUTPUT"
+          echo "frontend_url=$(terraform output -raw frontend_url)" >> "$GITHUB_OUTPUT"
+
+      # ── Blazor WebAssembly frontend ──
+      # The wwwroot published by `build` (the same as prod's), with THIS preprod's configuration
+      # written at deployment: the API URL is not compiled into the artifact. Nothing here
+      # waits for DNS: the API URL is deduced from the variables, and the upload goes through the
+      # Static Web App token, not through the domain.
+      - name: Download the wwwroot
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wwwroot
+          path: wwwroot
+
+      - name: Write the runtime configuration and deploy to the Static Web App
+        id: frontend
+        run: |
+          set -euo pipefail
+          bash "$GITHUB_WORKSPACE/scripts/ci/write-runtime-config.sh" \
+            "$GITHUB_WORKSPACE/wwwroot" \
+            "$(terraform output -raw api_url)" \
+            "$(terraform output -raw demo_mode)"
+
+          # The token never leaves this job: as a job output, it would be readable in the runs API, where
+          # GitHub only masks the declared secrets.
+          token=$(terraform output -raw static_web_app_api_key)
+          echo "::add-mask::$token"
+          npx --yes @azure/static-web-apps-cli@2 deploy "$GITHUB_WORKSPACE/wwwroot" \
+            --deployment-token "$token" --env production
+
+      - name: Failed step
+        if: failure()
+        env:
+          MODE: ${{ steps.mode.outcome }}
+          APPLY: ${{ steps.apply.outcome }}
+          RESTORE: ${{ steps.restore.outcome }}
+          FRONTEND: ${{ steps.frontend.outcome }}
+        run: |
+          {
+            echo "### Preprod: infrastructure deployment failed"
+            echo ""
+            [ "$MODE" = "failure" ] && echo "- failed step: **creation or takeover, capacity ceiling**"
+            [ "$APPLY" = "failure" ] && echo "- failed step: **\`terraform apply\`**"
+            [ "$RESTORE" = "failure" ] && echo "- failed step: **restore of the pseudonymized dump**"
+            [ "$FRONTEND" = "failure" ] && echo "- failed step: **frontend deployment**"
+            echo ""
+            echo "Production is not blocked: \`prod-approval\` can still be approved."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  preprod-dns:
+    name: Preprod - OVH DNS
+    needs: preprod-infra
+    runs-on: ubuntu-latest
+    environment: preview
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    # Same queue as `apply-prod-dns` and `preprod-destroy`: each environment sets its records
+    # in the same zone, and the OVH API refuses a change while another one is in progress.
+    # `queue: max` really makes the following jobs wait instead of cancelling them (#252).
+    concurrency:
+      group: ovh-dns-zone
+      cancel-in-progress: false
+      queue: max
+
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      TFSTATE_ACCOUNT: sthouseflowtfstateeph
+      SHARED_RG: rg-houseflow-shared-ephemeral
+      OVH_ENDPOINT: ovh-eu
+      OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
+      OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
+      OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
+      TF_VAR_name: preprod
+    defaults:
+      run:
+        working-directory: infrastructure/terraform/dns
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Inside the lock: the queue may have made this job wait while a more recent run took over the preprod.
+      - name: Is this preprod still the one of this run?
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/preprod-owner.sh" require "$GITHUB_RUN_ID"
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Init
+        run: |
+          terraform init -input=false \
+            -backend-config="storage_account_name=$TFSTATE_ACCOUNT" \
+            -backend-config="resource_group_name=$SHARED_RG" \
+            -backend-config="key=dns-$TF_VAR_name.tfstate"
+
+      - name: Terraform Apply
+        env:
+          TF_VAR_tfstate_storage_account_name: sthouseflowtfstateeph
+        run: terraform apply -input=false -auto-approve
+
+  preprod-deploy:
+    name: Preprod - Deployment
+    needs: [preprod-infra, preprod-dns]
+    runs-on: ubuntu-latest
+    environment: preview
+    # The propagation wait, then the Static Web App that validates the CNAME and issues its certificate:
+    # a few minutes on creation, nothing on a takeover.
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: preprod
+      cancel-in-progress: false
+      queue: max
+
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      ARM_USE_OIDC: "true"
+      TFSTATE_ACCOUNT: sthouseflowtfstateeph
+      SHARED_RG: rg-houseflow-shared-ephemeral
+      TF_VAR_name: preprod
+    defaults:
+      run:
+        working-directory: infrastructure/terraform/custom-domains
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Is this preprod still the one of this run?
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/preprod-owner.sh" require "$GITHUB_RUN_ID"
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4.0.1
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+
+      - name: Terraform Init
+        run: |
+          terraform init -input=false \
+            -backend-config="storage_account_name=$TFSTATE_ACCOUNT" \
+            -backend-config="resource_group_name=$SHARED_RG" \
+            -backend-config="key=custom-domains-$TF_VAR_name.tfstate"
+
+      - name: Terraform Apply
+        id: domains
+        env:
+          TF_VAR_tfstate_storage_account_name: sthouseflowtfstateeph
+        run: terraform apply -input=false -auto-approve
+
+      # Smoke test: the API answers (health) and the front is served, with the configuration it will read.
+      - name: Smoke test
+        id: smoke
+        env:
+          FRONTEND: ${{ needs.preprod-infra.outputs.frontend_url }}
+          API: ${{ needs.preprod-infra.outputs.api_url }}
+        run: |
+          set -euo pipefail
+          # The same guard as in production: serving index.html proves nothing about the configuration the
+          # frontend will read at startup.
+          for attempt in $(seq 1 30); do
+            if curl -fsS --max-time 10 "$API/alive" -o /dev/null; then break; fi
+            if [ "$attempt" -eq 30 ]; then echo "::error::$API/alive does not answer"; exit 1; fi
+            sleep 10
+          done
+
+          # Right after the binding: the Static Web App may still be issuing the certificate of
+          # its domain.
+          for attempt in $(seq 1 30); do
+            if config=$(curl -fsS --max-time 10 "$FRONTEND/appsettings.json"); then break; fi
+            if [ "$attempt" -eq 30 ]; then echo "::error::$FRONTEND/appsettings.json does not answer"; exit 1; fi
+            sleep 10
+          done
+          echo "appsettings.json served: $config"
+          echo "$config" | grep -q "\"ApiBaseUrl\": \"$API\"" || {
+            echo "::error::the preprod does not point to $API"
+            exit 1
+          }
+
+      - name: Summary
+        env:
+          FRONTEND: ${{ needs.preprod-infra.outputs.frontend_url }}
+          API: ${{ needs.preprod-infra.outputs.api_url }}
+          EXPIRES_AT: ${{ needs.preprod-infra.outputs.expires_at }}
+        run: |
+          {
+            echo "### Preprod ready"
+            echo ""
+            echo "| Service | URL |"
+            echo "|---------|-----|"
+            echo "| Frontend | $FRONTEND |"
+            echo "| API | $API |"
+            echo ""
+            echo "- smoke test: \`$API/alive\` answers, \`$FRONTEND\` serves a configuration that points to the API"
+            echo "- demo account: \`demo@demo.com\` / \`Demo@2026!\`"
+            echo "- available until **$(date -u -d "$EXPIRES_AT" '+%H:%M UTC')** (deadline \`$EXPIRES_AT\`), then destroyed by the reaper. If \`prod-approval\` is given later, the link will be dead: the production plan remains valid."
+            echo ""
+            echo "To browse before approving \`prod-approval\` (same run). Destroyed at the end of the run."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Failed step
+        if: failure()
+        env:
+          DOMAINS: ${{ steps.domains.outcome }}
+          SMOKE: ${{ steps.smoke.outcome }}
+        run: |
+          {
+            echo "### Preprod: going live failed"
+            echo ""
+            [ "$DOMAINS" = "failure" ] && echo "- failed step: **custom domains binding**"
+            [ "$SMOKE" = "failure" ] && echo "- failed step: **smoke test**"
+            echo ""
+            echo "Production is not blocked: \`prod-approval\` can still be approved."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ── Preprod destruction ──────────────────────────────────────────────────
+  # Only if the preprod was requested and created (`preprod-infra` executed). Once the run is finished on the
+  # prod side: after `apply-prod` (successful or not), or if `prod-approval` is refused, cancelled or superseded by a
+  # more recent push (the preprod approved then prod rejected is destroyed too). Prod does not wait for this destruction (`apply-prod-dns` and
+  # `apply-prod-custom-domains` do not depend on it).
+  #
+  # `destroy-environment.sh` removes the OVH records then requests the deletion of the resource group
+  # (`az group delete --no-wait`: the deletion no longer goes through `terraform destroy`, which got stuck on the PostgreSQL
+  # Entra administrators — #227). This job holds the `ovh-dns-zone` lock and stays short:
+  # waiting for the deletion happens in `preprod-verify-cleanup`.
+  preprod-destroy:
+    name: Preprod - Destruction
+    needs: [preprod-infra, preprod-deploy, approve-prod, apply-prod]
+    if: always() && needs.preprod-infra.result != 'skipped'
+    runs-on: ubuntu-latest
+    environment: preview
+    timeout-minutes: 15
+    permissions:
+      id-token: write
+      contents: read
+    concurrency:
+      group: ovh-dns-zone
+      cancel-in-progress: false
+      queue: max
+    outputs:
+      destroyed: ${{ steps.owner.outputs.state == 'ours' }}
+
+    env:
+      # OVH credentials read by `destroy-environment.sh` from the environment, as the Terraform
+      # provider used to read them — never as an argument, which would expose them in the command logs.
+      OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
+      OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
+      OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
+      TFSTATE_ACCOUNT: sthouseflowtfstateeph
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Inside the lock. Another owner (a more recent run took over the preprod) or an absent resource
+      # group (deadline exceeded, reaper): nothing to destroy, and this is not an error.
+      - name: Who owns the preprod?
+        id: owner
+        run: |
+          set -euo pipefail
+          state=$(bash "$GITHUB_WORKSPACE/scripts/ci/preprod-owner.sh" state "$GITHUB_RUN_ID")
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          case "$state" in
+            ours) echo "The preprod belongs to this run: destroying." ;;
+            other)
+              {
+                echo "### Preprod: kept"
+                echo ""
+                echo "A more recent run took over the preprod: this run does not touch it."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+            absent)
+              {
+                echo "### Preprod: already destroyed"
+                echo ""
+                echo "The resource group no longer exists (deadline exceeded, or deletion already in progress)."
+              } >> "$GITHUB_STEP_SUMMARY"
+              ;;
+          esac
+
+      - name: Destroy the environment
+        if: steps.owner.outputs.state == 'ours'
+        run: bash scripts/ci/destroy-environment.sh rg-houseflow-preprod
+
+      # The three states of the instance: what they described goes away with the resource group (domain
+      # bindings included) or has just been removed from the OVH zone.
+      - name: Delete the state blobs
+        if: steps.owner.outputs.state == 'ours'
+        run: |
+          for root in environment dns custom-domains; do
+            az storage blob delete \
+              --account-name "$TFSTATE_ACCOUNT" \
+              --container-name tfstate \
+              --name "$root-preprod.tfstate" \
+              --auth-mode login || true
+          done
+          {
+            echo "### Preprod: destroyed"
+            echo ""
+            echo "Resource group \`rg-houseflow-preprod\`, DNS records and Terraform states deleted."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Outside the OVH lock: waits for the end of the Azure deletion, then checks (and deletes if needed) the
+  # CAE's `ME_cae-…` resource group. Red if the resource group is still there after 30 min: the reaper
+  # (`ttl` tag) will take over.
+  preprod-verify-cleanup:
+    name: Preprod - Destruction check
+    needs: preprod-destroy
+    if: always() && needs.preprod-destroy.outputs.destroyed == 'true'
+    runs-on: ubuntu-latest
+    environment: preview
+    timeout-minutes: 40
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Wait for the deletion and check the CAE's resource group
+        run: bash scripts/ci/sweep-managed-rg.sh preprod 1800
+
+  # ── Approval ─────────────────────────────────────────────────────────────
+  approve-prod:
+    name: Prod approval
+    needs: [detect, plan-prod]
+    # `always() && !cancelled()` like `plan-prod`: without it, this job inherits the
+    # skip of `apply-shared` and `certificate` through the dependency chain, and
+    # production is never deployed — with a run that concludes `success`.
+    # Observed on a push that only touched the `environment` root.
+    #
+    # No dependency on the preprod (#350): it is on demand, prod is never blocked by
+    # it nor by its failure. Plan read, then approval.
     if: >-
       always() && !cancelled()
       && github.ref == 'refs/heads/main'
@@ -633,29 +1313,29 @@ jobs:
       group: approve
       cancel-in-progress: true
     steps:
-      - run: echo "Plan lu et approuvé — l'apply qui suit applique ce plan, pas un nouveau."
+      - run: echo "Plan read and approved — the apply that follows applies this plan, not a new one."
 
   # ── Production ───────────────────────────────────────────────────────────
   #
-  # Trois jobs, un par racine Terraform (#238) :
+  # Three jobs, one per Terraform root (#238):
   #
-  #   apply-prod                 environment     le plan approuvé, puis le frontend   sans verrou
-  #   apply-prod-dns             dns             écritures OVH, sous garde-fou        ovh-dns-zone
-  #   apply-prod-custom-domains  custom-domains  liaisons Azure, fumée                sans verrou
+  #   apply-prod                 environment     the approved plan, then the frontend   no lock
+  #   apply-prod-dns             dns             OVH writes, under guard               ovh-dns-zone
+  #   apply-prod-custom-domains  custom-domains  Azure bindings, smoke test            no lock
   #
-  # Seul `apply-prod-dns` écrit dans la zone OVH, donc seul lui porte le verrou,
-  # quelques secondes. Un `apply-prod` qui le tenait de bout en bout faisait
-  # attendre les autres écritures DNS derrière tout un déploiement — et par défaut un groupe
-  # de concurrence ne garde qu'un job en attente : les suivants s'annulaient
-  # entre eux. Le groupe `ovh-dns-zone` porte `queue: max` (#252), une vraie
-  # file plutôt qu'une annulation.
+  # Only `apply-prod-dns` writes to the OVH zone, so only it holds the lock,
+  # for a few seconds. An `apply-prod` that held it from end to end made
+  # the other DNS writes wait behind a whole deployment — and by default a concurrency
+  # group only keeps one pending job: the following ones cancelled
+  # each other. The `ovh-dns-zone` group carries `queue: max` (#252), a real
+  # queue rather than a cancellation.
   apply-prod:
-    name: Déploiement prod
-    # `ovh-dns-zone` n'est pris qu'après l'approbation, par `apply-prod-dns` :
-    # `approve-prod` porte son propre groupe (`approve`) et attend un humain,
-    # potentiellement des heures. Le plan de `dns` n'est pas soumis à cette
-    # approbation — il dépend des sorties de ce job — et c'est `tf-plan-guard.sh dns`
-    # qui le borne (#226, #238).
+    name: Prod deployment
+    # `ovh-dns-zone` is only taken after the approval, by `apply-prod-dns`:
+    # `approve-prod` carries its own group (`approve`) and waits for a human,
+    # potentially for hours. The `dns` plan is not subject to this
+    # approval — it depends on the outputs of this job — and it is `tf-plan-guard.sh dns`
+    # that bounds it (#226, #238).
     needs: [detect, build, plan-prod, approve-prod]
     if: >-
       always() && !cancelled()
@@ -669,16 +1349,16 @@ jobs:
       contents: read
 
     env:
-      # Posés au niveau du job et non de chaque étape : toutes les invocations de
-      # `terraform` et d'`az` de ce job en ont besoin, et les recopier douze fois
-      # garantissait surtout qu'un jour l'une des copies diverge.
+      # Set at the job level and not on each step: all the `terraform` and `az`
+      # invocations of this job need them, and copying them twelve times
+      # mostly guaranteed that one day one of the copies would diverge.
       ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_USE_OIDC: "true"
-      # `environment` n'écrit plus dans la zone OVH, mais garde le provider le
-      # temps que son state d'avant #238 détruise ses enregistrements (voir
-      # `environment/main.tf`) : il lui faut encore ses credentials.
+      # `environment` no longer writes to the OVH zone, but keeps the provider
+      # while its pre-#238 state destroys its records (see
+      # `environment/main.tf`): it still needs its credentials.
       OVH_ENDPOINT: ovh-eu
       OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
       OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
@@ -687,13 +1367,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Récupérer le plan approuvé
+      - name: Fetch the approved plan
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: plan-prod
           path: ${{ env.TF_ROOT }}
 
-      - name: Télécharger le wwwroot
+      - name: Download the wwwroot
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: wwwroot
@@ -719,36 +1399,71 @@ jobs:
             -backend-config="resource_group_name=$SHARED_RG" \
             -backend-config="key=environment-prod.tfstate"
 
-      - name: Apply du plan approuvé
+      - name: Apply the approved plan
         working-directory: ${{ env.TF_ROOT }}
         run: |
           set -euo pipefail
-          # Le fichier de plan, et non un nouveau plan : si l'état a bougé entre
-          # la lecture et l'approbation, Terraform refuse de l'appliquer plutôt
-          # que d'appliquer silencieusement autre chose que ce qui a été approuvé.
+          # The plan file, and not a new plan: if the state moved between
+          # the read and the approval, Terraform refuses to apply it rather
+          # than silently applying something other than what was approved.
           terraform apply -input=false tfplan
 
-      - name: Déployer le frontend
+      - name: Deploy the frontend
         working-directory: ${{ env.TF_ROOT }}
         run: |
           set -euo pipefail
-          # L'URL de l'API et le mode démo sortent de Terraform : les recopier ici
-          # les ferait diverger des tfvars au premier changement de domaine.
+          # The API URL and the demo mode come out of Terraform: copying them here
+          # would make them diverge from the tfvars at the first domain change.
           bash "$GITHUB_WORKSPACE/scripts/ci/write-runtime-config.sh" \
             "$GITHUB_WORKSPACE/wwwroot" \
             "$(terraform output -raw api_url)" \
             "$(terraform output -raw demo_mode)"
 
-          # Le jeton ne quitte jamais ce job : le passer en sortie de job le
-          # rendrait lisible dans l'API des runs, où GitHub ne masque que les
-          # secrets déclarés.
+          # The token never leaves this job: passing it as a job output would
+          # make it readable in the runs API, where GitHub only masks the
+          # declared secrets.
           token=$(terraform output -raw static_web_app_api_key)
           echo "::add-mask::$token"
           npx --yes @azure/static-web-apps-cli@2 deploy "$GITHUB_WORKSPACE/wwwroot" \
             --deployment-token "$token" --env production
 
+  # The bastion is stopped by default (#384, `bastion.yml`). A `terraform apply` that creates or
+  # replaces the Container App leaves it `Running` (scale-to-zero, reachable from the
+  # Internet): this job puts it back to `Stopped`, unless BarbeRouss has a `Bastion start`
+  # session in progress. Separate job rather than an `apply-prod` step: a failure here must
+  # not block DNS or the domains, it must only stay visible. No-op if the app does not exist.
+  bastion-stopped:
+    name: Bastion stopped
+    needs: apply-prod
+    if: always() && !cancelled() && needs.apply-prod.result == 'success'
+    runs-on: ubuntu-latest
+    environment: prod
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Extension az containerapp
+        run: az extension add --name containerapp --upgrade --yes
+
+      - name: Make sure the bastion is stopped
+        run: bash scripts/ci/bastion.sh ensure-stopped
+
   apply-prod-dns:
-    name: DNS prod
+    name: Prod DNS
     needs: apply-prod
     if: always() && !cancelled() && needs.apply-prod.result == 'success'
     runs-on: ubuntu-latest
@@ -798,25 +1513,25 @@ jobs:
             -backend-config="resource_group_name=$SHARED_RG" \
             -backend-config="key=dns-prod.tfstate"
 
-      - name: Plan, garde-fou, apply
+      - name: Plan, guard, apply
         env:
-          # Le garde-fou laisse passer une suppression d'enregistrement voulue sur un
-          # commit marqué [dns-allow-destroy], ou un run manuel avec allow_dns_destroy.
+          # The guard lets through an intended record deletion on a
+          # commit marked [dns-allow-destroy], or a manual run with allow_dns_destroy.
           HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
           ALLOW_DNS_DESTROY: ${{ inputs.allow_dns_destroy || 'false' }}
           TF_VAR_tfstate_storage_account_name: ${{ env.TFSTATE_ACCOUNT }}
         run: |
           set -euo pipefail
-          # Ce plan n'est pas passé par l'approbation — il lit les sorties que
-          # `apply-prod` vient d'écrire. Le garde-fou refuse donc toute suppression
-          # d'enregistrement : c'est elle qui couperait la prod.
+          # This plan did not go through the approval — it reads the outputs that
+          # `apply-prod` has just written. The guard therefore refuses any record
+          # deletion: that is what would cut off prod.
           terraform plan -input=false -out=tfplan
           terraform show -json tfplan > plan.json
           bash "$GITHUB_WORKSPACE/scripts/ci/tf-plan-guard.sh" dns plan.json
           terraform apply -input=false tfplan
 
   apply-prod-custom-domains:
-    name: Domaines prod
+    name: Prod domains
     needs: [build, apply-prod-dns]
     if: always() && !cancelled() && needs.apply-prod-dns.result == 'success'
     runs-on: ubuntu-latest
@@ -862,7 +1577,7 @@ jobs:
           TF_VAR_tfstate_storage_account_name: ${{ env.TFSTATE_ACCOUNT }}
         run: terraform apply -input=false -auto-approve
 
-      - name: Fumée
+      - name: Smoke test
         env:
           FRONTEND: https://www.houseflow.cloud
           API: https://api.houseflow.cloud/alive
@@ -871,34 +1586,34 @@ jobs:
           for url in "$API" "$FRONTEND"; do
             for attempt in $(seq 1 30); do
               if curl -fsS --max-time 10 "$url" -o /dev/null; then
-                echo "OK  $url (tentative $attempt)"
+                echo "OK  $url (attempt $attempt)"
                 break
               fi
               if [ "$attempt" -eq 30 ]; then
-                echo "::error::$url ne répond pas après 30 tentatives"
+                echo "::error::$url does not answer after 30 attempts"
                 exit 1
               fi
               sleep 10
             done
           done
 
-          # Le frontend répondait déjà quand il appelait http://localhost:5203 :
-          # servir index.html ne prouve rien sur la configuration qu'il ira lire.
+          # The frontend already answered when it called http://localhost:5203:
+          # serving index.html proves nothing about the configuration it will read.
           config=$(curl -fsS --max-time 10 "$FRONTEND/appsettings.json")
-          echo "appsettings.json servi : $config"
+          echo "appsettings.json served: $config"
           echo "$config" | grep -q '"ApiBaseUrl": "https://api.houseflow.cloud"' || {
-            echo "::error::le frontend de production ne pointe pas sur https://api.houseflow.cloud"
+            echo "::error::the production frontend does not point to https://api.houseflow.cloud"
             exit 1
           }
 
-      - name: Résumé
+      - name: Summary
         env:
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           {
-            echo "### Production déployée"
+            echo "### Production deployed"
             echo ""
-            echo "- version : \`$VERSION\`"
+            echo "- version: \`$VERSION\`"
             echo "- https://www.houseflow.cloud"
             echo "- https://api.houseflow.cloud"
           } >> "$GITHUB_STEP_SUMMARY"

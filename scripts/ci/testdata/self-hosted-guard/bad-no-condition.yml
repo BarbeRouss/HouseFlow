@@ -1,4 +1,4 @@
-# Fautif : job auto-hébergé sans la condition de même dépôt.
+# Bad: self-hosted job without the same-repository condition.
 name: bad-no-condition
 on:
   pull_request:

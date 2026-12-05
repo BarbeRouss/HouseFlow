@@ -13,7 +13,7 @@ prod     job-dbtools-dump      cron 02:00 UTC
 
 preview  restore               `preview.sh up` (homelab, voir « Previews du homelab » plus bas) : db-dumps/latest.dump
          → base de la preview, en une transaction, une seule fois → les migrations de la branche s'appliquent
-         (preprod Azure à venir, #350 : `job-dbtools-restore`, code Terraform conservé)
+         (preprod Azure, #350 : `job-dbtools-restore`, lancé par le job `preprod-infra` de `pipeline.yml`)
 ```
 
 L'authentification est **exclusivement** par identité managée : le script demande des tokens
@@ -91,7 +91,7 @@ Posées par la définition du job (`infrastructure/terraform/environment/dbtools
 | `PRESERVED_EMAILS` | `dump` | comptes laissés intacts, séparés par des virgules |
 | `FORCE` | non | `restore` : `true` pour restaurer une base déjà restaurée |
 | `PG_PASSWORD` | non | **previews du homelab uniquement** : authentification par mot de passe et `PGSSLMODE=disable` (PostgreSQL privé du projet compose). Fourni, il remplace Entra : `AZURE_CLIENT_ID`, `IDENTITY_*` ne sont alors plus requis. Jamais journalisé. Absent : Entra, comme avant |
-| `DUMP_FILE` | non | **previews du homelab uniquement** : `restore` lit ce fichier local (monté) au lieu du blob : aucun appel au Storage, ni `DUMPS_*`. Le fichier est supprimé à la sortie, succès ou échec. Absent ou vide : avertissement, la base garde ses données de démo |
+| `DUMP_FILE` | non | **previews du homelab uniquement** : `restore` lit ce fichier local (monté) au lieu du blob : aucun appel au Storage, ni `DUMPS_*`. Le fichier est supprimé à la sortie, succès ou échec. Absent ou vide : avertissement, la base garde ses données de démo — sauf avec `FORCE=true` (staging, `preview.sh up --reset`) : échec explicite |
 | `IDENTITY_ENDPOINT`, `IDENTITY_HEADER` | oui | injectés par Container Apps |
 
 La sous-commande est un **argument** (`args` du job), pas une variable : l'image n'a pas de
@@ -118,7 +118,7 @@ attendre la nuit :
 
 **Restaurer à nouveau une preview** : voir `deploy/preview/README.md` (un `preview.sh up` ne re-restaure
 jamais : marqueur `__dbtools_restore`). Il n'y a plus de preview Azure par PR (#353) ; la procédure `job-dbtools-restore` +
-`run-dbtools-job.sh` (supprimé) reviendra avec la preprod (#350), depuis l'historique git.
+`scripts/ci/run-dbtools-job.sh` est rétabli par la preprod (#350) : il lance `job-dbtools-restore` et attend la fin de son exécution.
 
 **Lire les logs d'une exécution** :
 
@@ -128,7 +128,7 @@ jamais : marqueur `__dbtools_restore`). Il n'y a plus de preview Azure par PR (#
 
 **Dump rejeté par la vérification** : les logs listent chaque contrôle en échec et son nombre de
 lignes. La base `houseflow_dumpwork` est laissée sur le serveur de prod pour l'enquête (via le
-bastion) ; elle ne contient rien que la prod n'ait déjà, et le dump suivant la recrée.
+bastion, arrêté par défaut : le démarrer d'abord, `docs/azure-setup-guide.md` § 10) ; elle ne contient rien que la prod n'ait déjà, et le dump suivant la recrée.
 
 ## Limites
 

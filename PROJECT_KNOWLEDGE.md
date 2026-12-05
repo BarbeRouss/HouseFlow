@@ -1,6 +1,6 @@
 # HouseFlow - Project Knowledge Base
 
-**Last Updated**: 2026-11-19 (#377 : socle .NET 11 — `net11.0`, SDK/images 11.0, paquets ASP.NET Core / Extensions / Serilog en 11.0.0, EF Core et Npgsql restent en 10) — previously 2026-11-13 (#306 : outils MCP d'écriture `update_intervention`, `create_device`, `update_device`, politique de confidentialité en 2026-11-13 ; #361 : restes de previews Azure par PR retirés des commentaires et de la doc ; #217 : redirection de l'apex `houseflow.cloud` vers `www` en HTTPS — `ApexRedirectMiddleware`, hostname de la Container App de l'API, `apex_redirect` ; #157 : page Collaborateurs P14 en lecture seule ; #353 : retrait de la preview Azure par PR — `pr-preview.yml`, `reaper.yml`, `destroy-environment.sh`, `pr.tfvars` ; previews = homelab, prod = Azure, preprod à venir #350) ; 2026-11-12 (#333 : `OAuth__Issuer` / `OAuth__Resources__0` fixés par Terraform sur l'API de prod seulement ; #294 : entretien « À date fixe » — `MaintenanceType.ScheduleMode` / `AnchorDay` / `AnchorMonth`, migration `AddMaintenanceFixedDateSchedule` ; #352 : workflow `preview.yml` — build arm64 hébergé vers GHCR, déploiement sur le runner de la LXC, garde-fou des jobs auto-hébergés, reaper ; #351 : pile docker compose des previews de PR sur le homelab, `preview.sh`, `HttpEdge` configurable ; #274 : revue RGPD annuelle ouverte par `gdpr-annual-review.yml` ; #230 : ressources partagées nommées d'après leur souscription — `rg-houseflow-shared-{prod,ephemeral}`, `id-houseflow-cert-{prod,ephemeral}` ; #292 : fenêtre « à faire » = 10 % de la période (R1) ; `claude-issue.yml` workflow and `claude` label routine removed — decision of 2026-11-05) — previously 2026-10-09 (OAuth 2.1 authorization server embedded with OpenIddict for MCP clients, #304 — DCR, code + PKCE S256, rotating refresh tokens, RFC 8707 audience, `oauthSession` cookie, consent screen `/oauth/consent`, « Applications connectées », migration `AddOpenIddict`, kill-switch and pseudonymized dumps cover OAuth tokens) — previously 2026-09-30 (backend fixes from the PR #287 validation: trusted Container Apps ingress — real client IP, `Secure` cookie, HSTS, prod affected too; refresh rate-limit policy + 429 ProblemDetails; logout revokes the token family; `xmin` rotation concurrency; canonical lower-case emails + migrations `AddRefreshTokenConcurrencyToken`, `NormalizeEmailCase`; ProblemDetails `code` on every 4xx) — previously 2026-09-29 (final visual design `specs/ux` applied — single UX source of truth, `docs/design/spec-refonte-v2.html` removed; new light/dark tokens, self-hosted fonts, « Système » theme, app icon + favicon by global status, PWA manifest, `HouseCard` / `DeviceTile` / `Breadcrumb` / `AppIconService`, `HouseRow` / `HouseSelector` / `StatusDot` removed, P06 name + frequency per device, P11 single column, M1 colour picker; house colour `House.colorKey` — 6-key palette, rotation per owner, `nextColorKey`, migration `AddHouseColorKey`; banner data `deviceTypes`, `membersCount`, `InvitationInfo.houseDeviceTypes`) — previously 2026-09-28 (RW collaborator can invite a tenant again — `capabilities.canInviteTenants`, M5 restricted mode; legal texts FR/EN rewritten for the invitee email and the tenant's edit right, policy version 2026-09-28; register points 11-12 closed) — previously 2026-09-27 (refonte UX complète, frontend + API — P01–P15, M1–M7, C1–C8, onboarding `/setup/house` → `/setup/devices`, nouvelles layouts / composants partagés / `Rules/`, R1 Europe/Paris, R2 échéance jamais nulle, `GET /dashboard`, R5 + `capabilities`, ProblemDetails `code`, invitations avec e-mail / refus / renvoi, inscription sans maison automatique — voir *Frontend Architecture* et Recent Changes ; migration Tailwind CSS v3 → v4 : configuration CSS-first dans `Styles/app.input.css`, CLI `@tailwindcss/cli` ; `LastLoginAt` écrit aussi au rafraîchissement de session — un utilisateur en « Se souvenir de moi » n'est plus qualifié inactif ; relecture juridique des pages légales : identification BCE/TVA, base légale de la preuve d'acceptation, destinataires — politique en version 2026-09-26 ; modes opératoires RGPD : test de restauration de sauvegarde et exercice de simulation de violation ; méthode d'établissement de la date du DPA Microsoft — RGPD #132–#139 : droits des personnes, rétention, consentement, registre des traitements ; #253 : spike `claude --cloud` depuis GitHub Actions — pas faisable, le dialogue d'une session automatisée passera par la PR ; #252 : `queue: max` sur le groupe de concurrence `ovh-dns-zone` — file d'attente réelle au lieu d'annulation ; #238 : DNS d'un environnement en racines à part, `dns` et `custom-domains`, pour que le verrou `ovh-dns-zone` ne couvre que les écritures OVH ; #198 : stratégie de retry EF Core alignée entre production et local ; #199 : dump nocturne pseudonymisé de la prod, restauré à la création de chaque environnement de PR) — previously 2026-10-09 (MCP write tool `log_intervention`, scope `houses:write`, #306) — previously 2026-10-09 (MCP server `/mcp` — Streamable HTTP, OAuth-protected, 6 read-only tools, RFC 9728 metadata, #305) — previously 2026-10-09 (OAuth 2.1 authorization server embedded with OpenIddict for MCP clients, #304 — DCR, code + PKCE S256, rotating refresh tokens, RFC 8707 audience, `oauthSession` cookie, consent screen `/oauth/consent`, « Applications connectées », migration `AddOpenIddict`, kill-switch and pseudonymized dumps cover OAuth tokens) — previously 2026-09-30 (backend fixes from the PR #287 validation: trusted Container Apps ingress — real client IP, `Secure` cookie, HSTS, prod affected too; refresh rate-limit policy + 429 ProblemDetails; logout revokes the token family; `xmin` rotation concurrency; canonical lower-case emails + migrations `AddRefreshTokenConcurrencyToken`, `NormalizeEmailCase`; ProblemDetails `code` on every 4xx) — previously 2026-09-29 (final visual design `specs/ux` applied — single UX source of truth, `docs/design/spec-refonte-v2.html` removed; new light/dark tokens, self-hosted fonts, « Système » theme, app icon + favicon by global status, PWA manifest, `HouseCard` / `DeviceTile` / `Breadcrumb` / `AppIconService`, `HouseRow` / `HouseSelector` / `StatusDot` removed, P06 name + frequency per device, P11 single column, M1 colour picker; house colour `House.colorKey` — 6-key palette, rotation per owner, `nextColorKey`, migration `AddHouseColorKey`; banner data `deviceTypes`, `membersCount`, `InvitationInfo.houseDeviceTypes`) — previously 2026-09-28 (RW collaborator can invite a tenant again — `capabilities.canInviteTenants`, M5 restricted mode; legal texts FR/EN rewritten for the invitee email and the tenant's edit right, policy version 2026-09-28; register points 11-12 closed) — previously 2026-09-27 (refonte UX complète, frontend + API — P01–P15, M1–M7, C1–C8, onboarding `/setup/house` → `/setup/devices`, nouvelles layouts / composants partagés / `Rules/`, R1 Europe/Paris, R2 échéance jamais nulle, `GET /dashboard`, R5 + `capabilities`, ProblemDetails `code`, invitations avec e-mail / refus / renvoi, inscription sans maison automatique — voir *Frontend Architecture* et Recent Changes ; migration Tailwind CSS v3 → v4 : configuration CSS-first dans `Styles/app.input.css`, CLI `@tailwindcss/cli` ; `LastLoginAt` écrit aussi au rafraîchissement de session — un utilisateur en « Se souvenir de moi » n'est plus qualifié inactif ; relecture juridique des pages légales : identification BCE/TVA, base légale de la preuve d'acceptation, destinataires — politique en version 2026-09-26 ; modes opératoires RGPD : test de restauration de sauvegarde et exercice de simulation de violation ; méthode d'établissement de la date du DPA Microsoft — RGPD #132–#139 : droits des personnes, rétention, consentement, registre des traitements ; #253 : spike `claude --cloud` depuis GitHub Actions — pas faisable, le dialogue d'une session automatisée passera par la PR ; #252 : `queue: max` sur le groupe de concurrence `ovh-dns-zone` — file d'attente réelle au lieu d'annulation ; #238 : DNS d'un environnement en racines à part, `dns` et `custom-domains`, pour que le verrou `ovh-dns-zone` ne couvre que les écritures OVH ; #198 : stratégie de retry EF Core alignée entre production et local ; #199 : dump nocturne pseudonymisé de la prod, restauré à la création de chaque environnement de PR)
+**Last Updated**: 2026-12-05 (#381 : deux cookies `refreshToken` — le refresh les essaie tous) — previously 2026-12-05 (#413 : texte technique des workflows GitHub et de leurs scripts en anglais) — previously 2026-12-05 (#411 : renommage de l'environnement permanent du homelab en `staging`, `staging.houseflow.cloud`) — previously 2026-12-04 (#411 : staging permanent sur le homelab — `staging.yml`, `staging.houseflow.cloud`, déployée à chaque push sur `main`) — previously 2026-12-04 (#396 : serveur MCP public de documentation de l'API `/mcp-docs`, anonyme et en lecture seule, même source que la page `/developers/api`) — previously 2026-12-04 (#402 : kit de soumission à l'annuaire Claude `docs/connectors/claude-directory.md`, mesures prod des endpoints OAuth) — previously 2026-12-04 (#399 : page publique de documentation de l'API `/{locale}/developers/api`, générée au build depuis `specs/openapi.yaml` par `tools/HouseFlow.ApiDocs`) — previously 2026-12-04 (#350 : preprod Azure à la demande depuis `main` dans `pipeline.yml` — `preprod-approval` en parallèle de `prod-approval`) — previously 2026-12-04 (#401 : page publique `/{locale}/developers/claude` du connecteur Claude ; #400 : outils MCP — titres, erreurs « introuvable » par type, message de scope actionnable, validation des arguments avant le binding) — previously 2026-12-04 (#398 : contrat OpenAPI des clés API + test anti-dérive) — previously 2026-11-25 (#384 : bastion SSH arrêté par défaut, démarré à la demande par `bastion.yml`, arrêt automatique ≤ 1 h) — previously 2026-11-25 (#389 : `GET /oauth/clients?clientId=` — `client_id` URL en requête, plus en chemin) — previously 2026-11-25 (#386 : P11 « Applications connectées » — bloc « Connecter Claude » : URL du serveur MCP = `AppConfig.ApiBaseUrl` + `/mcp` (`McpServerUrl`, sans appel réseau ; garde-fou E2E contre `/.well-known/oauth-protected-resource`), « Copier » via `hf.tryCopyToClipboard` (renvoie `false` si refus), composant `ConnectClaudeBlock`) — previously 2026-11-23 (#378 : EF Core 11.0.0, Npgsql EF 11.0.0, OpenIddict.EntityFrameworkCore 7.9.0, composant client Aspire retiré, DbContext enregistré une seule fois) — previously 2026-11-19 (#377 : socle .NET 11 — `net11.0`, SDK/images 11.0, paquets ASP.NET Core / Extensions / Serilog en 11.0.0, EF Core et Npgsql restent en 10) — previously 2026-11-13 (#306 : outils MCP d'écriture `update_intervention`, `create_device`, `update_device`, politique de confidentialité en 2026-11-13 ; #361 : restes de previews Azure par PR retirés des commentaires et de la doc ; #217 : redirection de l'apex `houseflow.cloud` vers `www` en HTTPS — `ApexRedirectMiddleware`, hostname de la Container App de l'API, `apex_redirect` ; #157 : page Collaborateurs P14 en lecture seule ; #353 : retrait de la preview Azure par PR — `pr-preview.yml`, `reaper.yml`, `destroy-environment.sh`, `pr.tfvars` ; previews = homelab, prod = Azure, preprod à venir #350) ; 2026-11-12 (#333 : `OAuth__Issuer` / `OAuth__Resources__0` fixés par Terraform sur l'API de prod seulement ; #294 : entretien « À date fixe » — `MaintenanceType.ScheduleMode` / `AnchorDay` / `AnchorMonth`, migration `AddMaintenanceFixedDateSchedule` ; #352 : workflow `preview.yml` — build arm64 hébergé vers GHCR, déploiement sur le runner de la LXC, garde-fou des jobs auto-hébergés, reaper ; #351 : pile docker compose des previews de PR sur le homelab, `preview.sh`, `HttpEdge` configurable ; #274 : revue RGPD annuelle ouverte par `gdpr-annual-review.yml` ; #230 : ressources partagées nommées d'après leur souscription — `rg-houseflow-shared-{prod,ephemeral}`, `id-houseflow-cert-{prod,ephemeral}` ; #292 : fenêtre « à faire » = 10 % de la période (R1) ; `claude-issue.yml` workflow and `claude` label routine removed — decision of 2026-11-05) — previously 2026-10-09 (OAuth 2.1 authorization server embedded with OpenIddict for MCP clients, #304 — DCR, code + PKCE S256, rotating refresh tokens, RFC 8707 audience, `oauthSession` cookie, consent screen `/oauth/consent`, « Applications connectées », migration `AddOpenIddict`, kill-switch and pseudonymized dumps cover OAuth tokens) — previously 2026-09-30 (backend fixes from the PR #287 validation: trusted Container Apps ingress — real client IP, `Secure` cookie, HSTS, prod affected too; refresh rate-limit policy + 429 ProblemDetails; logout revokes the token family; `xmin` rotation concurrency; canonical lower-case emails + migrations `AddRefreshTokenConcurrencyToken`, `NormalizeEmailCase`; ProblemDetails `code` on every 4xx) — previously 2026-09-29 (final visual design `specs/ux` applied — single UX source of truth, `docs/design/spec-refonte-v2.html` removed; new light/dark tokens, self-hosted fonts, « Système » theme, app icon + favicon by global status, PWA manifest, `HouseCard` / `DeviceTile` / `Breadcrumb` / `AppIconService`, `HouseRow` / `HouseSelector` / `StatusDot` removed, P06 name + frequency per device, P11 single column, M1 colour picker; house colour `House.colorKey` — 6-key palette, rotation per owner, `nextColorKey`, migration `AddHouseColorKey`; banner data `deviceTypes`, `membersCount`, `InvitationInfo.houseDeviceTypes`) — previously 2026-09-28 (RW collaborator can invite a tenant again — `capabilities.canInviteTenants`, M5 restricted mode; legal texts FR/EN rewritten for the invitee email and the tenant's edit right, policy version 2026-09-28; register points 11-12 closed) — previously 2026-09-27 (refonte UX complète, frontend + API — P01–P15, M1–M7, C1–C8, onboarding `/setup/house` → `/setup/devices`, nouvelles layouts / composants partagés / `Rules/`, R1 Europe/Paris, R2 échéance jamais nulle, `GET /dashboard`, R5 + `capabilities`, ProblemDetails `code`, invitations avec e-mail / refus / renvoi, inscription sans maison automatique — voir *Frontend Architecture* et Recent Changes ; migration Tailwind CSS v3 → v4 : configuration CSS-first dans `Styles/app.input.css`, CLI `@tailwindcss/cli` ; `LastLoginAt` écrit aussi au rafraîchissement de session — un utilisateur en « Se souvenir de moi » n'est plus qualifié inactif ; relecture juridique des pages légales : identification BCE/TVA, base légale de la preuve d'acceptation, destinataires — politique en version 2026-09-26 ; modes opératoires RGPD : test de restauration de sauvegarde et exercice de simulation de violation ; méthode d'établissement de la date du DPA Microsoft — RGPD #132–#139 : droits des personnes, rétention, consentement, registre des traitements ; #253 : spike `claude --cloud` depuis GitHub Actions — pas faisable, le dialogue d'une session automatisée passera par la PR ; #252 : `queue: max` sur le groupe de concurrence `ovh-dns-zone` — file d'attente réelle au lieu d'annulation ; #238 : DNS d'un environnement en racines à part, `dns` et `custom-domains`, pour que le verrou `ovh-dns-zone` ne couvre que les écritures OVH ; #198 : stratégie de retry EF Core alignée entre production et local ; #199 : dump nocturne pseudonymisé de la prod, restauré à la création de chaque environnement de PR) — previously 2026-10-09 (MCP write tool `log_intervention`, scope `houses:write`, #306) — previously 2026-10-09 (MCP server `/mcp` — Streamable HTTP, OAuth-protected, 6 read-only tools, RFC 9728 metadata, #305) — previously 2026-10-09 (OAuth 2.1 authorization server embedded with OpenIddict for MCP clients, #304 — DCR, code + PKCE S256, rotating refresh tokens, RFC 8707 audience, `oauthSession` cookie, consent screen `/oauth/consent`, « Applications connectées », migration `AddOpenIddict`, kill-switch and pseudonymized dumps cover OAuth tokens) — previously 2026-09-30 (backend fixes from the PR #287 validation: trusted Container Apps ingress — real client IP, `Secure` cookie, HSTS, prod affected too; refresh rate-limit policy + 429 ProblemDetails; logout revokes the token family; `xmin` rotation concurrency; canonical lower-case emails + migrations `AddRefreshTokenConcurrencyToken`, `NormalizeEmailCase`; ProblemDetails `code` on every 4xx) — previously 2026-09-29 (final visual design `specs/ux` applied — single UX source of truth, `docs/design/spec-refonte-v2.html` removed; new light/dark tokens, self-hosted fonts, « Système » theme, app icon + favicon by global status, PWA manifest, `HouseCard` / `DeviceTile` / `Breadcrumb` / `AppIconService`, `HouseRow` / `HouseSelector` / `StatusDot` removed, P06 name + frequency per device, P11 single column, M1 colour picker; house colour `House.colorKey` — 6-key palette, rotation per owner, `nextColorKey`, migration `AddHouseColorKey`; banner data `deviceTypes`, `membersCount`, `InvitationInfo.houseDeviceTypes`) — previously 2026-09-28 (RW collaborator can invite a tenant again — `capabilities.canInviteTenants`, M5 restricted mode; legal texts FR/EN rewritten for the invitee email and the tenant's edit right, policy version 2026-09-28; register points 11-12 closed) — previously 2026-09-27 (refonte UX complète, frontend + API — P01–P15, M1–M7, C1–C8, onboarding `/setup/house` → `/setup/devices`, nouvelles layouts / composants partagés / `Rules/`, R1 Europe/Paris, R2 échéance jamais nulle, `GET /dashboard`, R5 + `capabilities`, ProblemDetails `code`, invitations avec e-mail / refus / renvoi, inscription sans maison automatique — voir *Frontend Architecture* et Recent Changes ; migration Tailwind CSS v3 → v4 : configuration CSS-first dans `Styles/app.input.css`, CLI `@tailwindcss/cli` ; `LastLoginAt` écrit aussi au rafraîchissement de session — un utilisateur en « Se souvenir de moi » n'est plus qualifié inactif ; relecture juridique des pages légales : identification BCE/TVA, base légale de la preuve d'acceptation, destinataires — politique en version 2026-09-26 ; modes opératoires RGPD : test de restauration de sauvegarde et exercice de simulation de violation ; méthode d'établissement de la date du DPA Microsoft — RGPD #132–#139 : droits des personnes, rétention, consentement, registre des traitements ; #253 : spike `claude --cloud` depuis GitHub Actions — pas faisable, le dialogue d'une session automatisée passera par la PR ; #252 : `queue: max` sur le groupe de concurrence `ovh-dns-zone` — file d'attente réelle au lieu d'annulation ; #238 : DNS d'un environnement en racines à part, `dns` et `custom-domains`, pour que le verrou `ovh-dns-zone` ne couvre que les écritures OVH ; #198 : stratégie de retry EF Core alignée entre production et local ; #199 : dump nocturne pseudonymisé de la prod, restauré à la création de chaque environnement de PR)
 
 ## Project Overview
 
@@ -11,8 +11,8 @@
 ### Backend
 - **.NET 11** (`net11.0`)
 - **ASP.NET Core Web API**
-- **Entity Framework Core 10** with PostgreSQL (EF Core / Npgsql stay in 10 until the stable Npgsql EF 11 provider ships — #378 ; `Microsoft.AspNetCore.*`, `Microsoft.Extensions.*` and `Serilog.AspNetCore` are in 11.0.0)
-- **Aspire 13.5.4** for orchestration and observability
+- **Entity Framework Core 11** with PostgreSQL (Npgsql EF provider 11.0.0, `OpenIddict.EntityFrameworkCore` 7.9.0; #378)
+- **Aspire 13.6.5** (hosting + AppHost SDK) for orchestration; no Aspire client component in the API anymore (#378). Aspire 17 is a separate PR
 - **NSwag** for OpenAPI/Swagger documentation and backend code generation from spec
 - **JWT** for authentication
 - **BCrypt.Net** for password hashing
@@ -33,21 +33,22 @@
 
 Cible décrite dans `specs/infrastructure.md` (une racine Terraform, deux souscriptions) — détail
 complet là-bas, résumé ici. **Qui héberge quoi** : les previews de PR tournent sur le **homelab**
-(`preview.yml`, #348) ; **Azure ne porte que la production** ; la **preprod Azure est à venir (#350)**. Il
-n'existe plus d'environnement Azure par PR (retiré par #353) :
+(`preview.yml`, #348), ainsi que le **staging** permanent de `main` (`staging.yml`, #411) ; **Azure porte la production et la preprod** (#350 : la version de `main` en cours de livraison,
+déployée par `pipeline.yml` à la demande, dans le même run que la prod). Il n'existe pas d'environnement Azure par PR (retiré par #353) :
 
 
 - **Terraform** (`infrastructure/terraform/`) — une racine `environment/`, instanciée par
   un `name` et un jeu de variables versionné dans `instances/`, suivie pour chaque instance de
   `dns/` (enregistrements OVH, seule racine sous le verrou `ovh-dns-zone`) puis de
-  `custom-domains/` (liaisons de domaine Azure) — trois states par instance, voir #238. Une seule instance aujourd'hui :
-  `prod.tfvars` (sept réglages, dont l'allow-list `preserved_emails`) — `pr.tfvars` a été supprimé (#353) ;
-  la racine sait encore décrire une instance à échéance (`expires_at` non vide) que la preprod (#350) reprendra. `shared/` ne garde que le Key Vault,
+  `custom-domains/` (liaisons de domaine Azure) — trois states par instance, voir #238. Deux instances :
+  `prod.tfvars` (permanente, sept réglages, dont l'allow-list `preserved_emails`) et `preprod.tfvars` (#350, à échéance :
+  `bastion_enabled = false`, `demo_mode = true`, ni région ni SKU — défauts de `variables.tf`, comme la prod) ;
+  `pr.tfvars` a été supprimé (#353). `shared/` ne garde que le Key Vault,
   `id-houseflow-cert-prod`, `id-houseflow-dumps-writer` et le conteneur `db-dumps` ; `modules/ovh-dns-zone/` pose les enregistrements (appelé par `dns/`). Les racines `env-*`,
   `deploy-*`, l'ancienne stack `dns` centrale et `modules/env` n'existent plus
 - **Un environnement possède tout ce dont il dépend** — son resource group, son VNet, son serveur
   PostgreSQL, son CAE, son identité. La production est l'instance dont l'échéance est vide ; une
-  instance à échéance (preprod, à venir) porte un tag `ttl`
+  instance à échéance (la preprod) porte un tag `ttl` (et `owner-run`, voir #350)
 - **Le verrou du resource group et le réplica d'API maintenu se déduisent de `expires_at == ""`**
   (locals de `environment/main.tf`) au lieu d'être des variables. En faire des réglages rendait
   représentable l'environnement à la fois à échéance et verrouillé — un resource group promis à une
@@ -59,9 +60,9 @@ n'existe plus d'environnement Azure par PR (retiré par #353) :
   l'image `houseflow-frontend` n'est plus construite. Le `wwwroot` publié est téléversé avec le
   jeton de déploiement de la SWA
 - **API** — Container App `ca-api-<nom>`, image `ghcr.io/barberouss/houseflow-api`, un réplica
-  maintenu en production, scale-to-zero sur une instance à échéance (preprod, à venir)
+  maintenu en production, scale-to-zero sur une instance à échéance (la preprod)
 - **Deux souscriptions Azure** — production d'un côté, souscription « jetable » de l'autre (storage de
-  states, identité de lecture des dumps ; accueillera la preprod), même tenant. Chacune a son resource group partagé nommé d'après elle (`rg-houseflow-shared-prod` /
+  states, identité de lecture des dumps ; héberge la preprod), même tenant. Chacune a son resource group partagé nommé d'après elle (`rg-houseflow-shared-prod` /
   `-ephemeral`), son storage de states, son `id-houseflow-cert-prod`/`-ephemeral` et son identité
   de dumps (`id-houseflow-dumps-writer` côté production, `id-houseflow-dumps-reader` côté jetable)
 - **RBAC** — un seul rôle custom actif, `HouseFlow Deployer`, au scope souscription et sans droit
@@ -70,22 +71,24 @@ n'existe plus d'environnement Azure par PR (retiré par #353) :
 - **GitHub Actions** — 2 app registrations OIDC (`houseflow-github-prod`,
   `houseflow-github-preview`), une par environnement GitHub qui accède à Azure, sans secret Azure
   statique. Les environnements GitHub sont `prod`, `prod-approval` (gate humaine, aucune identité),
-  `preview-homelab` (previews du homelab) et `preview` (souscription jetable : plus utilisé depuis #353,
-  réservé à la preprod)
+  `preview-homelab` (previews du homelab) et `preview` (souscription jetable : la preprod, #350, et le reaper)
 - **Workflow d'infrastructure** : `pipeline.yml` (merge `main` → build, shared, certificat, plan prod,
-  approbation, apply prod, DNS et domaines de prod). `pr-preview.yml`, `reaper.yml`,
-  `scripts/ci/destroy-environment.sh` et `instances/pr.tfvars` (un environnement Azure complet par PR) ont
-  été supprimés par #353 ; la preprod (#350) les reconstruira depuis l'historique git. Les previews de PR sont
-  portées par `preview.yml` / `preview-reaper.yml` (homelab)
+  approbation, apply prod, DNS et domaines de prod) avec, depuis #350, les jobs `preprod-*` (preprod Azure de la
+  version de `main` en cours de livraison, à la demande via l'approbation `preprod-approval`) ; `reaper.yml` + `scripts/ci/destroy-environment.sh`
+  (destruction par tag `ttl`, souscription jetable seulement). `pr-preview.yml` et `instances/pr.tfvars` (un
+  environnement Azure complet par PR) ont été supprimés par #353. Les previews de PR sont portées par
+  `preview.yml` / `preview-reaper.yml` (homelab)
 - ~~Claude Code routine fired by `claude-issue.yml`~~ — removed 2026-11-05 (see Recent Changes)
 - **GHCR** for container images (PAT `read:packages` for Azure pull)
-- **Bastion Container App** (SSH tunnel, scale-to-zero) for private DB access via DBeaver, en
-  production uniquement
+- **Bastion Container App** (SSH tunnel) for private DB access via DBeaver, en
+  production uniquement — **arrêté par défaut, démarré à la demande, arrêt automatique ≤ 1 h**
+  (#384 : état `Stopped` natif, workflow `bastion.yml` réservé à BarbeRouss, filet cron 30 min,
+  job `bastion-stopped` dans `pipeline.yml`)
 - **`dbtools`** (`dbtools/`, image `ghcr.io/barberouss/houseflow-dbtools`, un Container Apps Job
   par environnement) — **`dump`** en prod (cron 02:00 UTC) : copie de la base, `pseudonymize.sql`,
   `verify.sql`, publication de `db-dumps/latest.dump` seulement si aucune donnée personnelle ne
-  reste ; **`restore`** sur une instance à échéance (code Terraform conservé pour la preprod, aucune instance
-  aujourd'hui ; les previews du homelab restaurent le dump via `preview.sh up`), puis l'API applique les
+  reste ; **`restore`** sur une instance à échéance (la preprod, lancé par le job `preprod-infra` via
+  `scripts/ci/run-dbtools-job.sh` ; les previews du homelab restaurent le dump via `preview.sh up`), puis l'API applique les
   migrations de la branche.
   Toute colonne texte ajoutée au modèle doit être classée dans `PseudonymizationTests` (et
   traitée dans `pseudonymize.sql` si elle est personnelle) — le test échoue sinon. Détail :
@@ -744,6 +747,205 @@ périmé et le refresh répondait 401 (`Request.Cookies` n'en exposait qu'un).
 - Log `Warning` « Refresh with N refreshToken cookies » (sans donnée personnelle) : mesure des navigateurs touchés.
 - Nature de l'ancien cookie (chemin `/`) déduite du code et de l'historique git, pas observée sur l'appareil.
 
+## Recent Changes (2026-12-05) — Workflows GitHub et scripts CI en anglais (#413)
+
+- Tout le texte technique de `.github/workflows/*.yml`, `scripts/ci/*.sh` (et fixtures `testdata/self-hosted-guard`), `scripts/preview/*.sh`, `deploy/preview/compose.yaml` et `dbtools/dbtools` est en anglais : commentaires, `name:` de jobs et d'étapes, messages de log et d'erreur, résumés de run, commentaire de preview posté sur la PR. Aucun changement de comportement (déclencheurs, `needs`, `if`, `environment`, `concurrency`, noms d'artefacts inchangés ; checks requis de `main` inchangés).
+- Motifs traduits des deux côtés : `dbtools` émet `Imported: …` / `[dbtools] ERROR:` / `Done` / `already been restored` / `WARNING: no …`, et `run-dbtools-job.sh` (`LOG_END`, `grep`, KQL `[system]`) les cherche. `preview.yml` relit la date du dump dans son propre commentaire (`Restored dump:`) et accepte encore l'ancien libellé français des commentaires déjà postés.
+- Restent en français volontairement : milestone `Revue RGPD <année>` (clé d'idempotence), sa description, les titres/corps des issues RGPD et `.github/gdpr-controls/*`, documentation, templates d'issue/PR. Le workflow `Revue RGPD annuelle` devient `GDPR annual review` (`docs/gdpr/README.md` mis à jour).
+
+## Recent Changes (2026-12-04) — Kit de soumission à l'annuaire Claude et contrôle de la prod (#402, 3/… de #397)
+
+Docs seules (`docs/connectors/claude-directory.md`), aucun code, aucune ressource Azure.
+- Textes de la fiche (nom, accroche, description, catégories proposées, slug `houseflow`, cas d'usage, réponses « data handling », URLs, icône `wwwroot/icon-512.png` réutilisée), longueurs mesurées par une commande.
+- Mesures de la prod, lecture seule (5 passes, médiane / pire) : `/.well-known/oauth-protected-resource`, `/.well-known/oauth-authorization-server`, `POST /connect/register` (corps invalide → 400, aucun client créé), `POST /connect/token` (grant invalide → 400) : tous < 100 ms, limite de l'annuaire 10 s. `min_replicas` prod = 1 (valeur Terraform ; valeur déployée non lue, pas d'accès Azure) : pas de mesure « après inactivité ».
+- Constat : la prod ne sert pas encore `/en/developers/claude` (le SPA répond 200 sur tout chemin, le rendu dit « page introuvable ») tant que l'approbation de prod de `main` n'est pas donnée.
+- Liste de vérification (10 outils, scope refusé, révocation) laissée **vide** : à remplir par BarbeRouss avec un compte Claude et un compte de test.
+
+## Recent Changes (2026-12-04) — Page publique de documentation de l'API, générée depuis le contrat (#399, 2/2 de #395)
+
+Front + outil de build : aucune API, migration, ressource Azure ni donnée personnelle nouvelle (registre des traitements et politique inchangés).
+- `tools/HouseFlow.ApiDocs/` (console, `Microsoft.OpenApi.Readers` 1.6.x, dans `HouseFlow.sln`) : `Select` (opérations avec `ApiKeyAuth` dans leur `security` effective et sans
+  `x-houseflow-public: false`; échec si aucune ou si une n'a pas `x-summary-en`), `Prune` (contrat téléchargeable : opérations retenues, composants atteints par `$ref`, serveur de
+  production seul — le premier `https://` non local —, `ApiKeyAuth` seul) et `Digest` (modèle de la page, profondeur 3 puis `{ "ref": "Nom" }`, cycles coupés) — fonctions pures.
+  Format de `api-reference.json` et règle des ancres `op-{méthode}-{chemin}` (contrat public, deep links, serveur MCP de doc #396) : `tools/HouseFlow.ApiDocs/README.md`.
+  Le contrat déclare `/invitations/{token}` et `/invitations/{invitationId}` (gabarits équivalents) : la règle « chemin unique » du lecteur est retirée, le test anti-dérive reste le garde-fou.
+- `HouseFlow.Web.csproj` : cible `GenerateApiDocs` (avant `BeforeBuild`, incrémentale sur la spec + sources de l'outil) écrit `wwwroot/developers/houseflow-api.openapi.json` et
+  `api-reference.json` (gitignorés). `ProjectReference` `ReferenceOutputAssembly=false` vers l'outil (restauration + build partagé avec la solution, rien n'entre dans l'app WASM) ;
+  `ValidateExecutableReferencesMatchSelfContained=false` (NETSDK1150). `src/HouseFlow.WebHost/Dockerfile` copie l'outil et `specs/openapi.yaml` à `/tools` et `/specs`
+  (`.dockerignore` : `specs/*` sauf `openapi.yaml`). `staticwebapp.config.json` exclut `/developers/*` du repli de navigation.
+- `Features/Developers/ApiDocsPage.razor` (`@page "/{Locale}/developers/api"`, **URL permanente**), `ApiOperationView`, `ApiSchemaView`, `ApiReferenceModel` : publique, `LegalPage` comme
+  mise en page, sections narratives (clé, authentification avec un `curl` par en-tête, adresse lue dans le fichier généré, niveaux d'accès + 403, erreurs ProblemDetails, limites : 5 clés,
+  200 requêtes/min par client puis 429 `rate_limited` — `HttpEdge.cs`) rendues d'emblée ; la référence arrive après un `GET` same-origin (client HTTP nommé `static`), sans spinner ; les schémas
+  d'une opération ne sont rendus qu'à l'ouverture de ses `<details>`. Liens : pied de page public (`footer.api`) et `ApiKeysSection` (`apiKeys.docLink`).
+- i18n `apiDocs.*`. Tests : `ApiDocsGeneratorTests`, `ApiReferenceModelTests` (le modèle de la page lit la vraie sortie du générateur), E2E `api-docs-page.spec.ts`.
+
+## Recent Changes (2026-12-04) — Page publique du connecteur Claude, FR/EN (#401)
+
+Front seul : aucune API, migration, ressource Azure ni donnée nouvelle. Politique de confidentialité relue contre les flux réels du connecteur
+(données renvoyées au client MCP / fournisseur IA, lignes d'audit MCP, jetons et autorisations OAuth) : déjà couverts par la version 2026-11-11 (#307),
+**rien à changer** (version `2026-11-13` inchangée, registre des traitements inchangé).
+- `Features/Developers/ClaudeConnectorPage.razor`, `@page "/{Locale}/developers/claude"` : publique, statique (aucun appel API), `LegalPage` comme mise en page
+  (paramètre `ShowVersion="false"`) + boîte de contact `LegalConstants.PrivacyContactEmail`. **URL permanente** (citée dans la fiche de l'annuaire Claude) :
+  `https://www.houseflow.cloud/{fr|en}/developers/claude`, ne jamais la renommer.
+- `Features/Developers/ClaudeConnectorTools.cs` : liste unique des 10 outils (`DocumentedTool(Name, ReadOnly)`) + noms des scopes. Descriptions : `claudeDoc.tool.<nom>`.
+  `ClaudeConnectorToolsTests` (fichier lié dans le projet de tests) compare cette liste à `HouseFlowTools` par réflexion (noms dans les deux sens, 10 outils, drapeau `ReadOnly`, scopes = `OAuthScopes`).
+  Ajouter / renommer un outil MCP impose de mettre à jour cette liste ET `claudeDoc.tool.*` (fr/en).
+- L'adresse du serveur vient de `McpServerUrl.From(AppConfig.ApiBaseUrl)` comme le bloc des réglages, qui renvoie vers la page (`connect-claude-doc-link`).
+- i18n : `claudeDoc.*` et `connectedApps.connectClaude.docLink`. E2E : `claude-connector-page.spec.ts`.
+
+## Recent Changes (2026-12-04) — Contrat OpenAPI des clés API + test anti-dérive (#398, 1/2 de #395)
+
+- `specs/openapi.yaml` : chaque opération qui accepte une clé API porte `security: [bearerAuth, ApiKeyAuth]` ; `ApiKeyAuth.description` décrit `X-API-Key` / `Authorization: Bearer hf_…`, les portées `ReadOnly` / `ReadWrite` et le 403 ; `servers` prod = `https://api.houseflow.cloud/api/v1` ; extensions `x-summary-en` (titre anglais) et `x-houseflow-public: false` (logout, revoke : sans intérêt pour un intégrateur). La gestion des clés (`/users/api-keys*`) est JWT seul (#406) : `ApiKeysController` nomme le schéma `Bearer`, une clé API (ReadOnly ou ReadWrite) reçoit 401, l'opération ne liste donc plus `ApiKeyAuth` ni `x-houseflow-public`.
+- Définition de « accepte une clé » (code qui fait foi) : action autorisée, non anonyme, chaque `[Authorize]` sans rôle et sans schéma ou avec `ApiKey`. Exclus : `UsersController`, `ConsentController`, `OAuthAuthorizationsController` (JWT seul), `AdminController` (rôle), `GET /invitations/{token}` (anonyme).
+- `tests/HouseFlow.UnitTests/Contract/ApiKeySecurityContractTests.cs` : réflexion sur les contrôleurs de `HouseFlow.API` (l'hôte d'intégration Aspire est hors process) rapprochés des opérations du spec ; échoue sur toute dérive (action sans opération, opération sans action, `ApiKeyAuth` en trop ou manquant, `x-summary-en` absent).
+- `ApiKeyScopeEnforcementFilter` : le 403 d'une clé `ReadOnly` sur une écriture est désormais un ProblemDetails (`application/problem+json`, `code` = `forbidden`) au lieu de `{ error }`, comme tous les autres 403. Tests d'intégration dans `Contract/ApiConsistencyTests.cs`.
+
+## Recent Changes (2026-12-04) — Serveur MCP public de documentation de l'API (#396)
+
+- **Deux serveurs MCP dans le même processus** (`McpSetup`) : `/mcp` (données de l'utilisateur, OAuth, inchangé) et **`/mcp-docs`** (documentation
+  publique de l'API, anonyme, lecture seule). Un seul `AddMcpServer()` ; `ConfigureSessionOptions` (stateless : à chaque requête) fixe le nom
+  (`houseflow` / `houseflow-api-docs`), le titre, la description, les instructions et ne garde que les tools du serveur appelé (`ApiDocsTools.ToolNames`).
+  `/mcp-docs` est un **chemin frère** (pas `/mcp/docs`) : `StartsWithSegments("/mcp")` (défi 401, ressource OAuth) ne l'attrape pas, Terraform inchangé.
+- **Tools** (`Mcp/ApiDocsTools.cs`, en anglais, lecture seule) : `list_operations(tag?, page, pageSize)`, `get_operation(operationId)`,
+  `search_documentation(query, page, pageSize)` (tous les mots, sans casse ni accents), `get_authentication_guide()`. Pagination : défaut 20, max 50 (clampé),
+  `total` / `nextPage`. Erreurs : id inconnu → erreur d'outil explicite ; recherche vide → liste vide + `message`.
+- **Même source que la page** : `tools/HouseFlow.ApiDocs` écrit désormais aussi `authentication` (en-tête, description `ApiKeyAuth`, scopes) et `requiredScope`
+  par opération (`ReadOnly` pour un GET, `ReadWrite` sinon) dans `api-reference.json` (ajout compatible). `HouseFlow.API.csproj` (cible `GenerateApiDocs`, sortie
+  `obj/apidocs/`) l'embarque (`EmbeddedResource`), `ApiDocsCatalog` le charge une fois. Le Dockerfile de l'API copie `tools/HouseFlow.ApiDocs` et `specs/openapi.yaml`
+  et publie avec `-p:SkipNswagGeneration=true` (les `Generated/*.g.cs` sont committés, l'image n'a pas l'outil nswag ; les cibles nswag respectent cette propriété).
+- **Aucun identifiant utilisé** : `UseHouseFlowMcpDocsAnonymous` retire `Authorization`, `X-API-Key`, `Cookie` avant `UseAuthentication` ; pas d'`AuditLogs` (pas de `McpCaller`) ;
+  limite `RateLimitPolicies.PublicDocs` 60/min par client (fenêtre en mémoire, aucune nouvelle donnée personnelle : registre RGPD inchangé).
+- **Front** : bloc « Serveur MCP de documentation » sur `/{locale}/developers/api` (URL `McpServerUrl.DocsFrom(AppConfig.ApiBaseUrl)` + extrait JSON de configuration,
+  composant `CopyableBlock`, défilement interne, FR/EN, i18n `apiDocs.mcp.*`) ; une ligne dans `ConnectClaudeBlock` (`connectedApps.connectClaude.docsServer`) dit où est
+  l'autre serveur et qu'il ne donne pas accès aux données.
+- Tests : `ApiDocsCatalogTests`, `McpServerIdentityTests`, `McpServerUrlTests` (unitaires) ; `McpDocsServerTests` (Aspire : contenu = contrat, filtre clé d'API, `/mcp` toujours 401 et sans tools de doc,
+  clé valide jamais utilisée), `McpDocsRateLimitTests` (hôte en processus, limite active) ; E2E `api-docs-page.spec.ts`, `connect-claude.spec.ts`.
+
+## Recent Changes (2026-12-04) — Outils MCP : titres et erreurs actionnables pour l'annuaire Claude (#400, 2/… de #397)
+
+- `HouseFlowTools` : les 10 `[McpServerTool]` portent un `Title` (noms `Name` inchangés). `Guarded(Target, …)` : « introuvable »
+  par type (house / device / maintenance type / intervention), toujours la même phrase pour « n'existe pas » et « pas à vous »
+  (pas de sondage d'ids) ; elle nomme le tool qui donne un id valide.
+- `McpCaller` : le message de scope manquant dit de reconnecter HouseFlow et d'accorder l'accès en écriture / lecture.
+- `McpArgumentValidation` (filtre `tools/call` de `McpSetup`) : valide avant le binding du SDK les paramètres lus par réflexion
+  sur `HouseFlowTools` (id non-GUID ou absent, paramètre requis absent, type JSON erroné) et répond `isError` en nommant le
+  paramètre (`'houseId' must be a valid id. Call list_houses to get valid ids.`). Un nouveau paramètre `Guid` doit avoir une
+  entrée dans `McpArgumentValidation.IdHints` (test unitaire). Les schémas d'entrée des tools ne changent pas.
+- Tests : `McpArgumentValidationTests` (unitaires), `McpServerTests` (messages exacts par tool, même message pour l'id d'un tiers
+  et un id inconnu, `tools/list` : 10 tools avec `title` et hints).
+
+## Recent Changes (2026-11-25) — P11 : bloc « Connecter Claude » (#386)
+
+Front seul : aucune API, migration ni donnée nouvelle (RGPD : texte statique, politique inchangée).
+- `Features/Settings/ConnectClaudeBlock.razor`, inséré par `ConnectedAppsSection` au-dessus de la liste : URL du serveur MCP en
+  lecture seule (monospace, sélection au clic) + « Copier » + 4 étapes côté Claude + droits de Claude (lecture, écriture si
+  accordée, jamais de suppression). Toujours affiché, indépendant du chargement / de l'erreur de la liste. État vide de la liste : renvoi vers le bloc.
+- **URL = `McpServerUrl.From(AppConfig.ApiBaseUrl)`** (`ApiBaseUrl` + `/mcp`, comme `OAuthResources.McpPath`), sans appel réseau
+  ni valeur en dur : prod `https://api.houseflow.cloud/mcp`, preview `https://api-<n>.pr.houseflow.cloud/mcp`. Hypothèse « ressource
+  MCP = hôte de l'API + /mcp » gardée par l'E2E `connect-claude.spec.ts` (URL affichée == `resource` de `/.well-known/oauth-protected-resource`).
+- **`hf.tryCopyToClipboard(text)`** (`wwwroot/js/app.js`) : `Promise<bool>`, `false` si presse-papiers indisponible ou refusé
+  (`hf.copyToClipboard`, inchangée, avale l'échec). « Copié » ~2 s via `Task.Delay` annulable, annoncé en `aria-live="polite"`.
+- i18n : `connectedApps.connectClaude.*` et `connectedApps.emptyHint` (FR/EN). Tests : `McpServerUrlTests` (unitaires), `connect-claude.spec.ts` (E2E).
+
+## Recent Changes (2026-11-25) — Consentement OAuth avec l'identité publiée de Claude : `client_id` en paramètre de requête (#389)
+
+- Bug en production : avec « Use Claude's published identity », le `client_id` est une URL https ; encodée dans le chemin de `GET /api/v1/oauth/clients/{clientId}`, l'ingress Azure Container Apps décode `%2F` avant Kestrel, la route est perdue et l'API répond 404 (« application non enregistrée »). Le test d'intégration (TestServer, sans ingress) ne pouvait pas le voir.
+- Contrat : `getOAuthClient` devient `GET /api/v1/oauth/clients?clientId=<id>&redirectUri=<uri>` (`specs/openapi.yaml`, `Generated/Controllers.g.cs` régénéré, ancienne route retirée). `clientId` absent ou vide → 400 `validation_failed` (garde explicite dans `OAuthAuthorizationsController.GetClient`). Le contournement `%2F` → `/` du contrôleur est supprimé.
+- Front : `ApiService.GetOAuthClientAsync` encode les deux valeurs en requête. `OAuthConsent.razor` inchangé. Autres routes : aucune ne porte de `client_id` en chemin (`DELETE /oauth/authorizations/{id}` prend le GUID du consentement).
+- Tests : intégration (CIMD en requête → 200, inconnu → 404, absent/vide → 400, DCR → 200) ; E2E `oauth-consent.spec.ts` (requête simulée CIMD sur la nouvelle forme). Preuve réelle : validation manuelle de BarbeRouss après déploiement.
+
+## Recent Changes (2026-12-04) — Staging permanent sur le homelab : `main` déployé à chaque push (#411)
+
+Environnement de validation de la version exacte de `main`, **sans Azure** : `https://staging.houseflow.cloud` et
+`https://api-staging.houseflow.cloud` (un seul niveau sous la zone, comme `preprod` ; DNS et certificat Traefik à poser
+par BarbeRouss, voir `docs/design/02-previews-homelab.md` ; aucun coût). À côté de PREVIEW (PR), PREPROD (Azure, à la demande) et PROD : staging est la quatrième colonne, la preprod
+Azure n'est pas renommée. Détail : `docs/design/02-previews-homelab.md`, `deploy/preview/README.md`.
+
+- **`.github/workflows/staging.yml`** (`push` sur `main` + `workflow_dispatch`, `concurrency: staging` avec annulation du
+  plus ancien) : `build` arm64 hébergé → `houseflow-preview-*:staging` (label OCI `revision` = commit), `deploy` sur le
+  runner LXC (environnement `preview-homelab`, même OIDC, dump téléchargé **à chaque fois**), `report` (environnement
+  GitHub `staging` + résumé : adresse, commit, PR fusionnée, date du dump ; échoue si le déploiement a échoué). Aucun lien
+  avec `pipeline.yml` : ni `needs`, ni approbation ; chaque job exige `github.repository` + `refs/heads/main`.
+- **`scripts/preview/preview.sh`** : l'identifiant peut être `staging` (projet compose `staging`, état
+  `$PREVIEW_ROOT/staging/`, tag d'image `staging`) — hors `pr-*`, donc invisible pour `reap`, le reaper et la
+  fermeture d'une PR ; `ls` le signale « (permanent) » ; `up --reset <id> <dump>` exige un dump non vide **avant** tout
+  pull/arrêt et recrée tout (`--force-recreate`, `FORCE=true` pour `restore`).
+- **`dbtools restore`** : avec `FORCE=true`, un `DUMP_FILE` absent ou vide est une erreur (plus d'avertissement ni de repli
+  sur les données de démo). La restauration reste une seule transaction : un dump illisible laisse l'ancienne base.
+- **`scripts/preview/verify.sh <id>`** (extrait de `preview.yml`, partagé) : front `/` et API `/health` à 200, `appsettings.json`
+  sur la bonne API, et **CORS** (OPTIONS depuis l'origine du front : `Access-Control-Allow-Origin` = origine,
+  `Access-Control-Allow-Credentials: true`).
+- **Renommage (2026-12-05)** : cet environnement s'appelait « recette » (PR #412). Hôtes `staging.houseflow.cloud` et
+  `api-staging.houseflow.cloud` : `preview.sh` choisit la zone par identifiant (`zone_of` : `staging` → `STAGING_DOMAIN`,
+  défaut `houseflow.cloud` ; numéro de PR → `PREVIEW_DOMAIN`), `verify.sh` de même. Prérequis hors dépôt (BarbeRouss) : CNAME
+  `staging` / `api-staging` vers `traefik.internal.` et certificat Traefik à deux noms. Le premier déploiement détruit
+  l'ancienne pile (`preview.sh down recette`, étape `LEGACY(#411)` du job `deploy`, avec purge du tag GHCR `recette`) ;
+  tout cela est à retirer dans #413. `staging` (homelab) ≠ `preprod` (Azure).
+- RGPD : même dump pseudonymisé, même machine, même finalité ; base remplacée à chaque push (pas de TTL). Registre TR-07
+  (v1.8) mis à jour ; ni politique de confidentialité ni `CurrentPolicyVersion` ni sous-traitant.
+- À vérifier après le merge (non éprouvable avant) : le premier run de `staging.yml`, le smoke test sur
+  `https://staging.houseflow.cloud` (connexion démo, liste des maisons, détail d'une maison), la page Environnements.
+
+## Recent Changes (2026-12-04) — Preprod Azure à la demande depuis `main`, dans le même run que la prod (#350, 3/4 de #348)
+
+Décisions de BarbeRouss : 2026-11-25 (option C, commentaire sur la PR #387) — plus de preprod par PR, c'est la version de
+`main` qui part réellement en prod qui est éprouvée sur Azure ; **2026-12-04 — la preprod ne tourne que sur demande** (plan
+de prod toujours, choix prod directe / preprod d'abord, enchaînement dans le même run, prod jamais bloquée, rien créé sans
+sa demande). Reconstruite depuis `git show ebd2f6f^:<chemin>` (commit de #353). Raison, contrepartie et cas limites :
+`docs/design/02-previews-homelab.md`, section « Preprod Azure ».
+
+- **Choix : deux approbations en parallèle après `plan-prod`** — `approve-prod` (environnement `prod-approval`, existant) et
+  `approve-preprod` (nouvel environnement GitHub `preprod-approval`, reviewer BarbeRouss, branche `main`, aucun secret : l'OIDC
+  reste sur `preview`). Prod directe : approuver `prod-approval`, rejeter `preprod-approval`. Preprod d'abord : approuver
+  `preprod-approval` seul, puis `prod-approval` dans le même run. Groupes de concurrence distincts (`approve`, `approve-preprod`) ;
+  un push sur `main` périme les deux. Le résumé de `plan-prod` rappelle le choix. **`approve-prod` / `apply-prod` ne dépendent
+  d'aucun job preprod** ; `skip_preprod` supprimé.
+- **`pipeline.yml`** — `preprod-infra` → `preprod-dns` (verrou `ovh-dns-zone`) → `preprod-deploy`, après `approve-preprod` ;
+  `preprod-destroy` (verrou `ovh-dns-zone`, seulement si `preprod-infra` a tourné) puis `preprod-verify-cleanup` une fois le
+  run terminé côté prod (`apply-prod` réussi ou non, `prod-approval` rejetée, annulée ou périmée). Sautés (aucune connexion
+  Azure) quand `build` est sauté : cron du certificat, push de documentation seule. **À créer à la main une fois** :
+  l'environnement `preprod-approval` (sans lui, GitHub le crée sans reviewer et la preprod partirait sans approbation).
+- **Un seul environnement, nom stable** `preprod` : `rg-houseflow-preprod`, hôtes `preprod` / `api-preprod` (un niveau
+  sous la zone : wildcard), images `needs.build.outputs.version` (jamais `latest`), frontend = l'artefact `wwwroot` du
+  job `build`. Topologie de prod sans repli (`instances/preprod.tfvars` : ni région ni SKU, `bastion_enabled = false`,
+  `demo_mode = true`) ; un refus de capacité donne « capacité Azure indisponible pour la preprod, relancer plus tard » (sans
+  effet sur la prod).
+- **Plafond** `MAX_PREPROD_ENVS: 2` (Container Apps Environments de la région, ceux en `Deleting` comptent) avant
+  tout `apply` sur un resource group absent ; un RG en `Deleting` est attendu (`az group wait --deleted`) ; un state
+  périmé est effacé avant la création. Une étape informative écrit le quota régional (`az containerapp list-usages`) et
+  la disponibilité du B1ms dans le résumé.
+- **Propriété (`owner-run`)** — variable Terraform `owner_run` (défaut vide, tag `owner-run` posé seulement sur une
+  instance à échéance : la prod est inchangée) et `scripts/ci/preprod-owner.sh` (`claim` à la reprise, `state`,
+  `require` avant le DNS et le déploiement). Sans ce tag, la destruction d'un run périmé détruirait la preprod d'un run
+  plus récent qui l'a demandée aussi.
+- **Fumée** (`/alive` et `appsettings.json` pointant sur l'API), résumé avec URLs, compte de démo et échéance.
+- **Filet** : `reaper.yml` (toutes les heures, souscription jetable, tag `ttl` expiré, 4 h glissantes) ;
+  `scripts/ci/destroy-environment.sh` et `scripts/ci/sweep-managed-rg.sh` (resource group `ME_cae-…`).
+- Supprimés par rapport aux versions précédentes de la PR : `preprod.yml` (déclenché par `pull_request`), `preprod-comment.sh`,
+  détection de chemins d'infra, label `preprod`, `skip_preprod`, preprod obligatoire avant `approve-prod`.
+- Preuves (CI de la PR : `actionlint`, `terraform fmt/validate`, `shellcheck`) puis, au premier run sur `main` : chemin
+  « preprod d'abord » (preprod créée ou erreur de capacité explicite, puis `apply-prod` dans le même run, puis RG et
+  enregistrements OVH absents), chemin « prod directe » (aucun job preprod), push de documentation seule (aucune approbation).
+  Hors périmètre : `preview.yml` (homelab) inchangé.
+
+## Recent Changes (2026-11-25) — Bastion SSH arrêté par défaut, démarré à la demande, arrêt auto ≤ 1 h (#384)
+
+- Le bastion de production (`ca-bastion-prod`) est maintenu à l'état d'exécution `Stopped` natif des Container Apps : aucun réplica, aucun coût, et une connexion sur le port 2222 ne le réveille pas (le scale-to-zero seul le faisait). L'état n'est pas un attribut du `azurerm_container_app` : aucune dérive Terraform, `apps.tf` ne change que son commentaire.
+- `.github/workflows/bastion.yml` (+ `scripts/ci/bastion.sh`) : `workflow_dispatch` `start|stop|status`, réservé à `BarbeRouss` et à `main` (étape « Guard »), environnement `prod` (OIDC existant). `start` démarre, publie la commande `ssh` dans le résumé, tient 55 min (`timeout-minutes: 60`), se reconnecte à Azure (le jeton OIDC ne survit pas à l'attente) puis arrête ; annuler le run arrête immédiatement. Cron toutes les 30 min : bastion en marche sans run `Bastion start` → arrêt + run en échec.
+- `pipeline.yml` : job `bastion-stopped` (après `apply-prod`, non bloquant pour le DNS) remet le bastion à `Stopped` sauf session en cours ; sans effet si l'app n'existe pas (preprod #350, `bastion_enabled = false`).
+- Documentation : `docs/azure-setup-guide.md` § 10 (procédure démarrer / se connecter / arrêter / vérifier), `specs/infrastructure.md`, `dbtools/README.md`, `e2e/fixtures/db.ts`, procédures RGPD et sécurité (gel de compte, restauration, violation). Aucune donnée, finalité ni sous-traitant ne change : registre et politique de confidentialité inchangés.
+- Non vérifié localement (pas d'accès Azure) : comportement d'un `terraform apply` sur une app `Stopped`, droits `start`/`stop` de l'identité OIDC (Contributor attendu). À constater en production après merge.
+
+## Recent Changes (2026-11-23) — .NET 11 étape 2 : EF Core 11, Npgsql 11 (#378, suite de #377)
+
+- `Microsoft.EntityFrameworkCore` (+ `.Relational`, `.Design`, `.InMemory`, `.Tools`) et `Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore` en 11.0.0 ; `Npgsql.EntityFrameworkCore.PostgreSQL` 11.0.0 ; `OpenIddict.EntityFrameworkCore` 7.8.0 → 7.9.0 (aligné sur `OpenIddict.AspNetCore`). Aucun paquet rc/preview.
+- `Microsoft.EntityFrameworkCore.Design` ajouté au projet API (`PrivateAssets=all`) : `Microsoft.EntityFrameworkCore.Tools` 11 ne le tire plus en transitif et `dotnet ef -s src/HouseFlow.API` refuse sinon de démarrer.
+- **Composant client `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` retiré** (sa 17 n'existe qu'en preview, la 13.6.5 est compilée contre EF 10). `Program.cs` enregistre le DbContext une seule fois, pour tous les environnements : `NpgsqlDataSourceBuilder` sur `ConnectionStrings:houseflow` (jeton Entra si la chaîne n'a pas de mot de passe), `AddDbContext` avec `SplitQuery` et `EnableRetryOnFailure()`. Le health check `AddDbContextCheck<HouseFlowDbContext>()` est ajouté partout (plus de condition `IsDevelopment()`).
+- Aspire hébergement reste en 13.6.5 ; `Aspire.AppHost.Sdk` 13.5.4 → 13.6.5 (famille alignée). Aspire 17 : PR à part.
+- `dependabot.yml` : bloc `ignore` de l'étape 1 retiré.
+- Migrations : `dotnet ef migrations has-pending-model-changes` → aucun changement ; le snapshot n'est pas régénéré (seul l'en-tête `ProductVersion` reste en 10.0.14, sans effet). Les 20 migrations s'appliquent sur une base vide et depuis `AddOpenIddict` jusqu'à la dernière.
+- Breaking changes Npgsql 11 relevés : PostgreSQL 16 ciblé par défaut (Azure, preview et CI sont en 16+) ; un échec `40001`/`40P01` pendant `SaveChanges` lève maintenant `DbUpdateConcurrencyException` avec la `PostgresException` en cause (le retry d'`EnableRetryOnFailure()` n'a pas été réexaminé à la main : c'est la suite d'intégration, dont l'acceptation d'invitation concurrente, qui le couvre ; `AuthService` ne rattrape `DbUpdateConcurrencyException` que pour une course de rotation perdue).
+
 ## Recent Changes (2026-11-19) — Socle .NET 11, étape 1 (#377, suite de #376)
 
 - `net11.0` pour les 9 projets ; SDK `11.0.x` dans `pr.yml` / `pipeline.yml` ; images `sdk:11.0` / `aspnet:11.0` épinglées par digest (API, WebHost, devcontainer).
@@ -1056,11 +1258,9 @@ instead of the anti-phishing warning. Design and rules: `specs/architecture.md` 
   `Authentication.ValidateAuthentication`, which runs `ValidateClientId`) → `ClientMetadataProvisioner` creates/updates the application (`cimd`, `cimd_fetched_at`,
   `cimd_expires_at` properties = the cache; refresh only on `/connect/authorize`, fail closed; `/connect/token` never
   downloads). `OAuthClientDescriptors.Apply` is shared with the DCR. Metadata `client_id_metadata_document_supported`.
-  `GET /api/v1/oauth/clients/{clientId}?redirectUri=` returns `verifiedClientOrigin` (CIMD client + https redirect on the
+  `GET /api/v1/oauth/clients?clientId=…&redirectUri=` (query, #389) returns `verifiedClientOrigin` (CIMD client + https redirect on the
   host of the `client_id` + registered redirect URI; never for DCR or loopback). No migration.
-- **`client_id` URL in the path**: Kestrel decodes every escape of `GET /api/v1/oauth/clients/https%3A%2F%2F…` except `%2F`, which reaches the
-  route value still encoded (`https:%2F%2F…`): `GetClient` puts the `/` back before the lookup (the DCR's hex ids are untouched). Integration test
-  `AUrlClientId_EncodedInThePath_IsFoundAndShownAsVerified` (client re-keyed under a URL, flagged `cimd`). Found on the preview with the real Claude client.
+- **`client_id` URL**: superseded by #389 — the id travels in the query string (a `%2F` in a path segment is decoded by the production ingress, 404 before Kestrel). Integration test `AUrlClientId_EncodedInTheQuery_IsFoundAndShownAsVerified` (client re-keyed under a URL, flagged `cimd`).
 - **Web**: `OAuthConsent.razor` shows the « identité vérifiée » badge (`oauth.consent.verified*`) in place of the warning.
 - **Tests**: unit (`OAuth/ClientMetadata*Tests`, `OutboundAddressPolicyTests`, `ClientIdMetadataUrlTests`) with the
   downloader stubbed and the OpenIddict manager mocked; integration `OAuthClientIdMetadataTests` (discovery flag, SSRF

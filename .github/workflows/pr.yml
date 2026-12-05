@@ -187,11 +187,11 @@ jobs:
           retention-days: 7
 
   # ============================================================================
-  # Dependency audit (RGPD Art. 32(1)(d) — évaluation régulière ; checklist E69).
-  # Échoue sur toute vulnérabilité High/Critical dans les packages DIRECTS des
-  # projets déployés (API, Web, Infrastructure, Application, Core). Les vulnérabilités
-  # transitives et celles des projets de tooling (AppHost, tests) sont listées dans
-  # le résumé du job et suivies par Dependabot, sans bloquer la PR.
+  # Dependency audit (GDPR Art. 32(1)(d) — regular evaluation; checklist E69).
+  # Fails on any High/Critical vulnerability in the DIRECT packages of the
+  # deployed projects (API, Web, Infrastructure, Application, Core). Transitive
+  # vulnerabilities and those of tooling projects (AppHost, tests) are listed in
+  # the job summary and tracked by Dependabot, without blocking the PR.
   # ============================================================================
   dependency-audit:
     name: Dependency Audit (NuGet + npm)
@@ -447,10 +447,10 @@ jobs:
           retention-days: 7
 
   # ============================================================================
-  # Garde-fou des jobs auto-hébergés (issue #352). Le dépôt est public et le runner de la LXC
-  # `houseflow-preview` est persistant : aucun job auto-hébergé sans la condition de même dépôt, et
-  # aucun dans un workflow déclenché par pull_request_target / issue_comment / workflow_run.
-  # Le test prouve que le script échoue bien sur des exemples fautifs.
+  # Guard for self-hosted jobs (issue #352). The repository is public and the LXC runner
+  # `houseflow-preview` is persistent: no self-hosted job without the same-repository condition, and
+  # none in a workflow triggered by pull_request_target / issue_comment / workflow_run.
+  # The test proves that the script does fail on faulty examples.
   # ============================================================================
   self-hosted-guard:
     name: Self-hosted Runner Guard
@@ -461,8 +461,8 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Le script refuse les exemples fautifs
+      - name: The script rejects the faulty examples
         run: bash scripts/ci/test-self-hosted-guard.sh
 
-      - name: Aucun workflow du dépôt ne contourne la règle
+      - name: No workflow of the repository bypasses the rule
         run: bash scripts/ci/check-self-hosted-guard.sh

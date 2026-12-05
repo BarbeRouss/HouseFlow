@@ -1,30 +1,36 @@
 #!/usr/bin/env bash
 #
-# preview.sh — previews de PR sur le homelab : un projet docker compose `pr-<n>` par PR
-# (deploy/preview/compose.yaml, issue #351). Fait pour tourner sur la LXC `houseflow-preview`.
+# preview.sh — PR previews on the homelab: one docker compose project `pr-<n>` per PR
+# (deploy/preview/compose.yaml, issue #351). Made to run on the `houseflow-preview` LXC.
 #
-#   preview.sh up [--no-pull] <n> [<dump>]   tire les images, (re)déploie, restaure le dump, attend l'API
-#   preview.sh down <n>                      supprime le projet : conteneurs, volume, images, état
-#   preview.sh ls                            les previews et la date de leur dernier déploiement
-#   preview.sh reap <ttl_heures>             `down` des previews plus vieilles que le TTL, purge des images
+#   preview.sh up [--no-pull] [--reset] <id> [<dump>]   pulls the images, (re)deploys, restores the dump, waits for the API
+#   preview.sh down <id>                     deletes the project: containers, volume, images, state
+#   preview.sh ls                            the previews and the date of their last deployment
+#   preview.sh reap <ttl_hours>              `down` of the previews older than the TTL, image purge
 #
-# Aucun `docker build` ici : les images `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:pr-<n>`
-# sont construites ailleurs et seulement tirées. `--no-pull` garde celles déjà présentes
-# localement (essai manuel, repli) — voir deploy/preview/README.md.
+# `<id>`: the number of a PR (project `pr-<n>`) or `staging` (issue #411) — the permanent environment
+# that follows `main`: project `staging`, https://staging.<zone> and https://api-staging.<zone>, images
+# `…:staging`. Never reaped by `reap` nor by the closing of a PR (all of that only looks at `pr-*`);
+# `up --reset staging <dump>` recreates its data from the dump on every deployment.
 #
-# État : `$PREVIEW_ROOT/pr-<n>/` (défaut `$HOME/previews`)
-#   .env          secrets du projet (mot de passe PostgreSQL, clé JWT), 0600, générés au premier `up`
-#   dump/         dump à restaurer, supprimé après chaque `up` (et par dbtools après la restauration)
-#   last-deploy   date (UTC) du dernier déploiement réussi
+# No `docker build` here: the `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:pr-<n>` images
+# are built elsewhere and only pulled. `--no-pull` keeps the ones already present
+# locally (manual test, fallback) — see deploy/preview/README.md.
 #
-# Réglages — variable d'environnement, ou ligne `CLE=valeur` dans `$PREVIEW_ROOT/preview.conf` :
-#   PREVIEW_HOMELAB_PROXY   adresse (ou réseau CIDR) du Traefik du homelab, obligatoire pour `up` :
-#                           c'est le second proxy dont l'API croit X-Forwarded-For
-#   PREVIEW_NETWORK         réseau Docker externe lu par le Traefik de la LXC (défaut : previews)
-#   PREVIEW_DOMAIN          zone des previews (défaut : pr.houseflow.cloud)
-#   IMAGE_TAG               tag des images (défaut : pr-<n>)
+# State: `$PREVIEW_ROOT/pr-<n>/` (`$PREVIEW_ROOT/staging/` for staging; default `$HOME/previews`)
+#   .env          project secrets (PostgreSQL password, JWT key), 0600, generated on the first `up`
+#   dump/         dump to restore, deleted after every `up` (and by dbtools after the restore)
+#   last-deploy   date (UTC) of the last successful deployment
 #
-# Les secrets ne sont jamais affichés ni journalisés par ce script.
+# Settings — environment variable, or a `KEY=value` line in `$PREVIEW_ROOT/preview.conf`:
+#   PREVIEW_HOMELAB_PROXY   address (or CIDR network) of the homelab's Traefik, required for `up`:
+#                           it is the second proxy whose X-Forwarded-For the API trusts
+#   PREVIEW_NETWORK         external Docker network read by the LXC's Traefik (default: previews)
+#   PREVIEW_DOMAIN          zone of the PR previews (default: pr.houseflow.cloud)
+#   STAGING_DOMAIN          staging zone (default: houseflow.cloud: staging.<zone>, api-staging.<zone>)
+#   IMAGE_TAG               image tag (default: pr-<n>, `staging` for staging)
+#
+# This script never prints nor logs the secrets.
 
 set -euo pipefail
 umask 077
@@ -40,12 +46,12 @@ readonly PREVIEW_ROOT="${PREVIEW_ROOT:-$HOME/previews}"
 
 log() { printf '[preview] %s\n' "$*" >&2; }
 die() {
-  printf '[preview] ERREUR : %s\n' "$*" >&2
+  printf '[preview] ERROR: %s\n' "$*" >&2
   exit 1
 }
 
-# Valeur d'un réglage : environnement, puis preview.conf, puis défaut. Lu par grep et non
-# `source` : un fichier de réglages ne doit pas pouvoir exécuter quoi que ce soit.
+# Value of a setting: environment, then preview.conf, then default. Read with grep and not
+# `source`: a settings file must not be able to execute anything.
 setting() {
   local key="$1" default="${2:-}" value="${!1:-}"
   if [ -z "$value" ] && [ -f "$PREVIEW_ROOT/preview.conf" ]; then
@@ -57,27 +63,62 @@ setting() {
 require_tools() {
   local tool
   for tool in docker flock od; do
-    command -v "$tool" >/dev/null 2>&1 || die "commande requise introuvable : $tool"
+    command -v "$tool" >/dev/null 2>&1 || die "required command not found: $tool"
   done
 }
 
-validate_pr() {
-  [[ "${1:-}" =~ ^[1-9][0-9]*$ ]] || die "numéro de PR invalide : « ${1:-} » (entier positif attendu)"
+readonly STAGING_ID="staging"
+
+# LEGACY(#411): former name of staging ("recette"), accepted by `down` only, so that the first
+# staging deployment destroys the old stack. To be removed later.
+readonly LEGACY_RECETTE_ID="recette"
+
+# `validate_id <id> [legacy]`: with `legacy`, the former identifier is also accepted (`down` only).
+validate_id() {
+  [[ "${1:-}" =~ ^([1-9][0-9]*|$STAGING_ID)$ ]] ||
+    { [ "${2:-}" = "legacy" ] && [ "${1:-}" = "$LEGACY_RECETTE_ID" ]; } ||
+    die "invalid identifier: '${1:-}' (PR number, positive integer, or '$STAGING_ID')"
 }
 
-state_dir() { printf '%s/pr-%s' "$PREVIEW_ROOT" "$1"; }
+# The permanent environments (staging, and the former name until its removal) are not under `pr-*`.
+is_permanent() { [ "$1" = "$STAGING_ID" ] || [ "$1" = "$LEGACY_RECETTE_ID" ]; }
 
-# Un seul `up` / `down` / `reap` à la fois sur la machine : un reap ne doit pas détruire une
-# preview en cours de déploiement.
+# DNS zone per identifier: staging under `houseflow.cloud` (a single level, like preprod), the PR
+# previews under `pr.houseflow.cloud`. Settings: STAGING_DOMAIN, PREVIEW_DOMAIN.
+zone_of() {
+  if [ "$1" = "$STAGING_ID" ]; then
+    setting STAGING_DOMAIN houseflow.cloud
+  else
+    setting PREVIEW_DOMAIN pr.houseflow.cloud
+  fi
+}
+
+# Compose project: `pr-<n>` for a PR, `staging` for staging. Staging is deliberately
+# not under `pr-*`: the reaper, the closing of a PR and `reap` can never see it.
+project_name() {
+  if is_permanent "$1"; then printf '%s' "$1"; else printf 'pr-%s' "$1"; fi
+}
+
+state_dir() { printf '%s/%s' "$PREVIEW_ROOT" "$(project_name "$1")"; }
+
+default_image_tag() {
+  if is_permanent "$1"; then printf '%s' "$1"; else printf 'pr-%s' "$1"; fi
+}
+
+# 1: `up --reset`, the database is recreated from the dump even if it already was.
+FORCE_RESTORE=0
+
+# A single `up` / `down` / `reap` at a time on the machine: a reap must not destroy a
+# preview being deployed.
 acquire_lock() {
   mkdir -p "$PREVIEW_ROOT"
   exec 9>"$PREVIEW_ROOT/.lock"
-  flock -w 900 9 || die "verrou $PREVIEW_ROOT/.lock indisponible après 15 minutes"
+  flock -w 900 9 || die "lock $PREVIEW_ROOT/.lock unavailable after 15 minutes"
 }
 
-# Le projet compose `pr-<n>`. Les variables du fichier compose sont posées ici ; les secrets
-# viennent du .env du projet (--env-file), jamais de la ligne de commande. Sans .env (projet déjà
-# supprimé, `down` idempotent), des valeurs factices suffisent à interpoler le fichier.
+# The compose project (`pr-<n>` or `staging`). The compose file variables are set here; the secrets
+# come from the project's .env (--env-file), never from the command line. Without a .env (project already
+# deleted, idempotent `down`), dummy values are enough to interpolate the file.
 compose() {
   local n="$1"
   shift
@@ -91,22 +132,23 @@ compose() {
   env \
     "${secrets[@]+"${secrets[@]}"}" \
     PR_NUMBER="$n" \
-    IMAGE_TAG="${IMAGE_TAG:-pr-$n}" \
+    IMAGE_TAG="${IMAGE_TAG:-$(default_image_tag "$n")}" \
+    PREVIEW_FORCE_RESTORE="$([ "$FORCE_RESTORE" -eq 1 ] && echo true || echo false)" \
     PREVIEW_NETWORK="$(setting PREVIEW_NETWORK previews)" \
-    PREVIEW_DOMAIN="$(setting PREVIEW_DOMAIN pr.houseflow.cloud)" \
+    PREVIEW_DOMAIN="$(zone_of "$n")" \
     PREVIEW_DUMP_DIR="$dir/dump" \
     PREVIEW_PROXY_NETWORKS="${PREVIEW_PROXY_NETWORKS:-unused}" \
-    docker compose -p "pr-$n" -f "$COMPOSE_FILE_PATH" "${env_args[@]+"${env_args[@]}"}" "$@"
+    docker compose -p "$(project_name "$n")" -f "$COMPOSE_FILE_PATH" "${env_args[@]+"${env_args[@]}"}" "$@"
 }
 
 generate_secret() { od -An -tx1 -N32 /dev/urandom | tr -d ' \n'; }
 
-# Générés une fois : un `up` suivant garde la même base (son mot de passe est celui du volume)
-# et les mêmes sessions.
+# Generated once: a following `up` keeps the same database (its password is the volume's)
+# and the same sessions.
 ensure_secrets() {
   local env_file="$1/.env" tmp
   [ ! -f "$env_file" ] || return 0
-  log "Génération des secrets du projet."
+  log "Generating the project secrets."
   tmp=$(mktemp "$1/.env.XXXXXX")
   {
     printf 'POSTGRES_PASSWORD=%s\n' "$(generate_secret)"
@@ -116,45 +158,57 @@ ensure_secrets() {
   mv "$tmp" "$env_file"
 }
 
-# Réseaux dont l'API croit X-Forwarded-* : le sous-réseau du réseau Docker externe (d'où
-# arrive le Traefik de la LXC) et le Traefik du homelab (l'entrée avant lui dans la chaîne).
+# Networks whose X-Forwarded-* the API trusts: the subnet of the external Docker network (where the
+# LXC's Traefik comes from) and the homelab's Traefik (the hop before it in the chain).
 proxy_networks() {
   local network="$1" homelab subnets
   homelab=$(setting PREVIEW_HOMELAB_PROXY)
   [ -n "$homelab" ] ||
-    die "PREVIEW_HOMELAB_PROXY manquant : adresse du Traefik du homelab, nécessaire pour que l'API connaisse l'IP réelle du client (variable d'environnement ou $PREVIEW_ROOT/preview.conf)"
-  [[ "$homelab" =~ ^[0-9A-Fa-f:./,]+$ ]] || die "PREVIEW_HOMELAB_PROXY invalide : « $homelab »"
+    die "PREVIEW_HOMELAB_PROXY missing: address of the homelab's Traefik, needed for the API to know the client's real IP (environment variable or $PREVIEW_ROOT/preview.conf)"
+  [[ "$homelab" =~ ^[0-9A-Fa-f:./,]+$ ]] || die "invalid PREVIEW_HOMELAB_PROXY: '$homelab'"
 
   subnets=$(docker network inspect "$network" --format '{{range .IPAM.Config}}{{.Subnet}},{{end}}' 2>/dev/null) ||
-    die "réseau Docker « $network » introuvable : il est créé une fois avec la LXC (deploy/preview/README.md)"
-  [ -n "$subnets" ] || die "le réseau Docker « $network » n'a pas de sous-réseau"
+    die "Docker network '$network' not found: it is created once with the LXC (deploy/preview/README.md)"
+  [ -n "$subnets" ] || die "the Docker network '$network' has no subnet"
   printf '%s%s' "$subnets" "$homelab"
 }
 
 diagnose() {
   local n="$1"
-  log "Le déploiement a échoué. État du projet :"
+  log "The deployment failed. Project state:"
   compose "$n" ps -a >&2 || true
-  log "Dernières lignes des services concernés :"
+  log "Last lines of the relevant services:"
   compose "$n" logs --no-color --tail 40 restore migrate api >&2 || true
   compose "$n" logs --no-color --tail 8 postgres >&2 || true
 }
 
 cmd_up() {
-  local pull=1 n="" dump="" arg
+  local pull=1 reset=0 n="" dump="" arg
   local positional=()
   for arg in "$@"; do
     case "$arg" in
     --no-pull) pull=0 ;;
-    -*) die "option inconnue : $arg" ;;
+    --reset) reset=1 ;;
+    -*) die "unknown option: $arg" ;;
     *) positional+=("$arg") ;;
     esac
   done
   n="${positional[0]:-}"
   dump="${positional[1]:-}"
-  [ "${#positional[@]}" -le 2 ] || die "trop d'arguments"
-  validate_pr "$n"
-  [ -z "$dump" ] || [ -f "$dump" ] || die "dump introuvable : $dump"
+  [ "${#positional[@]}" -le 2 ] || die "too many arguments"
+  validate_id "$n"
+  [ -z "$dump" ] || [ -f "$dump" ] || die "dump not found: $dump"
+  # Before any pull and any stop: a missing dump must never replace the staging that is serving
+  # with a database without data, nor let anyone believe it was recreated.
+  if [ "$reset" -eq 1 ]; then
+    [ -n "$dump" ] || die "--reset requires a dump"
+    [ -s "$dump" ] || die "--reset: dump empty or unreadable: $dump"
+    FORCE_RESTORE=1
+  fi
+
+  local project tag
+  project=$(project_name "$n")
+  tag="${IMAGE_TAG:-$(default_image_tag "$n")}"
 
   local network dir
   network=$(setting PREVIEW_NETWORK previews)
@@ -164,31 +218,37 @@ cmd_up() {
 
   mkdir -p "$dir/dump"
   ensure_secrets "$dir"
-  # Copie, pas déplacement : le fichier de l'appelant reste le sien (le workflow le supprime).
-  # La copie, elle, est supprimée par dbtools après la restauration, et ici de toute façon.
+  # Copy, not move: the caller's file stays theirs (the workflow deletes it).
+  # The copy is deleted by dbtools after the restore, and here anyway.
   rm -f "$dir/dump/latest.dump"
   if [ -n "$dump" ]; then
     install -m 0600 "$dump" "$dir/dump/latest.dump"
   else
-    log "Pas de dump : si la base n'a pas déjà été restaurée, elle garde ses données de démo."
+    log "No dump: if the database has not already been restored, it keeps its demo data."
   fi
 
   if [ "$pull" -eq 1 ]; then
-    log "Pull des images (${IMAGE_TAG:-pr-$n})…"
+    log "Pulling the images ($tag)…"
     compose "$n" pull --quiet || {
       rm -f "$dir/dump/latest.dump"
-      die "pull impossible — images absentes de GHCR ? Pour des images déjà présentes localement : --no-pull"
+      die "pull impossible — images missing from GHCR? For images already present locally: --no-pull"
     }
   fi
 
-  # Les images viennent d'être tirées : aucun pull de plus. Avec --no-pull, on garde celles qui
-  # sont déjà là et seules les images absentes (PostgreSQL, la première fois) sont tirées.
-  # Jamais de build.
+  # The images have just been pulled: no further pull. With --no-pull, we keep the ones that
+  # are already there and only the missing images (PostgreSQL, the first time) are pulled.
+  # Never a build.
   local pull_policy=never
   [ "$pull" -eq 1 ] || pull_policy=missing
 
-  log "Démarrage de pr-$n (attente de l'API, $WAIT_TIMEOUT_SECONDS s au plus)…"
-  if ! compose "$n" up -d --pull "$pull_policy" --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS" >&2; then
+  # `--reset`: everything is recreated, so that `restore` (which clears then reloads the database) is
+  # sure to run, even if the images have not changed. The PostgreSQL volume is kept: the restore
+  # is a single transaction, an unreadable dump leaves the old database in place.
+  local up_args=(-d --pull "$pull_policy" --remove-orphans --wait --wait-timeout "$WAIT_TIMEOUT_SECONDS")
+  [ "$reset" -eq 0 ] || up_args+=(--force-recreate)
+
+  log "Starting $project (waiting for the API, $WAIT_TIMEOUT_SECONDS s at most)…"
+  if ! compose "$n" up "${up_args[@]}" >&2; then
     diagnose "$n"
     rm -f "$dir/dump/latest.dump"
     exit 1
@@ -197,27 +257,27 @@ cmd_up() {
 
   date -u +%Y-%m-%dT%H:%M:%SZ >"$dir/last-deploy"
   local domain
-  domain=$(setting PREVIEW_DOMAIN pr.houseflow.cloud)
-  log "pr-$n déployée : https://$n.$domain (API : https://api-$n.$domain)"
+  domain=$(zone_of "$n")
+  log "$project deployed: https://$n.$domain (API: https://api-$n.$domain)"
 }
 
 cmd_down() {
   local n="${1:-}" name image dir
-  validate_pr "$n"
+  validate_id "$n" legacy
   dir=$(state_dir "$n")
-  log "Suppression de pr-$n…"
-  # `down` d'un projet absent n'est pas une erreur : la commande est idempotente.
+  log "Deleting $(project_name "$n")…"
+  # `down` of a missing project is not an error: the command is idempotent.
   compose "$n" down -v --remove-orphans >&2
   for name in "${IMAGE_NAMES[@]}"; do
-    image="$IMAGE_REPO-$name:pr-$n"
+    image="$IMAGE_REPO-$name:$(default_image_tag "$n")"
     docker image rm "$image" >/dev/null 2>&1 || true
   done
   rm -rf "$dir"
-  log "pr-$n supprimée."
+  log "$(project_name "$n") deleted."
 }
 
-# Date du dernier déploiement (epoch) : le fichier d'état, à défaut la date du répertoire
-# (premier déploiement qui n'a pas abouti).
+# Date of the last deployment (epoch): the state file, failing that the directory date
+# (first deployment that did not complete).
 last_deploy_epoch() {
   local dir="$1" stamp=""
   [ ! -f "$dir/last-deploy" ] || stamp=$(cat "$dir/last-deploy")
@@ -233,28 +293,36 @@ cmd_ls() {
     stamp="-"
     [ ! -f "$dir/last-deploy" ] || stamp=$(cat "$dir/last-deploy")
     running=$(docker ps -q --filter "label=com.docker.compose.project=pr-$n" | wc -l | tr -d ' ')
-    printf 'pr-%s\t%s\t%s conteneur(s) en marche\n' "$n" "$stamp" "$running"
+    printf 'pr-%s\t%s\t%s container(s) running\n' "$n" "$stamp" "$running"
     found=1
   done
-  [ "$found" -eq 1 ] || log "Aucune preview."
+  # Staging: permanent, never under `pr-*` (the consumers of `ls` filter on `pr-`).
+  if [ -d "$PREVIEW_ROOT/$STAGING_ID" ]; then
+    stamp="-"
+    [ ! -f "$PREVIEW_ROOT/$STAGING_ID/last-deploy" ] || stamp=$(cat "$PREVIEW_ROOT/$STAGING_ID/last-deploy")
+    running=$(docker ps -q --filter "label=com.docker.compose.project=$STAGING_ID" | wc -l | tr -d ' ')
+    printf '%s\t%s\t%s container(s) running (permanent)\n' "$STAGING_ID" "$stamp" "$running"
+    found=1
+  fi
+  [ "$found" -eq 1 ] || log "No preview."
 }
 
-# Les images `houseflow-preview-*` qu'aucun conteneur n'utilise plus (tags de PR fermées, versions
-# remplacées par un `pull`) : sans cela, le disque de la LXC ne ferait que grossir.
+# The `houseflow-preview-*` images that no container uses any more (tags of closed PRs, versions
+# replaced by a `pull`): without this, the LXC's disk would only grow.
 prune_images() {
   local ref
   while read -r ref; do
     case "$ref" in '' | *:'<none>') continue ;; esac
     [ -z "$(docker ps -aq --filter "ancestor=$ref")" ] || continue
-    docker image rm "$ref" >/dev/null 2>&1 && log "Image supprimée : $ref"
+    docker image rm "$ref" >/dev/null 2>&1 && log "Image deleted: $ref"
   done < <(docker image ls --format '{{.Repository}}:{{.Tag}}' --filter "reference=$IMAGE_REPO-*")
-  # Couches des tags remplacés par un `pull`, devenues anonymes.
+  # Layers of the tags replaced by a `pull`, now anonymous.
   docker image prune -f >/dev/null
 }
 
 cmd_reap() {
   local ttl_hours="${1:-}" dir n now age_limit last
-  [[ "$ttl_hours" =~ ^[0-9]+$ ]] || die "usage : preview.sh reap <ttl_heures> (entier)"
+  [[ "$ttl_hours" =~ ^[0-9]+$ ]] || die "usage: preview.sh reap <ttl_hours> (integer)"
   now=$(date +%s)
   age_limit=$((ttl_hours * 3600))
   for dir in "$PREVIEW_ROOT"/pr-*/; do
@@ -264,7 +332,7 @@ cmd_reap() {
     [[ "$n" =~ ^[1-9][0-9]*$ ]] || continue
     last=$(last_deploy_epoch "$dir")
     if [ $((now - last)) -gt "$age_limit" ]; then
-      log "pr-$n : dernier déploiement il y a plus de $ttl_hours h."
+      log "pr-$n: last deployment more than $ttl_hours h ago."
       cmd_down "$n"
     fi
   done
@@ -273,15 +341,17 @@ cmd_reap() {
 
 usage() {
   cat >&2 <<'USAGE'
-usage : preview.sh <commande>
+usage: preview.sh <command>
 
-  up [--no-pull] <n> [<dump>]   déploie la preview de la PR <n> (images tirées de GHCR, dump local à restaurer)
-  down <n>                      supprime la preview de la PR <n>
-  ls                            liste les previews
-  reap <ttl_heures>             supprime les previews plus vieilles que le TTL, purge les images inutiles
+  up [--no-pull] [--reset] <id> [<dump>]
+                                deploys the preview of PR <id> (or staging: id "staging"); images pulled
+                                from GHCR, local dump to restore; --reset recreates the database from the dump (requires a dump)
+  down <id>                     deletes the preview of PR <id> (or staging, by hand only; "recette": former stack, LEGACY(#411))
+  ls                            lists the previews and staging
+  reap <ttl_hours>              deletes the previews older than the TTL, purges the unused images
 
-Réglages : PREVIEW_ROOT, PREVIEW_HOMELAB_PROXY, PREVIEW_NETWORK, PREVIEW_DOMAIN, IMAGE_TAG
-(voir l'en-tête du script et deploy/preview/README.md).
+Settings: PREVIEW_ROOT, PREVIEW_HOMELAB_PROXY, PREVIEW_NETWORK, PREVIEW_DOMAIN, STAGING_DOMAIN, IMAGE_TAG
+(see the script header and deploy/preview/README.md).
 USAGE
 }
 
@@ -305,7 +375,7 @@ main() {
     ;;
   *)
     usage
-    die "commande inconnue : « $command »"
+    die "unknown command: '$command'"
     ;;
   esac
 }

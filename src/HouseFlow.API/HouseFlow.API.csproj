@@ -7,16 +7,20 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Npgsql.EntityFrameworkCore.PostgreSQL" Version="13.6.5" />
     <PackageReference Include="Hangfire.AspNetCore" Version="1.8.25" />
     <PackageReference Include="Azure.Identity" Version="1.21.0" />
     <PackageReference Include="Hangfire.PostgreSql" Version="1.21.1" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="11.0.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="10.0.15">
+    <!-- EF Core 11: Tools no longer brings Design in transitively; `dotnet ef` needs it in the startup project. -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.0">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Tools" Version="11.0.0">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks.EntityFrameworkCore" Version="11.0.0" />
     <PackageReference Include="ModelContextProtocol.AspNetCore" Version="1.4.2" />
     <PackageReference Include="NSwag.AspNetCore" Version="14.8.0" />
     <PackageReference Include="OpenIddict.AspNetCore" Version="7.9.0" />
@@ -28,8 +32,45 @@
   <Target Name="GenerateControllers" BeforeTargets="BeforeCompile"
           Inputs="$(MSBuildThisFileDirectory)../../specs/openapi.yaml"
           Outputs="$(MSBuildThisFileDirectory)Generated/Controllers.g.cs"
-          Condition="Exists('$(MSBuildThisFileDirectory)../../specs/openapi.yaml')">
+          Condition="Exists('$(MSBuildThisFileDirectory)../../specs/openapi.yaml') And '$(SkipNswagGeneration)' != 'true'">
     <Exec Command="dotnet nswag run $(MSBuildThisFileDirectory)../../nswag-controllers.json" WorkingDirectory="$(MSBuildThisFileDirectory)../../" />
+  </Target>
+
+  <!--
+    Public API documentation, read by the MCP documentation server (#396): tools/HouseFlow.ApiDocs turns
+    specs/openapi.yaml into api-reference.json (the same file the /developers/api page renders, see HouseFlow.Web.csproj),
+    written under obj/ and embedded in the assembly (ApiDocsCatalog): no hand-written copy, no file read at runtime.
+    Incremental on the spec and the tool sources. The ProjectReference only restores the tool (no assembly reference);
+    the target builds it through the MSBuild task. In the Docker image (Dockerfile) the spec and the tool sit at the
+    same relative place as in the repository.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="../../tools/HouseFlow.ApiDocs/HouseFlow.ApiDocs.csproj" ReferenceOutputAssembly="false" />
+    <ApiDocsInput Include="../../specs/openapi.yaml;../../tools/HouseFlow.ApiDocs/*.csproj;../../tools/HouseFlow.ApiDocs/**/*.cs" Exclude="../../tools/HouseFlow.ApiDocs/bin/**;../../tools/HouseFlow.ApiDocs/obj/**" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <ApiDocsOutputDirectory>$(MSBuildProjectDirectory)/$(BaseIntermediateOutputPath)apidocs/</ApiDocsOutputDirectory>
+  </PropertyGroup>
+
+  <Target Name="GenerateApiDocs" BeforeTargets="AssignTargetPaths"
+          Inputs="@(ApiDocsInput)" Outputs="$(ApiDocsOutputDirectory)api-reference.json">
+    <MSBuild Projects="../../tools/HouseFlow.ApiDocs/HouseFlow.ApiDocs.csproj" Targets="Build">
+      <Output TaskParameter="TargetOutputs" ItemName="ApiDocsToolAssembly" />
+    </MSBuild>
+    <PropertyGroup>
+      <ApiDocsDotnet Condition="'$(DOTNET_HOST_PATH)' != ''">$(DOTNET_HOST_PATH)</ApiDocsDotnet>
+      <ApiDocsDotnet Condition="'$(ApiDocsDotnet)' == ''">dotnet</ApiDocsDotnet>
+    </PropertyGroup>
+    <Message Importance="high" Text="Generating the API documentation (specs/openapi.yaml -&gt; $(ApiDocsOutputDirectory))..." />
+    <Exec Command="&quot;$(ApiDocsDotnet)&quot; &quot;@(ApiDocsToolAssembly)&quot; &quot;$(MSBuildProjectDirectory)/../../specs/openapi.yaml&quot; &quot;$(ApiDocsOutputDirectory)&quot;" />
+  </Target>
+
+  <!-- Separate target: runs on every build (also when the generation was skipped as up to date). -->
+  <Target Name="EmbedApiDocs" AfterTargets="GenerateApiDocs" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <EmbeddedResource Include="$(ApiDocsOutputDirectory)api-reference.json" LogicalName="HouseFlow.API.api-reference.json" />
+    </ItemGroup>
   </Target>
 
   <ItemGroup>

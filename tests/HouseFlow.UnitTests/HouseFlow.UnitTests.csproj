@@ -11,7 +11,7 @@
     <PackageReference Include="FluentAssertions" Version="8.11.0" />
     <PackageReference Include="coverlet.collector" Version="10.1.1" />
     <PackageReference Include="JunitXml.TestLogger" Version="8.1.0" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.15" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="11.0.0" />
     <PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="Moq" Version="4.21.0" />
@@ -37,6 +37,12 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Components/DeviceVisuals.cs" Link="Web/Components/DeviceVisuals.cs" />
     <!-- OAuth (#304): returnUrl guard and consent-screen scopes of the /oauth pages. -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Auth/OAuthReturnUrl.cs" Link="Web/Auth/OAuthReturnUrl.cs" />
+    <!-- MCP server address shown in P11 « Connecter Claude » (#386). -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Settings/McpServerUrl.cs" Link="Web/Features/Settings/McpServerUrl.cs" />
+    <!-- Tools documented on the public connector page (#401), kept in sync with HouseFlowTools by a test. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Developers/ClaudeConnectorTools.cs" Link="Web/Features/Developers/ClaudeConnectorTools.cs" />
+    <!-- Model of the generated API reference rendered by /developers/api (#399). -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Developers/ApiReferenceModel.cs" Link="Web/Features/Developers/ApiReferenceModel.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -45,6 +51,8 @@
     <ProjectReference Include="..\..\src\HouseFlow.Infrastructure\HouseFlow.Infrastructure.csproj" />
     <!-- OAuth (#308): the metadata-document provisioner and consent service, driven with a mocked OpenIddict manager. -->
     <ProjectReference Include="..\..\src\HouseFlow.API\HouseFlow.API.csproj" />
+    <!-- Public API documentation generator (#399). -->
+    <ProjectReference Include="..\..\tools\HouseFlow.ApiDocs\HouseFlow.ApiDocs.csproj" />
   </ItemGroup>
 
 </Project>

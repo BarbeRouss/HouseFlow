@@ -38,13 +38,15 @@ client ─ HTTPS ─▶ Traefik du homelab ─ HTTP ─▶ Traefik de la LXC ─
   saurait pas qui est le client réel (tout le monde partagerait le même compteur de limitation de débit) et
   `preview.sh up` refuse de démarrer.
 - Le DNS `*.pr.houseflow.cloud` et la route du homelab vers la LXC.
+- Pour `staging` : deux CNAME `staging` et `api-staging` (zone `houseflow.cloud`) vers `traefik.internal.`, un certificat
+  Let's Encrypt pour ces deux noms sur le Traefik du homelab (pas le wildcard de prod) et la même route (`geoblock-be`).
 
 ## Commandes
 
 ```bash
-scripts/preview/preview.sh up [--no-pull] <n> [<dump>]   # déploie la PR <n>
-scripts/preview/preview.sh down <n>                      # la supprime
-scripts/preview/preview.sh ls                            # previews et date du dernier déploiement
+scripts/preview/preview.sh up [--no-pull] [--reset] <id> [<dump>]   # déploie la PR <id> (ou staging)
+scripts/preview/preview.sh down <id>                     # la supprime
+scripts/preview/preview.sh ls                            # previews, staging, date du dernier déploiement
 scripts/preview/preview.sh reap <ttl_heures>             # supprime les plus vieilles, purge les images
 ```
 
@@ -56,6 +58,15 @@ re-restaurer** (marqueur `__dbtools_restore` de dbtools) ni changer les secrets 
 rejouées. Sans `<dump>`, une base jamais restaurée garde les données de démo (`DEMO_MODE`). Le dump est
 copié dans l'état du projet, supprimé par dbtools après la restauration (succès ou échec) puis par le
 script ; le fichier de l'appelant n'est pas touché, c'est à lui de le supprimer.
+
+**`up --reset`** (staging, voir plus bas) : recrée la base depuis le dump même si elle a déjà été restaurée
+(`FORCE=true` pour `dbtools restore`), avec `--force-recreate` pour que la restauration s'exécute à coup sûr. Exige
+un dump non vide : sinon `up` s'arrête **avant** le pull et tout arrêt de la pile en service, et `dbtools` échoue
+(pas de repli sur des données de démo ou sur celles du déploiement précédent).
+
+**`<id>`** : un numéro de PR (projet `pr-<n>`) ou `staging` (projet `staging`, état `$PREVIEW_ROOT/staging/`, images
+taguées `staging`). Seul le premier est sous `pr-*` : `reap`, le reaper et la fermeture d'une PR ne voient jamais
+staging ; `ls` l'affiche sur une ligne à part (`staging … (permanent)`), `down staging` ne se fait qu'à la main.
 
 **`down`** : `compose down -v` (conteneurs, volume, réseau du projet), suppression des images `pr-<n>` et du
 répertoire d'état. Idempotent.
@@ -73,7 +84,8 @@ Variable d'environnement, ou ligne `CLE=valeur` dans `$PREVIEW_ROOT/preview.conf
 | `PREVIEW_ROOT` | `$HOME/previews` | racine de l'état (`pr-<n>/`) |
 | `PREVIEW_HOMELAB_PROXY` | — (obligatoire pour `up`) | adresse du Traefik du homelab |
 | `PREVIEW_NETWORK` | `previews` | réseau Docker externe du Traefik de la LXC |
-| `PREVIEW_DOMAIN` | `pr.houseflow.cloud` | zone des previews |
+| `PREVIEW_DOMAIN` | `pr.houseflow.cloud` | zone des previews de PR |
+| `STAGING_DOMAIN` | `houseflow.cloud` | zone de `staging` (`staging.<zone>`, `api-staging.<zone>`) |
 | `IMAGE_TAG` | `pr-<n>` | tag des images |
 
 ## Où vivent les secrets
@@ -135,7 +147,7 @@ purge des versions GHCR (`scripts/ci/purge-preview-images.sh orphans`).
   passer les trois paquets `houseflow-preview-*` en **public** et donner au dépôt le rôle **Admin** sur
   chacun (sans lui, la suppression des versions échoue avec un message explicite).
 - **Fermeture** : `down` s'exécute avec le script de la branche **par défaut** (pas celui de la PR).
-- **Ne jamais** toucher au Traefik du homelab ni au DNS depuis un workflow : le wildcard couvre tout.
+- **Ne jamais** toucher au Traefik du homelab ni au DNS depuis un workflow : le wildcard `*.pr` couvre les previews de PR ; les noms de `staging` demandent un DNS et un certificat posés à la main (voir plus bas).
 
 ### Sécurité du runner
 
@@ -149,7 +161,7 @@ ajouter son propre workflow avec `runs-on: houseflow-preview`. Les règles 1 à 
 contributeur honnête**, pas contre une PR hostile. La barrière contre un fork hostile est le **réglage GitHub
 « Require approval for all outside collaborators »** (règle 4), plus le fait qu'aucun secret du dépôt ne se
 trouve sur la LXC (règle 5). Ce réglage s'applique dès l'enregistrement du runner, indépendamment de cette
-fusion : il est à relever en premier.
+fusion ; il a été relevé le 2026-12-04 (voir le tableau ci-dessous).
 
 Règles 1 à 3 : appliquées par le workflow et vérifiées par `scripts/ci/check-self-hosted-guard.sh`
 (job `Self-hosted Runner Guard` de `pr.yml`, avec son test sur des exemples fautifs). Règles 4 et 5 : la
@@ -170,11 +182,11 @@ barrière effective.
    `PREVIEW_ROOT` (fichiers 0600).
 
 Réglages GitHub à relever (l'App des agents n'a pas le droit de les lire : Julien/Vision, par
-Settings → Actions ou `gh api`). **Non encore relevés** : à compléter avec la date et la valeur lue.
+Settings → Actions ou `gh api`). Les lignes à `—` ne sont pas encore relevées : à compléter avec la date et la valeur lue.
 
 | Réglage | Valeur attendue | Relevé (date, valeur) |
 |---|---|---|
-| Actions → General → « Fork pull request workflows from outside collaborators » | *Require approval for all outside collaborators* | — |
+| Actions → General → « Fork pull request workflows from outside collaborators » | *Require approval for all outside collaborators* | 2026-12-04, *Require approval for all outside collaborators* (confirmé par Julien, #357) |
 | Settings → Actions → Runners | un runner au niveau du dépôt, label unique `houseflow-preview` | — |
 | « Allow GitHub Actions to create and approve pull requests » | inchangé | — |
 | Environnement `preview-homelab` | sans secret ; variables `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `DUMPS_READER_CLIENT_ID` | — |
@@ -201,11 +213,38 @@ PREVIEW_HOMELAB_PROXY=<adresse> scripts/preview/preview.sh up --no-pull $N [<dum
 première fois). Un build complet est lourd pour la LXC (CPU lent, 6 Gio partagés) : c'est un repli, pas
 le chemin normal.
 
+## Staging (`staging.yml`, #411)
+
+`.github/workflows/staging.yml`, déclenché par `push` sur `main` et `workflow_dispatch` (sans paramètre), déploie
+chaque commit de `main` sur **https://staging.houseflow.cloud** (API : `https://api-staging.houseflow.cloud`),
+sans approbation, sans ressource Azure. `staging` est le homelab (suit `main`, permanent, gratuit) ; `preprod` est Azure (à la
+demande). Prérequis DNS et Traefik : voir *Prérequis* plus haut ; le déploiement et `verify.sh` réussissent sans eux (en-tête
+`Host` sur le Traefik de la LXC), mais l'adresse publique ne répond pas tant qu'ils manquent.
+L'ancienne pile « recette » est détruite au premier déploiement (étape `LEGACY(#411)`, à retirer avec #413).
+Indépendant de `pipeline.yml` : aucun `needs` commun, staging ne bloque ni la preprod Azure ni la production.
+
+| Job | Où | Rôle |
+|---|---|---|
+| `build` | `ubuntu-24.04-arm` | 3 images `linux/arm64` poussées sur `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:staging` |
+| `deploy` | runner LXC | dump (OIDC, **à chaque fois**, échec explicite s'il est illisible ou vide), `preview.sh up --reset staging`, `scripts/preview/verify.sh staging` (front, API, `appsettings.json`, CORS) |
+| `report` | hébergé | environnement GitHub `staging` (commit, statut, lien) et résumé du run : adresse, commit, PR fusionnée, date du dump ; **échoue si le déploiement a échoué** |
+
+- Un push plus récent annule le déploiement en cours (`concurrency: staging`) ; la restauration est une
+  transaction, annuler un `up` est sans risque.
+- Les données sont **recréées à chaque déploiement** depuis le dump de la nuit, puis les migrations de `main` sont
+  appliquées : ce qui est saisi pendant une session sur staging est perdu au déploiement suivant. Mode démo actif.
+- Si le déploiement échoue avant le remplacement de la pile (images ou dump indisponibles), le staging précédent
+  reste en service ; pendant le remplacement, l'API est indisponible quelques dizaines de secondes.
+- Même sécurité que les previews : environnement `preview-homelab` (même sujet OIDC), aucun secret du dépôt, jobs
+  conditionnés à `github.repository` et `refs/heads/main`. L'environnement GitHub `staging` est créé par GitHub au
+  premier run (ni secret ni règle de protection).
+- Redéployer sans nouveau push : *Actions → Staging (homelab) → Run workflow* sur `main`.
+
 ## Vérifier une preview
 
 ```bash
 docker compose -p pr-<n> ps                           # api « healthy », restore et migrate « Exited (0) »
-docker compose -p pr-<n> logs restore                 # « Importé : … » (jamais le mot de passe)
+docker compose -p pr-<n> logs restore                 # « Imported: … » (jamais le mot de passe)
 for c in $(docker ps -q --filter label=com.docker.compose.project=pr-<n>); do docker port "$c"; done   # vide
 curl -sI https://api-<n>.pr.houseflow.cloud/health    # 200, pas de redirection HTTP→HTTPS en boucle
 ```

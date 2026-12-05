@@ -1,4 +1,4 @@
-# Conforme : un job planifié n'a pas de PR, donc pas de condition de fork à poser.
+# OK: a scheduled job has no PR, so there is no fork condition to set.
 name: ok-schedule
 on:
   schedule:

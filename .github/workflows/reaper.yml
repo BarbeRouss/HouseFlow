@@ -1,0 +1,289 @@
+name: Reaper
+
+# Disposable environments die by their TAG, never by `terraform destroy`.
+# A destroy requires a healthy state; yet it is precisely when the state is lost,
+# corrupted or left half-written by an interrupted apply that the environment
+# becomes an orphan that nothing can delete any more — the only cost drift
+# really possible in this architecture. The reaper therefore reads the truth where
+# it lives, in Azure, and delegates to `scripts/ci/destroy-environment.sh`: it needs
+# neither Terraform, nor the state, nor to know who created what.
+#
+# This script is also the one called by the end-of-run destruction of the preprod
+# (`preprod-destroy`, `pipeline.yml`). Both paths therefore cover the same scope, which was not the case
+# before #227: the reaper only deleted the resource group and left the reaped environment's
+# records in the OVH zone. DNS does not live in a resource group — `az group delete` could not see it,
+# and the `dns-hosts` tag set by Terraform is what tells it.
+#
+# Scope: the disposable subscription, and only it (see `environment: preview` below). The reaper
+# sees neither production nor the homelab previews, which have their own cleanup
+# (`preview-reaper.yml`). All that remains here is the preprod (#350): `rg-houseflow-preprod`, orphaned by a cancelled run or a forgotten approval.
+#
+# The protection of permanent environments rests on one thing only: prod does not
+# carry a `ttl` tag (see `infrastructure/terraform/environment/main.tf`,
+# `local.is_permanent`). The `az` filter below requires this tag, so a resource
+# group that does not have it never enters the candidate list. This is deliberate
+# and it is sufficient: no exclusion list to keep up to date, no hard-coded name to
+# forget the day an on-demand environment appears.
+
+on:
+  schedule:
+    # Hourly, at a minute that is not 00: hosted runners are saturated at the
+    # top of the hour and a GitHub cron can then slip by several tens of
+    # minutes. With a 4 h TTL, this granularity leaves at worst one extra hour of
+    # billing.
+    - cron: "17 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "List the expired environments without deleting anything"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  reap:
+    name: Deletion of expired environments
+    runs-on: ubuntu-latest
+    # `preview` is the GitHub environment of the disposable environments: its service
+    # principal holds `HouseFlow Deployer` at the scope of the disposable subscription, hence
+    # the right to delete a resource group — which no prod identity can
+    # do here. The reaper thus has no path to production: even a filter bug
+    # could not target it, its token being worthless in the prod subscription.
+    environment: preview
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    # Two simultaneous passes would request the deletion of the same resource group
+    # and fight over the same state blob; without cancellation, because a run in
+    # progress may already have accepted deletions whose state it still has to clean up.
+    concurrency:
+      group: reaper
+      cancel-in-progress: false
+
+    env:
+      # Hard-coded, as in the `backend` blocks of the Terraform roots: making it
+      # a variable would create a setting that could diverge from what Terraform
+      # actually uses, with nothing to signal it.
+      # Same account as the `preprod-*` jobs of `pipeline.yml`: it is the container the reaper
+      # cleans after deleting a resource group.
+      TFSTATE_ACCOUNT: sthouseflowtfstateeph
+      TFSTATE_CONTAINER: tfstate
+      # Read by `destroy-environment.sh` to remove the records from the
+      # shared zone. The reaper deliberately stays out of the `ovh-dns-zone`
+      # concurrency group: putting it there would make it wait behind a preview
+      # creation (twenty-six minutes) at the risk of exceeding its own
+      # timeout, while it is the safety net that must never get stuck. The script
+      # therefore absorbs an OVH write conflict by logging it, and the next pass
+      # retries.
+      OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
+      OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
+      OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
+
+      - name: Azure Login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Reap the expired environments
+        env:
+          EVENT: ${{ github.event_name }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run }}
+        run: |
+          # GitHub runs this script with `bash -e`. We remove errexit: the first
+          # failing deletion would stop the loop and leave all the following expired
+          # environments alive, that is to say billed. Each
+          # command is therefore tested explicitly, and the `failures` counter alone decides
+          # the color of the job.
+          set +e
+          set -uo pipefail
+
+          # A scheduled run has no inputs: `dry_run` is the empty string there, which
+          # must be read as "destroy", the opposite of the manual input's default.
+          DRY_RUN=false
+          if [ "$EVENT" = "workflow_dispatch" ] && [ "${DRY_RUN_INPUT:-false}" = "true" ]; then
+            DRY_RUN=true
+          fi
+
+          # A missing storage configuration must NOT prevent the deletion of the
+          # resource groups: the money is in the compute, an orphan state blob
+          # costs nothing. We note the anomaly, clean up anyway, and the
+          # job will end up red.
+          STATE_CLEANUP=true
+          if [ -z "${TFSTATE_ACCOUNT:-}" ] || [ -z "${TFSTATE_CONTAINER:-}" ]; then
+            echo "::error::TFSTATE_ACCOUNT or TFSTATE_CONTAINER is empty — the states will not be cleaned."
+            STATE_CLEANUP=false
+          fi
+
+          CANDIDATES="$RUNNER_TEMP/candidates.json"
+          DELETED="$RUNNER_TEMP/deleted.md"
+          KEPT="$RUNNER_TEMP/kept.md"
+          : > "$DELETED"
+          : > "$KEPT"
+
+          # The `ttl` tag is required in the query itself, not checked afterwards:
+          # a permanent environment is not even passed to the runner.
+          if ! az group list \
+              --query "[?tags.ttl != null && tags.project == 'houseflow']" \
+              -o json > "$CANDIDATES"; then
+            echo "::error::Unable to list the resource groups — no deletion attempted."
+            exit 1
+          fi
+
+          now=$(date -u +%s)
+          failures=0
+          [ "$STATE_CLEANUP" = "true" ] || failures=1
+
+          echo "$(jq 'length' "$CANDIDATES") resource group(s) carrying a ttl tag, reference time $(date -u -d "@$now" '+%Y-%m-%dT%H:%M:%SZ')."
+
+          # Fields separated by a control character and not by a tab:
+          # bash treats the tab as a "whitespace" separator and merges consecutive
+          # occurrences, so that a resource group without an `environment`
+          # tag would see its `ttl` slip into the wrong variable.
+          while IFS=$'\037' read -r rg instance ttl; do
+            [ -n "$rg" ] || continue
+
+            if ! expires=$(date -u -d "$ttl" +%s 2>/dev/null); then
+              # An unreadable TTL never expires: the environment would live indefinitely
+              # in silence. Better a red job every hour until
+              # someone looks.
+              echo "::error::$rg carries an unreadable ttl tag ($ttl): it will never be deleted automatically."
+              printf '| `%s` | unreadable `ttl` tag: `%s` |\n' "$rg" "$ttl" >> "$KEPT"
+              failures=$((failures + 1))
+              continue
+            fi
+
+            if [ "$expires" -gt "$now" ]; then
+              printf '| `%s` | %s h %s min left (deadline `%s`) |\n' \
+                "$rg" "$(( (expires - now) / 3600 ))" "$(( ((expires - now) % 3600) / 60 ))" "$ttl" >> "$KEPT"
+              continue
+            fi
+
+            # An instance has three states, one per Terraform root (#238).
+            blobs=""
+            if [ -n "$instance" ]; then
+              blobs="environment-${instance}.tfstate dns-${instance}.tfstate custom-domains-${instance}.tfstate"
+            fi
+
+            if [ "$DRY_RUN" = "true" ]; then
+              printf '| `%s` | `%s` | dry run, nothing deleted |\n' "$rg" "${blobs:-—}" >> "$DELETED"
+              continue
+            fi
+
+            echo "Deadline $ttl exceeded: deleting $rg."
+            # Same script as `preprod-destroy` (`pipeline.yml`): the
+            # OVH records first, the resource group afterwards. Before, the
+            # reaper only ran `az group delete` and left behind
+            # three records pointing to deleted Azure hosts — a
+            # gap all the more annoying as this path is the normal fallback of
+            # this architecture, not the exception (see #227).
+            bash "$GITHUB_WORKSPACE/scripts/ci/destroy-environment.sh" "$rg"
+            case $? in
+              0) ;;
+              # The group is going away, only the DNS resisted: we carry on to the
+              # state cleanup, but the job will end up red. Giving up here
+              # would leave an orphan blob because of a DNS record.
+              1)
+                echo "::warning::$rg is being deleted, but its DNS resisted."
+                failures=$((failures + 1))
+                ;;
+              # The group is still there, hence still billed: we keep it
+              # in the report and move on to the next one without touching the
+              # state, which remains the only means of a manual destroy.
+              *)
+                printf '| `%s` | deletion failed |\n' "$rg" >> "$KEPT"
+                failures=$((failures + 1))
+                continue
+                ;;
+            esac
+
+            # The state is only cleaned AFTER Azure has accepted the deletion: if we
+            # had to give up, the state stays available for a manual destroy. That
+            # `--no-wait` may still fail on the Azure side is not a problem — the
+            # resource group would keep its expired tag and the next run would pick it up.
+            note="state skipped (cleanup disabled)"
+            if [ "$STATE_CLEANUP" = "true" ]; then
+              if [ -z "$blobs" ]; then
+                # Without an `environment` tag, the state key cannot be deduced: we do not
+                # guess a blob name, at the risk of erasing someone else's state.
+                echo "::warning::$rg has no environment tag: its state cannot be identified."
+                note="state not found (\`environment\` tag missing)"
+              else
+                removed=0; absent=0; failed=0
+                for blob in $blobs; do
+                  if [ "$(az storage blob exists --account-name "$TFSTATE_ACCOUNT" \
+                            --container-name "$TFSTATE_CONTAINER" --name "$blob" \
+                            --auth-mode login --query exists -o tsv 2>/dev/null)" != "true" ]; then
+                    absent=$((absent + 1))
+                  elif az storage blob delete --account-name "$TFSTATE_ACCOUNT" \
+                        --container-name "$TFSTATE_CONTAINER" --name "$blob" \
+                        --auth-mode login -o none; then
+                    removed=$((removed + 1))
+                  else
+                    # Most likely case: a lease held by an apply in progress. The next
+                    # run will come back, the resource group being already gone.
+                    echo "::error::The resource group $rg is deleted but its state $blob is not."
+                    failed=$((failed + 1))
+                  fi
+                done
+                note="states: $removed deleted, $absent absent"
+                if [ "$failed" -gt 0 ]; then
+                  note="$note, **$failed failure(s)**"
+                  failures=$((failures + 1))
+                fi
+              fi
+            fi
+
+            printf '| `%s` | `%s` | %s |\n' "$rg" "${blobs:-—}" "$note" >> "$DELETED"
+          done < <(jq -r '.[] | [.name, (.tags.environment // ""), .tags.ttl] | join("\u001f")' "$CANDIDATES")
+
+          # The totals are counted on the tables themselves: a hand-kept counter
+          # always ends up announcing something other than what is displayed.
+          deleted=$(wc -l < "$DELETED")
+          kept=$(wc -l < "$KEPT")
+
+          {
+            echo "### Reaper — $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo ""
+            if [ "$DRY_RUN" = "true" ]; then
+              echo "> Dry run (\`dry_run\`): no deletion was requested."
+              echo ""
+            fi
+
+            echo "#### Deleted ($deleted)"
+            echo ""
+            if [ -s "$DELETED" ]; then
+              echo "| Resource group | State | Detail |"
+              echo "|---|---|---|"
+              cat "$DELETED"
+            else
+              echo "_No environment reached its deadline._"
+            fi
+            echo ""
+
+            echo "#### Kept ($kept)"
+            echo ""
+            if [ -s "$KEPT" ]; then
+              echo "| Resource group | Reason |"
+              echo "|---|---|"
+              cat "$KEPT"
+            else
+              echo "_No other environment with a deadline._"
+            fi
+            echo ""
+
+            echo "Permanent environments do not carry a \`ttl\` tag: they are not listed above because the reaper does not see them."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$failures" -gt 0 ]; then
+            echo "::error::$failures problem(s) — see the run summary."
+            exit 1
+          fi

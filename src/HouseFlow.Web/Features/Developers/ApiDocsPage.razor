@@ -1,0 +1,183 @@
+@page "/{Locale}/developers/api"
+@layout MainLayout
+@inherits AppComponentBase
+@inject IHttpClientFactory HttpFactory
+@inject IJSRuntime JS
+@inject AppConfig Config
+@using HouseFlow.Web.Features.Legal
+@using HouseFlow.Web.Features.Settings
+
+@* #399 — public documentation of the HouseFlow API for people who hold an API key (Home Assistant, a script, an
+   agent). The URL /{locale}/developers/api is PERMANENT. Public like the legal pages (MainLayout: no login, no
+   redirect), same reading layout through LegalPage, no third-party asset.
+   The narrative sections are static and render at once; the operation reference is read from
+   /developers/api-reference.json, a same-origin static file generated at build time from specs/openapi.yaml by
+   tools/HouseFlow.ApiDocs (no API call, no spinner: the reference simply appears when the file has arrived). *@
+
+<LegalPage Title="@T("apiDocs.title")" ShowVersion="false">
+    <div data-testid="api-docs">
+        <p>@T("apiDocs.intro")</p>
+
+        <nav aria-label="@T("apiDocs.toc.title")" data-testid="api-docs-toc">
+            <h2 class="!mt-6">@T("apiDocs.toc.title")</h2>
+            <ul class="mb-4 list-disc space-y-1 pl-6">
+                <li><a href="#create-key">@T("apiDocs.key.title")</a></li>
+                <li><a href="#authentication">@T("apiDocs.auth.title")</a></li>
+                <li><a href="#base-url">@T("apiDocs.baseUrl.title")</a></li>
+                <li><a href="#scopes">@T("apiDocs.scopes.title")</a></li>
+                <li><a href="#errors">@T("apiDocs.errors.title")</a></li>
+                <li><a href="#limits">@T("apiDocs.limits.title")</a></li>
+                @if (McpUrl.Length > 0)
+                {
+                    <li><a href="#mcp-server">@T("apiDocs.mcp.title")</a></li>
+                }
+                <li>
+                    <a href="#reference">@T("apiDocs.reference.title")</a>
+                    @if (_reference is not null)
+                    {
+                        <ul class="list-[circle] space-y-1 pl-6" data-testid="api-docs-toc-tags">
+                            @foreach (var tag in _reference.Tags)
+                            {
+                                <li><a href="#@tag.Anchor">@tag.Name</a></li>
+                            }
+                        </ul>
+                    }
+                </li>
+            </ul>
+        </nav>
+
+        <h2 id="create-key">@T("apiDocs.key.title")</h2>
+        <p>@T("apiDocs.key.text")</p>
+        <p><a href="/@Locale/settings#api" data-testid="api-docs-settings-link">@T("apiDocs.key.settingsLink")</a></p>
+
+        <h2 id="authentication">@T("apiDocs.auth.title")</h2>
+        <p>@T("apiDocs.auth.intro")</p>
+        <h3>@T("apiDocs.auth.headerKey")</h3>
+        <pre class="mb-4 overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
+             aria-label="@T("apiDocs.auth.headerKey")" data-testid="api-docs-curl-key"><code class="!bg-transparent !p-0">@CurlKey</code></pre>
+        <h3>@T("apiDocs.auth.headerBearer")</h3>
+        <pre class="mb-4 overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
+             aria-label="@T("apiDocs.auth.headerBearer")" data-testid="api-docs-curl-bearer"><code class="!bg-transparent !p-0">@CurlBearer</code></pre>
+        <p>@T("apiDocs.auth.bearerNote")</p>
+        <p>@T("apiDocs.auth.secret")</p>
+
+        <h2 id="base-url">@T("apiDocs.baseUrl.title")</h2>
+        <p>@T("apiDocs.baseUrl.text")</p>
+        <pre class="mb-4 overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
+             aria-label="@T("apiDocs.baseUrl.title")" data-testid="api-docs-base-url"><code class="!bg-transparent !p-0">@BaseUrl</code></pre>
+
+        <h2 id="scopes">@T("apiDocs.scopes.title")</h2>
+        <p>@T("apiDocs.scopes.intro")</p>
+        <ul>
+            <li><code>ReadOnly</code> — @T("apiDocs.scopes.readOnly")</li>
+            <li><code>ReadWrite</code> — @T("apiDocs.scopes.readWrite")</li>
+        </ul>
+        <p>@T("apiDocs.scopes.admin")</p>
+
+        <h2 id="errors">@T("apiDocs.errors.title")</h2>
+        <p>@T("apiDocs.errors.text")</p>
+        <pre class="mb-4 overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
+             aria-label="@T("apiDocs.errors.exampleLabel")" data-testid="api-docs-error-example"><code class="!bg-transparent !p-0">@ErrorExample</code></pre>
+        <p class="text-sm text-muted-foreground">@T("apiDocs.errors.codes")</p>
+
+        <h2 id="limits">@T("apiDocs.limits.title")</h2>
+        <ul>
+            <li>@T("apiDocs.limits.keys")</li>
+            <li>@T("apiDocs.limits.rate")</li>
+        </ul>
+
+        @if (McpUrl.Length > 0)
+        {
+            @* #396: the MCP server of this documentation (public, no user data), not to be mistaken for the « my houses » one. *@
+            <h2 id="mcp-server" data-testid="api-docs-mcp">@T("apiDocs.mcp.title")</h2>
+            <p>@T("apiDocs.mcp.intro")</p>
+            <CopyableBlock Text="@McpUrl" Label="@T("apiDocs.mcp.urlLabel")" TestId="api-docs-mcp-url" />
+            <CopyableBlock Text="@McpClientConfig" Label="@T("apiDocs.mcp.configLabel")" TestId="api-docs-mcp-config" />
+            <p>@T("apiDocs.mcp.howTo")</p>
+            <p class="rounded-xl bg-card px-3.5 py-3 text-sm" data-testid="api-docs-mcp-distinction">
+                @T("apiDocs.mcp.distinction")
+                <a href="/@Locale/settings#applications" data-testid="api-docs-mcp-settings-link">@T("apiDocs.mcp.settingsLink")</a>
+            </p>
+        }
+
+        <h2 id="reference">@T("apiDocs.reference.title")</h2>
+        <p>@T("apiDocs.reference.intro")</p>
+        @if (Locale == "en")
+        {
+            <p class="text-sm text-muted-foreground" data-testid="api-docs-french-note">@T("apiDocs.reference.frenchNote")</p>
+        }
+        <p>
+            <a href="/developers/houseflow-api.openapi.json" download="houseflow-api.openapi.json" data-testid="api-docs-download">@T("apiDocs.reference.download")</a>
+        </p>
+
+        @if (_failed)
+        {
+            <p class="rounded-xl bg-warning-soft px-3.5 py-3 text-sm text-warning" role="status" data-testid="api-docs-load-error">@T("apiDocs.reference.loadError")</p>
+        }
+        else if (_reference is not null)
+        {
+            @foreach (var tag in _reference.Tags)
+            {
+                <h3 id="@tag.Anchor" class="scroll-mt-20">@tag.Name</h3>
+                @if (!string.IsNullOrWhiteSpace(tag.Description) && Locale == "fr")
+                {
+                    <p class="text-sm text-muted-foreground">@tag.Description</p>
+                }
+                <div class="flex flex-col gap-3">
+                    @foreach (var operation in tag.Operations)
+                    {
+                        <ApiOperationView Operation="operation" />
+                    }
+                </div>
+            }
+        }
+    </div>
+</LegalPage>
+
+@code {
+    [Parameter] public new string Locale { get; set; } = "fr";
+
+    private const string KeyPlaceholder = "YOUR_API_KEY";
+
+    private ApiReference? _reference;
+    private bool _failed;
+    private bool _scrollToHash;
+
+    // The documentation MCP server of the API this front talks to (#396): production, preview or local.
+    private string McpUrl => McpServerUrl.DocsFrom(Config.ApiBaseUrl);
+
+    private string McpClientConfig => "{\n  \"mcpServers\": {\n    \"houseflow-api-docs\": {\n      \"type\": \"http\",\n      \"url\": \"" + McpUrl + "\"\n    }\n  }\n}";
+
+    private string BaseUrl => _reference?.BaseUrl is { Length: > 0 } url ? url : "BASE_URL";
+
+    private string CurlKey => $"curl -H \"X-API-Key: {KeyPlaceholder}\" \\\n     {BaseUrl}/houses";
+
+    private string CurlBearer => $"curl -H \"Authorization: Bearer {KeyPlaceholder}\" \\\n     {BaseUrl}/houses";
+
+    private const string ErrorExample = "{\n  \"status\": 403,\n  \"title\": \"Forbidden\",\n  \"code\": \"forbidden\"\n}";
+
+    protected override async Task OnInitializedAsync()
+    {
+        // The first render (narrative sections) happens at the first await below: nothing waits for the file.
+        try
+        {
+            var http = HttpFactory.CreateClient("static");
+            var json = await http.GetStringAsync("developers/api-reference.json");
+            _reference = ApiReference.Parse(json);
+            _scrollToHash = true;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or System.Text.Json.JsonException or TaskCanceledException)
+        {
+            _failed = true;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // Opened on /developers/api#op-get-houses: the browser looked for the anchor before the reference was
+        // there, so scroll once it has rendered.
+        if (!_scrollToHash) return;
+        _scrollToHash = false;
+        await JS.InvokeVoidAsync("hf.docs.scrollToHash");
+    }
+}

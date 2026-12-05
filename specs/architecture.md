@@ -7,7 +7,7 @@
 | **Frontend** | Blazor WebAssembly (.NET 11, C#) |
 | **UI** | Tailwind CSS + BlazorBlueprint (icônes Lucide) |
 | **Backend** | ASP.NET Core 11 Web API |
-| **ORM** | Entity Framework Core (10 en attendant le fournisseur Npgsql stable pour EF Core 11, #378) |
+| **ORM** | Entity Framework Core 11 + Npgsql 11 |
 | **Base de données** | PostgreSQL |
 | **Auth** | JWT (refresh token en cookie HTTP-only) ; OAuth 2.1 embarqué (OpenIddict) pour les clients MCP |
 | **Orchestration** | .NET Aspire |
@@ -19,7 +19,7 @@
 - Cible `net11.0` partout ; SDK et images de base 11.0, épinglées par empreinte.
 - **Aucune version préliminaire (rc, preview, beta) en production**, sauf exception validée par Julien.
 - Les paquets d'une même famille (ASP.NET Core, `Microsoft.Extensions.*`, EF Core, Aspire) restent alignés sur la même version.
-- EF Core et le fournisseur Npgsql restent en 10.0 tant que Npgsql n'a pas de version stable compatible EF Core 11 (#378) ; Dependabot ignore leurs majeures d'ici là.
+- EF Core, le fournisseur Npgsql et `OpenIddict.EntityFrameworkCore` sont en 11.0 / 7.9 (#378). Le DbContext est enregistré une seule fois pour tous les environnements (`NpgsqlDataSourceBuilder` + `AddDbContext`, retry `EnableRetryOnFailure()`) : le composant client `Aspire.Npgsql.EntityFrameworkCore.PostgreSQL` est retiré (sa version 17 n'existe qu'en preview). L'hébergement Aspire (`Aspire.Hosting.*`, SDK de l'AppHost) reste en 13.6.5 ; le passage à Aspire 17 est une PR à part.
 
 ---
 
@@ -182,6 +182,34 @@ Le SDK officiel `ModelContextProtocol.AspNetCore` expose, dans `HouseFlow.API`, 
 
 Implémentation : `src/HouseFlow.API/Mcp/` ; tests `tests/HouseFlow.IntegrationTests/Mcp/`. En production, Terraform (`infrastructure/terraform/environment/apps.tf`, local `oauth_env`) fixe `OAuth__Issuer=https://api.houseflow.cloud` et `OAuth__Resources__0=https://api.houseflow.cloud/mcp` sur l'API de la seule instance permanente (valeurs publiques, hors Key Vault, 0 $). Les environnements de PR ne les portent pas : leurs métadonnées annoncent leur propre hôte (`api-<n>.pr.houseflow.cloud`).
 
+### Deux serveurs MCP, un seul processus
+
+L'API héberge **deux** serveurs MCP : un seul `AddMcpServer()` (même SDK, même conteneur, aucune ressource Azure en plus), dont l'identité
+et les tools sont choisis **à chaque requête** d'après le chemin (`ConfigureSessionOptions`, mode stateless : appelé à chaque requête ;
+`McpSetup.ConfigureServer`).
+
+| | `/mcp` — « HouseFlow: my houses » | `/mcp-docs` — « HouseFlow API documentation (public, no user data) » |
+|---|---|---|
+| Nom annoncé | `houseflow` | `houseflow-api-docs` |
+| Contenu | les données de l'utilisateur (maisons, appareils, interventions) : les 10 tools de `HouseFlowTools` | la documentation publique de l'API : 4 tools de `ApiDocsTools` (`list_operations`, `get_operation`, `search_documentation`, `get_authentication_guide`), tous en lecture seule |
+| Accès | OAuth uniquement (`houses:read` / `houses:write`), 401 + métadonnées RFC 9728, ressource OAuth | **anonyme**, aucun identifiant accepté ; ni 401, ni ressource OAuth (`OAuth__Resources__*` inchangé) |
+| Audit | une ligne `AuditLogs` par appel | aucune (pas d'utilisateur : `ApiDocsTools` n'a ni `McpCaller` ni `DbContext`) |
+| Limite | limite globale (200/min par client) | `RateLimitPolicies.PublicDocs` : 60/min par client (IPv4 ou /64 IPv6, fenêtre en mémoire, aucune donnée personnelle conservée) ; au-delà : 429 `rate_limited` + `Retry-After` |
+
+- **`/mcp-docs` est un chemin frère de `/mcp`, pas `/mcp/docs`** : le défi 401 et la ressource OAuth se déclenchent sur `StartsWithSegments("/mcp")`,
+  un sous-chemin les aurait hérités. À conserver : aucune route `/mcp/...` ne doit servir de contenu public.
+- **Même source que la page `/{locale}/developers/api`** : `api-reference.json`, généré à chaque build depuis `specs/openapi.yaml` par
+  `tools/HouseFlow.ApiDocs` (cible MSBuild `GenerateApiDocs` de `HouseFlow.API.csproj`, sortie sous `obj/`), embarqué dans l'assembly
+  et chargé une fois au démarrage dans `ApiDocsCatalog` (singleton immuable). Aucune copie écrite à la main ; publier un changement de contrat
+  = redéployer l'API (comme la page). Le filtre est celui du générateur : une opération qui refuse les clés d'API (`ApiKeyAuth` absent ou
+  `x-houseflow-public: false`) n'est ni listée, ni cherchable, ni renvoyée par `get_operation`.
+- **Aucun identifiant n'est utilisé** : un middleware (`UseHouseFlowMcpDocsAnonymous`), placé avant `UseAuthentication`, retire `Authorization`,
+  `X-API-Key` et `Cookie` des requêtes `/mcp-docs` : une clé n'est pas validée (pas d'accès base, `LastUsedAt` inchangé), ni rattachée à la requête, ni journalisée.
+- **Réponses bornées et lisibles par un agent** : `list_operations` et `search_documentation` paginent (`page` ≥ 1, `pageSize` 20 par défaut, 50 au plus, clampé ;
+  `total`, `nextPage` nul à la fin) ; opération inconnue → erreur d'outil « Operation 'x' not found. Use list_operations or search_documentation… » (jamais un 500) ;
+  recherche sans résultat → liste vide + `message`. Les descriptions des tools sont en anglais ; les résumés d'opération sont renvoyés en français et en anglais.
+
+
 ---
 
 ## Déploiement
@@ -192,11 +220,12 @@ dotnet run --project src/HouseFlow.AppHost
 ```
 Lance : API (.NET) + Frontend (Blazor WASM) + PostgreSQL (Docker), orchestrés par .NET Aspire.
 
-### Azure — la production (et la preprod à venir)
+### Azure — la production et la preprod
 
-Azure porte la **production**. Les previews de pull request tournent sur le homelab (voir « Previews de PR
-sur le homelab »). Une **preprod** Azure est **à venir (#350)** ; il n'existe plus d'environnement Azure
-par PR.
+Azure porte la **production** et la **preprod** (#350). Les previews de pull request tournent sur le homelab
+(voir « Previews de PR sur le homelab »). La preprod est la version de `main` en cours de livraison, déployée
+par `pipeline.yml` **à la demande** de BarbeRouss, dans le même run que la production ; il n'existe pas
+d'environnement Azure par PR.
 
 **Infrastructure :** Terraform (`infrastructure/terraform/`), une racine `environment/`
 instanciée par un `name` et un jeu de variables dans `instances/` — complétée, pour le DNS, par
@@ -206,13 +235,14 @@ Environment, son identité :
 
 ```
 rg-houseflow-prod      vnet · psql-houseflow-prod · cae · ca-api-prod · swa-prod · id-prod
-rg-houseflow-<preprod> la même chose, avec un tag ttl        (à venir, #350)
+rg-houseflow-preprod    la même chose (région et SKU de la prod), tag ttl + owner-run, sans bastion (#350)
 rg-houseflow-shared-*  kv-houseflow · id-houseflow-cert-* · id-houseflow-dumps-writer · states · conteneur db-dumps
                         (-prod / -ephemeral selon la souscription)
 ```
 
-Une seule instance est déployée aujourd'hui : la production, permanente. La preprod (#350) en sera la
-seconde.
+La production est permanente. La preprod (un seul environnement à nom stable) n'existe que le temps d'une
+livraison, et seulement si `preprod-approval` est approuvée : détruite une fois le run terminé côté prod
+(TTL glissant de 4 h en filet).
 
 **Données hors production :** une copie **pseudonymisée** de la prod de la nuit. Le job `dbtools dump`
 de la production pseudonymise une copie de la base (tous les comptes sauf une allow-list), la vérifie, et
@@ -226,17 +256,17 @@ des réglages mais des conséquences : en faire des variables rendrait représen
 la fois à échéance et verrouillé, c'est-à-dire un resource group promis à une destruction qu'il ne peut
 pas subir. Un état qu'on ne peut pas écrire est un état qu'on ne peut pas atteindre par erreur.
 
-C'est aussi ce qui rendra un changement d'infrastructure éprouvable avant la production (preprod, #350) :
+C'est aussi ce qui rendra un changement d'infrastructure éprouvable avant la production (la preprod, #350) :
 une montée de version majeure de PostgreSQL, un changement de SKU ou de subnet s'appliquera d'abord sur un
 environnement dédié, plutôt que sur celui qui porte la production faute d'autre cible.
 
-La production et les environnements non permanents (preprod à venir) vivent dans **deux souscriptions
+La production et les environnements non permanents (la preprod) vivent dans **deux souscriptions
 distinctes**, du même tenant. Le seul lien est le certificat wildcard, lu depuis le Key Vault de production
 par l'identité de certificat de la souscription jetable.
 
 **Authentification CI/CD :**
 - GitHub Actions → Azure : Workload Identity Federation (OIDC), une app registration par
-  environnement GitHub qui accède à Azure (`prod` ; `preview`, souscription jetable, réservé à la preprod à venir)
+  environnement GitHub qui accède à Azure (`prod` ; `preview`, souscription jetable : la preprod et son reaper)
 - Azure → GHCR : PAT classique `read:packages`
 
 **Workflows :**
@@ -248,16 +278,21 @@ merge main ──► build ──► apply-shared ──► certificat        pi
                      ──► apply-prod      applique CE plan, pas un nouveau
 
 PR ouverte/poussée ──► preview docker compose sur le homelab   preview.yml (voir plus bas)
+push sur main      ──► staging (homelab, permanent)           staging.yml, à côté de la livraison (voir plus bas)
 ```
 
 L'approbation arrive **après** le plan : un environnement créé depuis zéro prouve que le code produit
 une infrastructure qui fonctionne, jamais que ce même code appliqué à l'état existant de la production
 est inoffensif.
 
-Il n'y a, aujourd'hui, **pas d'environnement Azure intermédiaire** : les PR sont validées sur la preview du
-homelab, la production est la seule instance Azure, et un changement d'infrastructure est lu dans le plan
-de production avant approbation. Une **preprod Azure** (même `terraform apply` que la production, pour
-éprouver un changement d'infrastructure avant le merge) est **à venir (#350)**.
+Les PR sont validées sur la preview du homelab. Sur `main`, le plan de production tourne toujours ; deux
+approbations attendent alors en parallèle dans le même run : `prod-approval` (prod directe) et `preprod-approval`
+(passer d'abord par la **preprod Azure**, #350 : la version de `main` qui s'apprête à partir en production, mêmes
+images, même `terraform apply` que la production, région et SKU de la prod sans repli, puis `prod-approval` dans ce
+même run). La production ne dépend jamais de la preprod ; aucune ressource Azure de preprod n'est créée sans
+demande ; elle est détruite une fois le run terminé côté prod. Une erreur d'infrastructure n'est vue qu'après le
+merge, et seulement si la preprod est demandée : décisions de BarbeRouss du 2026-11-25 (preprod depuis `main`) et du
+2026-12-04 (à la demande), voir `docs/design/02-previews-homelab.md`.
 
 **Protections :** rôle Azure custom `HouseFlow Deployer` plutôt que Contributor et sans droit
 d'attribution de rôle, Azure Policy (allowlist de types + SKU PostgreSQL restreints), lock
@@ -284,6 +319,13 @@ PR fermée          ─▶ preview.yml : cleanup-preview (down) + cleanup-regist
 horaire            ─▶ preview-reaper.yml : TTL glissant 7 jours, PR fermées, purge GHCR
 ```
 
+- **Staging permanent (#411)** : `staging.yml` déploie chaque push sur `main` sur
+  `https://staging.houseflow.cloud` (API `https://api-staging.houseflow.cloud`), même pile et même runner que
+  les previews (projet compose `staging`, images `…:staging`), sans approbation ni ressource Azure. La base est
+  recréée à chaque déploiement depuis le dump pseudonymisé de la nuit, puis les migrations de `main` s'appliquent.
+  Jamais ramassée par le reaper ni par la fermeture d'une PR ; indépendante de `pipeline.yml` (la preprod Azure,
+  `prod-approval` et la prod se comportent comme avant). Colonnes : PREVIEW (PR) / STAGING (`main`, permanent,
+  homelab) / PREPROD (`main`, à la demande, Azure) / PROD (Azure). Voir `docs/design/02-previews-homelab.md`.
 - **Build hors de la LXC** : les trois images `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:pr-<n>`
   sont construites en `linux/arm64` natif sur `ubuntu-24.04-arm` ; la LXC ne fait que les tirer
   (`preview.sh up`), jamais de `docker build`.
@@ -314,7 +356,8 @@ les écritures OVH.
 |---|---|
 | `www`, `api` | prod |
 | `<n>.pr.houseflow.cloud`, `api-<n>.pr.houseflow.cloud` | la preview homelab de la PR `<n>` (hors Terraform et hors de ce wildcard) |
-| préprod | à venir (#350) |
+| preprod | `preprod`, `api-preprod` (#350, détruits avec l'environnement) |
+| staging | `staging`, `api-staging` (#411, deux CNAME vers `traefik.internal.` posés à la main, hors Terraform ; certificat Let's Encrypt à deux noms sur le Traefik du homelab, pas le wildcard de prod) : le homelab, `staging` ≠ `preprod` (Azure) |
 
 Un seul label sous `houseflow.cloud` (`api-preprod`, pas `api.preprod`) : le certificat wildcard
 `*.houseflow.cloud` ne couvre qu'un niveau. La zone est le seul point de contention entre
@@ -387,7 +430,9 @@ Détail (format PFX, idempotence, serveur ACME de staging) :
 ## Coûts estimés (MVP)
 
 La production est la seule dépense Azure permanente ; les previews de PR tournent sur le homelab (pas de coût
-Azure). La preprod (#350) fera l'objet de sa propre décision de coût.
+Azure). La preprod (#350) ajoute un Flexible Server B1ms (≈ 13 €/mois s'il tournait en continu), un CAE en
+consommation (scale-to-zero) et une Static Web App Free : un seul environnement, quelques heures par livraison,
+moins de 5 €/mois en pratique, environ 13 €/mois au pire (une preprod jamais nettoyée, ce que le reaper empêche).
 
 | Service | Coût |
 |---------|------|

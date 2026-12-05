@@ -63,6 +63,16 @@
                 }
             } catch (e) { }
         },
+        // Same as copyToClipboard but awaited: resolves false when the clipboard is unavailable or refused (#386).
+        tryCopyToClipboard: async function (text) {
+            try {
+                if (!navigator.clipboard || !navigator.clipboard.writeText) return false;
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch (e) {
+                return false;
+            }
+        },
         confirm: function (message) {
             return window.confirm(message);
         },
@@ -355,6 +365,16 @@
             const hash = decodeURIComponent((location.hash || '').slice(1));
             const target = hash && document.getElementById(hash);
             if (target && article.contains(target)) target.scrollIntoView();
+        }
+    };
+
+    // --- public API documentation (Features/Developers/ApiDocsPage.razor, #399) ---
+    // The operation reference is rendered after a same-origin fetch: the browser looked for #op-… before it existed.
+    window.hf.docs = {
+        scrollToHash: function () {
+            const hash = decodeURIComponent((location.hash || '').slice(1));
+            const target = hash && document.getElementById(hash);
+            if (target) target.scrollIntoView();
         }
     };
 

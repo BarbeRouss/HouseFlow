@@ -1,0 +1,102 @@
+@inherits AppComponentBase
+
+@* #399 — one operation of the reference: method + path (scrolls inside its own block), title in the page language,
+   description, parameters, then the request body and the responses in <details> whose schemas are only rendered
+   once opened (33 operations with inlined schemas would otherwise weigh thousands of nodes at load). The anchor
+   (op-{method}-{path-slug}) is the public deep link. *@
+<section id="@Operation.Anchor" class="scroll-mt-20 flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4" data-testid="api-operation">
+    <div class="flex min-w-0 flex-col gap-1.5">
+        <div class="flex min-w-0 items-center gap-2.5">
+            <span class="@MethodClass inline-flex shrink-0 rounded-md px-2 py-0.5 font-mono text-[12px] font-bold">@Operation.Method</span>
+            <div class="min-w-0 overflow-x-auto">
+                <code class="whitespace-nowrap !bg-transparent !p-0 text-sm" tabindex="0">@Operation.Path</code>
+            </div>
+        </div>
+        <h4 class="m-0 text-base font-semibold text-foreground">
+            <a href="#@Operation.Anchor" class="text-foreground no-underline hover:underline" aria-label="@Operation.SummaryFor(Locale) — #">@Operation.SummaryFor(Locale)</a>
+        </h4>
+        @if (!string.IsNullOrWhiteSpace(Operation.Description))
+        {
+            <p class="!m-0 whitespace-pre-line text-sm leading-snug text-muted-foreground">@Operation.Description.Trim()</p>
+        }
+    </div>
+
+    @if (Operation.Parameters.Count > 0)
+    {
+        <div class="min-w-0">
+            <h5 class="m-0 mb-1 text-[13px] font-semibold uppercase tracking-wide text-muted-foreground">@T("apiDocs.reference.parameters")</h5>
+            <div class="overflow-x-auto" tabindex="0">
+                <table class="w-full min-w-[420px] border-collapse text-left text-[13px]">
+                    <tbody>
+                        @foreach (var parameter in Operation.Parameters)
+                        {
+                            <tr class="border-t border-border align-top">
+                                <td class="py-1.5 pr-3"><code>@parameter.Name</code></td>
+                                <td class="py-1.5 pr-3 text-muted-foreground">@T("apiDocs.reference.in." + parameter.In)</td>
+                                <td class="py-1.5 pr-3 text-muted-foreground">@(parameter.Schema?.TypeLabel() ?? "")</td>
+                                <td class="py-1.5 pr-3">@(parameter.Required ? T("apiDocs.reference.required") : "")</td>
+                                <td class="py-1.5 text-muted-foreground">@parameter.Description</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    @if (Operation.RequestBody is { } body)
+    {
+        <details class="min-w-0" @ontoggle="() => _bodyOpened = true" data-testid="api-operation-body">
+            <summary class="cursor-pointer text-sm font-semibold text-foreground">
+                @T("apiDocs.reference.requestBody")
+                <span class="font-normal text-muted-foreground">· <code>@body.ContentType</code> · @body.Schema?.TypeLabel()@(body.Required ? "" : " · " + T("apiDocs.reference.optional"))</span>
+            </summary>
+            @if (_bodyOpened)
+            {
+                <div class="mt-2 min-w-0 overflow-x-auto">
+                    <ApiSchemaView Schema="body.Schema" />
+                </div>
+            }
+        </details>
+    }
+
+    <details class="min-w-0" @ontoggle="() => _responsesOpened = true" data-testid="api-operation-responses">
+        <summary class="cursor-pointer text-sm font-semibold text-foreground">
+            @T("apiDocs.reference.responses")
+            <span class="font-normal text-muted-foreground">· @string.Join(", ", Operation.Responses.Keys)</span>
+        </summary>
+        @if (_responsesOpened)
+        {
+            <div role="list" class="mt-2 flex min-w-0 flex-col gap-3 overflow-x-auto">
+                @foreach (var (code, response) in Operation.Responses)
+                {
+                    <div role="listitem" class="min-w-0">
+                        <div class="flex flex-wrap items-baseline gap-x-2">
+                            <code class="font-bold">@(code)</code>
+                            <span class="text-[13px] text-muted-foreground">@response.Description?.Trim()</span>
+                        </div>
+                        @if (response.Schema is not null)
+                        {
+                            <div class="mt-1 text-[13px] text-muted-foreground"><code>@response.ContentType</code> · @response.Schema.TypeLabel()</div>
+                            <ApiSchemaView Schema="response.Schema" Nested="true" />
+                        }
+                    </div>
+                }
+            </div>
+        }
+    </details>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ApiOperationDoc Operation { get; set; } = default!;
+
+    private bool _bodyOpened;
+    private bool _responsesOpened;
+
+    private string MethodClass => Operation.Method switch
+    {
+        "GET" => "bg-ok-soft text-ok",
+        "DELETE" => "bg-late-soft text-late",
+        _ => "bg-warning-soft text-warning",
+    };
+}

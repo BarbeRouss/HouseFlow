@@ -247,7 +247,8 @@
     "noKeys": "Aucune clé API.",
     "noKeysDescription": "Créez une clé API pour intégrer HouseFlow avec vos systèmes.",
     "limitReached": "Limite de 5 clés atteinte. Révoquez une clé existante pour en créer une nouvelle.",
-    "new": "Nouvelle clé"
+    "new": "Nouvelle clé",
+    "docLink": "Comment utiliser une clé : authentification, adresse de l'API, opérations"
   },
   "connectedApps": {
     "title": "Applications connectées",
@@ -264,7 +265,25 @@
     "revoke": "Révoquer",
     "revokeTitle": "Révoquer {name} ?",
     "revokeMessage": "L'application perd immédiatement l'accès à votre compte. Pour l'utiliser à nouveau, il faudra l'autoriser une nouvelle fois.",
-    "revokeError": "La révocation a échoué. Veuillez réessayer."
+    "revokeError": "La révocation a échoué. Veuillez réessayer.",
+    "emptyHint": "Suivez les étapes ci-dessus pour connecter Claude.",
+    "connectClaude": {
+      "title": "Connecter Claude",
+      "intro": "Claude peut lire et mettre à jour vos maisons, appareils et interventions une fois connecté à HouseFlow. Voici l'adresse à lui donner.",
+      "urlLabel": "Adresse du serveur MCP",
+      "copy": "Copier",
+      "copied": "Copié",
+      "copiedStatus": "Adresse copiée dans le presse-papiers.",
+      "copyError": "Copie impossible, sélectionnez l'adresse et copiez-la à la main.",
+      "step1": "Dans Claude, ouvrez les réglages, rubrique Connecteurs.",
+      "step2": "Ajoutez un connecteur personnalisé, nommé par exemple « HouseFlow », et collez l'adresse ci-dessus.",
+      "step3": "Connectez-vous à HouseFlow quand Claude l'ouvre, vérifiez les droits demandés, puis cliquez sur Autoriser.",
+      "step4": "Retrouvez l'application dans la liste ci-dessous : « Révoquer » coupe son accès à tout moment.",
+      "capabilities": "Claude pourra lire vos maisons, appareils et interventions. Si vous lui donnez le droit d'écriture, il pourra aussi enregistrer ou modifier des interventions et des appareils. Il ne pourra jamais rien supprimer.",
+      "availability": "La disponibilité des connecteurs personnalisés dépend de votre offre Claude.",
+      "docLink": "Comment fonctionne le connecteur : outils, droits, révocation",
+      "docsServer": "Le serveur public de documentation de l'API est un autre serveur, à l'adresse {url} : il ne demande aucune connexion et ne donne pas accès à vos données. Ne l'ajoutez pas pour lire vos maisons."
+    }
   },
   "oauth": {
     "authorize": {
@@ -328,6 +347,152 @@
     "forbiddenTitle": "Vous n'avez pas accès à cette page",
     "forbiddenDescription": "Elle est réservée à d'autres membres. Demandez l'accès à la personne qui gère cet espace."
   },
+  "claudeDoc": {
+    "title": "Connecter HouseFlow à Claude",
+    "intro": "HouseFlow suit l'entretien de votre logement : maisons, appareils, interventions et échéances. Une fois connecté à Claude, vous pouvez l'interroger sur votre logement et lui faire enregistrer ce que vous avez fait, en langage courant. Cette page explique à quoi donne accès le connecteur, comment le mettre en place et comment le retirer.",
+    "privacyLink": "politique de confidentialité",
+    "access": {
+      "title": "À quoi donne accès le connecteur",
+      "intro": "Une fois que vous l'avez autorisé, Claude peut utiliser les données de votre propre compte HouseFlow, dans la limite de vos droits sur chaque maison :",
+      "houses": "vos maisons et celles partagées avec vous (nom, adresse, score d'entretien) ;",
+      "devices": "leurs appareils (chaudière, pompe à chaleur, toiture…) et leur état d'entretien ;",
+      "maintenance": "les types d'entretien de chaque appareil, leur fréquence et leurs prochaines échéances ;",
+      "tasks": "les interventions déjà réalisées (date, coût, prestataire, notes) et les prochaines tâches.",
+      "never": "Le connecteur ne donne jamais accès aux données de votre compte (adresse e-mail, mot de passe, réglages, applications connectées) ni aux données d'un autre utilisateur. Rien n'est jamais supprimé par son intermédiaire.",
+      "provider": "Les données lues par Claude sont envoyées au fournisseur de Claude, qui les traite sous sa propre responsabilité et selon sa propre politique de confidentialité, pas pour le compte de HouseFlow. N'autorisez que des applications de confiance. Plus de détails dans notre"
+    },
+    "add": {
+      "title": "Comment l'ajouter dans Claude",
+      "directoryTitle": "Depuis l'annuaire",
+      "directory": "Dans Claude, ouvrez l'annuaire des connecteurs, cherchez « HouseFlow », cliquez sur Connecter, connectez-vous à HouseFlow, vérifiez les droits demandés puis cliquez sur Autoriser.",
+      "customTitle": "Comme connecteur personnalisé",
+      "customIntro": "Vous pouvez aussi ajouter HouseFlow à partir de son adresse. Voici l'adresse du serveur MCP à donner à Claude :",
+      "urlLabel": "Adresse du serveur MCP",
+      "step1": "Dans Claude, ouvrez les réglages, rubrique Connecteurs.",
+      "step2": "Ajoutez un connecteur personnalisé, nommé par exemple « HouseFlow », et collez l'adresse ci-dessus.",
+      "step3": "Connectez-vous à HouseFlow quand Claude l'ouvre, vérifiez les droits demandés, puis cliquez sur Autoriser."
+    },
+    "scopes": {
+      "title": "Les droits que vous accordez",
+      "intro": "Sur l'écran de consentement de HouseFlow, vous choisissez ce que Claude peut faire. Chaque droit est une case que vous pouvez cocher ou décocher :",
+      "readDetail": "Lecture seule : Claude peut consulter mais ne modifie rien.",
+      "writeDetail": "Lecture et écriture : Claude peut aussi ajouter et modifier des appareils et des interventions.",
+      "never": "Même avec le droit d'écriture, le connecteur ne peut jamais rien supprimer : ni maison, ni appareil, ni intervention.",
+      "stayConnected": "Une fois autorisé, Claude reste connecté sans vous redemander votre accord, jusqu'à ce que vous révoquiez l'accès."
+    },
+    "tools": {
+      "title": "Ce que Claude peut faire : les outils",
+      "intro": "Le connecteur propose {count} outils à Claude. Aucun ne supprime quoi que ce soit.",
+      "readTitle": "Outils de lecture, droit",
+      "writeTitle": "Outils d'écriture, droit"
+    },
+    "tool": {
+      "list_houses": "liste vos maisons avec leur score d'entretien.",
+      "get_house": "donne le détail d'une maison : adresse, score et appareils avec leur état.",
+      "list_devices": "liste les appareils d'une maison avec leur état d'entretien.",
+      "get_device": "donne le détail d'un appareil : ses types d'entretien et leurs prochaines échéances.",
+      "list_interventions": "donne l'historique des interventions réalisées sur un appareil, avec le total dépensé.",
+      "list_upcoming_tasks": "liste les prochaines tâches d'entretien de toutes vos maisons, celles en retard d'abord.",
+      "log_intervention": "enregistre une intervention d'entretien réalisée (date, coût, prestataire, notes).",
+      "update_intervention": "corrige une intervention déjà enregistrée (date, coût, prestataire ou notes).",
+      "create_device": "ajoute un appareil à une maison.",
+      "update_device": "modifie le nom, le type, la marque, le modèle ou la date d'installation d'un appareil."
+    },
+    "examples": {
+      "title": "Exemples de demandes",
+      "intro": "Une fois connecté, vous pouvez taper dans Claude des demandes comme celles-ci :",
+      "readLabel": "lecture",
+      "writeLabel": "écriture",
+      "read1": "« Quelles tâches d'entretien arrivent dans les prochaines semaines ? »",
+      "read2": "« Quand ma chaudière a-t-elle été entretenue pour la dernière fois, et combien ai-je dépensé dessus jusqu'ici ? »",
+      "write1": "« Note que ma chaudière a été entretenue hier par Dupont Chauffage pour 120 €. »",
+      "write2": "« Ajoute une pompe à chaleur à ma maison principale, installée le 15 mars 2024. »"
+    },
+    "revoke": {
+      "title": "Comment révoquer l'accès",
+      "howHouseFlow": "Dans HouseFlow, ouvrez Réglages, puis Applications connectées, cliquez sur « Révoquer » en face de l'application et confirmez.",
+      "effect": "L'accès s'arrête immédiatement : les jetons de l'application ne fonctionnent plus et elle ne peut plus rien lire ni modifier. Pour la réutiliser, il faudra l'autoriser de nouveau.",
+      "fromClaude": "Vous pouvez aussi retirer le connecteur côté Claude, dans ses réglages de connecteurs. Pour être sûr que l'accès est aussi coupé côté HouseFlow, révoquez-le également dans HouseFlow."
+    },
+    "support": {
+      "title": "Assistance",
+      "text": "Pour toute question sur le connecteur ou sur vos données, écrivez à l'adresse ci-dessous. Voyez comment nous traitons vos données dans notre"
+    }
+  },
+  "apiDocs": {
+    "title": "API HouseFlow",
+    "intro": "Cette page explique comment appeler l'API HouseFlow avec une clé API, par exemple depuis Home Assistant, un script ou un agent : créer une clé, s'authentifier, connaître les limites, puis la liste des opérations accessibles avec une clé. Vous pouvez aussi télécharger le contrat OpenAPI.",
+    "toc": {
+      "title": "Sur cette page"
+    },
+    "key": {
+      "title": "Créer une clé API",
+      "text": "Dans vos réglages, section « Clés API », cliquez sur « Nouvelle clé », donnez-lui un nom et choisissez son niveau d'accès. La clé commence par hf_ et n'est affichée qu'une seule fois : copiez-la tout de suite. Vous pouvez la révoquer à tout moment depuis la même section.",
+      "settingsLink": "Ouvrir mes réglages"
+    },
+    "auth": {
+      "title": "S'authentifier",
+      "intro": "Envoyez la clé dans chaque requête, dans l'un des deux en-têtes suivants. Remplacez YOUR_API_KEY par votre clé.",
+      "headerKey": "En-tête X-API-Key",
+      "headerBearer": "En-tête Authorization",
+      "bearerNote": "Un jeton Bearer qui commence par hf_ est lu comme une clé API ; tout autre jeton Bearer est lu comme un jeton de session (JWT).",
+      "secret": "Une clé donne accès à vos données : ne la publiez jamais (dépôt de code, capture d'écran, journal). Si elle fuite, révoquez-la. Une clé révoquée ou inconnue reçoit une réponse 401."
+    },
+    "baseUrl": {
+      "title": "Adresse de l'API",
+      "text": "Les chemins de la référence ci-dessous sont à ajouter à cette adresse (par exemple /houses) :"
+    },
+    "scopes": {
+      "title": "Niveaux d'accès",
+      "intro": "Chaque clé a un niveau d'accès, choisi à sa création :",
+      "readOnly": "lecture seule : seules les requêtes GET sont acceptées. Un POST, PUT, PATCH ou DELETE reçoit une réponse 403 (code forbidden).",
+      "readWrite": "lecture et écriture.",
+      "admin": "Une clé n'a jamais le rôle administrateur. Les opérations qui ne figurent pas dans la référence (profil, gestion des clés, autorisations d'applications, administration) n'acceptent pas de clé API."
+    },
+    "errors": {
+      "title": "Erreurs",
+      "text": "Les erreurs sont au format ProblemDetails (application/problem+json). Réagissez au statut HTTP et au champ code, jamais au texte du message. Exemple, pour une clé en lecture seule qui tente une écriture (champs abrégés) :",
+      "exampleLabel": "Exemple d'erreur",
+      "codes": "Codes génériques par statut : validation_failed (400), unauthorized (401), forbidden (403), not_found (404), rate_limited (429). Le champ code est absent des erreurs 5xx."
+    },
+    "limits": {
+      "title": "Limites",
+      "keys": "Vous pouvez avoir 5 clés actives au plus : révoquez-en une pour en créer une autre.",
+      "rate": "Toutes les requêtes, avec ou sans clé, sont limitées à 200 par minute et par client (adresse IP ; préfixe /64 en IPv6). Au-delà, l'API répond 429 avec le code rate_limited et un en-tête Retry-After : attendez ce délai (en secondes) avant de réessayer."
+    },
+    "mcp": {
+      "title": "Serveur MCP de documentation",
+      "intro": "Un agent IA (Claude, Claude Code ou tout client MCP) peut lire cette documentation seul grâce à un serveur MCP public : lister les opérations accessibles avec une clé, en obtenir une en détail, chercher par mot-clé et lire le guide d'authentification. Il ne demande ni clé ni connexion, et il ne donne accès aux données de personne. Il répond au plus 60 fois par minute et par client.",
+      "urlLabel": "Adresse du serveur MCP de documentation",
+      "configLabel": "Configuration du client MCP (JSON)",
+      "copy": "Copier",
+      "copied": "Copié",
+      "copiedStatus": "Copié dans le presse-papiers.",
+      "copyError": "Copie impossible, sélectionnez le texte et copiez-le à la main.",
+      "howTo": "Ajoutez l'adresse comme serveur MCP distant (HTTP) dans votre client, ou collez la configuration ci-dessus dans son fichier de réglages MCP. Aucun identifiant n'est nécessaire : n'envoyez pas votre clé API à ce serveur.",
+      "distinction": "À ne pas confondre avec le serveur HouseFlow de vos propres maisons, qui demande une connexion et donne accès à vos données.",
+      "settingsLink": "Connecter Claude à mes maisons"
+    },
+    "reference": {
+      "title": "Référence des opérations",
+      "intro": "Les opérations accessibles avec une clé API, regroupées par ressource. Chaque opération a un lien permanent (son titre).",
+      "frenchNote": "Les descriptions des opérations et des champs sont rédigées en français.",
+      "download": "Télécharger le contrat OpenAPI",
+      "loadError": "La référence des opérations n'a pas pu être chargée. Rechargez la page, ou téléchargez le contrat OpenAPI ci-dessus.",
+      "parameters": "Paramètres",
+      "requestBody": "Corps de la requête",
+      "responses": "Réponses",
+      "required": "obligatoire",
+      "optional": "facultatif",
+      "values": "Valeurs :",
+      "in": {
+        "path": "chemin",
+        "query": "requête",
+        "header": "en-tête",
+        "cookie": "cookie"
+      }
+    }
+  },
   "legal": {
     "privacyTitle": "Politique de confidentialité",
     "termsTitle": "Conditions générales d'utilisation",
@@ -348,7 +513,8 @@
   "footer": {
     "copyright": "© HouseFlow",
     "privacy": "Politique de confidentialité",
-    "terms": "Conditions d'utilisation"
+    "terms": "Conditions d'utilisation",
+    "api": "API pour développeurs"
   },
   "admin": {
     "title": "Administration",
