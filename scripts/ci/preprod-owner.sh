@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 #
-# preprod-owner.sh <claim|state|require> <run-id> — qui détient la preprod (#350) ?
+# preprod-owner.sh <claim|state|require> <run-id> — who holds the preprod (#350)?
 #
-# La preprod a un NOM STABLE (`rg-houseflow-preprod`) : deux runs de `pipeline.yml` peuvent donc la
-# viser en même temps (le run A attend l'approbation de la prod, le run B arrive sur `main` et reprend
-# l'environnement). Le tag `owner-run` du resource group dit quel run la détient : `preprod-infra` le
-# pose avant tout (un environnement neuf le reçoit de Terraform, `owner_run`), et les jobs suivants
-# comme la destruction s'assurent qu'il porte encore leur identifiant. Sans lui, le job de destruction
-# du run A détruirait la preprod du run B quand l'approbation de A est périmée par celle de B.
+# The preprod has a STABLE NAME (`rg-houseflow-preprod`): two `pipeline.yml` runs can therefore
+# target it at the same time (run A waits for the prod approval, run B arrives on `main` and takes over
+# the environment). The `owner-run` tag of the resource group tells which run holds it: `preprod-infra`
+# sets it first of all (a new environment gets it from Terraform, `owner_run`), and the following jobs
+# as well as the destruction make sure it still carries their identifier. Without it, the destroy job
+# of run A would destroy the preprod of run B when A's approval is superseded by B's.
 #
-#   claim    pose `owner-run=<run-id>` sur le resource group existant (reprise d'un environnement vivant)
-#   state    affiche `ours` (le tag vaut <run-id>), `other` (un autre run la détient) ou `absent`
-#            (resource group introuvable, ou en cours de suppression) ; sort toujours en 0
-#   require  sort en 1, avec un message, sauf si l'état est `ours`
+#   claim    sets `owner-run=<run-id>` on the existing resource group (taking over a live environment)
+#   state    prints `ours` (the tag equals <run-id>), `other` (another run holds it) or `absent`
+#            (resource group not found, or being deleted); always exits 0
+#   require  exits 1, with a message, unless the state is `ours`
 #
-# Reste une fenêtre de quelques secondes (A détruit pile pendant que B lit le tag) : B échoue alors
-# explicitement, et il suffit de relancer son job.
+# A window of a few seconds remains (A destroys exactly while B reads the tag): B then fails
+# explicitly, and it is enough to rerun its job.
 
 set -uo pipefail
 
 mode="${1:-}"
 run="${2:-}"
 [[ "$mode" =~ ^(claim|state|require)$ && "$run" =~ ^[0-9]+$ ]] || {
-  echo "usage : $0 <claim|state|require> <run-id>" >&2
+  echo "usage: $0 <claim|state|require> <run-id>" >&2
   exit 64
 }
 
@@ -46,10 +46,10 @@ state() {
 case "$mode" in
   claim)
     az group update --name "$rg" --set "tags.owner-run=$run" -o none || {
-      echo "::error::impossible de poser le tag owner-run sur $rg"
+      echo "::error::cannot set the owner-run tag on $rg"
       exit 1
     }
-    echo "$rg appartient désormais au run $run."
+    echo "$rg now belongs to run $run."
     ;;
   state)
     state
@@ -58,14 +58,14 @@ case "$mode" in
     current=$(state)
     if [ "$current" != "ours" ]; then
       case "$current" in
-        absent) why="le resource group $rg n'existe plus (échéance dépassée, ou destruction par un autre run)" ;;
-        *) why="la preprod a été reprise par un run plus récent" ;;
+        absent) why="the resource group $rg no longer exists (deadline exceeded, or destroyed by another run)" ;;
+        *) why="the preprod was taken over by a more recent run" ;;
       esac
-      echo "::error::run $run : $why — ce job ne doit pas continuer."
+      echo "::error::run $run: $why — this job must not continue."
       {
-        echo "### Preprod : arrêt"
+        echo "### Preprod: stopped"
         echo ""
-        echo "$why. Rien n'a été déployé par ce job ; le run qui détient la preprod poursuit, ou il suffit de relancer ce run si elle a disparu."
+        echo "$why. Nothing was deployed by this job; the run that holds the preprod carries on, or rerun this run if it is gone."
       } >>"${GITHUB_STEP_SUMMARY:-/dev/null}"
       exit 1
     fi

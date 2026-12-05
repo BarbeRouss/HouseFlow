@@ -1,5 +1,5 @@
-# Conforme : aucun job auto-hébergé, tous les déclencheurs sont admis (pull_request_target inclus,
-# puisqu'il ne concerne que des runners hébergés par GitHub).
+# OK: no self-hosted job, every trigger is allowed (pull_request_target included,
+# since it only concerns GitHub-hosted runners).
 name: ok-hosted-only
 on:
   pull_request_target:

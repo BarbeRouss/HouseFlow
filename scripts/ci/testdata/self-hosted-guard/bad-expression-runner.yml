@@ -1,4 +1,4 @@
-# Fautif : un runs-on calculé n'est pas prouvé hébergé, donc traité comme auto-hébergé.
+# Bad: a computed runs-on is not proven to be hosted, so it is treated as self-hosted.
 name: bad-expression-runner
 on:
   pull_request:

@@ -2,19 +2,19 @@
 #
 # tf-plan-guard.sh <protected|dns> <plan.json>
 #
-# Garde-fou sur un plan Terraform sérialisé (`terraform show -json tfplan`),
-# à interposer entre le `plan -out` et l'`apply tfplan`.
+# Guard on a serialized Terraform plan (`terraform show -json tfplan`),
+# to be placed between `plan -out` and `apply tfplan`.
 #
-#   protected  Refuse un plan qui détruit une ressource d'un type protégé
-#              (serveur PostgreSQL et ses bases, Key Vault, VNet, subnet, CAE,
-#              identités managées, workspace Log Analytics). Un state vide, une
-#              ressource renommée ou un `moved` oublié planifieraient leur
-#              destruction : mieux vaut un apply rouge qu'une base effacée.
+#   protected  Rejects a plan that destroys a resource of a protected type
+#              (PostgreSQL server and its databases, Key Vault, VNet, subnet, CAE,
+#              managed identities, Log Analytics workspace). An empty state, a
+#              renamed resource or a forgotten `moved` would plan their
+#              destruction: better a red apply than an erased database.
 #
-#   dns        Refuse un plan qui supprime des enregistrements OVH, sauf
-#              marqueur [dns-allow-destroy] dans HEAD_COMMIT_MESSAGE ou
-#              ALLOW_DNS_DESTROY=true. Les TXT asuid.* portent la validation de
-#              chaque domaine custom : les perdre casse tous les bindings.
+#   dns        Rejects a plan that deletes OVH records, unless the
+#              [dns-allow-destroy] marker is in HEAD_COMMIT_MESSAGE or
+#              ALLOW_DNS_DESTROY=true. The asuid.* TXT records carry the validation of
+#              each custom domain: losing them breaks all the bindings.
 
 set -euo pipefail
 
@@ -25,7 +25,7 @@ if [ -z "$MODE" ] || [ -z "$PLAN_JSON" ]; then
   exit 2
 fi
 [ -f "$PLAN_JSON" ] || {
-  echo "::error::plan JSON introuvable : $PLAN_JSON" >&2
+  echo "::error::plan JSON not found: $PLAN_JSON" >&2
   exit 1
 }
 
@@ -36,11 +36,11 @@ protected)
     '.resource_changes[]? | select(.type | test($re)) | select(.change.actions | index("delete")) | .address' \
     "$PLAN_JSON")
   if [ -n "$BAD" ]; then
-    echo "::error::Apply refusé : le plan détruit une ressource protégée :"
+    echo "::error::Apply refused: the plan destroys a protected resource:"
     echo "$BAD"
     exit 1
   fi
-  echo "Garde-fou : aucune ressource protégée détruite."
+  echo "Guard: no protected resource destroyed."
   ;;
 
 dns)
@@ -50,20 +50,20 @@ dns)
   ALLOW="${ALLOW_DNS_DESTROY:-false}"
   case "${HEAD_COMMIT_MESSAGE:-}" in *"[dns-allow-destroy]"*) ALLOW=true ;; esac
   if [ -n "$DESTROYED" ] && [ "$ALLOW" != "true" ]; then
-    echo "::error::Apply refusé : le plan supprime des enregistrements DNS. Marquer le commit [dns-allow-destroy] ou lancer avec allow_dns_destroy si c'est voulu :"
+    echo "::error::Apply refused: the plan deletes DNS records. Mark the commit [dns-allow-destroy] or run with allow_dns_destroy if this is intended:"
     echo "$DESTROYED"
     exit 1
   fi
   if [ -n "$DESTROYED" ]; then
-    echo "Suppression d'enregistrements DNS explicitement autorisée :"
+    echo "Deletion of DNS records explicitly allowed:"
     echo "$DESTROYED"
   else
-    echo "Garde-fou : aucun enregistrement DNS supprimé."
+    echo "Guard: no DNS record deleted."
   fi
   ;;
 
 *)
-  echo "::error::mode inconnu : $MODE (protected|dns)" >&2
+  echo "::error::unknown mode: $MODE (protected|dns)" >&2
   exit 2
   ;;
 esac
