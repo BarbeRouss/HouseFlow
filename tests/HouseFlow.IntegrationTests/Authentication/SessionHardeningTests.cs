@@ -31,7 +31,7 @@ public class SessionHardeningTests
     private static string NewEmail() => $"session-{Guid.NewGuid():N}@example.com";
 
     private static string CookieOf(HttpResponseMessage response) =>
-        response.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("refreshToken="))
+        response.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("refreshToken=") && !h.StartsWith("refreshToken=;"))
             .Split(';')[0]["refreshToken=".Length..];
 
     private async Task<(HttpClient Client, string AccessToken, string Cookie)> RegisterAsync(string email)
