@@ -31,7 +31,7 @@ public class SessionHardeningTests
     private static string NewEmail() => $"session-{Guid.NewGuid():N}@example.com";
 
     private static string CookieOf(HttpResponseMessage response) =>
-        response.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("refreshToken="))
+        response.Headers.GetValues("Set-Cookie").Single(h => h.StartsWith("refreshToken=") && !h.StartsWith("refreshToken=;"))
             .Split(';')[0]["refreshToken=".Length..];
 
     private async Task<(HttpClient Client, string AccessToken, string Cookie)> RegisterAsync(string email)
@@ -141,6 +141,61 @@ public class SessionHardeningTests
         (await RefreshAsync(client, sibling)).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
         (await RefreshAsync(client, CookieOf(otherDevice))).StatusCode
             .Should().Be(HttpStatusCode.OK, "other devices keep their session");
+    }
+
+    // ---------------------------------------------------------------- two refreshToken cookies (#381)
+
+    private static Task<HttpResponseMessage> RefreshWithHeaderAsync(HttpClient client, string cookieHeader)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/refresh");
+        request.Headers.Add("Cookie", cookieHeader);
+        return client.SendAsync(request);
+    }
+
+    private static bool ClearsTheLegacyPath(HttpResponseMessage response) =>
+        response.Headers.TryGetValues("Set-Cookie", out var values)
+        && values.Any(h => h.StartsWith("refreshToken=;") && h.Contains("path=/;", StringComparison.OrdinalIgnoreCase)
+                           || h.StartsWith("refreshToken=;") && h.EndsWith("path=/", StringComparison.OrdinalIgnoreCase));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Refresh_WithALegacyCookieNextToTheValidOne_StaysLoggedInWhateverTheOrder(bool legacyFirst)
+    {
+        // A browser that kept the pre-2026-09-11 cookie (path "/") sends both; the stale one used to win
+        // and answered 401 on every reload, however valid the other was.
+        var (client, _, valid) = await RegisterAsync(NewEmail());
+        var header = legacyFirst
+            ? $"refreshToken=stale-legacy-token; refreshToken={valid}"
+            : $"refreshToken={valid}; refreshToken=stale-legacy-token";
+
+        var response = await RefreshWithHeaderAsync(client, header);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        CookieOf(response).Should().NotBe(valid, "the valid token rotated");
+        ClearsTheLegacyPath(response).Should().BeTrue("the legacy cookie is deleted on its own path");
+    }
+
+    [Fact]
+    public async Task Refresh_WithTwoRefusedCookies_Answers401AndStillClearsTheLegacyPath()
+    {
+        var client = _fixture.CreateApiClient();
+
+        var response = await RefreshWithHeaderAsync(client, "refreshToken=stale-a; refreshToken=stale-b");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        ClearsTheLegacyPath(response).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Refresh_WithASingleCookie_EmitsNoLegacyDeletion()
+    {
+        var (client, _, valid) = await RegisterAsync(NewEmail());
+
+        var response = await RefreshAsync(client, valid);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        ClearsTheLegacyPath(response).Should().BeFalse();
     }
 
     // ---------------------------------------------------------------- emails

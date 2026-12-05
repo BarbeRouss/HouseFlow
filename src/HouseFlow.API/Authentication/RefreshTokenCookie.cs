@@ -1,3 +1,5 @@
+using CookieHeaderValue = Microsoft.Net.Http.Headers.CookieHeaderValue;
+
 namespace HouseFlow.API.Authentication;
 
 /// <summary>
@@ -16,6 +18,13 @@ public static class RefreshTokenCookie
     /// besoin, et non à toute l'API (minimisation, RGPD Art. 25 et 32).
     /// </summary>
     public const string CookiePath = "/api/v1/auth";
+
+    /// <summary>
+    /// Chemin du cookie avant le 11/09/2026 (b4d34f8) : un navigateur qui l'a gardé en possède deux,
+    /// <c>refreshToken</c> (chemin <c>/</c>) et <c>refreshToken</c> (chemin <see cref="CookiePath"/>),
+    /// tous deux renvoyés à l'API. Aucune suppression ne visait l'ancien chemin (#381).
+    /// </summary>
+    public const string LegacyCookiePath = "/";
 
     /// <summary>
     /// « Lax » (défaut) protège /auth/refresh et /auth/logout contre le CSRF. « None » n'est
@@ -57,10 +66,47 @@ public static class RefreshTokenCookie
     private static bool IsDevelopment(HttpContext context) =>
         context.RequestServices?.GetService<IHostEnvironment>()?.IsDevelopment() ?? false;
 
-    public static void Append(HttpResponse response, string refreshToken, SameSiteMode sameSite, DateTime? expires) =>
+    public static void Append(HttpResponse response, string refreshToken, SameSiteMode sameSite, DateTime? expires)
+    {
+        ClearLegacyIfPresent(response, sameSite);
         response.Cookies.Append(Name, refreshToken, Options(response.HttpContext.Request, sameSite, expires));
+    }
 
     /// <summary>Efface le cookie avec les mêmes attributs que lors de sa pose, sans quoi le navigateur le conserve.</summary>
-    public static void Clear(HttpResponse response, SameSiteMode sameSite) =>
+    public static void Clear(HttpResponse response, SameSiteMode sameSite)
+    {
+        ClearLegacyIfPresent(response, sameSite);
         response.Cookies.Delete(Name, Options(response.HttpContext.Request, sameSite, expires: null));
+    }
+
+    /// <summary>
+    /// Toutes les valeurs de <c>refreshToken</c> envoyées par le navigateur, dans l'ordre de l'en-tête
+    /// <c>Cookie</c> (le chemin le plus précis d'abord, RFC 6265 §5.4). <c>Request.Cookies</c> n'en
+    /// expose qu'une seule : avec deux cookies de même nom, on ne voyait pas l'autre.
+    /// </summary>
+    public static IReadOnlyList<string> ReadAll(HttpRequest request)
+    {
+        var values = new List<string>();
+        if (!CookieHeaderValue.TryParseList(request.Headers.Cookie, out var cookies)) return values;
+        foreach (var cookie in cookies)
+        {
+            if (!cookie.Name.Equals(Name, StringComparison.Ordinal) || !cookie.Value.HasValue) continue;
+            var value = Uri.UnescapeDataString(cookie.Value.Value);
+            if (value.Length > 0 && !values.Contains(value)) values.Add(value);
+        }
+        return values;
+    }
+
+    /// <summary>
+    /// Le navigateur a envoyé plus d'un <c>refreshToken</c> : l'un d'eux porte l'ancien chemin. On le
+    /// supprime sur sa portée d'origine ; hors de ce cas, aucun en-tête supplémentaire n'est émis.
+    /// </summary>
+    public static void ClearLegacyIfPresent(HttpResponse response, SameSiteMode sameSite)
+    {
+        var request = response.HttpContext.Request;
+        if (ReadAll(request).Count < 2) return;
+        var options = Options(request, sameSite, expires: null);
+        options.Path = LegacyCookiePath;
+        response.Cookies.Delete(Name, options);
+    }
 }
