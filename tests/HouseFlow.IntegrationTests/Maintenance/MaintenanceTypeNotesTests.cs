@@ -233,7 +233,7 @@ public class MaintenanceTypeNotesTests
     }
 
     [Fact]
-    public async Task Memo_IsInTheDataExport_JsonAndCsv()
+    public async Task Memo_IsInTheDataExport_Json()
     {
         var (client, deviceId) = await CreateClientWithDeviceAsync();
         await CreateTypeAsync(client, deviceId, "Mémo exporté");
@@ -241,6 +241,14 @@ public class MaintenanceTypeNotesTests
         var json = await (await client.GetAsync("/api/v1/users/me/export")).Content.ReadAsJsonAsync<UserDataExportDto>();
         json!.Houses.SelectMany(h => h.Devices).SelectMany(d => d.MaintenanceTypes)
             .Should().ContainSingle(t => t.Notes == "Mémo exporté");
+    }
+
+    // Un export par heure et par utilisateur : le CSV a donc son propre utilisateur.
+    [Fact]
+    public async Task Memo_IsInTheDataExport_Csv()
+    {
+        var (client, deviceId) = await CreateClientWithDeviceAsync();
+        await CreateTypeAsync(client, deviceId, "Mémo exporté");
 
         var csv = await client.GetAsync("/api/v1/users/me/export?format=csv");
         csv.StatusCode.Should().Be(HttpStatusCode.OK);
