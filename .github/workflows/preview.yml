@@ -299,7 +299,7 @@ jobs:
 
       # Ce que product va ouvrir : le front et l'API répondent bien À TRAVERS le Traefik local, par
       # leur nom d'hôte, et le CORS du front vers l'API est autorisé. Sans cette étape un déploiement
-      # « réussi » pourrait ne rien servir. Le script est partagé avec la recette (recette.yml).
+      # « réussi » pourrait ne rien servir. Le script est partagé avec staging (staging.yml).
       - name: Vérifier que la preview répond
         run: scripts/preview/verify.sh "$PR"
 

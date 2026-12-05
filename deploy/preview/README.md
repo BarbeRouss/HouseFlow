@@ -38,13 +38,15 @@ client ─ HTTPS ─▶ Traefik du homelab ─ HTTP ─▶ Traefik de la LXC ─
   saurait pas qui est le client réel (tout le monde partagerait le même compteur de limitation de débit) et
   `preview.sh up` refuse de démarrer.
 - Le DNS `*.pr.houseflow.cloud` et la route du homelab vers la LXC.
+- Pour `staging` : deux CNAME `staging` et `api-staging` (zone `houseflow.cloud`) vers `traefik.internal.`, un certificat
+  Let's Encrypt pour ces deux noms sur le Traefik du homelab (pas le wildcard de prod) et la même route (`geoblock-be`).
 
 ## Commandes
 
 ```bash
-scripts/preview/preview.sh up [--no-pull] [--reset] <id> [<dump>]   # déploie la PR <id> (ou la recette)
+scripts/preview/preview.sh up [--no-pull] [--reset] <id> [<dump>]   # déploie la PR <id> (ou staging)
 scripts/preview/preview.sh down <id>                     # la supprime
-scripts/preview/preview.sh ls                            # previews, recette, date du dernier déploiement
+scripts/preview/preview.sh ls                            # previews, staging, date du dernier déploiement
 scripts/preview/preview.sh reap <ttl_heures>             # supprime les plus vieilles, purge les images
 ```
 
@@ -57,14 +59,14 @@ rejouées. Sans `<dump>`, une base jamais restaurée garde les données de démo
 copié dans l'état du projet, supprimé par dbtools après la restauration (succès ou échec) puis par le
 script ; le fichier de l'appelant n'est pas touché, c'est à lui de le supprimer.
 
-**`up --reset`** (la recette, voir plus bas) : recrée la base depuis le dump même si elle a déjà été restaurée
+**`up --reset`** (staging, voir plus bas) : recrée la base depuis le dump même si elle a déjà été restaurée
 (`FORCE=true` pour `dbtools restore`), avec `--force-recreate` pour que la restauration s'exécute à coup sûr. Exige
 un dump non vide : sinon `up` s'arrête **avant** le pull et tout arrêt de la pile en service, et `dbtools` échoue
 (pas de repli sur des données de démo ou sur celles du déploiement précédent).
 
-**`<id>`** : un numéro de PR (projet `pr-<n>`) ou `recette` (projet `recette`, état `$PREVIEW_ROOT/recette/`, images
-taguées `recette`). Seul le premier est sous `pr-*` : `reap`, le reaper et la fermeture d'une PR ne voient jamais la
-recette ; `ls` la liste à part (`recette … (permanente)`), `down recette` ne se fait qu'à la main.
+**`<id>`** : un numéro de PR (projet `pr-<n>`) ou `staging` (projet `staging`, état `$PREVIEW_ROOT/staging/`, images
+taguées `staging`). Seul le premier est sous `pr-*` : `reap`, le reaper et la fermeture d'une PR ne voient jamais
+staging ; `ls` l'affiche sur une ligne à part (`staging … (permanent)`), `down staging` ne se fait qu'à la main.
 
 **`down`** : `compose down -v` (conteneurs, volume, réseau du projet), suppression des images `pr-<n>` et du
 répertoire d'état. Idempotent.
@@ -82,7 +84,8 @@ Variable d'environnement, ou ligne `CLE=valeur` dans `$PREVIEW_ROOT/preview.conf
 | `PREVIEW_ROOT` | `$HOME/previews` | racine de l'état (`pr-<n>/`) |
 | `PREVIEW_HOMELAB_PROXY` | — (obligatoire pour `up`) | adresse du Traefik du homelab |
 | `PREVIEW_NETWORK` | `previews` | réseau Docker externe du Traefik de la LXC |
-| `PREVIEW_DOMAIN` | `pr.houseflow.cloud` | zone des previews |
+| `PREVIEW_DOMAIN` | `pr.houseflow.cloud` | zone des previews de PR |
+| `STAGING_DOMAIN` | `houseflow.cloud` | zone de `staging` (`staging.<zone>`, `api-staging.<zone>`) |
 | `IMAGE_TAG` | `pr-<n>` | tag des images |
 
 ## Où vivent les secrets
@@ -144,7 +147,7 @@ purge des versions GHCR (`scripts/ci/purge-preview-images.sh orphans`).
   passer les trois paquets `houseflow-preview-*` en **public** et donner au dépôt le rôle **Admin** sur
   chacun (sans lui, la suppression des versions échoue avec un message explicite).
 - **Fermeture** : `down` s'exécute avec le script de la branche **par défaut** (pas celui de la PR).
-- **Ne jamais** toucher au Traefik du homelab ni au DNS depuis un workflow : le wildcard couvre tout.
+- **Ne jamais** toucher au Traefik du homelab ni au DNS depuis un workflow : le wildcard `*.pr` couvre les previews de PR ; les noms de `staging` demandent un DNS et un certificat posés à la main (voir plus bas).
 
 ### Sécurité du runner
 
@@ -210,29 +213,32 @@ PREVIEW_HOMELAB_PROXY=<adresse> scripts/preview/preview.sh up --no-pull $N [<dum
 première fois). Un build complet est lourd pour la LXC (CPU lent, 6 Gio partagés) : c'est un repli, pas
 le chemin normal.
 
-## Recette (`recette.yml`, #411)
+## Staging (`staging.yml`, #411)
 
-`.github/workflows/recette.yml`, déclenché par `push` sur `main` et `workflow_dispatch` (sans paramètre), déploie
-chaque commit de `main` sur **https://recette.pr.houseflow.cloud** (API : `https://api-recette.pr.houseflow.cloud`),
-sans approbation, sans ressource Azure, sans DNS ni réglage de Traefik (wildcard `*.pr.houseflow.cloud`).
-Indépendant de `pipeline.yml` : aucun `needs` commun, la recette ne bloque ni la preprod Azure ni la production.
+`.github/workflows/staging.yml`, déclenché par `push` sur `main` et `workflow_dispatch` (sans paramètre), déploie
+chaque commit de `main` sur **https://staging.houseflow.cloud** (API : `https://api-staging.houseflow.cloud`),
+sans approbation, sans ressource Azure. `staging` est le homelab (suit `main`, permanent, gratuit) ; `preprod` est Azure (à la
+demande). Prérequis DNS et Traefik : voir *Prérequis* plus haut ; le déploiement et `verify.sh` réussissent sans eux (en-tête
+`Host` sur le Traefik de la LXC), mais l'adresse publique ne répond pas tant qu'ils manquent.
+L'ancienne pile « recette » est détruite au premier déploiement (étape `LEGACY(#411)`, à retirer avec #413).
+Indépendant de `pipeline.yml` : aucun `needs` commun, staging ne bloque ni la preprod Azure ni la production.
 
 | Job | Où | Rôle |
 |---|---|---|
-| `build` | `ubuntu-24.04-arm` | 3 images `linux/arm64` poussées sur `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:recette` |
-| `deploy` | runner LXC | dump (OIDC, **à chaque fois**, échec explicite s'il est illisible ou vide), `preview.sh up --reset recette`, `scripts/preview/verify.sh recette` (front, API, `appsettings.json`, CORS) |
-| `report` | hébergé | environnement GitHub `recette` (commit, statut, lien) et résumé du run : adresse, commit, PR fusionnée, date du dump ; **échoue si le déploiement a échoué** |
+| `build` | `ubuntu-24.04-arm` | 3 images `linux/arm64` poussées sur `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:staging` |
+| `deploy` | runner LXC | dump (OIDC, **à chaque fois**, échec explicite s'il est illisible ou vide), `preview.sh up --reset staging`, `scripts/preview/verify.sh staging` (front, API, `appsettings.json`, CORS) |
+| `report` | hébergé | environnement GitHub `staging` (commit, statut, lien) et résumé du run : adresse, commit, PR fusionnée, date du dump ; **échoue si le déploiement a échoué** |
 
-- Un push plus récent annule le déploiement en cours (`concurrency: recette`) ; la restauration est une
+- Un push plus récent annule le déploiement en cours (`concurrency: staging`) ; la restauration est une
   transaction, annuler un `up` est sans risque.
 - Les données sont **recréées à chaque déploiement** depuis le dump de la nuit, puis les migrations de `main` sont
-  appliquées : ce qui est saisi pendant une recette est perdu au déploiement suivant. Mode démo actif.
-- Si le déploiement échoue avant le remplacement de la pile (images ou dump indisponibles), la recette précédente
+  appliquées : ce qui est saisi pendant une session sur staging est perdu au déploiement suivant. Mode démo actif.
+- Si le déploiement échoue avant le remplacement de la pile (images ou dump indisponibles), le staging précédent
   reste en service ; pendant le remplacement, l'API est indisponible quelques dizaines de secondes.
 - Même sécurité que les previews : environnement `preview-homelab` (même sujet OIDC), aucun secret du dépôt, jobs
-  conditionnés à `github.repository` et `refs/heads/main`. L'environnement GitHub `recette` est créé par GitHub au
+  conditionnés à `github.repository` et `refs/heads/main`. L'environnement GitHub `staging` est créé par GitHub au
   premier run (ni secret ni règle de protection).
-- Redéployer sans nouveau push : *Actions → Recette (homelab) → Run workflow* sur `main`.
+- Redéployer sans nouveau push : *Actions → Staging (homelab) → Run workflow* sur `main`.
 
 ## Vérifier une preview
 

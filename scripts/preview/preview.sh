@@ -8,16 +8,16 @@
 #   preview.sh ls                            les previews et la date de leur dernier déploiement
 #   preview.sh reap <ttl_heures>             `down` des previews plus vieilles que le TTL, purge des images
 #
-# `<id>` : le numéro d'une PR (projet `pr-<n>`) ou `recette` (issue #411) — l'environnement permanent
-# qui suit `main` : projet `recette`, https://recette.<zone> et https://api-recette.<zone>, images
-# `…:recette`. Jamais ramassé par `reap` ni par la fermeture d'une PR (tout cela ne regarde que `pr-*`) ;
-# `up --reset recette <dump>` recrée ses données depuis le dump à chaque déploiement.
+# `<id>` : le numéro d'une PR (projet `pr-<n>`) ou `staging` (issue #411) — l'environnement permanent
+# qui suit `main` : projet `staging`, https://staging.<zone> et https://api-staging.<zone>, images
+# `…:staging`. Jamais ramassé par `reap` ni par la fermeture d'une PR (tout cela ne regarde que `pr-*`) ;
+# `up --reset staging <dump>` recrée ses données depuis le dump à chaque déploiement.
 #
 # Aucun `docker build` ici : les images `ghcr.io/barberouss/houseflow-preview-{api,web,dbtools}:pr-<n>`
 # sont construites ailleurs et seulement tirées. `--no-pull` garde celles déjà présentes
 # localement (essai manuel, repli) — voir deploy/preview/README.md.
 #
-# État : `$PREVIEW_ROOT/pr-<n>/` (`$PREVIEW_ROOT/recette/` pour la recette ; défaut `$HOME/previews`)
+# État : `$PREVIEW_ROOT/pr-<n>/` (`$PREVIEW_ROOT/staging/` pour staging ; défaut `$HOME/previews`)
 #   .env          secrets du projet (mot de passe PostgreSQL, clé JWT), 0600, générés au premier `up`
 #   dump/         dump à restaurer, supprimé après chaque `up` (et par dbtools après la restauration)
 #   last-deploy   date (UTC) du dernier déploiement réussi
@@ -26,8 +26,9 @@
 #   PREVIEW_HOMELAB_PROXY   adresse (ou réseau CIDR) du Traefik du homelab, obligatoire pour `up` :
 #                           c'est le second proxy dont l'API croit X-Forwarded-For
 #   PREVIEW_NETWORK         réseau Docker externe lu par le Traefik de la LXC (défaut : previews)
-#   PREVIEW_DOMAIN          zone des previews (défaut : pr.houseflow.cloud)
-#   IMAGE_TAG               tag des images (défaut : pr-<n>, `recette` pour la recette)
+#   PREVIEW_DOMAIN          zone des previews de PR (défaut : pr.houseflow.cloud)
+#   STAGING_DOMAIN          zone de staging (défaut : houseflow.cloud : staging.<zone>, api-staging.<zone>)
+#   IMAGE_TAG               tag des images (défaut : pr-<n>, `staging` pour staging)
 #
 # Les secrets ne sont jamais affichés ni journalisés par ce script.
 
@@ -66,23 +67,42 @@ require_tools() {
   done
 }
 
-readonly RECETTE_ID="recette"
+readonly STAGING_ID="staging"
 
+# LEGACY(#411) : ancien nom de staging (« recette »), accepté par `down` seulement, pour que le premier
+# déploiement de staging détruise l'ancienne pile. À retirer avec #413.
+readonly LEGACY_RECETTE_ID="recette"
+
+# `validate_id <id> [legacy]` : avec `legacy`, l'ancien identifiant est aussi accepté (`down` seulement).
 validate_id() {
-  [[ "${1:-}" =~ ^([1-9][0-9]*|$RECETTE_ID)$ ]] ||
-    die "identifiant invalide : « ${1:-} » (numéro de PR, entier positif, ou « $RECETTE_ID »)"
+  [[ "${1:-}" =~ ^([1-9][0-9]*|$STAGING_ID)$ ]] ||
+    { [ "${2:-}" = "legacy" ] && [ "${1:-}" = "$LEGACY_RECETTE_ID" ]; } ||
+    die "identifiant invalide : « ${1:-} » (numéro de PR, entier positif, ou « $STAGING_ID »)"
 }
 
-# Projet compose : `pr-<n>` pour une PR, `recette` pour la recette. La recette n'est volontairement
+# Les environnements permanents (staging, et l'ancien nom jusqu'à sa suppression) ne sont pas sous `pr-*`.
+is_permanent() { [ "$1" = "$STAGING_ID" ] || [ "$1" = "$LEGACY_RECETTE_ID" ]; }
+
+# Zone DNS par identifiant : staging sous `houseflow.cloud` (un seul niveau, comme preprod), les previews
+# de PR sous `pr.houseflow.cloud`. Réglages : STAGING_DOMAIN, PREVIEW_DOMAIN.
+zone_of() {
+  if [ "$1" = "$STAGING_ID" ]; then
+    setting STAGING_DOMAIN houseflow.cloud
+  else
+    setting PREVIEW_DOMAIN pr.houseflow.cloud
+  fi
+}
+
+# Projet compose : `pr-<n>` pour une PR, `staging` pour staging. Staging n'est volontairement
 # pas sous `pr-*` : le reaper, la fermeture d'une PR et `reap` ne peuvent jamais la voir.
 project_name() {
-  if [ "$1" = "$RECETTE_ID" ]; then printf '%s' "$RECETTE_ID"; else printf 'pr-%s' "$1"; fi
+  if is_permanent "$1"; then printf '%s' "$1"; else printf 'pr-%s' "$1"; fi
 }
 
 state_dir() { printf '%s/%s' "$PREVIEW_ROOT" "$(project_name "$1")"; }
 
 default_image_tag() {
-  if [ "$1" = "$RECETTE_ID" ]; then printf '%s' "$RECETTE_ID"; else printf 'pr-%s' "$1"; fi
+  if is_permanent "$1"; then printf '%s' "$1"; else printf 'pr-%s' "$1"; fi
 }
 
 # 1 : `up --reset`, la base est recréée depuis le dump même si elle l'a déjà été.
@@ -96,7 +116,7 @@ acquire_lock() {
   flock -w 900 9 || die "verrou $PREVIEW_ROOT/.lock indisponible après 15 minutes"
 }
 
-# Le projet compose (`pr-<n>` ou `recette`). Les variables du fichier compose sont posées ici ; les secrets
+# Le projet compose (`pr-<n>` ou `staging`). Les variables du fichier compose sont posées ici ; les secrets
 # viennent du .env du projet (--env-file), jamais de la ligne de commande. Sans .env (projet déjà
 # supprimé, `down` idempotent), des valeurs factices suffisent à interpoler le fichier.
 compose() {
@@ -115,7 +135,7 @@ compose() {
     IMAGE_TAG="${IMAGE_TAG:-$(default_image_tag "$n")}" \
     PREVIEW_FORCE_RESTORE="$([ "$FORCE_RESTORE" -eq 1 ] && echo true || echo false)" \
     PREVIEW_NETWORK="$(setting PREVIEW_NETWORK previews)" \
-    PREVIEW_DOMAIN="$(setting PREVIEW_DOMAIN pr.houseflow.cloud)" \
+    PREVIEW_DOMAIN="$(zone_of "$n")" \
     PREVIEW_DUMP_DIR="$dir/dump" \
     PREVIEW_PROXY_NETWORKS="${PREVIEW_PROXY_NETWORKS:-unused}" \
     docker compose -p "$(project_name "$n")" -f "$COMPOSE_FILE_PATH" "${env_args[@]+"${env_args[@]}"}" "$@"
@@ -178,7 +198,7 @@ cmd_up() {
   [ "${#positional[@]}" -le 2 ] || die "trop d'arguments"
   validate_id "$n"
   [ -z "$dump" ] || [ -f "$dump" ] || die "dump introuvable : $dump"
-  # Avant tout pull et tout arrêt : un dump absent ne doit jamais remplacer une recette qui sert
+  # Avant tout pull et tout arrêt : un dump absent ne doit jamais remplacer le staging qui sert
   # par une base sans données ni laisser croire qu'elle a été recréée.
   if [ "$reset" -eq 1 ]; then
     [ -n "$dump" ] || die "--reset exige un dump"
@@ -237,13 +257,13 @@ cmd_up() {
 
   date -u +%Y-%m-%dT%H:%M:%SZ >"$dir/last-deploy"
   local domain
-  domain=$(setting PREVIEW_DOMAIN pr.houseflow.cloud)
+  domain=$(zone_of "$n")
   log "$project déployée : https://$n.$domain (API : https://api-$n.$domain)"
 }
 
 cmd_down() {
   local n="${1:-}" name image dir
-  validate_id "$n"
+  validate_id "$n" legacy
   dir=$(state_dir "$n")
   log "Suppression de $(project_name "$n")…"
   # `down` d'un projet absent n'est pas une erreur : la commande est idempotente.
@@ -276,12 +296,12 @@ cmd_ls() {
     printf 'pr-%s\t%s\t%s conteneur(s) en marche\n' "$n" "$stamp" "$running"
     found=1
   done
-  # La recette : permanente, jamais sous `pr-*` (les consommateurs de `ls` filtrent sur `pr-`).
-  if [ -d "$PREVIEW_ROOT/$RECETTE_ID" ]; then
+  # Staging : permanente, jamais sous `pr-*` (les consommateurs de `ls` filtrent sur `pr-`).
+  if [ -d "$PREVIEW_ROOT/$STAGING_ID" ]; then
     stamp="-"
-    [ ! -f "$PREVIEW_ROOT/$RECETTE_ID/last-deploy" ] || stamp=$(cat "$PREVIEW_ROOT/$RECETTE_ID/last-deploy")
-    running=$(docker ps -q --filter "label=com.docker.compose.project=$RECETTE_ID" | wc -l | tr -d ' ')
-    printf '%s\t%s\t%s conteneur(s) en marche (permanente)\n' "$RECETTE_ID" "$stamp" "$running"
+    [ ! -f "$PREVIEW_ROOT/$STAGING_ID/last-deploy" ] || stamp=$(cat "$PREVIEW_ROOT/$STAGING_ID/last-deploy")
+    running=$(docker ps -q --filter "label=com.docker.compose.project=$STAGING_ID" | wc -l | tr -d ' ')
+    printf '%s\t%s\t%s conteneur(s) en marche (permanent)\n' "$STAGING_ID" "$stamp" "$running"
     found=1
   fi
   [ "$found" -eq 1 ] || log "Aucune preview."
@@ -324,13 +344,13 @@ usage() {
 usage : preview.sh <commande>
 
   up [--no-pull] [--reset] <id> [<dump>]
-                                déploie la preview de la PR <id> (ou la recette : id « recette ») ; images tirées
+                                déploie la preview de la PR <id> (ou staging : id « staging ») ; images tirées
                                 de GHCR, dump local à restaurer ; --reset recrée la base depuis le dump (exige un dump)
-  down <id>                     supprime la preview de la PR <id> (ou la recette, à la main seulement)
-  ls                            liste les previews et la recette
+  down <id>                     supprime la preview de la PR <id> (ou staging, à la main seulement ; « recette » : ancienne pile, LEGACY(#411))
+  ls                            liste les previews et staging
   reap <ttl_heures>             supprime les previews plus vieilles que le TTL, purge les images inutiles
 
-Réglages : PREVIEW_ROOT, PREVIEW_HOMELAB_PROXY, PREVIEW_NETWORK, PREVIEW_DOMAIN, IMAGE_TAG
+Réglages : PREVIEW_ROOT, PREVIEW_HOMELAB_PROXY, PREVIEW_NETWORK, PREVIEW_DOMAIN, STAGING_DOMAIN, IMAGE_TAG
 (voir l'en-tête du script et deploy/preview/README.md).
 USAGE
 }

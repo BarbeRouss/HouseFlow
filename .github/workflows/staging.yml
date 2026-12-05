@@ -1,24 +1,24 @@
-name: Recette (homelab)
+name: Staging (homelab)
 
-# La recette : un environnement PERMANENT sur la LXC `houseflow-preview` du homelab, toujours à jour avec
-# `main` (issue #411) — https://recette.pr.houseflow.cloud et https://api-recette.pr.houseflow.cloud.
+# Staging : un environnement PERMANENT sur la LXC `houseflow-preview` du homelab, toujours à jour avec
+# `main` (issue #411) — https://staging.houseflow.cloud et https://api-staging.houseflow.cloud.
 # Elle sert à valider la version exacte qui part en production sans attendre ni payer Azure ; la
 # preprod Azure (#350, à la demande) ne sert plus qu'à éprouver ce qui est propre à Azure.
 #
-#   build     (hébergé arm64) 3 images linux/arm64 natives → GHCR, `houseflow-preview-*:recette`
-#   deploy    (runner LXC)    dump (OIDC), `preview.sh up --reset recette` : base recréée depuis le dump du
+#   build     (hébergé arm64) 3 images linux/arm64 natives → GHCR, `houseflow-preview-*:staging`
+#   deploy    (runner LXC)    dump (OIDC), `preview.sh up --reset staging` : base recréée depuis le dump du
 #                             jour, puis migrations de `main` ; vérification (front, API, CORS)
-#   report    (hébergé)       environnement GitHub `recette` (dernier déploiement : commit, statut, lien) et
+#   report    (hébergé)       environnement GitHub `staging` (dernier déploiement : commit, statut, lien) et
 #                             résumé du run : adresse, commit, PR fusionnée, date du dump ; rouge si la
-#                             recette est hors service
+#                             staging est hors service
 #
 # INDÉPENDANCE — ce workflow est un chemin À CÔTÉ de la livraison, pas une étape : il n'a aucun lien avec
-# `pipeline.yml` (aucun `needs`, aucune approbation, aucune ressource Azure). Un échec de la recette
+# `pipeline.yml` (aucun `needs`, aucune approbation, aucune ressource Azure). Un échec de staging
 # n'empêche ni le plan, ni les approbations, ni la preprod Azure, ni la production ; et inversement.
 #
 # DONNÉES — à chaque déploiement, la base est recréée depuis `db-dumps/latest.dump` (le dump pseudonymisé de
-# la nuit, celui des previews). Ce qui a été saisi pendant une recette est perdu au déploiement suivant.
-# Dump illisible, vide ou absent : le déploiement échoue, la recette précédente reste en service (la
+# la nuit, celui des previews). Ce qui a été saisi pendant une session sur staging est perdu au déploiement suivant.
+# Dump illisible, vide ou absent : le déploiement échoue, le staging précédent reste en service (la
 # restauration est une seule transaction, `dbtools`).
 #
 # PLUSIEURS PUSHS — `concurrency` : le run le plus récent remplace celui en cours. Annuler un déploiement
@@ -38,7 +38,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: recette
+  group: staging
   cancel-in-progress: true
 
 permissions:
@@ -49,9 +49,8 @@ env:
   # Le dump pseudonymisé que la prod publie chaque nuit. Lu avec `id-houseflow-dumps-reader` :
   # lecture seule sur ce conteneur.
   DUMPS_ACCOUNT: sthouseflowtfstateprod
-  PREVIEW_ZONE: pr.houseflow.cloud
-  RECETTE_URL: https://recette.pr.houseflow.cloud
-  RECETTE_API_URL: https://api-recette.pr.houseflow.cloud
+  STAGING_URL: https://staging.houseflow.cloud
+  STAGING_API_URL: https://api-staging.houseflow.cloud
 
 jobs:
   # ── Images arm64, sur un runner hébergé ─────────────────────────────────────
@@ -95,9 +94,9 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       # `provenance`/`sbom` désactivés (comme preview.yml) : sinon BuildKit pousse un manifeste
-      # d'attestation sans tag à côté de l'image. Les anciennes versions du tag `recette` deviennent
+      # d'attestation sans tag à côté de l'image. Les anciennes versions du tag `staging` deviennent
       # sans tag et sont purgées par `purge-preview-images.sh orphans` ; ce script ne touche jamais au tag
-      # `recette` lui-même (il ne reconnaît que `pr-<n>`).
+      # `staging` lui-même (il ne reconnaît que `pr-<n>`).
       - name: Construire et pousser (linux/arm64)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -107,7 +106,7 @@ jobs:
           push: true
           provenance: false
           sbom: false
-          tags: ${{ env.IMAGE_REPO }}-${{ matrix.image }}:recette
+          tags: ${{ env.IMAGE_REPO }}-${{ matrix.image }}:staging
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.revision=${{ github.sha }}
@@ -118,7 +117,7 @@ jobs:
   # Seul job qui lit le dump (OIDC). Aucune commande `docker build` : `preview.sh up` tire, il ne
   # construit jamais. Le runner n'a pas `gh` : tout ce qui parle à l'API GitHub est dans `report`.
   deploy:
-    name: Deploy recette (LXC)
+    name: Deploy staging (LXC)
     needs: build
     if: github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
     runs-on: houseflow-preview
@@ -133,6 +132,7 @@ jobs:
       id-token: write
     outputs:
       dump_date: ${{ steps.dump.outputs.date }}
+      legacy_cleanup: ${{ steps.legacy-cleanup.outcome }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -181,9 +181,9 @@ jobs:
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # À CHAQUE déploiement, contrairement aux previews de PR (une seule restauration) : la recette
+      # À CHAQUE déploiement, contrairement aux previews de PR (une seule restauration) : staging
       # repart du dump le plus récent. Un téléchargement en échec ou un fichier vide arrête le job ici,
-      # avant que la recette en service ne soit touchée.
+      # avant que le staging en service ne soit touché.
       - name: Télécharger le dump pseudonymisé
         id: dump
         run: |
@@ -193,19 +193,29 @@ jobs:
           az storage blob download --auth-mode login \
             --account-name "$DUMPS_ACCOUNT" --container-name db-dumps --name latest.dump \
             --file "$dump" --no-progress --only-show-errors -o none ||
-            { echo "::error::dump pseudonymisé illisible (db-dumps/latest.dump) : la recette n'est pas déployée"; exit 1; }
-          [ -s "$dump" ] || { echo "::error::dump pseudonymisé vide (db-dumps/latest.dump) : la recette n'est pas déployée"; exit 1; }
+            { echo "::error::dump pseudonymisé illisible (db-dumps/latest.dump) : staging n'est pas déployée"; exit 1; }
+          [ -s "$dump" ] || { echo "::error::dump pseudonymisé vide (db-dumps/latest.dump) : staging n'est pas déployée"; exit 1; }
           date=$(az storage blob show --auth-mode login \
             --account-name "$DUMPS_ACCOUNT" --container-name db-dumps --name latest.dump \
             --query properties.lastModified -o tsv --only-show-errors)
           echo "Dump : $(stat -c %s "$dump") octets, publié le $date"
           echo "date=$date" >> "$GITHUB_OUTPUT"
 
-      - name: Déployer la pile (pull des images, restauration, migrations)
-        run: scripts/preview/preview.sh up --reset recette "$RUNNER_TEMP/dump/latest.dump"
+      # LEGACY(#411) : staging s'appelait « recette » ; renommer le projet compose ne migre pas l'ancienne
+      # pile, qui resterait en service (~240 Mio). Étape temporaire, idempotente (sans effet si la pile
+      # n'existe plus), AVANT `up` pour libérer la mémoire d'abord. Un échec ne bloque pas le déploiement :
+      # il est signalé dans le résumé du run (job `report`) et l'étape recommence au déploiement suivant.
+      # À retirer avec #413 (avec `LEGACY_RECETTE_ID` dans preview.sh et la purge GHCR).
+      - name: "Remove the legacy stack (LEGACY #411)"
+        id: legacy-cleanup
+        continue-on-error: true
+        run: scripts/preview/preview.sh down recette
 
-      - name: Vérifier que la recette répond
-        run: scripts/preview/verify.sh recette
+      - name: Déployer la pile (pull des images, restauration, migrations)
+        run: scripts/preview/preview.sh up --reset staging "$RUNNER_TEMP/dump/latest.dump"
+
+      - name: Vérifier que staging répond
+        run: scripts/preview/verify.sh staging
 
       - name: Nettoyer le dump et les sessions
         if: always()
@@ -214,20 +224,20 @@ jobs:
           docker logout ghcr.io >/dev/null 2>&1 || true
 
   # ── Environnement GitHub et résumé ──────────────────────────────────────────
-  # Le job est rattaché à l'environnement `recette` : la page « Environnements » du dépôt montre son
+  # Le job est rattaché à l'environnement `staging` : la page « Environnements » du dépôt montre son
   # dernier déploiement (commit, statut, lien). Si le déploiement n'a pas abouti, ce job échoue
   # volontairement : run rouge, déploiement d'environnement en échec, jamais de faux « vert ».
   # L'environnement est créé par GitHub au premier run ; il n'a ni secret ni règle de protection.
   report:
-    name: Environnement recette
+    name: Environnement staging
     needs: [build, deploy]
     if: >-
       !cancelled() && github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment:
-      name: recette
-      url: https://recette.pr.houseflow.cloud
+      name: staging
+      url: https://staging.houseflow.cloud
     permissions:
       contents: read
       pull-requests: read
@@ -239,6 +249,7 @@ jobs:
       BUILD_RESULT: ${{ needs.build.result }}
       DEPLOY_RESULT: ${{ needs.deploy.result }}
       DUMP_DATE: ${{ needs.deploy.outputs.dump_date }}
+      LEGACY_CLEANUP: ${{ needs.deploy.outputs.legacy_cleanup }}
     steps:
       - name: Résumé du run
         run: |
@@ -246,13 +257,13 @@ jobs:
           pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] | select(. != null) | "#\(.number) — \(.title)"' 2>/dev/null || true)
           {
             if [ "$DEPLOY_RESULT" = "success" ]; then
-              echo "### Recette déployée"
+              echo "### Staging déployé"
             else
-              echo "### Recette HORS SERVICE — déploiement échoué"
+              echo "### Staging HORS SERVICE — déploiement échoué"
             fi
             echo
-            echo "- Front : $RECETTE_URL"
-            echo "- API : $RECETTE_API_URL"
+            echo "- Front : $STAGING_URL"
+            echo "- API : $STAGING_API_URL"
             echo "- Commit : \`${SHA:0:7}\` (${GITHUB_SERVER_URL}/${REPO}/commit/${SHA})"
             echo "- PR fusionnée : ${pr:-aucune (push direct)}"
             if [ "$DEPLOY_RESULT" = "success" ]; then
@@ -260,11 +271,15 @@ jobs:
               echo "- Compte de démonstration : \`demo@demo.com\` (connexion démo, sans compte réel)"
             else
               echo "- Build des images : \`$BUILD_RESULT\` ; déploiement : \`$DEPLOY_RESULT\`"
-              echo "- Cause : voir les logs du job « Deploy recette (LXC) » du [run]($RUN_URL). La recette précédente reste en service si l'échec a eu lieu avant son remplacement (images ou dump indisponibles) ; sinon elle est à l'arrêt."
+              echo "- Cause : voir les logs du job « Deploy staging (LXC) » du [run]($RUN_URL). Le staging précédent reste en service si l'échec a eu lieu avant son remplacement (images ou dump indisponibles) ; sinon il est à l'arrêt."
+            fi
+            # LEGACY(#411) : vide si le job s'est arrêté avant l'étape (rien à signaler de plus).
+            if [ -n "$LEGACY_CLEANUP" ] && [ "$LEGACY_CLEANUP" != "success" ]; then
+              echo "- ⚠️ Nettoyage de l'ancienne pile « recette » (LEGACY #411) : \`$LEGACY_CLEANUP\` — elle est peut-être encore en service ; nouvel essai au prochain déploiement"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$DEPLOY_RESULT" != "success" ]; then
-            echo "::error::recette hors service : build des images « $BUILD_RESULT », déploiement « $DEPLOY_RESULT »"
+            echo "::error::staging hors service : build des images « $BUILD_RESULT », déploiement « $DEPLOY_RESULT »"
             exit 1
           fi

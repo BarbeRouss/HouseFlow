@@ -3,7 +3,8 @@
 # purge-preview-images.sh — supprime des versions des paquets GHCR des previews (issue #352).
 #
 #   purge-preview-images.sh pr <n>     les versions taguées `pr-<n>` des trois paquets
-#   purge-preview-images.sh orphans    les versions taguées `pr-<n>` d'une PR FERMÉE, et les versions
+#   purge-preview-images.sh orphans    les versions taguées `pr-<n>` d'une PR FERMÉE (jamais le tag
+#                                      `staging`), le tag hérité `recette` (LEGACY #411), et les versions
 #                                      sans tag de plus d'un jour (anciens contenus d'un tag `pr-<n>`
 #                                      repoussé à chaque push)
 #
@@ -72,6 +73,9 @@ for package in "${PACKAGES[@]}"; do
       for tag in ${tags//,/ }; do
         if [[ "$tag" =~ ^pr-([0-9]+)$ ]] && [ "$(state_of "${BASH_REMATCH[1]}")" = "closed" ]; then
           reason="tag $tag, PR fermée"
+        elif [ "$tag" = "recette" ]; then
+          # LEGACY(#411) : ancien tag de staging, plus jamais poussé ; à retirer avec #413.
+          reason="tag recette (ancien nom de staging)"
         fi
       done
     fi

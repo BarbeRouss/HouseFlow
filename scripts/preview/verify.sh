@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
-# verify.sh — une preview (ou la recette) répond-elle vraiment ? (issues #352, #411)
+# verify.sh — une preview (ou staging) répond-elle vraiment ? (issues #352, #411)
 #
-#   verify.sh <id>      <id> : numéro de PR, ou `recette`
+#   verify.sh <id>      <id> : numéro de PR, ou `staging`
 #
 # Interroge le Traefik LOCAL de la LXC par le nom d'hôte public, exactement comme le fera le Traefik
 # du homelab : sans cette vérification, un déploiement « réussi » pourrait ne rien servir.
@@ -10,20 +10,22 @@
 #   - `appsettings.json` du front pointe sur l'API de CET environnement ;
 #   - CORS : une requête préalable (OPTIONS) venant du front est autorisée, avec cookies — sans quoi
 #     la connexion échoue dans le navigateur alors que tout répond 200.
-# Échoue (code 1) au premier écart, en les listant tous. Réglage : PREVIEW_ZONE (défaut pr.houseflow.cloud).
+# Échoue (code 1) au premier écart, en les listant tous. Réglage : PREVIEW_ZONE (défaut : houseflow.cloud pour staging, pr.houseflow.cloud pour une PR).
 
 set -euo pipefail
 
 id="${1:-}"
-[[ "$id" =~ ^([1-9][0-9]*|recette)$ ]] || {
-  echo "usage : verify.sh <numéro de PR | recette>" >&2
+[[ "$id" =~ ^([1-9][0-9]*|staging)$ ]] || {
+  echo "usage : verify.sh <numéro de PR | staging>" >&2
   exit 2
 }
-zone="${PREVIEW_ZONE:-pr.houseflow.cloud}"
+default_zone="pr.houseflow.cloud"
+[ "$id" != "staging" ] || default_zone="houseflow.cloud"
+zone="${PREVIEW_ZONE:-$default_zone}"
 front="$id.$zone"
 api="api-$id.$zone"
 project="pr-$id"
-[ "$id" != "recette" ] || project="recette"
+[ "$id" != "staging" ] || project="staging"
 
 code() { curl -sS -o /dev/null -w '%{http_code}' --max-time 10 -H "Host: $1" "http://localhost$2" 2>/dev/null || true; }
 
