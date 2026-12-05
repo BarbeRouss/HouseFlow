@@ -1,70 +1,73 @@
-name: Revue RGPD annuelle
+name: GDPR annual review
 
-# L'article 32(1)(d) du RGPD demande de tester régulièrement les mesures de sécurité, et
-# l'article 5(2) de pouvoir le démontrer. Les sept contrôles annuels existent (§ 6.3 de
-# `docs/gdpr/README.md`), chacun avec sa procédure ; ce qui manquait, c'est quelqu'un pour
-# s'en souvenir. Un contrôle jamais exécuté est un manquement, un contrôle exécuté mais
-# non daté est indémontrable. Ce workflow ouvre donc, une fois par an, une issue par
-# contrôle : sa date de clôture est la preuve que le contrôle a eu lieu.
+# Article 32(1)(d) of the GDPR requires regularly testing the security measures, and
+# article 5(2) requires being able to demonstrate it. The seven annual controls exist (§ 6.3 of
+# `docs/gdpr/README.md`), each with its procedure; what was missing was someone to
+# remember them. A control that is never run is a breach, a control that is run but
+# not dated cannot be demonstrated. This workflow therefore opens, once a year, one issue per
+# control: its closing date is the proof that the control took place.
 #
-# Une issue par contrôle (et non une seule liste) parce que les contrôles n'ont ni le même
-# rythme ni le même opérateur : le test de restauration dure deux heures, le préavis des
-# comptes inactifs s'étale sur 30 jours, la liste DPF se consulte dans un navigateur.
+# One issue per control (and not a single list) because the controls have neither the same
+# rhythm nor the same operator: the restore test takes two hours, the notice period of
+# inactive accounts spans 30 days, the DPF list is consulted in a browser.
 #
-# Fermer l'issue ne prouve rien tant que la date n'est pas dans le dossier. Chaque
-# gabarit (`.github/gdpr-controls/<controle>.md`) porte donc, en critère d'acceptation,
-# la ligne exacte à écrire dans le tableau d'historique de la procédure concernée et dans
-# celui du § 6.3 : une clôture sans trace se voit. Deux garde-fous plus automatiques ont
-# été écartés : un workflow sur `issues: closed` qui pré-remplirait la date enregistrerait
-# « fait » sans que rien n'ait été fait, et un contrôle bloquant à la clôture serait trop
-# rigide pour un mainteneur seul.
+# Closing the issue proves nothing as long as the date is not in the file. Each
+# template (`.github/gdpr-controls/<control>.md`) therefore carries, as an acceptance criterion,
+# the exact line to write in the history table of the relevant procedure and in
+# the one of § 6.3: a closure without a trace is visible. Two more automatic safeguards were
+# dismissed: a workflow on `issues: closed` that would pre-fill the date would record
+# "done" without anything having been done, and a control blocking the closure would be too
+# rigid for a sole maintainer.
 #
-# Le test de restauration reste entièrement manuel : son mode opératoire crée une copie de
-# la production, et en automatiser la création reviendrait à automatiser la duplication de
-# données personnelles. Ce workflow n'ouvre que l'issue qui le rappelle.
+# The restore test remains entirely manual: its procedure creates a copy of
+# production, and automating its creation would amount to automating the duplication of
+# personal data. This workflow only opens the issue that reminds of it.
 #
-# Idempotence : la milestone `Revue RGPD <année>` est la clé. Si elle existe, rien n'est
-# créé, de sorte qu'un déclenchement manuel accidentel ne duplique aucune issue. L'entrée
-# `control` est le chemin de reprise si un cycle a été interrompu en cours de route
-# (n'ouvre que l'issue demandée, et seulement si elle n'existe pas déjà).
+# The milestone name, its description and the issue titles and bodies are French on purpose
+# (content read by humans; the milestone name is the idempotency key).
 #
-# Le cron annuel ne se teste pas : il est conseillé d'exécuter le workflow à la main
-# chaque année, sans l'attendre. La logique vit dans `scripts/ci/gdpr-annual-review.sh`,
-# lançable en local avec `--dry-run` (un workflow absent de `main` ne peut pas être
-# déclenché).
+# Idempotency: the `Revue RGPD <year>` milestone is the key. If it exists, nothing is
+# created, so that an accidental manual trigger duplicates no issue. The `control` input
+# is the recovery path if a cycle was interrupted midway
+# (it only opens the requested issue, and only if it does not already exist).
+#
+# The annual cron cannot be tested: it is advisable to run the workflow by hand
+# every year, without waiting for it. The logic lives in `scripts/ci/gdpr-annual-review.sh`,
+# which can be run locally with `--dry-run` (a workflow that is not on `main` cannot be
+# triggered).
 
 on:
   schedule:
-    # Annuel, début septembre, à une minute qui n'est pas 00 : les runners hébergés sont
-    # saturés en début d'heure et un cron GitHub peut alors glisser de plusieurs dizaines
-    # de minutes.
+    # Yearly, early September, at a minute that is not 00: hosted runners are
+    # saturated at the top of the hour and a GitHub cron can then slip by several tens
+    # of minutes.
     - cron: "23 7 3 9 *"
   workflow_dispatch:
     inputs:
       year:
-        description: "Année de la revue (par défaut : l'année courante)"
+        description: "Year of the review (default: the current year)"
         type: string
         required: false
       control:
-        description: "N'ouvrir qu'un seul contrôle (nom du gabarit de .github/gdpr-controls, sans .md)"
+        description: "Open a single control only (template name from .github/gdpr-controls, without .md)"
         type: string
         required: false
       dry_run:
-        description: "Journaliser ce qui serait créé, sans rien créer"
+        description: "Log what would be created, without creating anything"
         type: boolean
         default: true
 
-# Ni `contents: write` ni `id-token` : le workflow ne touche ni au code ni à Azure.
+# Neither `contents: write` nor `id-token`: the workflow touches neither the code nor Azure.
 permissions:
   issues: write
   contents: read
 
 jobs:
   open-review:
-    name: Ouverture des contrôles de l'année
+    name: Open the year's controls
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # Deux déclenchements simultanés se disputeraient la création de la milestone.
+    # Two simultaneous triggers would fight over the creation of the milestone.
     concurrency:
       group: gdpr-annual-review
       cancel-in-progress: false
@@ -72,15 +75,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Ouvrir la revue
+      - name: Open the review
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          # Les entrées passent par l'environnement, jamais interpolées dans le script
-          # shell : ce sont des chaînes saisies à la main.
+          # Inputs go through the environment, never interpolated into the shell
+          # script: they are hand-typed strings.
           INPUT_YEAR: ${{ inputs.year }}
           INPUT_CONTROL: ${{ inputs.control }}
-          # Planifié : jamais en dry-run. Manuel : selon l'entrée (vrai par défaut).
+          # Scheduled: never a dry run. Manual: depending on the input (true by default).
           DRY_RUN: ${{ inputs.dry_run == true && 'true' || 'false' }}
         run: |
           args=()

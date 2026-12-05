@@ -1,16 +1,16 @@
 name: Preview reaper (homelab)
 
-# Filet de sécurité des previews du homelab (issues #348, #352). `preview.yml` supprime une preview à la
-# fermeture de sa PR ; ce workflow ramasse ce qui lui échappe (job annulé, runner hors ligne à ce
-# moment-là, PR oubliée) :
+# Safety net for the homelab previews (issues #348, #352). `preview.yml` deletes a preview when
+# its PR is closed; this workflow collects what escapes it (cancelled job, runner offline at that
+# moment, forgotten PR):
 #
-#   reap      (runner LXC)  `preview.sh reap <TTL>` : TTL glissant depuis le DERNIER déploiement, puis
-#                           `down` de toute preview dont la PR est fermée
-#   registry  (hébergé)     versions GHCR `pr-<n>` des PR fermées et versions sans tag
+#   reap      (LXC runner)  `preview.sh reap <TTL>`: sliding TTL since the LAST deployment, then
+#                           `down` of every preview whose PR is closed
+#   registry  (hosted)      GHCR `pr-<n>` versions of closed PRs and untagged versions
 #
-# Déclencheurs : `schedule` et `workflow_dispatch` seulement — pas de PR, donc pas de condition de
-# fork à poser (le garde-fou `scripts/ci/check-self-hosted-guard.sh` les admet). Jamais de
-# déclencheur lié à une PR dans ce fichier.
+# Triggers: `schedule` and `workflow_dispatch` only — no PR, hence no fork condition to
+# set (the `scripts/ci/check-self-hosted-guard.sh` guard allows them). Never a
+# PR-related trigger in this file.
 
 on:
   schedule:
@@ -25,21 +25,21 @@ permissions:
   contents: read
 
 env:
-  # TTL glissant en heures (7 jours). Valeur à ajuster par Julien : variable de dépôt
-  # PREVIEW_TTL_HOURS, sans modifier ce fichier.
+  # Sliding TTL in hours (7 days). Value to be adjusted by Julien: repository variable
+  # PREVIEW_TTL_HOURS, without editing this file.
   PREVIEW_TTL_HOURS: ${{ vars.PREVIEW_TTL_HOURS || '168' }}
 
 jobs:
   reap:
-    name: Ramasser les previews (LXC)
+    name: Reap the previews (LXC)
     runs-on: houseflow-preview
     timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: read
     steps:
-      # La branche par défaut, même pour un `workflow_dispatch` lancé depuis une autre branche.
-      - name: Checkout (branche par défaut)
+      # The default branch, even for a `workflow_dispatch` started from another branch.
+      - name: Checkout (default branch)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -48,13 +48,13 @@ jobs:
       - name: TTL
         run: |
           set -euo pipefail
-          [[ "$PREVIEW_TTL_HOURS" =~ ^[0-9]+$ ]] || { echo "::error::PREVIEW_TTL_HOURS invalide : « $PREVIEW_TTL_HOURS »"; exit 1; }
-          echo "TTL : $PREVIEW_TTL_HOURS h depuis le dernier déploiement"
+          [[ "$PREVIEW_TTL_HOURS" =~ ^[0-9]+$ ]] || { echo "::error::invalid PREVIEW_TTL_HOURS: '$PREVIEW_TTL_HOURS'"; exit 1; }
+          echo "TTL: $PREVIEW_TTL_HOURS h since the last deployment"
           scripts/preview/preview.sh reap "$PREVIEW_TTL_HOURS"
 
-      # Pas de `gh` sur le runner : l'API REST par curl, avec le jeton du job (lecture des PR). Une
-      # réponse en erreur ne supprime jamais rien : la preview reste jusqu'au TTL.
-      - name: PR fermées
+      # No `gh` on the runner: the REST API through curl, with the job token (reading PRs). An
+      # error response never deletes anything: the preview stays until the TTL.
+      - name: Closed PRs
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -66,17 +66,17 @@ jobs:
             if ! state=$(curl -fsS --max-time 20 \
               -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$REPO/pulls/$n" | jq -r '.state'); then
-              echo "::warning::$name : état de la PR illisible, conservée jusqu'au TTL"
+              echo "::warning::$name: PR state unreadable, kept until the TTL"
               continue
             fi
             if [ "$state" = "closed" ]; then
-              echo "$name : PR fermée, suppression."
+              echo "$name: PR closed, deleting."
               scripts/preview/preview.sh down "$n"
             fi
           done
 
   registry:
-    name: Purger les images GHCR
+    name: Purge the GHCR images
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -85,11 +85,11 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Checkout (branche par défaut)
+      - name: Checkout (default branch)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           persist-credentials: false
 
-      - name: Versions des PR fermées et versions sans tag
+      - name: Versions of closed PRs and untagged versions
         run: bash scripts/ci/purge-preview-images.sh orphans
