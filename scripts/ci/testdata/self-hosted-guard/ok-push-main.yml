@@ -1,4 +1,4 @@
-# Conforme : un `push` sur main n'existe que pour les porteurs du droit d'écriture (staging, #411).
+# OK: a `push` on main only exists for people with write access (staging, #411).
 name: ok-push-main
 on:
   push:

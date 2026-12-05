@@ -1,4 +1,4 @@
-# Fautif : une condition, mais pas celle de même dépôt (l'auteur Dependabot ne dit rien du fork).
+# Bad: a condition, but not the same-repository one (the Dependabot actor says nothing about the fork).
 name: bad-wrong-condition
 on:
   pull_request:

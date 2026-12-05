@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 #
-# check-self-hosted-guard.sh — garde-fou des jobs auto-hébergés (issue #352).
+# check-self-hosted-guard.sh — guard for self-hosted jobs (issue #352).
 #
-# Le dépôt est public et le runner de la LXC `houseflow-preview` est persistant : le code d'une
-# PR de fork ne doit pas s'y exécuter. Ce script est un LINT contre l'erreur d'un contributeur honnête :
-# sur un `pull_request` de fork, GitHub exécute le workflow (et donc ce garde-fou) dans la version de la
-# PR, qu'un fork hostile peut modifier. La barrière contre un fork hostile est le réglage GitHub
-# « Require approval for all outside collaborators » (voir deploy/preview/README.md).
-# Le script échoue si un workflow :
+# The repository is public and the runner of the `houseflow-preview` LXC is persistent: the code of a
+# fork PR must not run there. This script is a LINT against an honest contributor's mistake: on a fork
+# `pull_request`, GitHub runs the workflow (and therefore this guard) in the PR's version, which a
+# hostile fork can modify. The barrier against a hostile fork is the GitHub setting
+# "Require approval for all outside collaborators" (see deploy/preview/README.md).
+# The script fails if a workflow:
 #
-#   1. contient un job auto-hébergé (tout `runs-on` qui n'est pas un runner hébergé par GitHub :
-#      `self-hosted`, `houseflow-preview`, une expression `${{ … }}`, …) alors qu'il est déclenché
-#      par autre chose que `pull_request`, `workflow_dispatch`, `schedule` ou `push` —
-#      en particulier `pull_request_target`, `issue_comment`, `workflow_run`, qui s'exécutent dans
-#      le contexte du dépôt de base avec des droits que le contenu d'une PR peut influencer ;
-#   2. est déclenché par `pull_request` et contient un job auto-hébergé dont le `if:` ne porte pas
-#      la condition de même dépôt `github.event.pull_request.head.repo.full_name == github.repository`
-#      (évaluée par GitHub avant toute attribution du job au runner).
+#   1. contains a self-hosted job (any `runs-on` that is not a GitHub-hosted runner:
+#      `self-hosted`, `houseflow-preview`, a `${{ … }}` expression, …) while it is triggered
+#      by something other than `pull_request`, `workflow_dispatch`, `schedule` or `push` —
+#      in particular `pull_request_target`, `issue_comment`, `workflow_run`, which run in
+#      the context of the base repository with permissions that the content of a PR can influence;
+#   2. is triggered by `pull_request` and contains a self-hosted job whose `if:` does not carry
+#      the same-repository condition `github.event.pull_request.head.repo.full_name == github.repository`
+#      (evaluated by GitHub before the job is assigned to the runner).
 #
-# `schedule`, `workflow_dispatch` et `push` n'existent que sur le dépôt lui-même, pour des
-# porteurs du droit d'écriture : ils n'exigent pas la condition de même dépôt.
+# `schedule`, `workflow_dispatch` and `push` only exist on the repository itself, for people
+# with write access: they do not require the same-repository condition.
 #
-# usage : check-self-hosted-guard.sh [workflow.yml ...]   (défaut : .github/workflows/*.yml)
-# Dépendances : yq (mikefarah, v4) et jq — préinstallés sur les runners GitHub `ubuntu-*`.
+# usage: check-self-hosted-guard.sh [workflow.yml ...]   (default: .github/workflows/*.yml)
+# Dependencies: yq (mikefarah, v4) and jq — preinstalled on GitHub `ubuntu-*` runners.
 
 set -euo pipefail
 
@@ -31,12 +31,12 @@ readonly ALLOWED_TRIGGERS='["pull_request","workflow_dispatch","schedule","push"
 
 for tool in yq jq; do
   command -v "$tool" >/dev/null 2>&1 || {
-    echo "::error::$tool est requis par $0" >&2
+    echo "::error::$tool is required by $0" >&2
     exit 2
   }
 done
 yq --version | grep -q mikefarah || {
-  echo "::error::yq (mikefarah, v4) est requis par $0" >&2
+  echo "::error::yq (mikefarah, v4) is required by $0" >&2
   exit 2
 }
 
@@ -46,8 +46,8 @@ else
   files=(.github/workflows/*.yml .github/workflows/*.yaml)
 fi
 
-# Pour un workflow, une ligne par violation. Ne sort rien si le workflow est conforme.
-# shellcheck disable=SC2016 # programme jq : les `$` sont les siens, pas ceux du shell
+# For one workflow, one line per violation. Outputs nothing if the workflow is compliant.
+# shellcheck disable=SC2016 # jq program: the `$` belong to jq, not to the shell
 violations_jq='
   def triggers: (.on) | if type == "string" then [.]
                         elif type == "array" then .
@@ -70,13 +70,13 @@ violations_jq='
       . as $selfHosted
       | ($triggers - $allowed) as $forbidden
       | (if ($forbidden | length) > 0 then
-           "un job auto-hébergé (" + ($selfHosted | map(.key) | join(", ")) + ") dans un workflow déclenché par "
-           + ($forbidden | join(", ")) + " : seuls pull_request, workflow_dispatch, schedule et push sont admis"
+           "a self-hosted job (" + ($selfHosted | map(.key) | join(", ")) + ") in a workflow triggered by "
+           + ($forbidden | join(", ")) + ": only pull_request, workflow_dispatch, schedule and push are allowed"
          else empty end),
         (if ($triggers | index("pull_request")) != null then
            $selfHosted[]
            | select((.value["if"] | normalized | contains($cond)) | not)
-           | "le job auto-hébergé « " + .key + " » ne porte pas la condition de même dépôt (if: … " + $cond + " …)"
+           | "the self-hosted job \"" + .key + "\" does not carry the same-repository condition (if: … " + $cond + " …)"
          else empty end)
     end
 '
@@ -95,6 +95,6 @@ for file in "${files[@]}"; do
 done
 
 if [ "$status" -eq 0 ]; then
-  echo "Garde-fou des jobs auto-hébergés : $checked workflow(s) conforme(s)."
+  echo "Self-hosted jobs guard: $checked compliant workflow(s)."
 fi
 exit "$status"

@@ -1,28 +1,28 @@
 #!/usr/bin/env bash
 #
-# run-dbtools-job.sh <job-name> <resource-group> [VAR=VALEUR …]
+# run-dbtools-job.sh <job-name> <resource-group> [VAR=VALUE …]
 #
-# Démarre un Container Apps Job dbtools et attend la fin de SON exécution.
-# `az containerapp job start` rend la main dès que l'exécution est acceptée :
-# sans cette attente, le workflow enchaînerait sur la fumée alors que la base
-# n'est pas encore restaurée, et un job en échec passerait inaperçu.
+# Starts a dbtools Container Apps Job and waits for the end of ITS execution.
+# `az containerapp job start` returns as soon as the execution is accepted:
+# without this wait, the workflow would go on to the smoke test while the database
+# is not restored yet, and a failing job would go unnoticed.
 #
-# Sort en erreur si l'exécution échoue ou dépasse DBTOOLS_JOB_TIMEOUT secondes.
+# Exits with an error if the execution fails or exceeds DBTOOLS_JOB_TIMEOUT seconds.
 #
-# Avec DBTOOLS_LOG_WORKSPACE (customer id du workspace Log Analytics du CAE), les
-# lignes écrites par le job sont recopiées ici une fois l'exécution terminée — succès
-# ou échec. Sans elles, le workflow ne montrait qu'un statut, jamais ce que le job
-# avait fait.
+# With DBTOOLS_LOG_WORKSPACE (customer id of the CAE's Log Analytics workspace), the
+# lines written by the job are copied here once the execution has finished — success
+# or failure. Without them, the workflow only showed a status, never what the job
+# had done.
 #
-# Réglages : DBTOOLS_JOB_TIMEOUT (900 s), DBTOOLS_JOB_POLL_INTERVAL (10 s),
-#            DBTOOLS_LOG_WAIT (300 s), DBTOOLS_LOG_POLL (15 s).
+# Settings: DBTOOLS_JOB_TIMEOUT (900 s), DBTOOLS_JOB_POLL_INTERVAL (10 s),
+#           DBTOOLS_LOG_WAIT (300 s), DBTOOLS_LOG_POLL (15 s).
 
 set -euo pipefail
 
 JOB_NAME="${1:-}"
 RESOURCE_GROUP="${2:-}"
 if [ -z "$JOB_NAME" ] || [ -z "$RESOURCE_GROUP" ]; then
-  echo "usage: $0 <job-name> <resource-group> [VAR=VALEUR …]" >&2
+  echo "usage: $0 <job-name> <resource-group> [VAR=VALUE …]" >&2
   exit 2
 fi
 shift 2
@@ -32,36 +32,36 @@ INTERVAL="${DBTOOLS_JOB_POLL_INTERVAL:-10}"
 LOG_WORKSPACE="${DBTOOLS_LOG_WORKSPACE:-}"
 LOG_WAIT="${DBTOOLS_LOG_WAIT:-300}"
 
-# Dernières lignes possibles de `dbtools` : fin normale, restauration déjà faite,
-# absence de dump, ou erreur. Tant qu'aucune n'est ingérée, la sortie est incomplète.
-readonly LOG_END='Terminé|déjà été restaurée|AVERTISSEMENT : aucun|ERREUR'
+# Possible last lines of `dbtools` (messages emitted by dbtools/dbtools, keep both in sync):
+# normal end, restore already done, no dump, or error. As long as none is ingested, the output is incomplete.
+readonly LOG_END='Done|already been restored|WARNING: no |\[dbtools\] ERROR'
 
-# Recopie les logs du job depuis Log Analytics. Jamais bloquant : un log manquant ne
-# doit pas faire échouer une exécution réussie.
+# Copies the job logs from Log Analytics. Never blocking: a missing log must not
+# make a successful execution fail.
 print_job_logs() {
   local execution="$1" failed="${2:-}" query logs="" deadline
   if [ -z "$LOG_WORKSPACE" ]; then
     echo "Logs : az containerapp job logs show -n $JOB_NAME -g $RESOURCE_GROUP --execution $execution"
     return 0
   fi
-  # Le nom de l'exécution est interpolé dans du KQL entre apostrophes.
+  # The execution name is interpolated into KQL between apostrophes.
   [[ "$execution" =~ ^[A-Za-z0-9-]+$ ]] || return 0
-  # Deux tables : la console (ce que dbtools écrit) et les événements système
-  # (image introuvable, conteneur tué, code de sortie). Un conteneur qui échoue
-  # avant d'écrire quoi que ce soit n'apparaît que dans la seconde — sans elle, un
-  # échec au démarrage ne laissait ici aucune ligne. `isfuzzy` tolère une table
-  # pas encore créée dans un workspace neuf ; `column_ifexists` absorbe les
-  # colonnes propres à chacune.
+  # Two tables: the console (what dbtools writes) and the system events
+  # (image not found, container killed, exit code). A container that fails
+  # before writing anything only shows up in the second one — without it, a
+  # startup failure left no line here. `isfuzzy` tolerates a table
+  # not yet created in a new workspace; `column_ifexists` absorbs the
+  # columns specific to each.
   query="union isfuzzy=true ContainerAppConsoleLogs_CL, ContainerAppSystemLogs_CL
     | extend replica = strcat(column_ifexists('ContainerGroupName_s', ''), column_ifexists('ReplicaName_s', ''), column_ifexists('ExecutionName_s', ''))
     | where replica contains '$execution'
     | order by TimeGenerated asc
     | extend reason = column_ifexists('Reason_s', '')
-    | project line = iff(isempty(reason), column_ifexists('Log_s', ''), strcat('[système] ', reason, ' : ', column_ifexists('Log_s', '')))"
+    | project line = iff(isempty(reason), column_ifexists('Log_s', ''), strcat('[system] ', reason, ': ', column_ifexists('Log_s', '')))"
 
   az extension add --name log-analytics --upgrade --yes --only-show-errors -o none 2>/dev/null || true
 
-  # L'ingestion dans Log Analytics prend d'une à quelques minutes.
+  # Ingestion into Log Analytics takes one to a few minutes.
   local raw error="" previous=""
   deadline=$(($(date +%s) + LOG_WAIT))
   while :; do
@@ -75,26 +75,26 @@ print_job_logs() {
     if printf '%s' "$logs" | grep -Eq "$LOG_END"; then
       break
     fi
-    # Une exécution en échec — un conteneur qui n'a pas démarré, par exemple —
-    # n'écrira peut-être jamais la dernière ligne de dbtools : on s'arrête dès que
-    # ce qui est ingéré ne bouge plus. Pas sur un succès, dont les lignes peuvent
-    # arriver en plusieurs lots.
+    # A failed execution — a container that did not start, for example —
+    # may never write the last dbtools line: we stop as soon as
+    # what is ingested no longer changes. Not on a success, whose lines may
+    # arrive in several batches.
     if [ -n "$failed" ] && [ -n "$logs" ] && [ "$logs" = "$previous" ]; then
       break
     fi
     previous="$logs"
     if [ "$(date +%s)" -ge "$deadline" ]; then
-      echo "::warning::Logs de $execution incomplets après ${LOG_WAIT}s${error:+ — dernière erreur : $error}"
+      echo "::warning::Logs of $execution incomplete after ${LOG_WAIT}s${error:+ — last error: $error}"
       break
     fi
     sleep "${DBTOOLS_LOG_POLL:-15}"
   done
 
-  echo "::group::Logs de $JOB_NAME / $execution"
-  printf '%s\n' "${logs:-(aucune ligne ingérée)}"
+  echo "::group::Logs of $JOB_NAME / $execution"
+  printf '%s\n' "${logs:-(no line ingested)}"
   echo "::endgroup::"
-  # Le résumé en clair hors du groupe replié : c'est ce qu'on vient chercher.
-  printf '%s\n' "$logs" | grep -E "Importé|^\[système\]|$LOG_END" || true
+  # The summary in the clear, outside the collapsed group: this is what people come looking for.
+  printf '%s\n' "$logs" | grep -E "Imported|^\[system\]|$LOG_END" || true
 }
 
 az extension add --name containerapp --upgrade --yes --only-show-errors -o none 2>/dev/null || true
@@ -102,19 +102,19 @@ az extension add --name containerapp --upgrade --yes --only-show-errors -o none 
 start_args=(--name "$JOB_NAME" --resource-group "$RESOURCE_GROUP" -o json)
 if [ "$#" -gt 0 ]; then
   start_args+=(--env-vars "$@")
-  echo "Démarrage de $JOB_NAME dans $RESOURCE_GROUP (env : $*)…"
+  echo "Starting $JOB_NAME in $RESOURCE_GROUP (env: $*)…"
 else
-  echo "Démarrage de $JOB_NAME dans $RESOURCE_GROUP…"
+  echo "Starting $JOB_NAME in $RESOURCE_GROUP…"
 fi
 
 started=$(az containerapp job start "${start_args[@]}")
 execution_name=$(printf '%s' "$started" | jq -r '.name // empty')
 if [ -z "$execution_name" ]; then
-  echo "::error::Nom de l'exécution introuvable dans la réponse de « az containerapp job start »"
+  echo "::error::Execution name not found in the response of 'az containerapp job start'"
   printf '%s\n' "$started"
   exit 1
 fi
-echo "Exécution : $execution_name"
+echo "Execution: $execution_name"
 
 deadline=$(($(date +%s) + TIMEOUT))
 while :; do
@@ -135,8 +135,8 @@ while :; do
     exit 1
     ;;
   "")
-    # L'exécution peut n'être pas encore visible juste après le start.
-    echo "  … statut indisponible, nouvelle interrogation"
+    # The execution may not be visible yet right after the start.
+    echo "  … status unavailable, polling again"
     ;;
   *)
     echo "  … $status"
@@ -144,7 +144,7 @@ while :; do
   esac
 
   if [ "$(date +%s)" -ge "$deadline" ]; then
-    echo "::error::$JOB_NAME / $execution_name : toujours « ${status:-inconnu} » après ${TIMEOUT}s"
+    echo "::error::$JOB_NAME / $execution_name: still '${status:-unknown}' after ${TIMEOUT}s"
     echo "Logs : az containerapp job logs show -n $JOB_NAME -g $RESOURCE_GROUP --execution $execution_name"
     exit 1
   fi

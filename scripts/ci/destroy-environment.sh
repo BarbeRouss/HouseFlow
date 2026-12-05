@@ -1,32 +1,32 @@
 #!/usr/bin/env bash
-# Détruit un environnement jetable : ses enregistrements DNS chez OVH, puis son
-# resource group Azure.
+# Destroys a disposable environment: its DNS records at OVH, then its
+# Azure resource group.
 #
 #   destroy-environment.sh <resource-group> [--dry-run]
 #
-# Un seul argument, parce qu'un environnement se décrit lui-même : ses tags
-# portent tout ce qu'il faut pour le détruire. Le script lit donc la vérité là
-# où elle est — dans Azure — et non dans un state Terraform, qui peut être
-# perdu, verrouillé ou laissé à moitié écrit par un apply interrompu. C'est
-# exactement ce qui rend ce script utilisable par le reaper (reaper.yml) comme
-# par la destruction de fin de run de la preprod (pipeline.yml) : les deux chemins de destruction
-# appellent le même code et couvrent donc le même périmètre.
+# A single argument, because an environment describes itself: its tags
+# carry everything needed to destroy it. The script therefore reads the truth where
+# it lives — in Azure — and not in a Terraform state, which can be
+# lost, locked or left half-written by an interrupted apply. This is
+# exactly what makes this script usable by the reaper (reaper.yml) as well as
+# by the end-of-run destruction of the preprod (pipeline.yml): both destruction paths
+# call the same code and therefore cover the same scope.
 #
-# Avant, ils divergeaient : le cleanup faisait un `terraform destroy` (complet
-# mais enlisable — constaté à 30 min sur la suppression des administrateurs
-# Entra de PostgreSQL) et le reaper un `az group delete` (increvable mais
-# aveugle au DNS, qui ne vit pas dans un resource group). Voir #227.
+# Before, they diverged: the cleanup ran a `terraform destroy` (complete
+# but able to get stuck — observed at 30 min on the deletion of the PostgreSQL
+# Entra administrators) and the reaper an `az group delete` (unkillable but
+# blind to DNS, which does not live in a resource group). See #227.
 #
-# L'ordre n'est pas négociable : le DNS d'abord. `az group delete --no-wait`
-# rend la main immédiatement, et le tag qui dit quoi supprimer disparaît avec
-# le groupe.
+# The order is not negotiable: DNS first. `az group delete --no-wait`
+# returns immediately, and the tag that says what to delete disappears with
+# the group.
 #
-# Codes de sortie, parce que les deux échecs n'ont pas la même gravité et que
-# l'appelant doit pouvoir les distinguer sans interroger Azure — juste après un
-# `--no-wait`, le groupe existe encore, en état « Deleting » :
-#   0  tout est parti
-#   1  le resource group est en cours de suppression, mais le DNS a résisté
-#   2  la suppression du resource group a été refusée (c'est là qu'est l'argent)
+# Exit codes, because the two failures do not have the same severity and the
+# caller must be able to tell them apart without querying Azure — right after a
+# `--no-wait`, the group still exists, in the "Deleting" state:
+#   0  everything is gone
+#   1  the resource group is being deleted, but the DNS resisted
+#   2  the deletion of the resource group was refused (that is where the money is)
 set -uo pipefail
 
 RG=${1:?"usage: destroy-environment.sh <resource-group> [--dry-run]"}
@@ -38,27 +38,27 @@ DOMAIN=${DOMAIN:-houseflow.cloud}
 
 fail=0
 
-# ── Ce que l'environnement dit de lui-même ───────────
+# ── What the environment says about itself ───────────
 tags=$(az group show --name "$RG" --query tags -o json 2>/dev/null)
 if [ -z "$tags" ] || [ "$tags" = "null" ]; then
-  echo "::warning::$RG est introuvable — rien à détruire."
+  echo "::warning::$RG not found — nothing to destroy."
   exit 0
 fi
 
-# Le tag est écrit par le Terraform qui a réellement créé les enregistrements
-# (environment/main.tf). Son absence signale un environnement antérieur à #227 :
-# on le signale, et on détruit quand même le resource group — laisser du compute
-# facturé pour un enregistrement DNS orphelin serait le mauvais arbitrage.
+# The tag is written by the Terraform that actually created the records
+# (environment/main.tf). Its absence signals an environment older than #227:
+# we report it, and still destroy the resource group — leaving billed compute
+# for an orphan DNS record would be the wrong trade-off.
 hosts=$(echo "$tags" | jq -r '.["dns-hosts"] // empty')
 if [ -z "$hosts" ]; then
-  echo "::warning::$RG n'a pas de tag dns-hosts : ses enregistrements DNS devront être retirés à la main."
+  echo "::warning::$RG has no dns-hosts tag: its DNS records will have to be removed by hand."
 fi
 
-# ── 1. Les enregistrements OVH ───────────────────────
+# ── 1. The OVH records ───────────────────────────────
 #
-# Tolérant par principe : une erreur de l'API OVH ne doit pas empêcher la
-# suppression du resource group, où est l'argent. On journalise, on continue, et
-# le code de sortie non nul laisse le job rouge pour qu'on le sache.
+# Tolerant by design: an OVH API error must not prevent the deletion of the
+# resource group, where the money is. We log, we carry on, and
+# the non-zero exit code leaves the job red so that it is noticed.
 ovh_api() {
   local method=$1 path=$2 body=${3:-}
   local ts sig
@@ -80,55 +80,55 @@ if [ -n "$hosts" ]; then
   IFS=',' read -ra subdomains <<< "$hosts"
   for sub in "${subdomains[@]}"; do
     [ -z "$sub" ] && continue
-    # Recherche par sous-domaine seul, sans filtrer le type : un hôte porte un
-    # CNAME, et `asuid.*` un TXT. Interroger par sous-domaine les traite
-    # uniformément et survit à un changement de type.
+    # Search by subdomain only, without filtering on the type: a host carries a
+    # CNAME, and `asuid.*` a TXT. Querying by subdomain treats them
+    # uniformly and survives a change of type.
     ids=$(ovh_api GET "/domain/zone/$DOMAIN/record?subDomain=$sub" | jq -r '.[]? // empty')
     if [ -z "$ids" ]; then
-      echo "  $sub : aucun enregistrement."
+      echo "  $sub: no record."
       continue
     fi
     for id in $ids; do
       if [ "$DRY_RUN" = "true" ]; then
-        echo "  $sub : simulation, l'enregistrement $id serait supprimé."
+        echo "  $sub: dry run, record $id would be deleted."
         continue
       fi
       if ovh_api DELETE "/domain/zone/$DOMAIN/record/$id" >/dev/null; then
-        echo "  $sub : enregistrement $id supprimé."
+        echo "  $sub: record $id deleted."
         deleted=$((deleted + 1))
       else
-        echo "::error::Échec de la suppression de l'enregistrement $id ($sub)."
+        echo "::error::Failed to delete record $id ($sub)."
         fail=1
       fi
     done
   done
 
-  # Une modification d'enregistrement n'est visible qu'après rafraîchissement de
-  # la zone : sans cet appel, OVH garde les suppressions en attente.
+  # A record change is only visible after the zone is refreshed:
+  # without this call, OVH keeps the deletions pending.
   if [ "$DRY_RUN" != "true" ] && [ "$deleted" -gt 0 ]; then
     if ovh_api POST "/domain/zone/$DOMAIN/refresh" >/dev/null; then
-      echo "Zone $DOMAIN rafraîchie ($deleted enregistrement(s) supprimé(s))."
+      echo "Zone $DOMAIN refreshed ($deleted record(s) deleted)."
     else
-      echo "::error::Zone $DOMAIN non rafraîchie — les suppressions restent en attente."
+      echo "::error::Zone $DOMAIN not refreshed — the deletions remain pending."
       fail=1
     fi
   fi
 fi
 
-# ── 2. Le resource group ─────────────────────────────
+# ── 2. The resource group ────────────────────────────
 if [ "$DRY_RUN" = "true" ]; then
-  echo "Simulation : $RG serait supprimé."
+  echo "Dry run: $RG would be deleted."
   exit $fail
 fi
 
-# `--no-wait` : Azure supprime l'arborescence côté serveur, à son rythme et sans
-# l'ordonnancement enfant par enfant de Terraform, qui est précisément ce qui
-# s'enlisait. Un échec tardif n'est pas perdu — le groupe garde son tag `ttl`
-# expiré et le passage suivant du reaper le reprendra.
+# `--no-wait`: Azure deletes the tree server-side, at its own pace and without
+# Terraform's child-by-child ordering, which is precisely what got
+# stuck. A late failure is not lost — the group keeps its expired `ttl` tag
+# and the next reaper pass will pick it up.
 if az group delete --name "$RG" --yes --no-wait; then
-  echo "Suppression de $RG demandée."
+  echo "Deletion of $RG requested."
 else
-  echo "::error::Échec de la demande de suppression de $RG."
+  echo "::error::Failed to request the deletion of $RG."
   exit 2
 fi
 

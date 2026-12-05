@@ -1,4 +1,4 @@
-# Conforme : pull_request, condition de même dépôt sur le job auto-hébergé.
+# OK: pull_request, same-repository condition on the self-hosted job.
 name: ok-guarded
 on:
   pull_request:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
-# Test de check-self-hosted-guard.sh : il accepte les fichiers `ok-*.yml` et échoue sur chaque
-# fichier `bad-*.yml` de scripts/ci/testdata/self-hosted-guard/. Lancé par `pr.yml`.
+# Test for check-self-hosted-guard.sh: it accepts the `ok-*.yml` files and fails on each
+# `bad-*.yml` file in scripts/ci/testdata/self-hosted-guard/. Run by `pr.yml`.
 
 set -euo pipefail
 
@@ -12,9 +12,9 @@ failures=0
 
 for file in "$dir"/ok-*.yml; do
   if "$guard" "$file" >/dev/null 2>&1; then
-    echo "OK   $file accepté"
+    echo "OK   $file accepted"
   else
-    echo "FAIL $file aurait dû être accepté"
+    echo "FAIL $file should have been accepted"
     "$guard" "$file" || true
     failures=$((failures + 1))
   fi
@@ -22,12 +22,12 @@ done
 
 for file in "$dir"/bad-*.yml; do
   if output=$("$guard" "$file" 2>&1); then
-    echo "FAIL $file aurait dû être refusé"
+    echo "FAIL $file should have been rejected"
     failures=$((failures + 1))
   elif grep -q '^::error file=' <<<"$output"; then
-    echo "OK   $file refusé"
+    echo "OK   $file rejected"
   else
-    echo "FAIL $file : échec sans message de violation (erreur d'outillage ?)"
+    echo "FAIL $file: failed without a violation message (tooling error?)"
     echo "$output"
     failures=$((failures + 1))
   fi

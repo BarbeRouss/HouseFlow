@@ -1,36 +1,36 @@
 name: Staging (homelab)
 
-# Staging : un environnement PERMANENT sur la LXC `houseflow-preview` du homelab, toujours à jour avec
-# `main` (issue #411) — https://staging.houseflow.cloud et https://api-staging.houseflow.cloud.
-# Elle sert à valider la version exacte qui part en production sans attendre ni payer Azure ; la
-# preprod Azure (#350, à la demande) ne sert plus qu'à éprouver ce qui est propre à Azure.
+# Staging: a PERMANENT environment on the homelab's `houseflow-preview` LXC, always up to date with
+# `main` (issue #411) — https://staging.houseflow.cloud and https://api-staging.houseflow.cloud.
+# It validates the exact version that goes to production without waiting for or paying for Azure; the
+# Azure preprod (#350, on demand) is now only used to exercise what is specific to Azure.
 #
-#   build     (hébergé arm64) 3 images linux/arm64 natives → GHCR, `houseflow-preview-*:staging`
-#   deploy    (runner LXC)    dump (OIDC), `preview.sh up --reset staging` : base recréée depuis le dump du
-#                             jour, puis migrations de `main` ; vérification (front, API, CORS)
-#   report    (hébergé)       environnement GitHub `staging` (dernier déploiement : commit, statut, lien) et
-#                             résumé du run : adresse, commit, PR fusionnée, date du dump ; rouge si la
-#                             staging est hors service
+#   build     (hosted arm64)  3 native linux/arm64 images → GHCR, `houseflow-preview-*:staging`
+#   deploy    (LXC runner)    dump (OIDC), `preview.sh up --reset staging`: database recreated from the
+#                             day's dump, then `main` migrations; verification (front, API, CORS)
+#   report    (hosted)        GitHub environment `staging` (last deployment: commit, status, link) and
+#                             run summary: address, commit, merged PR, dump date; red if
+#                             staging is out of service
 #
-# INDÉPENDANCE — ce workflow est un chemin À CÔTÉ de la livraison, pas une étape : il n'a aucun lien avec
-# `pipeline.yml` (aucun `needs`, aucune approbation, aucune ressource Azure). Un échec de staging
-# n'empêche ni le plan, ni les approbations, ni la preprod Azure, ni la production ; et inversement.
+# INDEPENDENCE — this workflow is a path ALONGSIDE delivery, not a step of it: it has no link with
+# `pipeline.yml` (no `needs`, no approval, no Azure resource). A staging failure
+# blocks neither the plan, nor the approvals, nor the Azure preprod, nor production; and vice versa.
 #
-# DONNÉES — à chaque déploiement, la base est recréée depuis `db-dumps/latest.dump` (le dump pseudonymisé de
-# la nuit, celui des previews). Ce qui a été saisi pendant une session sur staging est perdu au déploiement suivant.
-# Dump illisible, vide ou absent : le déploiement échoue, le staging précédent reste en service (la
-# restauration est une seule transaction, `dbtools`).
+# DATA — on every deployment, the database is recreated from `db-dumps/latest.dump` (the night's
+# pseudonymized dump, the one the previews use). Whatever was entered during a session on staging is lost at the next deployment.
+# Unreadable, empty or missing dump: the deployment fails, the previous staging stays in service (the
+# restore is a single transaction, `dbtools`).
 #
-# PLUSIEURS PUSHS — `concurrency` : le run le plus récent remplace celui en cours. Annuler un déploiement
-# en route est sans risque : le suivant redéploie tout.
+# SEVERAL PUSHES — `concurrency`: the most recent run replaces the one in progress. Cancelling a
+# deployment midway is safe: the next one redeploys everything.
 #
-# SÉCURITÉ — le dépôt est public et le runner de la LXC est persistant (docs/design/02-previews-homelab.md).
-#   - Déclencheurs : `push` sur `main` et `workflow_dispatch`, qui n'existent que pour les porteurs du droit
-#     d'écriture sur le dépôt. Aucun `pull_request`, `pull_request_target`, `issue_comment`, `workflow_run`.
-#   - Chaque job porte la condition « dépôt BarbeRouss/HouseFlow ET branche main » : un `workflow_dispatch`
-#     lancé depuis une autre branche, ou un fork qui pousse sur sa propre `main`, n'exécute rien.
-#   - Aucun secret du dépôt : `GITHUB_TOKEN` (droits minimaux par job) et OIDC pour le seul dump.
-#   - `scripts/ci/check-self-hosted-guard.sh` (appelé par `pr.yml`) valide ce fichier.
+# SECURITY — the repository is public and the LXC runner is persistent (docs/design/02-previews-homelab.md).
+#   - Triggers: `push` on `main` and `workflow_dispatch`, which only exist for people with write
+#     access to the repository. No `pull_request`, `pull_request_target`, `issue_comment`, `workflow_run`.
+#   - Every job carries the condition "repository BarbeRouss/HouseFlow AND branch main": a `workflow_dispatch`
+#     started from another branch, or a fork pushing to its own `main`, runs nothing.
+#   - No repository secret: `GITHUB_TOKEN` (minimal permissions per job) and OIDC for the dump only.
+#   - `scripts/ci/check-self-hosted-guard.sh` (called by `pr.yml`) validates this file.
 
 on:
   push:
@@ -46,15 +46,15 @@ permissions:
 
 env:
   IMAGE_REPO: ghcr.io/barberouss/houseflow-preview
-  # Le dump pseudonymisé que la prod publie chaque nuit. Lu avec `id-houseflow-dumps-reader` :
-  # lecture seule sur ce conteneur.
+  # The pseudonymized dump that prod publishes every night. Read with `id-houseflow-dumps-reader`:
+  # read-only on this container.
   DUMPS_ACCOUNT: sthouseflowtfstateprod
   STAGING_URL: https://staging.houseflow.cloud
   STAGING_API_URL: https://api-staging.houseflow.cloud
 
 jobs:
-  # ── Images arm64, sur un runner hébergé ─────────────────────────────────────
-  # Jamais sur la LXC (CPU lent, mémoire partagée avec les previews en service). Natif arm64.
+  # ── arm64 images, on a hosted runner ────────────────────────────────────────
+  # Never on the LXC (slow CPU, memory shared with the running previews). Native arm64.
   build:
     name: Build arm64 (${{ matrix.image }})
     if: github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
@@ -93,11 +93,11 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # `provenance`/`sbom` désactivés (comme preview.yml) : sinon BuildKit pousse un manifeste
-      # d'attestation sans tag à côté de l'image. Les anciennes versions du tag `staging` deviennent
-      # sans tag et sont purgées par `purge-preview-images.sh orphans` ; ce script ne touche jamais au tag
-      # `staging` lui-même (il ne reconnaît que `pr-<n>`).
-      - name: Construire et pousser (linux/arm64)
+      # `provenance`/`sbom` disabled (like preview.yml): otherwise BuildKit pushes an untagged
+      # attestation manifest next to the image. Previous versions of the `staging` tag become
+      # untagged and are purged by `purge-preview-images.sh orphans`; that script never touches the
+      # `staging` tag itself (it only recognizes `pr-<n>`).
+      - name: Build and push (linux/arm64)
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: ${{ matrix.context }}
@@ -113,17 +113,17 @@ jobs:
           cache-from: type=gha,scope=preview-${{ matrix.image }}
           cache-to: type=gha,mode=max,scope=preview-${{ matrix.image }}
 
-  # ── Déploiement sur la LXC ──────────────────────────────────────────────────
-  # Seul job qui lit le dump (OIDC). Aucune commande `docker build` : `preview.sh up` tire, il ne
-  # construit jamais. Le runner n'a pas `gh` : tout ce qui parle à l'API GitHub est dans `report`.
+  # ── Deployment on the LXC ───────────────────────────────────────────────────
+  # The only job that reads the dump (OIDC). No `docker build` command: `preview.sh up` pulls, it never
+  # builds. The runner has no `gh`: everything that talks to the GitHub API is in `report`.
   deploy:
     name: Deploy staging (LXC)
     needs: build
     if: github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
     runs-on: houseflow-preview
-    # Le même environnement que les previews : il porte le subject OIDC
-    # `repo:BarbeRouss/HouseFlow:environment:preview-homelab` de l'identifiant fédéré et les variables
-    # AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, DUMPS_READER_CLIENT_ID. Aucun nouvel identifiant fédéré.
+    # The same environment as the previews: it carries the OIDC subject
+    # `repo:BarbeRouss/HouseFlow:environment:preview-homelab` of the federated credential and the variables
+    # AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID, DUMPS_READER_CLIENT_ID. No new federated credential.
     environment: preview-homelab
     timeout-minutes: 30
     permissions:
@@ -140,9 +140,9 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
 
-      # Le dump et la session Azure vivent dans le répertoire temporaire du job, supprimé par la
-      # dernière étape : rien de tout cela ne reste sur la machine entre deux jobs.
-      - name: Répertoire de travail du job
+      # The dump and the Azure session live in the job's temporary directory, deleted by the
+      # last step: none of it stays on the machine between two jobs.
+      - name: Job working directory
         run: |
           set -euo pipefail
           umask 077
@@ -159,7 +159,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Variables Azure de l'environnement preview-homelab
+      - name: Azure variables of the preview-homelab environment
         env:
           TENANT: ${{ vars.AZURE_TENANT_ID }}
           SUBSCRIPTION: ${{ vars.AZURE_SUBSCRIPTION_ID }}
@@ -170,21 +170,21 @@ jobs:
           [ -n "$SUBSCRIPTION" ] || missing="$missing AZURE_SUBSCRIPTION_ID"
           [ -n "$CLIENT" ] || missing="$missing DUMPS_READER_CLIENT_ID"
           if [ -n "$missing" ]; then
-            echo "::error::variables manquantes dans l'environnement GitHub preview-homelab :$missing (docs/azure-setup-guide.md §5b)"
+            echo "::error::missing variables in the preview-homelab GitHub environment:$missing (docs/azure-setup-guide.md §5b)"
             exit 1
           fi
 
-      - name: Azure Login (OIDC, lecture seule du dump)
+      - name: Azure Login (OIDC, read-only access to the dump)
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ vars.DUMPS_READER_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
 
-      # À CHAQUE déploiement, contrairement aux previews de PR (une seule restauration) : staging
-      # repart du dump le plus récent. Un téléchargement en échec ou un fichier vide arrête le job ici,
-      # avant que le staging en service ne soit touché.
-      - name: Télécharger le dump pseudonymisé
+      # On EVERY deployment, unlike PR previews (a single restore): staging
+      # starts again from the most recent dump. A failed download or an empty file stops the job here,
+      # before the staging in service is touched.
+      - name: Download the pseudonymized dump
         id: dump
         run: |
           set -euo pipefail
@@ -193,43 +193,43 @@ jobs:
           az storage blob download --auth-mode login \
             --account-name "$DUMPS_ACCOUNT" --container-name db-dumps --name latest.dump \
             --file "$dump" --no-progress --only-show-errors -o none ||
-            { echo "::error::dump pseudonymisé illisible (db-dumps/latest.dump) : staging n'est pas déployée"; exit 1; }
-          [ -s "$dump" ] || { echo "::error::dump pseudonymisé vide (db-dumps/latest.dump) : staging n'est pas déployée"; exit 1; }
+            { echo "::error::pseudonymized dump unreadable (db-dumps/latest.dump): staging is not deployed"; exit 1; }
+          [ -s "$dump" ] || { echo "::error::pseudonymized dump empty (db-dumps/latest.dump): staging is not deployed"; exit 1; }
           date=$(az storage blob show --auth-mode login \
             --account-name "$DUMPS_ACCOUNT" --container-name db-dumps --name latest.dump \
             --query properties.lastModified -o tsv --only-show-errors)
-          echo "Dump : $(stat -c %s "$dump") octets, publié le $date"
+          echo "Dump: $(stat -c %s "$dump") bytes, published on $date"
           echo "date=$date" >> "$GITHUB_OUTPUT"
 
-      # LEGACY(#411) : staging s'appelait « recette » ; renommer le projet compose ne migre pas l'ancienne
-      # pile, qui resterait en service (~240 Mio). Étape temporaire, idempotente (sans effet si la pile
-      # n'existe plus), AVANT `up` pour libérer la mémoire d'abord. Un échec ne bloque pas le déploiement :
-      # il est signalé dans le résumé du run (job `report`) et l'étape recommence au déploiement suivant.
-      # À retirer avec #413 (avec `LEGACY_RECETTE_ID` dans preview.sh et la purge GHCR).
+      # LEGACY(#411): staging used to be called "recette"; renaming the compose project does not migrate the old
+      # stack, which would stay in service (~240 MiB). Temporary, idempotent step (no effect if the stack
+      # no longer exists), BEFORE `up` to free the memory first. A failure does not block the deployment:
+      # it is reported in the run summary (`report` job) and the step starts over at the next deployment.
+      # To be removed later (together with `LEGACY_RECETTE_ID` in preview.sh and the GHCR purge).
       - name: "Remove the legacy stack (LEGACY #411)"
         id: legacy-cleanup
         continue-on-error: true
         run: scripts/preview/preview.sh down recette
 
-      - name: Déployer la pile (pull des images, restauration, migrations)
+      - name: Deploy the stack (image pull, restore, migrations)
         run: scripts/preview/preview.sh up --reset staging "$RUNNER_TEMP/dump/latest.dump"
 
-      - name: Vérifier que staging répond
+      - name: Check that staging answers
         run: scripts/preview/verify.sh staging
 
-      - name: Nettoyer le dump et les sessions
+      - name: Clean up the dump and the sessions
         if: always()
         run: |
           rm -rf "$RUNNER_TEMP/dump" "$RUNNER_TEMP/azure"
           docker logout ghcr.io >/dev/null 2>&1 || true
 
-  # ── Environnement GitHub et résumé ──────────────────────────────────────────
-  # Le job est rattaché à l'environnement `staging` : la page « Environnements » du dépôt montre son
-  # dernier déploiement (commit, statut, lien). Si le déploiement n'a pas abouti, ce job échoue
-  # volontairement : run rouge, déploiement d'environnement en échec, jamais de faux « vert ».
-  # L'environnement est créé par GitHub au premier run ; il n'a ni secret ni règle de protection.
+  # ── GitHub environment and summary ──────────────────────────────────────────
+  # The job is attached to the `staging` environment: the repository's "Environments" page shows its
+  # last deployment (commit, status, link). If the deployment did not complete, this job fails
+  # on purpose: red run, failed environment deployment, never a false "green".
+  # The environment is created by GitHub on the first run; it has no secret and no protection rule.
   report:
-    name: Environnement staging
+    name: Staging environment
     needs: [build, deploy]
     if: >-
       !cancelled() && github.repository == 'BarbeRouss/HouseFlow' && github.ref == 'refs/heads/main'
@@ -251,35 +251,35 @@ jobs:
       DUMP_DATE: ${{ needs.deploy.outputs.dump_date }}
       LEGACY_CLEANUP: ${{ needs.deploy.outputs.legacy_cleanup }}
     steps:
-      - name: Résumé du run
+      - name: Run summary
         run: |
           set -euo pipefail
           pr=$(gh api "repos/$REPO/commits/$SHA/pulls" --jq '.[0] | select(. != null) | "#\(.number) — \(.title)"' 2>/dev/null || true)
           {
             if [ "$DEPLOY_RESULT" = "success" ]; then
-              echo "### Staging déployé"
+              echo "### Staging deployed"
             else
-              echo "### Staging HORS SERVICE — déploiement échoué"
+              echo "### Staging OUT OF SERVICE — deployment failed"
             fi
             echo
-            echo "- Front : $STAGING_URL"
-            echo "- API : $STAGING_API_URL"
-            echo "- Commit : \`${SHA:0:7}\` (${GITHUB_SERVER_URL}/${REPO}/commit/${SHA})"
-            echo "- PR fusionnée : ${pr:-aucune (push direct)}"
+            echo "- Front: $STAGING_URL"
+            echo "- API: $STAGING_API_URL"
+            echo "- Commit: \`${SHA:0:7}\` (${GITHUB_SERVER_URL}/${REPO}/commit/${SHA})"
+            echo "- Merged PR: ${pr:-none (direct push)}"
             if [ "$DEPLOY_RESULT" = "success" ]; then
-              echo "- Données : dump pseudonymisé publié le \`${DUMP_DATE:-inconnu}\`, migrations de \`main\` appliquées"
-              echo "- Compte de démonstration : \`demo@demo.com\` (connexion démo, sans compte réel)"
+              echo "- Data: pseudonymized dump published on \`${DUMP_DATE:-unknown}\`, \`main\` migrations applied"
+              echo "- Demo account: \`demo@demo.com\` (demo login, no real account)"
             else
-              echo "- Build des images : \`$BUILD_RESULT\` ; déploiement : \`$DEPLOY_RESULT\`"
-              echo "- Cause : voir les logs du job « Deploy staging (LXC) » du [run]($RUN_URL). Le staging précédent reste en service si l'échec a eu lieu avant son remplacement (images ou dump indisponibles) ; sinon il est à l'arrêt."
+              echo "- Image build: \`$BUILD_RESULT\`; deployment: \`$DEPLOY_RESULT\`"
+              echo "- Cause: see the logs of the \"Deploy staging (LXC)\" job of the [run]($RUN_URL). The previous staging stays in service if the failure happened before it was replaced (images or dump unavailable); otherwise it is down."
             fi
-            # LEGACY(#411) : vide si le job s'est arrêté avant l'étape (rien à signaler de plus).
+            # LEGACY(#411): empty if the job stopped before the step (nothing more to report).
             if [ -n "$LEGACY_CLEANUP" ] && [ "$LEGACY_CLEANUP" != "success" ]; then
-              echo "- ⚠️ Nettoyage de l'ancienne pile « recette » (LEGACY #411) : \`$LEGACY_CLEANUP\` — elle est peut-être encore en service ; nouvel essai au prochain déploiement"
+              echo "- ⚠️ Cleanup of the old \"recette\" stack (LEGACY #411): \`$LEGACY_CLEANUP\` — it may still be in service; it will be retried at the next deployment"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "$DEPLOY_RESULT" != "success" ]; then
-            echo "::error::staging hors service : build des images « $BUILD_RESULT », déploiement « $DEPLOY_RESULT »"
+            echo "::error::staging out of service: image build '$BUILD_RESULT', deployment '$DEPLOY_RESULT'"
             exit 1
           fi

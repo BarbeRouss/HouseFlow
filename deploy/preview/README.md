@@ -244,7 +244,7 @@ Indépendant de `pipeline.yml` : aucun `needs` commun, staging ne bloque ni la p
 
 ```bash
 docker compose -p pr-<n> ps                           # api « healthy », restore et migrate « Exited (0) »
-docker compose -p pr-<n> logs restore                 # « Importé : … » (jamais le mot de passe)
+docker compose -p pr-<n> logs restore                 # « Imported: … » (jamais le mot de passe)
 for c in $(docker ps -q --filter label=com.docker.compose.project=pr-<n>); do docker port "$c"; done   # vide
 curl -sI https://api-<n>.pr.houseflow.cloud/health    # 200, pas de redirection HTTP→HTTPS en boucle
 ```
