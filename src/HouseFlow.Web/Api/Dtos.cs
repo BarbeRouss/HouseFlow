@@ -257,6 +257,8 @@ public sealed class MaintenanceTypeWithStatus
     public string? LastMaintenanceDate { get; set; }
     /// <summary>Never null since the redesign (R2); kept nullable for binding safety.</summary>
     public string? NextDueDate { get; set; }
+    /// <summary>Memo for the next occurrence (not the intervention notes); null = none.</summary>
+    public string? Notes { get; set; }
 }
 
 public sealed class DeviceDetail
@@ -350,6 +352,8 @@ public sealed class CreateMaintenanceTypeRequest
     public int? AnchorMonth { get; set; }
     /// <summary>Null = « Je ne sais pas ».</summary>
     public LastMaintenance? LastMaintenance { get; set; }
+    /// <summary>Memo for the next occurrence (max 2000); null or blank = none.</summary>
+    public string? Notes { get; set; }
 }
 
 /// <summary>Partial update (M4): null fields are kept. Changing the periodicity recalculates the due date.</summary>
@@ -362,6 +366,8 @@ public sealed class UpdateMaintenanceTypeRequest
     public string? ScheduleMode { get; set; }
     public int? AnchorDay { get; set; }
     public int? AnchorMonth { get; set; }
+    /// <summary>Memo: null = unchanged, "" = cleared (JSON cannot tell an absent field from null), otherwise the new text.</summary>
+    public string? Notes { get; set; }
 }
 
 public sealed class MaintenanceTypeDto
@@ -442,6 +448,8 @@ public sealed class UpcomingTask
     public bool CanLogMaintenance { get; set; }
     /// <summary>The current user's R5 rights on the task's house (e.g. CanViewCosts for M3 from P07).</summary>
     public Capabilities? Capabilities { get; set; }
+    /// <summary>Memo of the maintenance type for the next occurrence (not the intervention notes); null = none.</summary>
+    public string? Notes { get; set; }
 }
 
 /// <summary>GET /dashboard — P07 home page, over every house the user can see.</summary>

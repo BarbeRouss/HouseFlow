@@ -61,7 +61,7 @@ export async function createType(
   request: APIRequestContext,
   s: Session,
   deviceId: string,
-  type: { name: string; periodicity?: string; customMonths?: number; lastMaintenance?: LastMaintenance },
+  type: { name: string; periodicity?: string; customMonths?: number; lastMaintenance?: LastMaintenance; notes?: string },
 ): Promise<string> {
   const res = await request.post(`${API_URL}/api/v1/devices/${deviceId}/maintenance-types`, {
     headers: auth(s.token),

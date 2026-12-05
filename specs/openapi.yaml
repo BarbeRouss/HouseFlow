@@ -637,6 +637,7 @@ paths:
               periodicity: "Annual"
               lastMaintenance:
                 kind: "Unknown"
+              notes: "Penser à acheter un nouveau filtre"
       responses:
         '201':
           description: Type d'entretien créé
@@ -664,6 +665,7 @@ paths:
         enregistrement (l'échéance est toujours dérivée, jamais stockée). Passer à une
         périodicité non `Custom` efface `customDays` / `customMonths`. `scheduleMode`, `anchorDay` et
         `anchorMonth` : voir `ScheduleMode` (validation de l'état fusionné ; 400 si incohérent).
+        `notes` (mémo) : omis ou `null` = inchangé, `""` = effacé.
       tags: [MaintenanceTypes]
       security:
         - bearerAuth: []
@@ -674,6 +676,15 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateMaintenanceTypeRequest'
+            examples:
+              setMemo:
+                summary: Ajouter ou remplacer le mémo
+                value:
+                  notes: "Demander le ramonage de la cheminée en même temps"
+              clearMemo:
+                summary: Effacer le mémo
+                value:
+                  notes: ""
       responses:
         '200':
           description: Type modifié
@@ -2573,6 +2584,14 @@ components:
           maximum: 12
           nullable: true
           description: Mois de départ de la grille (`FixedDate`, hors `Monthly`) — ex. 10 pour « chaque 1er octobre »
+        notes:
+          type: string
+          maxLength: 2000
+          nullable: true
+          description: |
+            Mémo de l'entretien pour la prochaine échéance (texte libre, ex. « acheter un nouveau filtre »),
+            distinct de la note d'une intervention. Rogné aux extrémités ; vide ou blanc = aucun mémo.
+            Plus de 2000 caractères : 400.
 
     LastMaintenance:
       type: object
@@ -2638,6 +2657,15 @@ components:
           maximum: 12
           nullable: true
           description: Mois de départ de la grille (`FixedDate`, hors `Monthly`) — ex. 10 pour « chaque 1er octobre »
+        notes:
+          type: string
+          maxLength: 2000
+          nullable: true
+          description: |
+            Mémo de l'entretien pour la prochaine échéance (distinct de la note d'une intervention). Omis ou
+            `null` = inchangé (en JSON, absent et `null` sont indiscernables) ; chaîne vide ou blanche =
+            mémo effacé ; sinon rogné aux extrémités et enregistré. Plus de 2000 caractères : 400.
+            Jamais effacé automatiquement quand un entretien est enregistré comme réalisé.
 
     ScheduleMode:
       type: string
@@ -2697,6 +2725,11 @@ components:
         deviceId:
           type: string
           format: uuid
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Mémo de l'entretien pour la prochaine échéance (null = aucun). Distinct de la note d'une intervention.
         createdAt:
           type: string
           format: date-time
@@ -2881,6 +2914,11 @@ components:
         anchorMonth:
           type: integer
           nullable: true
+        notes:
+          type: string
+          nullable: true
+          maxLength: 2000
+          description: Mémo de l'entretien pour la prochaine échéance (null = aucun). Distinct de la note d'une intervention.
         canLogMaintenance:
           type: boolean
           description: L'appelant peut faire « C'est fait » sur cet entretien (R5)

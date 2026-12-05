@@ -500,7 +500,7 @@ public class UpcomingTasksTests
             new CreateDeviceRequestDto(
                 maintenanceType: new DeviceMaintenanceTypeRequestDto(customDays: null, customMonths: null,
                     scheduleMode: null, anchorDay: null, anchorMonth: null,
-                    lastMaintenance: Month(2026, 3), name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                    lastMaintenance: Month(2026, 3), notes: null, name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
                 name: "Chaudière gaz", type: "Chaudière Gaz", brand: null, model: null, installDate: null));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);

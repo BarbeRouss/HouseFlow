@@ -88,6 +88,27 @@
             }
         </div>
     }
+    <div>
+        <label class="hf-label" for="@($"{_id}-memo")">@T("typeModal.memo") <span class="hf-optional">@T("typeModal.optional")</span></label>
+        <textarea id="@($"{_id}-memo")" class="hf-input h-[72px] min-h-[72px] py-3" rows="2" data-testid="type-memo"
+                  placeholder="@T("typeModal.memoPlaceholder")"
+                  aria-invalid="@(MemoTooLong ? "true" : null)"
+                  aria-describedby="@($"{_id}-memo-hint")"
+                  @bind="_notes" @bind:event="oninput"></textarea>
+        @* RGPD Art. 5(1)(c) et 9 — un champ libre invite à la collecte incidente de données
+           sensibles : le dissuader explicitement (même rappel que la note d'une intervention). *@
+        <p id="@($"{_id}-memo-hint")" class="hf-help">
+            @T("maintenance.notesSensitiveDataHint")
+            @if (_notes.Length > MemoMax - 100)
+            {
+                <span class="ml-1 tabular-nums" data-testid="type-memo-count">@_notes.Length/@MemoMax</span>
+            }
+        </p>
+        @if (MemoTooLong)
+        {
+            <p class="hf-field-error" role="alert" data-testid="type-memo-error">@T("typeModal.memoTooLong", new { max = MemoMax })</p>
+        }
+    </div>
     @if (!IsEdit)
     {
         <div>
@@ -102,6 +123,7 @@
 
 @code {
     private const string Other = "other";
+    private const int MemoMax = 2000;
 
     private static readonly (string Value, string Key)[] Choices =
     {
@@ -155,6 +177,7 @@
     private int? _anchorDay;
     private int _anchorMonth = 1;
     private bool _showAnchorErrors;
+    private string _notes = "";
 
     private bool IsEdit => Item is not null;
 
@@ -225,8 +248,12 @@
         return InitialDueRules.PreviewLabel(due, today, Locale, (k, a) => T(k, a));
     }
 
+    /// <summary>Memo longer than the API limit (measured on the trimmed text, which is what is sent).</summary>
+    private bool MemoTooLong => _notes.Trim().Length > MemoMax;
+
     private bool IsValid =>
         !string.IsNullOrWhiteSpace(_name) && _name.Trim().Length <= 100
+        && !MemoTooLong
         && (_fixed || _freq != Other || CustomMonths is >= 1 and <= 120)
         && (IsEdit || _last.IsComplete)
         && (IsEdit || !string.IsNullOrEmpty(DeviceId));
@@ -248,6 +275,7 @@
         _anchorDay = null;
         _anchorMonth = 1;
         _showAnchorErrors = false;
+        _notes = Item?.Notes ?? "";
         if (Item is { } item)
         {
             _name = item.Name;
@@ -317,6 +345,8 @@
                     ScheduleMode = Mode,
                     AnchorDay = _fixed ? _anchorDay : null,
                     AnchorMonth = NeedsMonth ? _anchorMonth : null,
+                    // « » (not null) clears the memo: an absent or null field means « unchanged ».
+                    Notes = _notes.Trim(),
                 });
             }
             else
@@ -330,6 +360,7 @@
                     AnchorDay = _fixed ? _anchorDay : null,
                     AnchorMonth = NeedsMonth ? _anchorMonth : null,
                     LastMaintenance = _last.ToRequest(),
+                    Notes = _notes.Trim().Length == 0 ? null : _notes.Trim(),
                 });
             }
             _busy = false;

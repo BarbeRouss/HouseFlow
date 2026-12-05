@@ -65,6 +65,7 @@
       "houseSpa": "Chalet de Spa",
       "houseNamur": "Maison de Namur",
       "chimney": "Ramonage",
+      "chimneyMemo": "Penser à demander le contrôle de la hotte en même temps",
       "stove": "Poêle à bois",
       "boilerService": "Entretien annuel",
       "boiler": "Chaudière gaz",
@@ -161,6 +162,9 @@
     "providerPlaceholder": "Nom de l'entreprise",
     "providerHint": "Indiquez une raison sociale ou un nom d'entreprise, sans coordonnées personnelles.",
     "notesSensitiveDataHint": "N'indiquez pas de données sensibles (santé, etc.).",
+    "memoLabel": "Mémo :",
+    "memoMore": "Voir plus",
+    "memoLess": "Voir moins",
     "done": "C'est fait",
     "doneOtherDate": "Fait à une autre date…",
     "edit": "Modifier l'entretien",
@@ -619,7 +623,8 @@
     "saveError": "L'enregistrement a échoué. Veuillez réessayer.",
     "deleteError": "La suppression a échoué. Veuillez réessayer.",
     "notePlaceholder": "Pièce changée, remarque du technicien…",
-    "suggestions": "Prestataires déjà saisis"
+    "suggestions": "Prestataires déjà saisis",
+    "memo": "Mémo de l'entretien"
   },
   "typeModal": {
     "addTitle": "Nouvel entretien",
@@ -651,7 +656,11 @@
     "add": "Ajouter l'entretien",
     "save": "Enregistrer",
     "saveError": "L'enregistrement a échoué. Veuillez réessayer.",
-    "nextDue": "Prochain : {date}."
+    "nextDue": "Prochain : {date}.",
+    "memo": "Mémo",
+    "memoPlaceholder": "Ex. : acheter un nouveau filtre",
+    "memoTooLong": "Le mémo ne peut pas dépasser {max} caractères.",
+    "optional": "· facultatif"
   },
   "confirmDelete": {
     "maintenanceType": "{count, plural, one {Son historique ({count} enregistrement) sera supprimé définitivement.} other {Son historique ({count} enregistrements) sera supprimé définitivement.}}",

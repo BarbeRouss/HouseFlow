@@ -93,7 +93,8 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
             snapshot.CreatedAt,
             CalculateStatus(nextDueDate, Today, snapshot.Schedule),
             snapshot.LastMaintenanceDate,
-            nextDueDate
+            nextDueDate,
+            snapshot.Notes
         );
     }
 

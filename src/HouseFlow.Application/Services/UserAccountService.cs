@@ -520,7 +520,8 @@ public class UserAccountService : IUserAccountService
                         t.CustomMonths,
                         t.ScheduleMode.ToString(),
                         t.AnchorDay,
-                        t.AnchorMonth))
+                        t.AnchorMonth,
+                        t.Notes))
                     .ToList()))
             .ToList());
 

@@ -83,3 +83,9 @@ UPDATE "MaintenanceInstances" mi SET
     "Provider" = CASE WHEN mi."Provider" IS NULL THEN NULL ELSE 'Prestataire pseudonymisé' END,
     "Notes"    = CASE WHEN mi."Notes" IS NULL THEN NULL ELSE 'Note pseudonymisée' END
 WHERE mi."Provider" IS NOT NULL OR mi."Notes" IS NOT NULL;
+
+-- Mémo d'un entretien (#416) : même nature que la note d'une intervention (texte libre qui peut
+-- nommer un tiers, « demander à M. Durand »), donc même traitement, pour toutes les maisons.
+UPDATE "MaintenanceTypes" mt SET
+    "Notes" = 'Mémo pseudonymisé'
+WHERE mt."Notes" IS NOT NULL;

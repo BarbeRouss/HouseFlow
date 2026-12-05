@@ -65,6 +65,7 @@
       "houseSpa": "Spa chalet",
       "houseNamur": "Namur house",
       "chimney": "Chimney sweeping",
+      "chimneyMemo": "Remember to ask for the extractor hood check at the same time",
       "stove": "Wood stove",
       "boilerService": "Annual service",
       "boiler": "Gas boiler",
@@ -161,6 +162,9 @@
     "providerPlaceholder": "Company name",
     "providerHint": "Enter a company or business name, without personal contact details.",
     "notesSensitiveDataHint": "Do not enter sensitive data (health, etc.).",
+    "memoLabel": "Memo:",
+    "memoMore": "Show more",
+    "memoLess": "Show less",
     "done": "Done",
     "doneOtherDate": "Done on another date…",
     "edit": "Edit task",
@@ -619,7 +623,8 @@
     "saveError": "Saving failed. Please try again.",
     "deleteError": "Deletion failed. Please try again.",
     "notePlaceholder": "Part replaced, technician's remark…",
-    "suggestions": "Providers already entered"
+    "suggestions": "Providers already entered",
+    "memo": "Task memo"
   },
   "typeModal": {
     "addTitle": "New task",
@@ -651,7 +656,11 @@
     "add": "Add the task",
     "save": "Save",
     "saveError": "Saving failed. Please try again.",
-    "nextDue": "Next: {date}."
+    "nextDue": "Next: {date}.",
+    "memo": "Memo",
+    "memoPlaceholder": "E.g. buy a new filter",
+    "memoTooLong": "The memo cannot exceed {max} characters.",
+    "optional": "· optional"
   },
   "confirmDelete": {
     "maintenanceType": "{count, plural, one {Its history ({count} record) will be permanently deleted.} other {Its history ({count} records) will be permanently deleted.}}",

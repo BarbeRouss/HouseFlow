@@ -30,7 +30,11 @@ public record CreateMaintenanceTypeRequestDto(
     int? AnchorDay = null,
 
     [Range(1, 12, ErrorMessage = "Anchor month must be between 1 and 12")]
-    int? AnchorMonth = null
+    int? AnchorMonth = null,
+
+    /// <summary>Memo for the next occurrence (not the intervention notes); trimmed, blank = none.</summary>
+    [StringLength(2000, ErrorMessage = "Notes cannot exceed 2000 characters")]
+    string? Notes = null
 );
 
 public record UpdateMaintenanceTypeRequestDto(
@@ -53,7 +57,11 @@ public record UpdateMaintenanceTypeRequestDto(
     int? AnchorDay = null,
 
     [Range(1, 12, ErrorMessage = "Anchor month must be between 1 and 12")]
-    int? AnchorMonth = null
+    int? AnchorMonth = null,
+
+    /// <summary>Memo for the next occurrence: null = unchanged, empty or blank = cleared, otherwise trimmed and stored.</summary>
+    [StringLength(2000, ErrorMessage = "Notes cannot exceed 2000 characters")]
+    string? Notes = null
 );
 
 public record MaintenanceTypeDto(
@@ -66,7 +74,9 @@ public record MaintenanceTypeDto(
     int? AnchorDay,
     int? AnchorMonth,
     Guid DeviceId,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    // Memo for the next occurrence, not the intervention notes.
+    string? Notes = null
 );
 
 public record MaintenanceTypeWithStatusDto(
@@ -82,7 +92,9 @@ public record MaintenanceTypeWithStatusDto(
     DateTime CreatedAt,
     string Status, // up_to_date, pending, overdue (R1)
     DateTime? LastMaintenanceDate,
-    DateTime NextDueDate // R2 — never null
+    DateTime NextDueDate, // R2 — never null
+    // Memo for the next occurrence, not the intervention notes.
+    string? Notes = null
 );
 
 // LogMaintenanceRequestDto → generated as HouseFlow.Contracts.LogMaintenanceRequest (see ContractAliases.cs)
@@ -137,7 +149,9 @@ public record UpcomingTaskDto(
     int? CustomMonths = null,
     bool CanLogMaintenance = false,
     // The caller's R5 rights on the task's house (e.g. CanViewCosts for M3 opened from P07).
-    CapabilitiesDto? Capabilities = null
+    CapabilitiesDto? Capabilities = null,
+    // Memo of the maintenance type for the next occurrence, not the intervention notes.
+    string? Notes = null
 );
 
 public record UpcomingTasksResponseDto(

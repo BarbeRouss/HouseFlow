@@ -270,6 +270,7 @@ namespace HouseFlow.API.Generated
         /// <br/>enregistrement (l'échéance est toujours dérivée, jamais stockée). Passer à une
         /// <br/>périodicité non `Custom` efface `customDays` / `customMonths`. `scheduleMode`, `anchorDay` et
         /// <br/>`anchorMonth` : voir `ScheduleMode` (validation de l'état fusionné ; 400 si incohérent).
+        /// <br/>`notes` (mémo) : omis ou `null` = inchangé, `""` = effacé.
         /// </remarks>
         /// <param name="typeId">ID du type d'entretien (UUID)</param>
         /// <returns>Type modifié</returns>

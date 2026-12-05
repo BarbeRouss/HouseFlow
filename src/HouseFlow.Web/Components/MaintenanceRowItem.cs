@@ -34,6 +34,8 @@ public sealed record MaintenanceRowItem
     public string ScheduleMode { get; init; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; init; }
     public int? AnchorMonth { get; init; }
+    /// <summary>Memo for the next occurrence (not the intervention notes); null = none.</summary>
+    public string? Notes { get; init; }
 
     public bool IsFixedDate => PeriodicityRules.IsFixedDate(ScheduleMode);
 
@@ -72,6 +74,7 @@ public sealed record MaintenanceRowItem
         ScheduleMode = t.ScheduleMode,
         AnchorDay = t.AnchorDay,
         AnchorMonth = t.AnchorMonth,
+        Notes = t.Notes,
         CanLog = t.CanLogMaintenance,
         CanEdit = t.Capabilities?.CanEditDevices ?? false,
         CanDelete = t.Capabilities?.CanDelete ?? false,
@@ -95,6 +98,7 @@ public sealed record MaintenanceRowItem
         ScheduleMode = t.ScheduleMode,
         AnchorDay = t.AnchorDay,
         AnchorMonth = t.AnchorMonth,
+        Notes = t.Notes,
         CanLog = device.Capabilities.CanLogMaintenance,
         CanEdit = device.Capabilities.CanEditDevices,
         CanDelete = device.Capabilities.CanDelete,

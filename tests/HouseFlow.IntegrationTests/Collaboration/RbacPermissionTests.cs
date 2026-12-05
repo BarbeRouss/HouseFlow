@@ -674,7 +674,7 @@ public class RbacPermissionTests
             new CreateDeviceRequestDto(maintenanceType: new DeviceMaintenanceTypeRequestDto(
                 customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null,
                 lastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Older, null, null),
-                name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                notes: null, name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
 
@@ -693,7 +693,7 @@ public class RbacPermissionTests
             new CreateDeviceRequestDto(maintenanceType: new DeviceMaintenanceTypeRequestDto(
                 customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null,
                 lastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Older, null, null),
-                name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                notes: null, name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
 
@@ -920,6 +920,35 @@ public class RbacPermissionTests
             $"/api/v1/houses/{ctx.HouseId}/invitations",
             new CreateInvitationRequestDto("CollaboratorRW", NewInviteeEmail()));
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
+    }
+
+    #endregion
+
+    #region Maintenance memo (#416)
+
+    [Fact]
+    public async Task MaintenanceMemo_OwnerAndRwCanWrite_ReadOnlyAndTenantCannot_EveryRoleReadsIt()
+    {
+        var ctx = await SetupFullHouseAsync();
+        var url = $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}";
+        UpdateMaintenanceTypeRequestDto Memo(string notes) => new(Name: null, Periodicity: null, CustomDays: null, Notes: notes);
+
+        (await ctx.OwnerClient.PutAsJsonAsync(url, Memo("Acheter un filtre"))).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ctx.CollabRWClient.PutAsJsonAsync(url, Memo("Acheter deux filtres"))).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Same rights as the maintenance itself: the reader and the tenant get a 403 and the memo is left untouched.
+        (await ctx.CollabROClient.PutAsJsonAsync(url, Memo("Pirate"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await ctx.TenantClient.PutAsJsonAsync(url, Memo("Pirate"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+
+        foreach (var client in new[] { ctx.OwnerClient, ctx.CollabRWClient, ctx.CollabROClient, ctx.TenantClient })
+        {
+            var detail = await (await client.GetAsync($"/api/v1/devices/{ctx.DeviceId}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
+            detail!.MaintenanceTypes.Single(t => t.Id == ctx.MaintenanceTypeId).Notes.Should().Be("Acheter deux filtres");
+
+            var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
+            dashboard!.NextTask.Should().NotBeNull();
+            dashboard.NextTask!.Notes.Should().Be("Acheter deux filtres");
+        }
     }
 
     #endregion
