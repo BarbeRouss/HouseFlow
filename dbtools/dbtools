@@ -186,7 +186,7 @@ cmd_restore() {
     # Fichier local monté (previews du homelab) : ni blob, ni token Storage. Il est supprimé
     # à la sortie, succès ou échec (voir main) : le dump ne reste pas sur la machine.
     if [ ! -s "$DUMP_FILE" ]; then
-      # FORCE=true (la recette du homelab, `preview.sh up --reset`) : la restauration est demandée,
+      # FORCE=true (staging du homelab, `preview.sh up --reset`) : la restauration est demandée,
       # pas de repli silencieux sur des données vides ou celles du déploiement précédent.
       [ "${FORCE:-false}" != "true" ] || die "$DUMP_FILE absent ou vide : restauration forcée impossible"
       log "AVERTISSEMENT : $DUMP_FILE absent ou vide — la base reste sur ses données de démo."

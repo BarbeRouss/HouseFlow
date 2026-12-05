@@ -11,12 +11,12 @@ Azure paie en plus un Flexible Server, un CAE, une Static Web App et des logs.
 
 ## Décision
 
-| | PREVIEW (toute PR du dépôt, hors Dependabot) | RECETTE (`main`, permanente, #411) | PREPROD (`main`, à la demande) | PROD |
+| | PREVIEW (toute PR du dépôt, hors Dependabot) | STAGING (`main`, permanent, #411) | PREPROD (`main`, à la demande) | PROD |
 |---|---|---|---|---|
 | Où | LXC `houseflow-preview` (arm64, 6 Gio, VLAN 150) | la même LXC | souscription Azure jetable — **livrée (#350)** | Azure |
-| Pile | projet compose `pr-<n>` : web, api, postgres, restore du dump | projet compose `recette`, même pile | topologie de prod, un seul environnement | inchangée |
-| Noms | `<n>.pr.houseflow.cloud`, `api-<n>.pr.houseflow.cloud` | `recette.pr.houseflow.cloud`, `api-recette.pr.houseflow.cloud` | `preprod.houseflow.cloud`, `api-preprod.houseflow.cloud` | inchangés |
-| Déclencheur | PR ouverte / poussée | chaque push sur `main`, sans approbation (`recette.yml`) | approbation `preprod-approval` | approbation `prod-approval` |
+| Pile | projet compose `pr-<n>` : web, api, postgres, restore du dump | projet compose `staging`, même pile | topologie de prod, un seul environnement | inchangée |
+| Noms | `<n>.pr.houseflow.cloud`, `api-<n>.pr.houseflow.cloud` | `staging.houseflow.cloud`, `api-staging.houseflow.cloud` | `preprod.houseflow.cloud`, `api-preprod.houseflow.cloud` | inchangés |
+| Déclencheur | PR ouverte / poussée | chaque push sur `main`, sans approbation (`staging.yml`) | approbation `preprod-approval` | approbation `prod-approval` |
 | Données | dump pseudonymisé, restauré une fois | dump pseudonymisé **recréé à chaque déploiement**, puis migrations de `main` | dump pseudonymisé, topologie de prod | production |
 | Fin | `down` à la fermeture + TTL 7 jours | jamais (remplacée au déploiement suivant) | destruction en fin de run + TTL 4 h | — |
 | Plafond | aucun (alerte mémoire `PreviewHostMemoryHigh`) | une pile de plus en permanence (≈ 240 Mio au repos) | 2 CAE (orphelin ou suppression en cours) | — |
@@ -25,36 +25,48 @@ Azure paie en plus un Flexible Server, un CAE, une Static Web App et des logs.
 La preprod (#350) a été reconstruite depuis l'historique git (`git show ebd2f6f^:<chemin>`), mais sous une autre
 forme que l'ancienne preview par PR : voir la section suivante.
 
-## Recette : `main` en permanence sur le homelab (#411)
+## Staging : `main` en permanence sur le homelab (#411)
 
-La recette est l'environnement où product valide la version exacte de `main` qui s'apprête à partir en production,
+Staging est l'environnement où product valide la version exacte de `main` qui s'apprête à partir en production,
 **sans attendre ni payer Azure**. La preprod Azure ne sert plus qu'à éprouver ce qui est propre à Azure. Pour une
-même version de `main`, BarbeRouss valide sur la recette (et/ou lance la preprod), puis approuve `prod-approval`
+même version de `main`, BarbeRouss valide sur staging (et/ou lance la preprod), puis approuve `prod-approval`
 dans le même run : aucun second pipeline.
 
-- **Réutilise la pile des previews** : `preview.sh up --reset recette <dump>` avec l'identifiant `recette` au lieu
-  d'un numéro (projet compose `recette`, images `houseflow-preview-*:recette`, hôtes `recette.pr.houseflow.cloud` et
-  `api-recette.pr.houseflow.cloud` sous le wildcard existant : ni DNS ni Traefik à changer, aucune ressource Azure,
-  aucun coût). « recette » ne peut pas entrer en collision avec un numéro de PR.
-- **Workflow dédié** `.github/workflows/recette.yml` (`push` sur `main` + `workflow_dispatch`), pas une étape de
+- **Réutilise la pile des previews** : `preview.sh up --reset staging <dump>` avec l'identifiant `staging` au lieu
+  d'un numéro (projet compose `staging`, images `houseflow-preview-*:staging`, hôtes `staging.houseflow.cloud` et
+  `api-staging.houseflow.cloud`, un seul niveau sous la zone comme `preprod` / `api-preprod` ; `preview.sh` utilise
+  la zone `houseflow.cloud` — réglage `STAGING_DOMAIN` — pour `staging` et `pr.houseflow.cloud` pour les numéros de
+  PR ; aucune ressource Azure, aucun coût). « staging » ne peut pas entrer en collision avec un numéro de PR.
+- **`staging` ≠ `preprod`** : `staging` est l'environnement du homelab (suit `main`, permanent, gratuit) ; `preprod`
+  est celui d'Azure (à la demande, topologie de production).
+- **Prérequis hors dépôt (BarbeRouss, une fois, sans coût)** : le wildcard `*.pr.houseflow.cloud` ne couvre pas ces
+  noms. (1) OVH, zone `houseflow.cloud` : deux CNAME `staging` et `api-staging` vers `traefik.internal.` (comme
+  `*.pr` ; la zone n'est pas gérée de façon exhaustive par Terraform, pas de dérive de plan). (2) Traefik du
+  homelab : un certificat Let's Encrypt (DNS-01) pour ces deux noms — pas le wildcard `*.houseflow.cloud`, qui est
+  celui de la production — et la même route que les previews (`geoblock-be`, vers le Traefik de la LXC). Le
+  déploiement et `verify.sh` passent par le Traefik de la LXC (en-tête `Host`) : ils réussissent sans ces deux
+  actions, mais `https://staging.houseflow.cloud` ne répond pas à l'extérieur tant qu'elles manquent.
+- **Ancien nom** : staging s'appelait « recette » (#411, PR #412). Le premier déploiement détruit l'ancienne pile
+  (`preview.sh down recette`, étape temporaire `LEGACY(#411)` à retirer avec #413).
+- **Workflow dédié** `.github/workflows/staging.yml` (`push` sur `main` + `workflow_dispatch`), pas une étape de
   `pipeline.yml` : aucun `needs` commun avec `plan-prod`, `preprod-approval`, `prod-approval`. Un échec ou une
-  indisponibilité de la recette (LXC arrêtée, build ARM en échec) n'arrête ni la preprod ni la production, et un
-  refus ou une attente d'approbation n'arrête pas la recette.
-- **Un push plus récent remplace le déploiement en cours** (`concurrency: recette`, `cancel-in-progress`) : annuler
+  indisponibilité de staging (LXC arrêtée, build ARM en échec) n'arrête ni la preprod ni la production, et un
+  refus ou une attente d'approbation n'arrête pas staging.
+- **Un push plus récent remplace le déploiement en cours** (`concurrency: staging`, `cancel-in-progress`) : annuler
   un `up` est sans risque, la restauration est une transaction et le run suivant redéploie tout.
 - **Données** : à chaque déploiement, la base est recréée depuis `db-dumps/latest.dump` (le dump pseudonymisé de la
-  nuit, 24 h au plus), puis les migrations de `main` sont appliquées dessus : la recette éprouve aussi les migrations
-  sur des données de type production. Ce qui a été saisi pendant une recette est perdu au déploiement suivant. Mode
+  nuit, 24 h au plus), puis les migrations de `main` sont appliquées dessus : staging éprouve aussi les migrations
+  sur des données de type production. Ce qui a été saisi pendant une session sur staging est perdu au déploiement suivant. Mode
   démo actif, comme les previews. Dump absent ou vide : `--reset` échoue **avant** tout arrêt (script) et
   `dbtools restore` échoue si `FORCE=true` sans dump ; la restauration (`clear` + `restore` + marqueur) est une
   seule transaction, un dump illisible laisse l'ancienne base. Pas de repli silencieux sur des données vides.
-- **Visibilité** : l'environnement GitHub `recette` (job `report`) montre le dernier déploiement (commit, statut,
+- **Visibilité** : l'environnement GitHub `staging` (job `report`) montre le dernier déploiement (commit, statut,
   lien) ; le résumé du run donne l'adresse, le commit, la PR fusionnée et la date du dump. Le job `report` échoue si
-  le déploiement a échoué : jamais de faux « vert » sur une recette hors service. `scripts/preview/verify.sh`
+  le déploiement a échoué : jamais de faux « vert » sur staging hors service. `scripts/preview/verify.sh`
   (partagé avec les previews) contrôle front, API, `appsettings.json` et le CORS du front vers l'API.
-- **Cycle de vie** : permanente. Son état (`$PREVIEW_ROOT/recette/`) et son projet ne sont pas sous `pr-*` : ni
+- **Cycle de vie** : permanent. Son état (`$PREVIEW_ROOT/staging/`) et son projet ne sont pas sous `pr-*` : ni
   `preview.sh reap`, ni `preview-reaper.yml`, ni la fermeture d'une PR ne peuvent la voir ; `preview.sh ls` la
-  distingue (`recette … (permanente)`). Seul `preview.sh down recette`, à la main, la supprime.
+  distingue (`staging … (permanent)`). Seul `preview.sh down staging`, à la main, la supprime.
 - **Sécurité du runner** : celle de la section suivante. `push` sur `main` et `workflow_dispatch` n'existent que
   pour les porteurs du droit d'écriture ; chaque job exige `github.repository` et `refs/heads/main` ; aucun secret du
   dépôt ; lecture seule du dump par OIDC (environnement `preview-homelab`, aucun nouvel identifiant fédéré).
@@ -169,7 +181,7 @@ La suppression à la fermeture et le reaper tournent avec le script de la branch
   l'infrastructure et la livraison de la version exacte de `main`.
 - Pas de TLS entre l'API et PostgreSQL en preview (réseau Docker interne du projet, données pseudonymisées,
   durée bornée).
-- La LXC est un point unique : si elle tombe, plus de preview ni de recette. Acceptable pour de la validation, pas pour la prod.
-- La recette passe après les déploiements de preview en cours (un seul job à la fois sur le runner) : quelques minutes de retard possibles, sans effet sur la livraison.
+- La LXC est un point unique : si elle tombe, plus de preview ni de staging. Acceptable pour de la validation, pas pour la prod.
+- Staging passe après les déploiements de preview en cours (un seul job à la fois sur le runner) : quelques minutes de retard possibles, sans effet sur la livraison.
 - Les mesures de durée (build ARM, déploiement) sont à relever sur les premiers runs ; les chiffres de #348
   (3 à 6 min contre 15 à 30 min sur la LXC) étaient des estimations.

@@ -1,4 +1,4 @@
-# Conforme : un `push` sur main n'existe que pour les porteurs du droit d'écriture (la recette, #411).
+# Conforme : un `push` sur main n'existe que pour les porteurs du droit d'écriture (staging, #411).
 name: ok-push-main
 on:
   push:

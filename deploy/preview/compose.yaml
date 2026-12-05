@@ -1,5 +1,5 @@
 # Preview d'une PR sur le homelab : un projet docker compose autonome, `pr-<n>` (issue #351) — ou la
-# recette permanente, projet `recette` (`PR_NUMBER=recette`, issue #411).
+# staging permanent, projet `staging` (`PR_NUMBER=staging`, issue #411).
 #
 # Ce fichier se pilote par `scripts/preview/preview.sh` (secrets, proxys de confiance, dump) ;
 # les variables ci-dessous sont celles qu'il pose. Voir deploy/preview/README.md.
@@ -61,7 +61,7 @@ services:
       PG_DATABASE: houseflow
       PG_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD manquant}
       DUMP_FILE: /dump/latest.dump
-      # `preview.sh up --reset` (la recette, #411) : recréer la base même si elle a déjà été restaurée,
+      # `preview.sh up --reset` (staging, #411) : recréer la base même si elle a déjà été restaurée,
       # et échouer si le dump manque. Les previews de PR : `false`, une seule restauration.
       FORCE: ${PREVIEW_FORCE_RESTORE:-false}
     volumes:
