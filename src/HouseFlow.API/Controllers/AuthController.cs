@@ -89,10 +89,11 @@ public class AuthController : ControllerBase
     {
         try
         {
-            // Get refresh token from cookie
-            var refreshToken = Request.Cookies[RefreshTokenCookie.Name];
+            // A browser can hold two refreshToken cookies (the pre-2026-09-11 one, path "/", next to the
+            // current one): the first that the service accepts wins, in Cookie header order (#381).
+            var candidates = RefreshTokenCookie.ReadAll(Request);
 
-            if (string.IsNullOrEmpty(refreshToken))
+            if (candidates.Count == 0)
             {
                 // The only refusal the service cannot log (it never sees the request): without it, a
                 // browser that does not send its cookie back is invisible in production (#381).
@@ -103,8 +104,36 @@ public class AuthController : ControllerBase
                     "Refresh token not found", ErrorCodes.InvalidRefreshToken);
             }
 
+            if (candidates.Count > 1)
+            {
+                // Counts the browsers that still hold the legacy cookie, to know when it is safe to
+                // forget this case. No personal data.
+                _logger.LogWarning("Refresh with {Count} refreshToken cookies (legacy path cookie suspected)",
+                    candidates.Count);
+            }
+
             var ipAddress = GetIpAddress();
-            var response = await _authService.RefreshTokenAsync(refreshToken, ipAddress);
+            AuthResponseDto? response = null;
+            UnauthorizedAccessException? lastRefusal = null;
+            foreach (var candidate in candidates)
+            {
+                try
+                {
+                    response = await _authService.RefreshTokenAsync(candidate, ipAddress);
+                    break;
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    lastRefusal = ex;
+                }
+            }
+
+            if (response is null)
+            {
+                // Even a refused refresh forgets the legacy cookie, otherwise it would be refused again.
+                RefreshTokenCookie.ClearLegacyIfPresent(Response, _cookieSameSite);
+                return ApiProblem.FromException(HttpContext, StatusCodes.Status401Unauthorized, lastRefusal!);
+            }
 
             // Set new refresh token in HttpOnly cookie
             SetRefreshTokenCookie(response.RefreshToken!, response.RefreshCookieExpiresAt);
@@ -161,12 +190,12 @@ public class AuthController : ControllerBase
         try
         {
             // Get refresh token from cookie and revoke it
-            var refreshToken = Request.Cookies[RefreshTokenCookie.Name];
-
-            if (!string.IsNullOrEmpty(refreshToken))
+            // Every refreshToken the browser holds (see RefreshToken): the legacy one must not survive a logout.
+            var ipAddress = GetIpAddress();
+            foreach (var refreshToken in RefreshTokenCookie.ReadAll(Request))
             {
-                var ipAddress = GetIpAddress();
-                await _authService.RevokeTokenAsync(refreshToken, ipAddress);
+                try { await _authService.RevokeTokenAsync(refreshToken, ipAddress); }
+                catch (InvalidOperationException) { /* unknown or already revoked: the others still count */ }
             }
 
             // Clear refresh token cookie (and the OAuth session, see ClearSessionCookies)

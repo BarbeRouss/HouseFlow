@@ -731,6 +731,19 @@ certification check, legal review of the policy/terms texts, backup-restore test
 exercise, and — before any sale — a geographic address plus CGV/withdrawal/payment processor/7-year
 accounting retention (`docs/gdpr/README.md` § 7).
 
+## Recent Changes (2026-12-05) — Deux cookies `refreshToken` : session perdue au rechargement (#381)
+
+Cause (trouvée par Julien avec le débogage distant d'Opera Android : `POST /auth/refresh` en 401, deux `refreshToken` dans
+les cookies ; effacés, la session tient) : avant `b4d34f8` (11/09/2026) le cookie avait le chemin `/`, depuis il a
+`/api/v1/auth`, et aucune suppression ne visait l'ancien chemin. Un navigateur qui l'a gardé envoie les deux ; l'un est
+périmé et le refresh répondait 401 (`Request.Cookies` n'en exposait qu'un).
+- `RefreshTokenCookie.ReadAll` lit tous les `refreshToken` de l'en-tête `Cookie` ; `AuthController.RefreshToken` essaie
+  chacun dans l'ordre, le premier accepté gagne ; `Logout` les révoque tous.
+- `RefreshTokenCookie.ClearLegacyIfPresent` (appelé par `Append`, `Clear` et par un refresh refusé) supprime le cookie de chemin `/`
+  seulement si la requête portait plus d'un `refreshToken` : aucun en-tête de plus dans le cas normal.
+- Log `Warning` « Refresh with N refreshToken cookies » (sans donnée personnelle) : mesure des navigateurs touchés.
+- Nature de l'ancien cookie (chemin `/`) déduite du code et de l'historique git, pas observée sur l'appareil.
+
 ## Recent Changes (2026-11-19) — Socle .NET 11, étape 1 (#377, suite de #376)
 
 - `net11.0` pour les 9 projets ; SDK `11.0.x` dans `pr.yml` / `pipeline.yml` ; images `sdk:11.0` / `aspnet:11.0` épinglées par digest (API, WebHost, devcontainer).
