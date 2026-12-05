@@ -1075,7 +1075,7 @@ namespace HouseFlow.Contracts
     public partial class CreateMaintenanceTypeRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string @name, Periodicity @periodicity, ScheduleMode? @scheduleMode)
+        public CreateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string @name, string? @notes, Periodicity @periodicity, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.Periodicity = @periodicity;
@@ -1085,6 +1085,7 @@ namespace HouseFlow.Contracts
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
+            this.Notes = @notes;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("name")]
@@ -1134,6 +1135,16 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
         [System.ComponentModel.DataAnnotations.Range(1, 12)]
         public int? AnchorMonth { get; }
+
+        /// <summary>
+        /// Mémo de l'entretien pour la prochaine échéance (texte libre, ex. « acheter un nouveau filtre »),
+        /// <br/>distinct de la note d'une intervention. Rogné aux extrémités ; vide ou blanc = aucun mémo.
+        /// <br/>Plus de 2000 caractères : 400.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("notes")]
+        [System.ComponentModel.DataAnnotations.StringLength(2000)]
+        public string? Notes { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -1198,7 +1209,7 @@ namespace HouseFlow.Contracts
     public partial class UpdateMaintenanceTypeRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @customDays, int? @customMonths, string? @name, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
+        public UpdateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @customDays, int? @customMonths, string? @name, string? @notes, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.Periodicity = @periodicity;
@@ -1207,6 +1218,7 @@ namespace HouseFlow.Contracts
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
+            this.Notes = @notes;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("name")]
@@ -1242,6 +1254,17 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
         [System.ComponentModel.DataAnnotations.Range(1, 12)]
         public int? AnchorMonth { get; }
+
+        /// <summary>
+        /// Mémo de l'entretien pour la prochaine échéance (distinct de la note d'une intervention). Omis ou
+        /// <br/>`null` = inchangé (en JSON, absent et `null` sont indiscernables) ; chaîne vide ou blanche =
+        /// <br/>mémo effacé ; sinon rogné aux extrémités et enregistré. Plus de 2000 caractères : 400.
+        /// <br/>Jamais effacé automatiquement quand un entretien est enregistré comme réalisé.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("notes")]
+        [System.ComponentModel.DataAnnotations.StringLength(2000)]
+        public string? Notes { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -1319,7 +1342,7 @@ namespace HouseFlow.Contracts
     public partial class MaintenanceType
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceType(int? @anchorDay, int? @anchorMonth, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, string? @name, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode)
+        public MaintenanceType(int? @anchorDay, int? @anchorMonth, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, string? @name, string? @notes, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode)
         {
             this.Id = @id;
             this.Name = @name;
@@ -1330,6 +1353,7 @@ namespace HouseFlow.Contracts
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
             this.DeviceId = @deviceId;
+            this.Notes = @notes;
             this.CreatedAt = @createdAt;
         }
 
@@ -1365,6 +1389,13 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("deviceId")]
         public System.Guid? DeviceId { get; }
 
+        /// <summary>
+        /// Mémo de l'entretien pour la prochaine échéance (null = aucun). Distinct de la note d'une intervention.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("notes")]
+        [System.ComponentModel.DataAnnotations.StringLength(2000)]
+        public string? Notes { get; }
+
         [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
         public System.DateTime? CreatedAt { get; }
 
@@ -1386,8 +1417,8 @@ namespace HouseFlow.Contracts
     public partial class MaintenanceTypeWithStatus : MaintenanceType
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceTypeWithStatus(int? @anchorDay, int? @anchorMonth, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, System.DateTime? @lastMaintenanceDate, string? @name, System.DateTime? @nextDueDate, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode, MaintenanceTypeWithStatusStatus? @status)
-            : base(anchorDay, anchorMonth, createdAt, customDays, customMonths, deviceId, id, name, periodicity, scheduleMode)
+        public MaintenanceTypeWithStatus(int? @anchorDay, int? @anchorMonth, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, System.DateTime? @lastMaintenanceDate, string? @name, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode, MaintenanceTypeWithStatusStatus? @status)
+            : base(anchorDay, anchorMonth, createdAt, customDays, customMonths, deviceId, id, name, notes, periodicity, scheduleMode)
         {
             this.Status = @status;
             this.LastMaintenanceDate = @lastMaintenanceDate;
@@ -1620,7 +1651,7 @@ namespace HouseFlow.Contracts
     public partial class UpcomingTask
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpcomingTask(int? @anchorDay, int? @anchorMonth, bool? @canLogMaintenance, Capabilities? @capabilities, int? @customDays, int? @customMonths, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, System.DateTime? @lastMaintenanceDate, System.Guid? @maintenanceTypeId, string? @maintenanceTypeName, System.DateTime? @nextDueDate, Periodicity? @periodicity, UpcomingTaskScheduleMode? @scheduleMode, UpcomingTaskStatus? @status)
+        public UpcomingTask(int? @anchorDay, int? @anchorMonth, bool? @canLogMaintenance, Capabilities? @capabilities, int? @customDays, int? @customMonths, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, System.DateTime? @lastMaintenanceDate, System.Guid? @maintenanceTypeId, string? @maintenanceTypeName, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, UpcomingTaskScheduleMode? @scheduleMode, UpcomingTaskStatus? @status)
         {
             this.MaintenanceTypeId = @maintenanceTypeId;
             this.MaintenanceTypeName = @maintenanceTypeName;
@@ -1638,6 +1669,7 @@ namespace HouseFlow.Contracts
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
+            this.Notes = @notes;
             this.CanLogMaintenance = @canLogMaintenance;
             this.Capabilities = @capabilities;
         }
@@ -1704,6 +1736,13 @@ namespace HouseFlow.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
         public int? AnchorMonth { get; }
+
+        /// <summary>
+        /// Mémo de l'entretien pour la prochaine échéance (null = aucun). Distinct de la note d'une intervention.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("notes")]
+        [System.ComponentModel.DataAnnotations.StringLength(2000)]
+        public string? Notes { get; }
 
         /// <summary>
         /// L'appelant peut faire « C'est fait » sur cet entretien (R5)

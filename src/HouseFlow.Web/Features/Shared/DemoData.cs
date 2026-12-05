@@ -30,7 +30,7 @@ public static class DemoData
         var tasks = new List<UpcomingTask>
         {
             Item(today, "demo-chimney", t("landing.demo.chimney"), "demo-stove", t("landing.demo.stove"), "Poêle à Bois",
-                spa, today.AddDays(-OverdueDays)),
+                spa, today.AddDays(-OverdueDays), t("landing.demo.chimneyMemo")),
             Item(today, "demo-boiler", t("landing.demo.boilerService"), "demo-boiler-device", t("landing.demo.boiler"), "Chaudière Gaz",
                 namur, today.AddDays(DueInDays)),
             Item(today, "demo-smoke", t("landing.demo.smokeTest"), "demo-smoke-device", t("landing.demo.smoke"), "Détecteur de Fumée",
@@ -48,7 +48,7 @@ public static class DemoData
     }
 
     private static UpcomingTask Item(DateOnly today, string id, string name, string deviceId, string device, string deviceType,
-        string house, DateOnly due) => new()
+        string house, DateOnly due, string? memo = null) => new()
     {
         MaintenanceTypeId = id,
         MaintenanceTypeName = name,
@@ -61,5 +61,6 @@ public static class DemoData
         NextDueDate = due.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         Periodicity = PeriodicityRules.Annual,
         CanLogMaintenance = true,
+        Notes = memo,
     };
 }

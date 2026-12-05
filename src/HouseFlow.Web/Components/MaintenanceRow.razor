@@ -49,6 +49,25 @@
             }
         </span>
         <StatusBadge Status="Item.DueStatus" Text="@DueText" Plain="true" Class="mt-0.5 text-[13px] sm:hidden" />
+        @if (HasMemo)
+        {
+            @* Memo for the next occurrence: 2 lines, « Voir plus » unfolds it (a button — keyboard and touch, no tooltip).
+               Plain text only (never markup), line breaks kept. *@
+            <div class="mt-1 flex min-w-0 items-start gap-1.5 text-sm text-muted-foreground" data-testid="maintenance-row-memo">
+                <span class="mt-0.5 shrink-0" aria-hidden="true"><LucideIcon Name="sticky-note" Size="14" /></span>
+                <div class="min-w-0 flex-1">
+                    <p id="@MemoId" class="whitespace-pre-line break-words @(_memoOpen ? "" : "line-clamp-2")" data-testid="maintenance-row-memo-text"><span class="sr-only">@T("maintenance.memoLabel") </span>@Item.Notes</p>
+                    @if (MemoIsLong)
+                    {
+                        <button type="button" class="mt-0.5 text-[13px] font-semibold text-primary-text hover:underline" data-testid="maintenance-row-memo-toggle"
+                                aria-expanded="@(_memoOpen ? "true" : "false")" aria-controls="@MemoId"
+                                @onclick="() => _memoOpen = !_memoOpen" @onclick:stopPropagation="true">
+                            @T(_memoOpen ? "maintenance.memoLess" : "maintenance.memoMore")
+                        </button>
+                    }
+                </div>
+            </div>
+        }
     </div>
     <StatusBadge Status="Item.DueStatus" Text="@DueText" Plain="true" Class="text-[15px] max-sm:hidden" />
     @if (Item.CanLog)
@@ -105,10 +124,16 @@
     [Parameter] public int RecordCount { get; set; }
 
     private OverflowMenu? _menu;
+    private bool _memoOpen;
+    private readonly string _memoId = "memo-" + Guid.NewGuid().ToString("N")[..8];
     private bool _busy;
     private CancellationTokenSource? _press;
     private bool _longPressed;
 
+    private bool HasMemo => !string.IsNullOrWhiteSpace(Item.Notes);
+    private string MemoId => _memoId;
+    /// <summary>The 2-line clamp cannot be measured without JS: a memo with more than 2 lines or about 2 lines of text gets the toggle.</summary>
+    private bool MemoIsLong => Item.Notes is { } n && (n.Length > 80 || n.Count(c => c == '\n') >= 2);
     private bool IsDashboard => Context == MaintenanceRowContext.Dashboard;
     private bool Busy => _busy || Host?.IsBusy(Item.TypeId) == true;
     private bool Navigates => IsDashboard && !Preview;

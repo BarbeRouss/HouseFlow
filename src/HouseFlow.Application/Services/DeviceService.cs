@@ -144,6 +144,7 @@ public class DeviceService : IDeviceService
                 t.AnchorMonth,
                 t.CreatedAt,
                 t.BaselineDueDate,
+                t.Notes,
                 LastMaintenanceDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date)
             }
         ).ToListAsync();
@@ -151,7 +152,7 @@ public class DeviceService : IDeviceService
         var snapshots = typeRows
             .Select(r => new MaintenanceTypeSnapshot(r.Id, r.Name, r.Periodicity, r.CustomDays, r.CustomMonths,
                 r.ScheduleMode, r.AnchorDay, r.AnchorMonth, deviceId,
-                r.CreatedAt, r.BaselineDueDate, r.LastMaintenanceDate))
+                r.CreatedAt, r.BaselineDueDate, r.LastMaintenanceDate, r.Notes))
             .ToList();
 
         var summary = _calculator.Summarize(snapshots);

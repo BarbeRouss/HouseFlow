@@ -184,7 +184,7 @@ public class DevicesTests
             maintenanceType: new DeviceMaintenanceTypeRequestDto(
                 customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null,
                 lastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Month, nextMonth.Month, nextMonth.Year),
-                name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                notes: null, name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);

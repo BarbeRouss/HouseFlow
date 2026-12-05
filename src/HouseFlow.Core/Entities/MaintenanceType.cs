@@ -33,6 +33,13 @@ public class MaintenanceType
     /// « Je ne sais pas » rule (CreatedAt + 30 days) then applies.
     /// </summary>
     public DateTime? BaselineDueDate { get; set; }
+
+    /// <summary>
+    /// Free-text memo (max 2000 characters) for the next occurrence of this maintenance — « penser à acheter un
+    /// nouveau filtre ». Owned by the type and never cleared when a record is logged; not the intervention
+    /// notes (<see cref="MaintenanceInstance.Notes"/>), which document a past occurrence. Null = no memo.
+    /// </summary>
+    public string? Notes { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 

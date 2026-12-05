@@ -33,7 +33,7 @@ public class PseudonymizationTests
         "AuditLogs.OldValues", "AuditLogs.NewValues", "AuditLogs.AdditionalData",
         "Invitations.Token", "Invitations.Email",
         "Houses.Name", "Houses.Address", "Houses.ZipCode", "Houses.City",
-        "MaintenanceInstances.Provider", "MaintenanceInstances.Notes",
+        "MaintenanceInstances.Provider", "MaintenanceInstances.Notes", "MaintenanceTypes.Notes",
         // OAuth (OpenIddict): every row is deleted — tokens, consents and registered clients.
         "OpenIddictApplications.Id", "OpenIddictApplications.ApplicationType", "OpenIddictApplications.ClientId",
         "OpenIddictApplications.ClientSecret", "OpenIddictApplications.ClientType", "OpenIddictApplications.ConcurrencyToken",
@@ -110,7 +110,7 @@ public class PseudonymizationTests
         violations.Should().BeEquivalentTo(
         [
             "ApiKeys", "AuditLogs", "Houses.Address", "Houses.City", "Houses.Name", "Houses.ZipCode",
-            "Invitations.Email", "Invitations.Token", "MaintenanceInstances.Notes", "MaintenanceInstances.Provider",
+            "Invitations.Email", "Invitations.Token", "MaintenanceInstances.Notes", "MaintenanceInstances.Provider", "MaintenanceTypes.Notes",
             "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictTokens",
             "RefreshTokens", "Users.Email", "Users.FirstName", "Users.LastName", "Users.PasswordHash",
         ], "a check that cannot fail proves nothing");
@@ -171,6 +171,14 @@ public class PseudonymizationTests
         // environnement jetable. Ces deux champs sont donc pseudonymisés pour tout le monde,
         // y compris sur les maisons du mainteneur.
         maintenance.Should().Equal("Prestataire pseudonymisé", "Note pseudonymisée");
+
+        // The memo of a maintenance type (#416) is free text of the same kind: pseudonymized too, preserved house included.
+        (await SingleRowAsync(connection,
+            """
+            SELECT mt."Notes" FROM "MaintenanceTypes" mt
+            JOIN "Devices" d ON d."Id" = mt."DeviceId"
+            WHERE d."HouseId" = @id
+            """, MaintainerHouseId)).Should().Equal("Mémo pseudonymisé");
 
         // Same rule for the invitee's email (TR-07): a third party, even in a preserved house.
         // The token stays, the maintainer's own data being preserved.
@@ -250,7 +258,7 @@ public class PseudonymizationTests
                  })
         {
             var device = new Device { Id = Guid.NewGuid(), HouseId = houseId, Name = "Chaudière", Type = "Heating", CreatedAt = now };
-            var type = new MaintenanceType { Id = Guid.NewGuid(), DeviceId = device.Id, Name = "Entretien annuel", Periodicity = Periodicity.Annual, CreatedAt = now };
+            var type = new MaintenanceType { Id = Guid.NewGuid(), DeviceId = device.Id, Name = "Entretien annuel", Periodicity = Periodicity.Annual, CreatedAt = now, Notes = "Demander à M. Durand de passer" };
             context.Devices.Add(device);
             context.MaintenanceTypes.Add(type);
             context.MaintenanceInstances.Add(new MaintenanceInstance

@@ -71,5 +71,8 @@ checks (name, n) AS (
     UNION ALL
     SELECT 'MaintenanceInstances.Notes', count(*) FROM "MaintenanceInstances"
     WHERE "Notes" IS DISTINCT FROM NULL AND "Notes" <> 'Note pseudonymisée'
+    UNION ALL
+    SELECT 'MaintenanceTypes.Notes', count(*) FROM "MaintenanceTypes"
+    WHERE "Notes" IS DISTINCT FROM NULL AND "Notes" <> 'Mémo pseudonymisé'
 )
 SELECT name, n FROM checks WHERE n > 0 ORDER BY name;

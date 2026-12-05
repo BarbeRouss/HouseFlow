@@ -51,6 +51,7 @@ leurs maisons et tout ce qu'elles contiennent. La correspondance ignore la casse
 | `Invitations` | jeton remplacé |
 | `Houses` | nom, adresse, code postal, ville remplacés ; le pays reste |
 | `MaintenanceInstances` | prestataire et notes (texte libre) remplacés **pour toutes les maisons, comptes préservés compris** : ces champs nomment couramment un tiers (un artisan), qui n'a pas choisi cette diffusion |
+| `MaintenanceTypes` | mémo (`Notes`, texte libre) remplacé **pour toutes les maisons, comptes préservés compris**, pour la même raison |
 
 Le schéma `hangfire` n'est pas copié : les jobs de la prod ne doivent pas se rejouer dans une
 preview, et leurs arguments peuvent contenir des données personnelles.

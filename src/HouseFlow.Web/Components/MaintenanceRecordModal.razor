@@ -27,6 +27,14 @@
         }
     </FooterStart>
     <ChildContent>
+        @if (!IsEdit && !string.IsNullOrWhiteSpace(Item?.Notes))
+        {
+            @* Memo of the maintenance (« penser à acheter un filtre »), read-only, shown when logging so it gets read. *@
+            <div class="rounded-[10px] border border-border bg-surface-soft px-3.5 py-3" data-testid="record-memo">
+                <p class="hf-section-label text-muted-foreground">@T("recordModal.memo")</p>
+                <p class="mt-1 whitespace-pre-line break-words text-base text-foreground sm:text-[15px]">@Item.Notes</p>
+            </div>
+        }
         <div class="grid gap-4 @(ShowCosts ? "sm:grid-cols-2 sm:gap-3" : "")">
             <div class="min-w-0">
                 <label class="hf-label" for="@($"{_id}-date")">@T("recordModal.date")</label>

@@ -34,6 +34,7 @@ internal static class MaintenanceTypeFactory
             ScheduleMode = mode,
             AnchorDay = request.AnchorDay,
             AnchorMonth = request.AnchorMonth,
+            Notes = NormalizeNotes(request.Notes),
             DeviceId = deviceId,
             CreatedAt = now
         };
@@ -71,7 +72,11 @@ internal static class MaintenanceTypeFactory
         request.LastMaintenance,
         request.ScheduleMode is { } mode ? Enum.Parse<ScheduleMode>(mode.ToString()) : null,
         request.AnchorDay,
-        request.AnchorMonth);
+        request.AnchorMonth,
+        request.Notes);
+
+    /// <summary>Memo storage rule: trimmed, and a blank memo is no memo (null).</summary>
+    public static string? NormalizeNotes(string? notes) => string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
 
     /// <summary>
     /// Custom periodicity needs exactly one interval (months preferred); any other periodicity carries none.

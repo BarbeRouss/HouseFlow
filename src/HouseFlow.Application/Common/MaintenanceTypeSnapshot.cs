@@ -22,7 +22,9 @@ public sealed record MaintenanceTypeSnapshot(
     Guid DeviceId,
     DateTime CreatedAt,
     DateTime? BaselineDueDate,
-    DateTime? LastMaintenanceDate
+    DateTime? LastMaintenanceDate,
+    // Memo for the next occurrence, not the intervention notes; carried through to the DTOs, unused by the calculator.
+    string? Notes = null
 )
 {
     /// <summary>Period and fixed-date grid of this type, the input of every due-date computation.</summary>
@@ -33,7 +35,8 @@ public sealed record MaintenanceTypeSnapshot(
         type.Id, type.Name, type.Periodicity, type.CustomDays, type.CustomMonths, type.ScheduleMode, type.AnchorDay, type.AnchorMonth,
         type.DeviceId, type.CreatedAt,
         type.BaselineDueDate,
-        type.MaintenanceInstances.Count == 0 ? null : type.MaintenanceInstances.Max(i => i.Date));
+        type.MaintenanceInstances.Count == 0 ? null : type.MaintenanceInstances.Max(i => i.Date),
+        type.Notes);
 }
 
 /// <summary>

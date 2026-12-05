@@ -37,7 +37,8 @@ public class MaintenanceService : IMaintenanceService
             .Select(t => new MaintenanceTypeSnapshot(
                 t.Id, t.Name, t.Periodicity, t.CustomDays, t.CustomMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth,
                 t.DeviceId, t.CreatedAt, t.BaselineDueDate,
-                t.MaintenanceInstances.Max(i => (DateTime?)i.Date)))
+                t.MaintenanceInstances.Max(i => (DateTime?)i.Date),
+                t.Notes))
             .ToListAsync();
 
         return snapshots.Select(_calculator.CalculateMaintenanceTypeWithStatus).ToList();
@@ -95,6 +96,8 @@ public class MaintenanceService : IMaintenanceService
         maintenanceType.ScheduleMode = mode;
         maintenanceType.AnchorDay = anchorDay;
         maintenanceType.AnchorMonth = anchorMonth;
+        // Memo: absent (null) keeps the stored one, an empty or blank string clears it.
+        if (request.Notes != null) maintenanceType.Notes = MaintenanceTypeFactory.NormalizeNotes(request.Notes);
         maintenanceType.UpdatedAt = DateTime.UtcNow;
 
         await _context.SaveChangesAsync();
@@ -296,6 +299,7 @@ public class MaintenanceService : IMaintenanceService
                 t.AnchorMonth,
                 t.CreatedAt,
                 t.BaselineDueDate,
+                t.Notes,
                 LastMaintenanceDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date),
                 DeviceId = d.Id,
                 DeviceName = d.Name,
@@ -339,7 +343,8 @@ public class MaintenanceService : IMaintenanceService
                     r.CustomDays,
                     r.CustomMonths,
                     HousePermissions.CanLogMaintenance(access),
-                    HousePermissions.Capabilities(access));
+                    HousePermissions.Capabilities(access),
+                    r.Notes);
             })
             .OrderBy(t => t.NextDueDate)
             .ThenBy(t => t.MaintenanceTypeName, StringComparer.CurrentCultureIgnoreCase)
@@ -369,7 +374,8 @@ public class MaintenanceService : IMaintenanceService
         type.AnchorDay,
         type.AnchorMonth,
         type.DeviceId,
-        type.CreatedAt
+        type.CreatedAt,
+        type.Notes
     );
 
     private static MaintenanceInstanceDto ToDto(MaintenanceInstance instance, string typeName, bool hideCosts = false) => new(

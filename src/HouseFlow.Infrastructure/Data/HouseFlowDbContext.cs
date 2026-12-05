@@ -131,6 +131,7 @@ public class HouseFlowDbContext : DbContext, IApplicationDbContext
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Notes).HasMaxLength(2000);
             entity.HasIndex(e => e.DeviceId);
             entity.HasOne(e => e.Device)
                 .WithMany(d => d.MaintenanceTypes)
