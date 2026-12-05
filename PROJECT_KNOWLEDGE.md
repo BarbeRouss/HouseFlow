@@ -746,6 +746,7 @@ périmé et le refresh répondait 401 (`Request.Cookies` n'en exposait qu'un).
   seulement si la requête portait plus d'un `refreshToken` : aucun en-tête de plus dans le cas normal.
 - Log `Warning` « Refresh with N refreshToken cookies » (sans donnée personnelle) : mesure des navigateurs touchés.
 - Nature de l'ancien cookie (chemin `/`) déduite du code et de l'historique git, pas observée sur l'appareil.
+- À surveiller : si le cookie legacy arrive en premier et que son jeton a déjà été tourné dans la même famille que le cookie valide, la détection de réutilisation (`RevokeFamilyAsync`) révoque la famille, donc aussi le cookie valide essayé ensuite. En pratique les navigateurs envoient le chemin le plus long d'abord (RFC 6265 §5.4) ; suivre le log « Refresh with N refreshToken cookies ».
 
 ## Recent Changes (2026-12-05) — Workflows GitHub et scripts CI en anglais (#413)
 
