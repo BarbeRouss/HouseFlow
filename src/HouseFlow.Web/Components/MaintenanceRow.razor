@@ -14,6 +14,8 @@
     still opens the menu there. P10 → + « Modifier l'entretien », « Supprimer l'entretien ».
     R5: forbidden entries hidden; read-only → neither button nor menu.
   - Row click → P10 (P07 only).
+  - « Sans période »: no status, no due date. A neutral « Sans période » pill replaces the periodicity words and the due
+    cell reads « Dernier : {date} » / « Jamais enregistré » in muted text (P10 only: P07 never lists them).
   Needs a <MaintenanceActions> ancestor, except in Preview (P01 DemoData: no link, no menu, no
   action — the caller also wraps it in `inert`).
 *@
@@ -42,7 +44,15 @@
             <span class="truncate text-base font-semibold text-foreground" data-testid="maintenance-row-name">@Item.Name</span>
         }
         <span class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-            <span class="truncate" data-testid="maintenance-row-subtitle">@Subtitle</span>
+            @if (!IsDashboard && !Item.HasPeriod)
+            {
+                @* « Sans période »: a neutral badge stands where the periodicity words would be. *@
+                <StatusBadge Text="@T("maintenance.noPeriod")" Class="shrink-0 py-0.5 text-xs" />
+            }
+            else
+            {
+                <span class="truncate" data-testid="maintenance-row-subtitle">@Subtitle</span>
+            }
             @if (!IsDashboard && Item.IsFixedDate)
             {
                 <span class="hf-pill shrink-0 py-0.5 text-xs" data-testid="maintenance-row-fixed-badge">@T("maintenance.fixedBadge")</span>
@@ -140,7 +150,12 @@
     private bool HasMenu => !Preview && (Item.CanLog || (!IsDashboard && (Item.CanEdit || Item.CanDelete)));
     private string DeviceUrl => $"/{Locale}/devices/{Item.DeviceId}";
     /// <summary>« En retard de 8 j » / « Dans 12 j » / « Octobre 2026 »: capitalised at the start of its cell (specs/ux C3).</summary>
-    private string DueText => DueLabel(Item.NextDueDate);
+    private string DueText => Item.HasPeriod ? DueLabel(Item.NextDueDate) : LastDoneText;
+
+    /// <summary>« Sans période »: « Dernier : 8 oct. 2026 » / « Jamais enregistré » — never a due date, a delay or « en retard ».</summary>
+    private string LastDoneText => DateFormatter.ParseDate(Item.LastMaintenanceDate) is { } last
+        ? T("maintenance.lastDone", new { date = DateFormatter.Absolute(last, Locale) })
+        : T("maintenance.neverRecorded");
     private string StatusAttr => Item.DueStatus?.ToString().ToLowerInvariant() ?? "none";
 
     private string DotClass => Item.DueStatus switch

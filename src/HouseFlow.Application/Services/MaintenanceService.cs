@@ -70,8 +70,31 @@ public class MaintenanceService : IMaintenanceService
 
         await _memberService.EnsureAccessAsync(maintenanceType.Device.HouseId, userId, HousePermissions.Editors);
 
-        // A new interval in the request replaces the stored one (months win over days when both are sent).
         var periodicity = request.Periodicity ?? maintenanceType.Periodicity;
+        var wasWithoutPeriod = maintenanceType.Periodicity == Periodicity.None;
+        var hasRecords = await _context.MaintenanceInstances.AnyAsync(i => i.MaintenanceTypeId == typeId);
+        MaintenanceInstance? newRecord = null;
+
+        if (periodicity == Periodicity.None)
+        {
+            // « Sans période »: whatever the request carries that belongs to a period is refused (400); what was
+            // stored for the previous period (mode, anchor, interval, baseline due date) is dropped, the history stays.
+            MaintenanceSchedule.Validate(Periodicity.None, request.CustomDays, request.CustomMonths,
+                request.ScheduleMode ?? ScheduleMode.AfterLastTime, request.AnchorDay, request.AnchorMonth);
+            MaintenanceTypeFactory.EnsureNoLastMaintenanceChoice(request.LastMaintenance);
+            maintenanceType.BaselineDueDate = null;
+        }
+        else if (request.LastMaintenance is not null || wasWithoutPeriod && !hasRecords)
+        {
+            // R2 « Dernier entretien », only for a type with a period and no record yet (400 otherwise). Leaving
+            // « Sans période » without a choice behaves like « Je ne sais pas » counted from today, never from the
+            // creation date (the type would be overdue at once).
+            if (hasRecords)
+                throw new InvalidOperationException("lastMaintenance is only allowed for a maintenance type without any record.");
+            newRecord = MaintenanceTypeFactory.ApplyLastMaintenance(maintenanceType, request.LastMaintenance, _calculator, DateTime.UtcNow);
+        }
+
+        // A new interval in the request replaces the stored one (months win over days when both are sent).
         var (customDays, customMonths) = request.CustomMonths is not null || request.CustomDays is not null
             ? (request.CustomMonths is null ? request.CustomDays : null, request.CustomMonths)
             : (maintenanceType.CustomDays, maintenanceType.CustomMonths);
@@ -79,7 +102,7 @@ public class MaintenanceService : IMaintenanceService
 
         // Schedule: what the request omits keeps its stored value, and the merged state is what gets validated.
         // Going back to « Après la dernière fois » clears the anchor, like a non-Custom periodicity clears the interval.
-        var mode = request.ScheduleMode ?? maintenanceType.ScheduleMode;
+        var mode = periodicity == Periodicity.None ? ScheduleMode.AfterLastTime : request.ScheduleMode ?? maintenanceType.ScheduleMode;
         var anchorDay = mode == ScheduleMode.FixedDate ? request.AnchorDay ?? maintenanceType.AnchorDay : null;
         var anchorMonth = mode == ScheduleMode.FixedDate ? request.AnchorMonth ?? maintenanceType.AnchorMonth : null;
         if (mode == ScheduleMode.FixedDate && periodicity == Periodicity.Monthly && request.AnchorMonth is null)
@@ -99,6 +122,7 @@ public class MaintenanceService : IMaintenanceService
         // Memo: absent (null) keeps the stored one, an empty or blank string clears it.
         if (request.Notes != null) maintenanceType.Notes = MaintenanceTypeFactory.NormalizeNotes(request.Notes);
         maintenanceType.UpdatedAt = DateTime.UtcNow;
+        if (newRecord != null) _context.MaintenanceInstances.Add(newRecord);
 
         await _context.SaveChangesAsync();
 
@@ -287,6 +311,8 @@ public class MaintenanceService : IMaintenanceService
             let d = t.Device!
             let h = d.House!
             where h.UserId == userId || h.Members.Any(m => m.UserId == userId)
+            // « Sans période »: no due date, no status — never a task to handle nor counted.
+            where t.Periodicity != Periodicity.None
             select new
             {
                 t.Id,

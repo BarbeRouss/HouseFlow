@@ -132,6 +132,7 @@
     }
   },
   "devices": {
+    "noPeriod": "No period",
     "title": "Devices",
     "house": "House",
     "types": {
@@ -159,6 +160,9 @@
     "nextDue": "Next maintenance: {date}."
   },
   "maintenance": {
+    "noPeriod": "No period",
+    "lastDone": "Last: {date}",
+    "neverRecorded": "Never recorded",
     "providerPlaceholder": "Company name",
     "providerHint": "Enter a company or business name, without personal contact details.",
     "notesSensitiveDataHint": "Do not enter sensitive data (health, etc.).",
@@ -627,6 +631,8 @@
     "memo": "Task memo"
   },
   "typeModal": {
+    "noPeriod": "No period",
+    "noPeriodHelp": "One-off job with no fixed rhythm: no due date, never “Overdue”.",
     "addTitle": "New task",
     "editTitle": "Edit task",
     "name": "Name",

@@ -14,7 +14,9 @@ namespace HouseFlow.Application.Common;
 /// date (the upcoming one on a tie) and the due date is the occurrence after it: it never depends on how early or late
 /// the record was made, beyond which occurrence it falls closest to. The day is recomputed for each occurrence
 /// (<c>min(anchorDay, days in month)</c>), never chained with AddMonths, so an anchor on the 31st does not drift.
-/// Mirrored client-side by <c>HouseFlow.Web.Rules.PeriodicityRules</c> (same cases in both unit test suites).
+/// Mirrored client-side by <c>HouseFlow.Web.Rules.PeriodicityRules</c> (same cases in both unit test suites).<br/>
+/// <b>Periodicity.None</b> (« Sans période »): no period, so no due date and no status — <see cref="NextDue"/>,
+/// <see cref="PeriodDaysAfter"/> and <see cref="NoHistoryDue"/> throw; callers check <see cref="HasPeriod"/> first.
 /// </remarks>
 public readonly record struct MaintenanceSchedule(
     Periodicity Periodicity,
@@ -25,6 +27,9 @@ public readonly record struct MaintenanceSchedule(
     int? AnchorMonth = null)
 {
     public bool IsFixedDate => Mode == ScheduleMode.FixedDate;
+
+    /// <summary>False for « Sans période » (<see cref="Periodicity.None"/>): such a type has no due date nor status.</summary>
+    public bool HasPeriod => Periodicity != Periodicity.None;
 
     /// <summary>Months between two occurrences of the fixed-date grid (1, 3, 6 or 12); null if the periodicity has no grid.</summary>
     public static int? GridMonths(Periodicity periodicity) => periodicity switch
@@ -39,6 +44,7 @@ public readonly record struct MaintenanceSchedule(
     /// <summary>R2: the next due date after a record made on <paramref name="lastDate"/>.</summary>
     public DateTime NextDue(DateTime lastDate)
     {
+        EnsureHasPeriod();
         var date = ParisClock.AsDate(lastDate);
         return IsFixedDate ? NextDueOnGrid(date) : AfterPeriod(date);
     }
@@ -46,6 +52,7 @@ public readonly record struct MaintenanceSchedule(
     /// <summary>Length in days of the period that follows a due date: the R1 « à venir » window is a share of it.</summary>
     public double PeriodDaysAfter(DateTime due)
     {
+        EnsureHasPeriod();
         var day = due.Date;
         var next = IsFixedDate ? OccurrenceAfter(day) : AfterPeriod(day);
         return (next - day).TotalDays;
@@ -57,6 +64,7 @@ public readonly record struct MaintenanceSchedule(
     /// </summary>
     public DateTime NoHistoryDue(DateTime baseline, DateTime createdOn)
     {
+        EnsureHasPeriod();
         var day = ParisClock.AsDate(baseline);
         return !IsFixedDate || day <= createdOn ? day : FirstOccurrenceOnOrAfter(day);
     }
@@ -69,6 +77,18 @@ public readonly record struct MaintenanceSchedule(
     public static void Validate(
         Periodicity periodicity, int? customDays, int? customMonths, ScheduleMode mode, int? anchorDay, int? anchorMonth)
     {
+        if (periodicity == Periodicity.None)
+        {
+            // « Sans période » carries nothing that belongs to a period: no interval, no calendar grid.
+            if (customDays is not null || customMonths is not null)
+                throw new InvalidOperationException("customDays and customMonths are not allowed when periodicity is None.");
+            if (mode == ScheduleMode.FixedDate)
+                throw new InvalidOperationException("scheduleMode FixedDate is not allowed when periodicity is None.");
+            if (anchorDay is not null || anchorMonth is not null)
+                throw new InvalidOperationException("anchorDay and anchorMonth are not allowed when periodicity is None.");
+            return;
+        }
+
         if (mode == ScheduleMode.AfterLastTime)
         {
             if (anchorDay is not null || anchorMonth is not null)
@@ -97,6 +117,12 @@ public readonly record struct MaintenanceSchedule(
             throw new InvalidOperationException($"anchorDay {anchorDay} does not exist in month {anchorMonth}.");
     }
 
+    private void EnsureHasPeriod()
+    {
+        if (!HasPeriod)
+            throw new InvalidOperationException("A maintenance type without period (Periodicity.None) has no due date.");
+    }
+
     private DateTime AfterPeriod(DateTime date) => Periodicity switch
     {
         Periodicity.Annual => date.AddYears(1),
@@ -108,7 +134,9 @@ public readonly record struct MaintenanceSchedule(
         Periodicity.Custom when CustomDays.HasValue => date.AddDays(CustomDays.Value),
         Periodicity.Custom => throw new ArgumentException(
             "customMonths or customDays is required when periodicity is Custom.", "customDays"),
-        _ => date.AddYears(1)
+        Periodicity.None => throw new InvalidOperationException(
+            "A maintenance type without period (Periodicity.None) has no due date."),
+        _ => date.AddYears(1) // unknown stored value (legacy): one year, as before — never reached by None
     };
 
     private DateTime NextDueOnGrid(DateTime date)

@@ -3,7 +3,8 @@
 
 @* M4 · Type d'entretien — create (P10 « Ajouter un entretien ») or edit (C3 menu « Modifier
    l'entretien »). Title + device name as subtitle. Full-width segmented frequency 3 mois / 6 mois / 1 an (default) / 2 ans / Autre → « Tous les
-   [n] [mois|ans] ». « Dernier entretien » (R2) in creation only. Changing the frequency in edit
+   [n] [mois|ans] », and « Sans période » below it (one-off intervention: no schedule, no anchor, no « Dernier entretien »).
+   « Dernier entretien » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
    mode lets the API recalculate the due date from the latest record.
    « Planification »: « Après la dernière fois » (default) or « À date fixe » (day of the month, plus month beyond
    monthly; frequency then limited to 1 mois / 3 mois / 6 mois / 1 an). Input errors show under their field on save. *@
@@ -16,6 +17,8 @@
         <input id="@($"{_id}-name")" type="text" class="hf-input" maxlength="100" required data-testid="type-name"
                placeholder="@T("typeModal.namePlaceholder")" @bind="_name" @bind:event="oninput" />
     </div>
+    @if (!_none)
+    {
     <div>
         <span class="hf-label" id="@($"{_id}-mode")">@T("typeModal.schedule")</span>
         <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="@($"{_id}-mode")">
@@ -31,21 +34,30 @@
             }
         </div>
     </div>
+    }
     <div>
         <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
-        @* Full-width segmented control, 5 equal options (specs/ux 4d). *@
-        <div class="hf-segmented flex w-full" role="radiogroup" aria-labelledby="@($"{_id}-freq")">
+        @* Full-width segmented control, 5 equal options (specs/ux 4d). « Sans période » is a separate choice of the same group. *@
+        <div role="radiogroup" aria-labelledby="@($"{_id}-freq")">
+        <div class="hf-segmented flex w-full">
             @foreach (var (value, key) in (_fixed ? FixedChoices : Choices))
             {
-                var on = _freq == value;
+                var on = !_none && _freq == value;
                 <button type="button" role="radio" aria-checked="@(on ? "true" : "false")"
                         data-testid="@($"type-freq-{value}")" class="hf-segment min-w-0 px-1"
-                        @onclick="() => _freq = value">
+                        @onclick="() => SelectFrequency(value)">
                     @T(key)
                 </button>
             }
         </div>
-        @if (!_fixed && _freq == Other)
+        <button type="button" role="radio" aria-checked="@(_none ? "true" : "false")" data-testid="type-freq-none"
+                class="mt-2 flex w-full flex-col items-start rounded-[10px] border-2 px-3 py-2 text-left transition-colors @(_none ? "border-primary bg-primary-soft" : "border-border bg-card")"
+                @onclick="() => SelectFrequency(NoPeriod)">
+            <span class="text-[15px] font-semibold text-foreground">@T("typeModal.noPeriod")</span>
+            <span class="mt-0.5 text-[13px] leading-snug text-muted-foreground">@T("typeModal.noPeriodHelp")</span>
+        </button>
+        </div>
+        @if (!_fixed && !_none && _freq == Other)
         {
             <div class="mt-3 flex items-center gap-2" data-testid="type-custom">
                 <span class="text-base text-foreground sm:text-[15px]">@T("typeModal.every")</span>
@@ -60,7 +72,7 @@
             </div>
         }
     </div>
-    @if (_fixed)
+    @if (_fixed && !_none)
     {
         <div class="flex flex-wrap items-start gap-3" data-testid="type-anchor">
             <div>
@@ -109,7 +121,7 @@
             <p class="hf-field-error" role="alert" data-testid="type-memo-error">@T("typeModal.memoTooLong", new { max = MemoMax })</p>
         }
     </div>
-    @if (!IsEdit)
+    @if (AsksLastMaintenance)
     {
         <div>
             <LastMaintenancePicker @bind-Value="_last" TestId="type-last" SelectClass="hf-input-compact rounded-[9px]" />
@@ -123,6 +135,7 @@
 
 @code {
     private const string Other = "other";
+    private const string NoPeriod = "none";
     private const int MemoMax = 2000;
 
     private static readonly (string Value, string Key)[] Choices =
@@ -181,12 +194,29 @@
 
     private bool IsEdit => Item is not null;
 
+    /// <summary>« Sans période » chosen: no frequency, no schedule mode, no anchor, no « Dernier entretien ».</summary>
+    private bool _none;
+
+    /// <summary>
+    /// « Dernier entretien » is asked when a type is created with a period, and when an edited « Sans période » type that
+    /// has no record yet gets one (the API takes the choice only for a type without any record).
+    /// </summary>
+    private bool AsksLastMaintenance =>
+        !_none && (!IsEdit || (Item is { HasPeriod: false, LastMaintenanceDate: null }));
+
+    private void SelectFrequency(string value)
+    {
+        _none = value == NoPeriod;
+        if (_none) SetFixed(false);
+        else _freq = value;
+    }
+
     private int? CustomMonths => _customCount is > 0 and var n ? n * (_unitYears ? 12 : 1) : null;
 
     /// <summary>Chosen period in months (null while « Autre » is incomplete).</summary>
     private int? FrequencyMonths => _freq == Other ? CustomMonths : int.Parse(_freq);
 
-    private bool NeedsMonth => _fixed && _freq != "1";
+    private bool NeedsMonth => _fixed && !_none && _freq != "1";
 
     private string FixedPeriodicity => _freq switch
     {
@@ -232,6 +262,7 @@
     /// <summary>R2 first due date from « Dernier entretien » (« Prochain : mars 2027. »); null while the schedule is incomplete.</summary>
     private string? NextDueLabel()
     {
+        if (_none) return null;
         var today = ParisClock.Today;
         DateOnly due;
         if (_fixed)
@@ -254,8 +285,8 @@
     private bool IsValid =>
         !string.IsNullOrWhiteSpace(_name) && _name.Trim().Length <= 100
         && !MemoTooLong
-        && (_fixed || _freq != Other || CustomMonths is >= 1 and <= 120)
-        && (IsEdit || _last.IsComplete)
+        && (_none || _fixed || _freq != Other || CustomMonths is >= 1 and <= 120)
+        && (!AsksLastMaintenance || _last.IsComplete)
         && (IsEdit || !string.IsNullOrEmpty(DeviceId));
 
     protected override void OnParametersSet()
@@ -272,6 +303,7 @@
         _customCount = null;
         _unitYears = false;
         _fixed = false;
+        _none = false;
         _anchorDay = null;
         _anchorMonth = 1;
         _showAnchorErrors = false;
@@ -279,6 +311,13 @@
         if (Item is { } item)
         {
             _name = item.Name;
+            if (!item.HasPeriod)
+            {
+                // Reopens on « Sans période »; the frequency behind it is the default, should the user pick a period.
+                _none = true;
+                _freq = "12";
+                return;
+            }
             if (item.IsFixedDate)
             {
                 _fixed = true;
@@ -315,7 +354,7 @@
 
     private void OnUnitChanged(ChangeEventArgs e) => _unitYears = e.Value?.ToString() == "years";
 
-    private (string Periodicity, int? CustomMonths) Periodicity() => _fixed ? (FixedPeriodicity, null) : _freq switch
+    private (string Periodicity, int? CustomMonths) Periodicity() => _none ? (PeriodicityRules.None, null) : _fixed ? (FixedPeriodicity, null) : _freq switch
     {
         "3" => (PeriodicityRules.Quarterly, null),
         "6" => (PeriodicityRules.Semestrial, null),
@@ -328,7 +367,7 @@
     {
         if (!IsValid || _busy) return;
         _showAnchorErrors = true;
-        if (AnchorError is not null) return;
+        if (!_none && AnchorError is not null) return;
         _busy = true;
         _error = null;
         var (periodicity, customMonths) = Periodicity();
@@ -347,6 +386,8 @@
                     AnchorMonth = NeedsMonth ? _anchorMonth : null,
                     // « » (not null) clears the memo: an absent or null field means « unchanged ».
                     Notes = _notes.Trim(),
+                    // Only when a « Sans période » type with no record gets a period: the API refuses it otherwise.
+                    LastMaintenance = AsksLastMaintenance ? _last.ToRequest() : null,
                 });
             }
             else
@@ -359,7 +400,7 @@
                     ScheduleMode = Mode,
                     AnchorDay = _fixed ? _anchorDay : null,
                     AnchorMonth = NeedsMonth ? _anchorMonth : null,
-                    LastMaintenance = _last.ToRequest(),
+                    LastMaintenance = _none ? null : _last.ToRequest(),
                     Notes = _notes.Trim().Length == 0 ? null : _notes.Trim(),
                 });
             }

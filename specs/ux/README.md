@@ -163,6 +163,13 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   - Sinon : **contour**, fond `card`, bordure `input`, texte `primary-text`.
 - Menu `ellipsis` de 32 × 44 px.
 - Sur P10, la tuile est remplacée par un point de 10 px dans la couleur du statut, et la méta affiche la fréquence.
+- **Entretien sans période** (P10 seulement : P07 ne liste que ce qui est à traiter) : point `input` (neutre) et, à la place de la
+  fréquence, une pastille neutre « Sans période » (point de 7 px + libellé 12/600, fond `muted`) ; la colonne d'échéance affiche
+  « Dernier : 8 oct. 2026 » ou « Jamais enregistré » en 15/600 `muted-foreground`. Jamais d'échéance, de « dans n j » ni de
+  « en retard ». « C'est fait » reste en contour. Dans M4, « Sans période » est un choix à part sous le contrôle de fréquence
+  (carte à bordure, comme « Planification ») ; il masque la planification, l'ancrage et « Dernier entretien ».
+- Sur la ligne d'un appareil (P09) qui n'a que des entretiens sans période : « Sans période » en `muted-foreground` à la place de
+  la pastille de statut et de la fraction.
 
 **C4 Carte de maison.**
 - Bandeau de 104 px à la couleur de la maison, avec les icônes de ses appareils (pastilles de 32 px) et le badge « Partagée » (`users`) si la maison est partagée.

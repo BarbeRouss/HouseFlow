@@ -527,8 +527,10 @@ namespace HouseFlow.Contracts
     /// <br/>- up_to_date : À jour (`nextDueDate &gt; aujourd'hui + fenêtre`)
     /// <br/>La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
     /// <br/>3 à 4 jours en mensuel, 9-10 en trimestriel, 18 en semestriel, 37 en annuel.
-    /// <br/>- none : aucun type d'entretien (maison / appareil uniquement)
-    /// <br/>Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent.
+    /// <br/>- none : aucun type d'entretien avec période (maison / appareil), ou entretien sans période
+    /// <br/>  (`periodicity = None`, qui n'a ni échéance ni statut)
+    /// <br/>Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent ; les entretiens sans
+    /// <br/>période sont ignorés (ni dans les compteurs, ni dans le score).
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -693,7 +695,7 @@ namespace HouseFlow.Contracts
         public int? UpToDateCount { get; }
 
         /// <summary>
-        /// Nombre total de types d'entretien de la maison
+        /// Nombre total de types d'entretien avec période de la maison (les entretiens « Sans période » n'y sont pas comptés)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypesCount")]
         public int? MaintenanceTypesCount { get; }
@@ -1004,7 +1006,10 @@ namespace HouseFlow.Contracts
         public int? UpToDateCount { get; }
 
         /// <summary>
-        /// Nombre de types d'entretien définis
+        /// Nombre de types d'entretien définis, y compris « Sans période ». Ces derniers n'ont pas de statut :
+        /// <br/>ils ne sont dans aucun des compteurs `upToDateCount` / `pendingCount` / `overdueCount` (le total de
+        /// <br/>« {upToDateCount}/… à jour » est donc leur somme).
+        /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypesCount")]
         public int? MaintenanceTypesCount { get; }
@@ -1209,7 +1214,7 @@ namespace HouseFlow.Contracts
     public partial class UpdateMaintenanceTypeRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @customDays, int? @customMonths, string? @name, string? @notes, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
+        public UpdateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string? @name, string? @notes, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.Periodicity = @periodicity;
@@ -1219,6 +1224,7 @@ namespace HouseFlow.Contracts
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
             this.Notes = @notes;
+            this.LastMaintenance = @lastMaintenance;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("name")]
@@ -1266,6 +1272,15 @@ namespace HouseFlow.Contracts
         [System.ComponentModel.DataAnnotations.StringLength(2000)]
         public string? Notes { get; }
 
+        /// <summary>
+        /// Dernier entretien connu (R2), pour un type **avec période et sans aucun enregistrement** : fixe
+        /// <br/>l'échéance de départ (voir `LastMaintenance`). Omis = inchangé. Refusé (400) si le type a déjà
+        /// <br/>des enregistrements ou si la période obtenue est `None`.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("lastMaintenance")]
+        public LastMaintenance? LastMaintenance { get; }
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1312,6 +1327,10 @@ namespace HouseFlow.Contracts
     /// <br/>- Annual : 1 an ; Semestrial : 6 mois ; Quarterly : 3 mois ; Monthly : 1 mois ;
     /// <br/>  Biennial : 2 ans
     /// <br/>- Custom : `customMonths` mois, ou `customDays` jours (historique)
+    /// <br/>- None : « Sans période » — aucune échéance ni statut (suivi de la dernière intervention).
+    /// <br/>  `scheduleMode` vaut `AfterLastTime` ; `customDays`, `customMonths`, `anchorDay`, `anchorMonth`,
+    /// <br/>  `FixedDate` et `lastMaintenance` sont refusés (400). Ignoré par le statut des appareils et des maisons,
+    /// <br/>  par `/dashboard` et `/upcoming-tasks`.
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -1335,6 +1354,9 @@ namespace HouseFlow.Contracts
 
         [System.Runtime.Serialization.EnumMember(Value = @"Custom")]
         Custom = 5,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"None")]
+        None = 6,
 
     }
 
@@ -1425,6 +1447,9 @@ namespace HouseFlow.Contracts
             this.NextDueDate = @nextDueDate;
         }
 
+        /// <summary>
+        /// `none` pour un type `Sans période` (`periodicity = None`) : ni échéance ni statut
+        /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceTypeWithStatusStatus>))]
         public MaintenanceTypeWithStatusStatus? Status { get; }
@@ -1436,9 +1461,9 @@ namespace HouseFlow.Contracts
         public System.DateTime? LastMaintenanceDate { get; }
 
         /// <summary>
-        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance, jamais nulle (R2) : dernier entretien + périodicité ; sans
+        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernier entretien + périodicité ; sans
         /// <br/>historique, création + 30 jours (« Je ne sais pas ») ou date de création
-        /// <br/>(« Plus ancien »).
+        /// <br/>(« Plus ancien »). Nulle **seulement** si `periodicity = None` (« Sans période »).
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
@@ -3226,6 +3251,9 @@ namespace HouseFlow.Contracts
 
         [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
         Overdue = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"none")]
+        None = 3,
 
     }
 

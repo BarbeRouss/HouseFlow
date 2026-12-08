@@ -17,9 +17,15 @@ internal static class MaintenanceTypeFactory
     public static (MaintenanceType Type, MaintenanceInstance? Record) Create(
         Guid deviceId, CreateMaintenanceTypeRequestDto request, IMaintenanceCalculatorService calculator)
     {
-        var (customDays, customMonths) = NormalizeCustomInterval(request.Periodicity, request.CustomDays, request.CustomMonths);
-
         var mode = request.ScheduleMode ?? ScheduleMode.AfterLastTime;
+        if (request.Periodicity == Periodicity.None)
+        {
+            // « Sans période »: nothing of a period is accepted (400), and there is no last maintenance to choose.
+            MaintenanceSchedule.Validate(Periodicity.None, request.CustomDays, request.CustomMonths, mode, request.AnchorDay, request.AnchorMonth);
+            EnsureNoLastMaintenanceChoice(request.LastMaintenance);
+        }
+
+        var (customDays, customMonths) = NormalizeCustomInterval(request.Periodicity, request.CustomDays, request.CustomMonths);
         EnsureNoIntervalInFixedDate(mode, request.CustomDays, request.CustomMonths);
         MaintenanceSchedule.Validate(request.Periodicity, customDays, customMonths, mode, request.AnchorDay, request.AnchorMonth);
 
@@ -39,28 +45,46 @@ internal static class MaintenanceTypeFactory
             CreatedAt = now
         };
 
-        var choice = request.LastMaintenance;
+        // « Sans période »: no due date, hence no baseline nor first record.
+        return (type, request.Periodicity == Periodicity.None ? null : ApplyLastMaintenance(type, request.LastMaintenance, calculator, now));
+    }
+
+    /// <summary>
+    /// Applies the R2 « Dernier entretien » choice to a type that has no record: « Mois et année » returns the
+    /// record to add (the type keeps no baseline), « Plus ancien » and « Je ne sais pas » store the baseline due
+    /// date. « Plus ancien » is due from the type's creation day, « Je ne sais pas » 30 days after <paramref name="now"/>.
+    /// </summary>
+    public static MaintenanceInstance? ApplyLastMaintenance(
+        MaintenanceType type, LastMaintenanceDto? choice, IMaintenanceCalculatorService calculator, DateTime now)
+    {
         switch (choice?.Kind ?? LastMaintenanceKind.Unknown)
         {
             case LastMaintenanceKind.Month:
-                var date = FirstOfMonth(choice!, calculator.Today);
-                return (type, new MaintenanceInstance
+                type.BaselineDueDate = null;
+                return new MaintenanceInstance
                 {
                     Id = Guid.NewGuid(),
-                    Date = date,
+                    Date = FirstOfMonth(choice!, calculator.Today),
                     Notes = ApproximateDateNote,
                     MaintenanceTypeId = type.Id,
                     CreatedAt = now
-                });
+                };
 
             case LastMaintenanceKind.Older:
-                type.BaselineDueDate = calculator.NoHistoryBaseline(now, olderThanKnown: true);
-                return (type, null);
+                type.BaselineDueDate = calculator.NoHistoryBaseline(type.CreatedAt, olderThanKnown: true);
+                return null;
 
             default:
                 type.BaselineDueDate = calculator.NoHistoryBaseline(now, olderThanKnown: false);
-                return (type, null);
+                return null;
         }
+    }
+
+    /// <summary>A « Sans période » type has no « Dernier entretien » choice: only the default (Unknown) is tolerated.</summary>
+    public static void EnsureNoLastMaintenanceChoice(LastMaintenanceDto? choice)
+    {
+        if (choice is not null && choice.Kind != LastMaintenanceKind.Unknown)
+            throw new InvalidOperationException("lastMaintenance is not allowed when periodicity is None.");
     }
 
     /// <summary>Maps the device-creation body (generated contract) onto the maintenance-type request.</summary>

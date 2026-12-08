@@ -42,6 +42,13 @@ public static class StatusRules
     public static DueStatus? Compute(string? nextDueDate, int periodMonths) =>
         DateFormatter.ParseDate(nextDueDate) is { } d ? Compute(d, periodMonths) : null;
 
+    /// <summary>
+    /// Status of a maintenance row: the API one, else computed from the due date. Null for a « Sans période » maintenance
+    /// (<see cref="PeriodicityRules.None"/>): it has no status, whatever the API or a stale date says.
+    /// </summary>
+    public static DueStatus? ForMaintenance(string? periodicity, string? apiStatus, string? nextDueDate, int periodMonths) =>
+        !PeriodicityRules.HasPeriod(periodicity) ? null : FromApi(apiStatus) ?? Compute(nextDueDate, periodMonths);
+
     /// <summary>Maps the API status strings (<c>overdue</c>, <c>pending</c>, <c>up_to_date</c>).</summary>
     public static DueStatus? FromApi(string? status) => status?.Trim().ToLowerInvariant() switch
     {

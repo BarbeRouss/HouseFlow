@@ -132,6 +132,7 @@
     }
   },
   "devices": {
+    "noPeriod": "Sans période",
     "title": "Appareils",
     "house": "Maison",
     "types": {
@@ -159,6 +160,9 @@
     "nextDue": "Prochain entretien : {date}."
   },
   "maintenance": {
+    "noPeriod": "Sans période",
+    "lastDone": "Dernier : {date}",
+    "neverRecorded": "Jamais enregistré",
     "providerPlaceholder": "Nom de l'entreprise",
     "providerHint": "Indiquez une raison sociale ou un nom d'entreprise, sans coordonnées personnelles.",
     "notesSensitiveDataHint": "N'indiquez pas de données sensibles (santé, etc.).",
@@ -627,6 +631,8 @@
     "memo": "Mémo de l'entretien"
   },
   "typeModal": {
+    "noPeriod": "Sans période",
+    "noPeriodHelp": "Intervention ponctuelle, sans rythme fixe : pas d'échéance, jamais « En retard ».",
     "addTitle": "Nouvel entretien",
     "editTitle": "Modifier l'entretien",
     "name": "Nom",

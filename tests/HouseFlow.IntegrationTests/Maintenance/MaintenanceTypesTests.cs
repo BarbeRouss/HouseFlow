@@ -173,7 +173,7 @@ public class MaintenanceTypesTests
         type.CustomDays.Should().Be(45);
         type.NextDueDate.Should().NotBe(default);
         // Next due should be 45 days from now (Custom periodicity)
-        type.NextDueDate.Date.Should().Be(DateTime.UtcNow.AddDays(45).Date);
+        type.NextDueDate!.Value.Date.Should().Be(DateTime.UtcNow.AddDays(45).Date);
         type.Status.Should().Be("up_to_date"); // 45 days > 30 days threshold
     }
 
@@ -203,7 +203,7 @@ public class MaintenanceTypesTests
         // Assert
         var type = types!.First(t => t.Id == createdType.Id);
         type.Status.Should().Be("overdue");
-        type.NextDueDate.Date.Should().Be(DateTime.UtcNow.AddDays(-5).Date); // 20 - 15 = 5 days ago
+        type.NextDueDate!.Value.Date.Should().Be(DateTime.UtcNow.AddDays(-5).Date); // 20 - 15 = 5 days ago
     }
 
     #region Get Maintenance Types Tests
@@ -379,7 +379,7 @@ public class MaintenanceTypesTests
         var beforeResponse = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenance-types");
         var beforeTypes = await beforeResponse.Content.ReadAsJsonAsync<IEnumerable<MaintenanceTypeWithStatusDto>>();
         var beforeType = beforeTypes!.First(t => t.Id == createdType.Id);
-        var beforeNextDue = beforeType.NextDueDate;
+        var beforeNextDue = beforeType.NextDueDate!.Value;
 
         // Update to monthly periodicity
         var updateRequest = new UpdateMaintenanceTypeRequestDto(Name: null, Periodicity: Periodicity.Monthly, CustomDays: null);
@@ -392,7 +392,7 @@ public class MaintenanceTypesTests
 
         // Assert - Next due should be recalculated (monthly = ~30 days, not ~365 days)
         afterType.NextDueDate.Should().NotBe(default);
-        afterType.NextDueDate.Should().BeBefore(beforeNextDue);
+        afterType.NextDueDate!.Value.Should().BeBefore(beforeNextDue);
     }
 
     [Fact]

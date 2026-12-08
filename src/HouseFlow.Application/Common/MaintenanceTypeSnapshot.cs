@@ -27,6 +27,9 @@ public sealed record MaintenanceTypeSnapshot(
     string? Notes = null
 )
 {
+    /// <summary>False for a « Sans période » type: no due date, no status, left out of every aggregate.</summary>
+    public bool HasPeriod => Periodicity != Periodicity.None;
+
     /// <summary>Period and fixed-date grid of this type, the input of every due-date computation.</summary>
     public MaintenanceSchedule Schedule => new(Periodicity, CustomDays, CustomMonths, ScheduleMode, AnchorDay, AnchorMonth);
 
@@ -59,6 +62,9 @@ public static class MaintenanceStatuses
     public const string Pending = "pending";
     public const string UpToDate = "up_to_date";
 
-    /// <summary>Device/house with no maintenance type.</summary>
+    /// <summary>
+    /// Device/house with no maintenance type with a period; also the status of a « Sans période » type itself
+    /// (no due date, so neither overdue nor up to date).
+    /// </summary>
     public const string None = "none";
 }

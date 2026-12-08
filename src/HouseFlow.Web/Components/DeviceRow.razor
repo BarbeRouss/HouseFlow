@@ -34,7 +34,8 @@
     }
     else
     {
-        <span class="whitespace-nowrap text-[13px] text-muted-foreground max-sm:hidden">@T("devices.noMaintenance")</span>
+        @* No status: no maintenance at all, or only « Sans période » ones (nothing due, nothing overdue). *@
+        <span class="whitespace-nowrap text-[13px] text-muted-foreground max-sm:hidden">@T(Device.MaintenanceTypesCount > 0 ? "devices.noPeriod" : "devices.noMaintenance")</span>
     }
     @if (ShowChevron)
     {
@@ -52,7 +53,8 @@
 
     private DueStatus? Status => StatusRules.FromApi(Device.Status);
 
-    private string Fraction => T("score.fraction", new { upToDate = Device.UpToDateCount, total = Device.MaintenanceTypesCount });
+    // « Sans période » types have no status: they are in neither count, so the total is the sum of the three statuses.
+    private string Fraction => T("score.fraction", new { upToDate = Device.UpToDateCount, total = Device.UpToDateCount + Device.PendingCount + Device.OverdueCount });
 
     // P09 mockup: always « {marque} {modèle} » (the status pill carries the urgency), else the type.
     private string Subtitle

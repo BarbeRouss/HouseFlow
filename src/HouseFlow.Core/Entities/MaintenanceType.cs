@@ -57,7 +57,10 @@ public enum Periodicity
     Monthly,
     Custom,
     // Appended (stored as int): 24 months.
-    Biennial
+    Biennial,
+    // Appended (stored as int = 6): « Sans période » — a one-off intervention with no rhythm: no due date, no status
+    // (R1/R2 do not apply). Every switch on Periodicity must handle it explicitly, never fall into a default.
+    None
 }
 
 public enum ScheduleMode
