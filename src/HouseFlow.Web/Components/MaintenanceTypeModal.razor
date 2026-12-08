@@ -37,12 +37,12 @@
     }
     <div>
         <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
-        @* Full-width segmented control, 5 equal options (specs/ux 4d). « Sans période » is a separate choice of the same group. *@
+        @* Full-width segmented control, 5 or 6 equal options (specs/ux 4d). « Sans période » is the last segment of the same group, labelled « Aucune ». *@
         <div role="radiogroup" aria-labelledby="@($"{_id}-freq")">
         <div class="hf-segmented flex w-full">
             @foreach (var (value, key) in (_fixed ? FixedChoices : Choices))
             {
-                var on = !_none && _freq == value;
+                var on = _none ? value == NoPeriod : _freq == value;
                 <button type="button" role="radio" aria-checked="@(on ? "true" : "false")"
                         data-testid="@($"type-freq-{value}")" class="hf-segment min-w-0 px-1"
                         @onclick="() => SelectFrequency(value)">
@@ -50,12 +50,6 @@
                 </button>
             }
         </div>
-        <button type="button" role="radio" aria-checked="@(_none ? "true" : "false")" data-testid="type-freq-none"
-                class="mt-2 flex w-full flex-col items-start rounded-[10px] border-2 px-3 py-2 text-left transition-colors @(_none ? "border-primary bg-primary-soft" : "border-border bg-card")"
-                @onclick="() => SelectFrequency(NoPeriod)">
-            <span class="text-[15px] font-semibold text-foreground">@T("typeModal.noPeriod")</span>
-            <span class="mt-0.5 text-[13px] leading-snug text-muted-foreground">@T("typeModal.noPeriodHelp")</span>
-        </button>
         </div>
         @if (!_fixed && !_none && _freq == Other)
         {
@@ -145,6 +139,7 @@
         ("12", "typeModal.year1"),
         ("24", "typeModal.years2"),
         (Other, "typeModal.other"),
+        (NoPeriod, "typeModal.noPeriod"),
     };
 
     // FixedDate offers the periodicities that have a calendar grid (no 2 ans, no « Autre »).
@@ -154,6 +149,7 @@
         ("3", "typeModal.months3"),
         ("6", "typeModal.months6"),
         ("12", "typeModal.year1"),
+        (NoPeriod, "typeModal.noPeriod"),
     };
 
     private static readonly (string Value, string Label, string Help)[] Modes =
