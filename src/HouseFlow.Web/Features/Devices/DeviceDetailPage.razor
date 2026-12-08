@@ -198,11 +198,7 @@
         var historyTask = Api.GetMaintenanceHistoryAsync(DeviceId);
         var device = await deviceTask;
         var history = await historyTask;
-        var types = device.MaintenanceTypes
-            .Select(t => MaintenanceRowItem.From(t, device))
-            .OrderBy(i => DateFormatter.ParseDate(i.NextDueDate) ?? DateOnly.MaxValue)
-            .ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
-            .ToList();
+        var types = MaintenanceRowItem.Sort(device.MaintenanceTypes.Select(t => MaintenanceRowItem.From(t, device)));
         var records = history.Instances
             .OrderByDescending(r => DateFormatter.ParseDate(r.Date) ?? DateOnly.MinValue)
             .ThenByDescending(r => r.CreatedAt)

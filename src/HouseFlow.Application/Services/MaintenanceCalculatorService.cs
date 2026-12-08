@@ -58,6 +58,8 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
         foreach (var snapshot in maintenanceTypes)
         {
+            // « Sans période »: no status, counted nowhere (neither in the total nor in the score).
+            if (!snapshot.HasPeriod) continue;
             total++;
             switch (CalculateStatus(CalculateNextDueDate(snapshot), today, snapshot.Schedule))
             {
@@ -78,7 +80,8 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
     public MaintenanceTypeWithStatusDto CalculateMaintenanceTypeWithStatus(MaintenanceTypeSnapshot snapshot)
     {
-        var nextDueDate = CalculateNextDueDate(snapshot);
+        // « Sans période »: neutral status, no due date.
+        var nextDueDate = snapshot.HasPeriod ? CalculateNextDueDate(snapshot) : (DateTime?)null;
 
         return new MaintenanceTypeWithStatusDto(
             snapshot.Id,
@@ -91,7 +94,7 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
             snapshot.AnchorMonth,
             snapshot.DeviceId,
             snapshot.CreatedAt,
-            CalculateStatus(nextDueDate, Today, snapshot.Schedule),
+            nextDueDate is { } due ? CalculateStatus(due, Today, snapshot.Schedule) : MaintenanceStatuses.None,
             snapshot.LastMaintenanceDate,
             nextDueDate,
             snapshot.Notes
@@ -100,6 +103,7 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
     public MaintenanceTypeWithStatusDto? MostUrgent(IEnumerable<MaintenanceTypeSnapshot> maintenanceTypes) =>
         maintenanceTypes
+            .Where(t => t.HasPeriod)
             .Select(CalculateMaintenanceTypeWithStatus)
             .OrderBy(t => t.NextDueDate)
             .FirstOrDefault();

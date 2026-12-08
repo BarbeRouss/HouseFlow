@@ -243,7 +243,7 @@ public sealed class MaintenanceTypeWithStatus
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
-    /// <summary>Annual | Semestrial | Quarterly | Monthly | Biennial | Custom (see <see cref="Periodicities"/>).</summary>
+    /// <summary>Annual | Semestrial | Quarterly | Monthly | Biennial | Custom | None (see <see cref="Periodicities"/>).</summary>
     public string Periodicity { get; set; } = "";
     public int? CustomDays { get; set; }
     public int? CustomMonths { get; set; }
@@ -253,9 +253,9 @@ public sealed class MaintenanceTypeWithStatus
     public int? AnchorMonth { get; set; }
     public string DeviceId { get; set; } = "";
     public string? CreatedAt { get; set; }
-    public string Status { get; set; } = "up_to_date"; // up_to_date | pending | overdue
+    public string Status { get; set; } = "up_to_date"; // up_to_date | pending | overdue | none (« Sans période »)
     public string? LastMaintenanceDate { get; set; }
-    /// <summary>Never null since the redesign (R2); kept nullable for binding safety.</summary>
+    /// <summary>R2 next due date; null only for a « Sans période » type (<see cref="Periodicities.None"/>).</summary>
     public string? NextDueDate { get; set; }
     /// <summary>Memo for the next occurrence (not the intervention notes); null = none.</summary>
     public string? Notes { get; set; }
@@ -307,6 +307,8 @@ public static class Periodicities
     public const string Biennial = "Biennial";      // 2 ans
     /// <summary>« Tous les n mois / ans »: set CustomMonths (n years = 12n months).</summary>
     public const string Custom = "Custom";
+    /// <summary>« Sans période »: no due date, no status.</summary>
+    public const string None = "None";
 }
 
 /// <summary>How a type's due date is planned (<c>scheduleMode</c>).</summary>
@@ -368,6 +370,8 @@ public sealed class UpdateMaintenanceTypeRequest
     public int? AnchorMonth { get; set; }
     /// <summary>Memo: null = unchanged, "" = cleared (JSON cannot tell an absent field from null), otherwise the new text.</summary>
     public string? Notes { get; set; }
+    /// <summary>Leaving « Sans période » for a period with no record yet: the « Dernier entretien » choice (null = unchanged).</summary>
+    public LastMaintenance? LastMaintenance { get; set; }
 }
 
 public sealed class MaintenanceTypeDto

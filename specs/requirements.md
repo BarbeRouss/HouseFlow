@@ -71,6 +71,17 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
 ### Périodicités
 
 - Mensuel, Trimestriel, Semestriel, Annuel, Tous les 2 ans, Personnalisé (« tous les n mois / ans »)
+- **Sans période** : une intervention ponctuelle, sans rythme fixe (piles, ampoule, joint). Elle n'a ni échéance, ni
+  mode de planification, ni ancrage, ni « Jamais réalisé » (à la création) ; elle ne passe jamais « En retard ».
+  On la crée comme les autres et on l'enregistre avec « C'est fait » (date, notes) ; le mémo et l'historique
+  restent disponibles. L'écran affiche « Sans période » (badge neutre) puis « Dernier : <date> », ou « Jamais
+  enregistré ». Dans la liste d'un appareil, elle vient après les entretiens avec échéance : le dernier réalisé le
+  plus récemment d'abord, puis ceux jamais enregistrés, par nom.
+  - Repasser d'une période à « Sans période » efface le mode de planification, l'ancrage, l'intervalle et la
+    date de départ ; l'historique est conservé.
+  - Passer de « Sans période » à une période inclut l'entretien dans le calcul : échéance = dernier enregistrement
+    + période ; sans enregistrement, la règle « Jamais réalisé » s'applique (« Je ne sais pas » compté à partir
+    du jour du passage, soit dans 30 jours, par défaut).
 
 ### Mode de planification (échéance)
 
@@ -108,6 +119,10 @@ Règles de « À date fixe » :
 
 Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent. Le jour de
 référence est celui de Europe/Paris.
+
+Un entretien **sans période** n'a pas de statut : il est ignoré par le statut d'un appareil, d'une maison et de
+l'icône de l'app, par leurs compteurs (en retard / à faire / à jour) et par l'accueil. Un appareil, une maison ou une
+app qui n'a que des entretiens sans période a un statut neutre (« pas de statut connu »), jamais « À jour ».
 
 ### Interface
 

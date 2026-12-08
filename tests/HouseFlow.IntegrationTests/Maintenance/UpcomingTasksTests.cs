@@ -435,7 +435,7 @@ public class UpcomingTasksTests
 
         async Task<DateTime> NextDue() =>
             (await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenance-types")).Content.ReadAsJsonAsync<MaintenanceTypeWithStatusDto[]>())!
-            .Single().NextDueDate;
+            .Single().NextDueDate!.Value;
 
         (await NextDue()).Should().Be(new DateTime(2026, 6, 10, 0, 0, 0, DateTimeKind.Utc));
 

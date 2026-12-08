@@ -3,7 +3,7 @@ namespace HouseFlow.Web.Rules;
 /// <summary>
 /// Maintenance periodicity (M4, P10 subtitles, R2 next due date). Mirrors the API values
 /// (Annual | Semestrial | Quarterly | Monthly | Biennial | Custom with customMonths, legacy
-/// customDays) and the backend <c>MaintenanceCalculatorService.CalculateNextDueDate</c>.
+/// customDays | None = « Sans période », no due date nor status) and the backend <c>MaintenanceCalculatorService.CalculateNextDueDate</c>.
 /// </summary>
 public static class PeriodicityRules
 {
@@ -14,6 +14,12 @@ public static class PeriodicityRules
     public const string Biennial = "Biennial";
     public const string Custom = "Custom";
 
+    /// <summary>« Sans période »: a one-off intervention, no rhythm, hence no due date and no status.</summary>
+    public const string None = "None";
+
+    /// <summary>False for « Sans période »: nothing is due, nothing is overdue.</summary>
+    public static bool HasPeriod(string? periodicity) => periodicity != None;
+
     /// <summary>Period length in months; null for a legacy day-based custom period.</summary>
     public static int? Months(string? periodicity, int? customMonths) => periodicity switch
     {
@@ -23,6 +29,7 @@ public static class PeriodicityRules
         Quarterly => 3,
         Monthly => 1,
         Custom => customMonths,
+        None => null,
         _ => 12,
     };
 
@@ -50,6 +57,8 @@ public static class PeriodicityRules
         DateOnly done, string? periodicity, int? customMonths, int? customDays,
         string? scheduleMode = null, int? anchorDay = null, int? anchorMonth = null)
     {
+        if (!HasPeriod(periodicity))
+            throw new InvalidOperationException("A maintenance without period has no due date.");
         if (IsFixedDate(scheduleMode) && GridMonths(periodicity) is { } step)
         {
             var previous = LastOccurrenceOnOrBefore(done, step, anchorDay, anchorMonth);

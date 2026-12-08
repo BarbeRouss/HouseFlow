@@ -201,7 +201,7 @@ public class FixedDateScheduleTests
         var firstOfThisMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
         // Done yesterday: the nearest occurrence is the 1st of this month or of the next one; the due date is the
         // occurrence after it — always on a 1st, whatever the day of the record.
-        read.NextDueDate.Day.Should().Be(1);
+        read.NextDueDate!.Value.Day.Should().Be(1);
         read.NextDueDate.Should().BeOnOrAfter(firstOfThisMonth.AddMonths(1)).And.BeOnOrBefore(firstOfThisMonth.AddMonths(2));
     }
 

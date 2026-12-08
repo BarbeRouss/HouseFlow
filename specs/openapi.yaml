@@ -632,12 +632,20 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/CreateMaintenanceTypeRequest'
-            example:
-              name: "Entretien annuel"
-              periodicity: "Annual"
-              lastMaintenance:
-                kind: "Unknown"
-              notes: "Penser à acheter un nouveau filtre"
+            examples:
+              annual:
+                summary: Entretien annuel
+                value:
+                  name: "Entretien annuel"
+                  periodicity: "Annual"
+                  lastMaintenance:
+                    kind: "Unknown"
+                  notes: "Penser à acheter un nouveau filtre"
+              noPeriod:
+                summary: Intervention ponctuelle, sans période
+                value:
+                  name: "Changement des piles"
+                  periodicity: "None"
       responses:
         '201':
           description: Type d'entretien créé
@@ -646,7 +654,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/MaintenanceType'
         '400':
-          description: Données invalides (Custom sans intervalle, mois futur…)
+          description: |
+            Données invalides (Custom sans intervalle, mois futur, `None` avec `customDays` / `customMonths` /
+            ancrage / `FixedDate` / `lastMaintenance`…)
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -666,6 +676,13 @@ paths:
         périodicité non `Custom` efface `customDays` / `customMonths`. `scheduleMode`, `anchorDay` et
         `anchorMonth` : voir `ScheduleMode` (validation de l'état fusionné ; 400 si incohérent).
         `notes` (mémo) : omis ou `null` = inchangé, `""` = effacé.
+
+        Passer à `None` (« Sans période ») remet `scheduleMode` à `AfterLastTime` et efface `customDays`,
+        `customMonths`, `anchorDay` et `anchorMonth` ; l'historique est conservé. Repasser de `None` à une
+        période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastMaintenance`
+        (même schéma qu'à la création) applique la règle « jamais réalisé » — omis, l'échéance est dans
+        30 jours à partir de ce passage (« Je ne sais pas »). `lastMaintenance` n'est accepté que pour un type
+        avec période et sans aucun enregistrement (400 sinon).
       tags: [MaintenanceTypes]
       security:
         - bearerAuth: []
@@ -693,7 +710,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/MaintenanceType'
         '400':
-          description: Données invalides (passage à Custom sans intervalle…)
+          description: |
+            Données invalides (passage à Custom sans intervalle, `None` avec `customDays` / `customMonths` /
+            ancrage / `FixedDate`, `lastMaintenance` sur un type qui a des enregistrements…)
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -2275,8 +2294,10 @@ components:
         - up_to_date : À jour (`nextDueDate > aujourd'hui + fenêtre`)
         La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
         3 à 4 jours en mensuel, 9-10 en trimestriel, 18 en semestriel, 37 en annuel.
-        - none : aucun type d'entretien (maison / appareil uniquement)
-        Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent.
+        - none : aucun type d'entretien avec période (maison / appareil), ou entretien sans période
+          (`periodicity = None`, qui n'a ni échéance ni statut)
+        Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent ; les entretiens sans
+        période sont ignorés (ni dans les compteurs, ni dans le score).
 
     HouseRole:
       type: string
@@ -2335,7 +2356,7 @@ components:
               description: Nombre d'entretiens à jour (« {upToDateCount}/{maintenanceTypesCount} à jour »)
             maintenanceTypesCount:
               type: integer
-              description: Nombre total de types d'entretien de la maison
+              description: Nombre total de types d'entretien avec période de la maison (les entretiens « Sans période » n'y sont pas comptés)
             status:
               $ref: '#/components/schemas/MaintenanceStatus'
             userRole:
@@ -2502,7 +2523,10 @@ components:
               description: Nombre d'entretiens à jour (« {upToDateCount}/{maintenanceTypesCount} à jour »)
             maintenanceTypesCount:
               type: integer
-              description: Nombre de types d'entretien définis
+              description: |
+                Nombre de types d'entretien définis, y compris « Sans période ». Ces derniers n'ont pas de statut :
+                ils ne sont dans aucun des compteurs `upToDateCount` / `pendingCount` / `overdueCount` (le total de
+                « {upToDateCount}/… à jour » est donc leur somme).
             nextDueDate:
               type: string
               format: date-time
@@ -2666,6 +2690,14 @@ components:
             `null` = inchangé (en JSON, absent et `null` sont indiscernables) ; chaîne vide ou blanche =
             mémo effacé ; sinon rogné aux extrémités et enregistré. Plus de 2000 caractères : 400.
             Jamais effacé automatiquement quand un entretien est enregistré comme réalisé.
+        lastMaintenance:
+          allOf:
+            - $ref: '#/components/schemas/LastMaintenance'
+          nullable: true
+          description: |
+            Dernier entretien connu (R2), pour un type **avec période et sans aucun enregistrement** : fixe
+            l'échéance de départ (voir `LastMaintenance`). Omis = inchangé. Refusé (400) si le type a déjà
+            des enregistrements ou si la période obtenue est `None`.
 
     ScheduleMode:
       type: string
@@ -2689,12 +2721,16 @@ components:
 
     Periodicity:
       type: string
-      enum: [Annual, Semestrial, Quarterly, Monthly, Biennial, Custom]
+      enum: [Annual, Semestrial, Quarterly, Monthly, Biennial, Custom, None]
       description: |
         Calcul en mois calendaires depuis la date du dernier entretien (mode `AfterLastTime`) :
         - Annual : 1 an ; Semestrial : 6 mois ; Quarterly : 3 mois ; Monthly : 1 mois ;
           Biennial : 2 ans
         - Custom : `customMonths` mois, ou `customDays` jours (historique)
+        - None : « Sans période » — aucune échéance ni statut (suivi de la dernière intervention).
+          `scheduleMode` vaut `AfterLastTime` ; `customDays`, `customMonths`, `anchorDay`, `anchorMonth`,
+          `FixedDate` et `lastMaintenance` sont refusés (400). Ignoré par le statut des appareils et des maisons,
+          par `/dashboard` et `/upcoming-tasks`.
 
     MaintenanceType:
       type: object
@@ -2742,7 +2778,8 @@ components:
           properties:
             status:
               type: string
-              enum: [up_to_date, pending, overdue]
+              enum: [up_to_date, pending, overdue, none]
+              description: '`none` pour un type `Sans période` (`periodicity = None`) : ni échéance ni statut'
             lastMaintenanceDate:
               type: string
               format: date-time
@@ -2751,10 +2788,11 @@ components:
             nextDueDate:
               type: string
               format: date-time
+              nullable: true
               description: |
-                Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance, jamais nulle (R2) : dernier entretien + périodicité ; sans
+                Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernier entretien + périodicité ; sans
                 historique, création + 30 jours (« Je ne sais pas ») ou date de création
-                (« Plus ancien »).
+                (« Plus ancien »). Nulle **seulement** si `periodicity = None` (« Sans période »).
 
     # ==========================================================================
     # MAINTENANCE INSTANCES

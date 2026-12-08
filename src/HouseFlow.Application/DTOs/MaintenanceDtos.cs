@@ -61,7 +61,13 @@ public record UpdateMaintenanceTypeRequestDto(
 
     /// <summary>Memo for the next occurrence: null = unchanged, empty or blank = cleared, otherwise trimmed and stored.</summary>
     [StringLength(2000, ErrorMessage = "Notes cannot exceed 2000 characters")]
-    string? Notes = null
+    string? Notes = null,
+
+    /// <summary>
+    /// R2 « Dernier entretien » choice, only taken into account when the merged periodicity has a period and the
+    /// type has no record yet (400 otherwise); null = not provided.
+    /// </summary>
+    LastMaintenanceDto? LastMaintenance = null
 );
 
 public record MaintenanceTypeDto(
@@ -90,9 +96,9 @@ public record MaintenanceTypeWithStatusDto(
     int? AnchorMonth,
     Guid DeviceId,
     DateTime CreatedAt,
-    string Status, // up_to_date, pending, overdue (R1)
+    string Status, // up_to_date, pending, overdue (R1); none for a « Sans période » type
     DateTime? LastMaintenanceDate,
-    DateTime NextDueDate, // R2 — never null
+    DateTime? NextDueDate, // R2 — null only for a « Sans période » type (Periodicity.None)
     // Memo for the next occurrence, not the intervention notes.
     string? Notes = null
 );

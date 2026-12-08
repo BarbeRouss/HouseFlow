@@ -39,6 +39,9 @@ public sealed record MaintenanceRowItem
 
     public bool IsFixedDate => PeriodicityRules.IsFixedDate(ScheduleMode);
 
+    /// <summary>False for « Sans période »: no due date, no status, never « En retard ».</summary>
+    public bool HasPeriod => PeriodicityRules.HasPeriod(Periodicity);
+
     /// <summary>« C'est fait », M3 create / edit (owner, RW, tenant with the right).</summary>
     public bool CanLog { get; init; }
 
@@ -51,7 +54,7 @@ public sealed record MaintenanceRowItem
     /// <summary>Provider and cost fields in M3.</summary>
     public bool CanViewCosts { get; init; } = true;
 
-    public DueStatus? DueStatus => StatusRules.FromApi(Status) ?? StatusRules.Compute(NextDueDate, PeriodMonths);
+    public DueStatus? DueStatus => StatusRules.ForMaintenance(Periodicity, Status, NextDueDate, PeriodMonths);
 
     /// <summary>Period in months (a legacy day-based custom period is rounded to whole months), for the status window.</summary>
     private int PeriodMonths => PeriodicityRules.Months(Periodicity, CustomMonths) ?? Math.Max(1, (CustomDays ?? 365) / 30);
@@ -104,6 +107,13 @@ public sealed record MaintenanceRowItem
         CanDelete = device.Capabilities.CanDelete,
         CanViewCosts = device.Capabilities.CanViewCosts,
     };
+
+    /// <summary>
+    /// List order of a device's maintenances: those with a due date first (soonest first, then by name); then the
+    /// « Sans période » ones — most recently done first, never recorded last, ties by name.
+    /// </summary>
+    public static List<MaintenanceRowItem> Sort(IEnumerable<MaintenanceRowItem> items) =>
+        MaintenanceOrder.Sort(items, i => i.Periodicity, i => i.NextDueDate, i => i.LastMaintenanceDate, i => i.Name);
 
     /// <summary>
     /// R2 next due date once a record dated <paramref name="done"/> exists: counted from the latest

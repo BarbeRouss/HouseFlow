@@ -22,8 +22,9 @@ public interface IMaintenanceCalculatorService
     DateTime CalculateNextDueDate(DateTime lastDate, Periodicity periodicity, int? customDays, int? customMonths = null);
 
     /// <summary>
-    /// R2 next due date of a type, never null: from the last record when there is one, else the stored
-    /// no-history baseline, else (legacy rows) creation date + 30 days.
+    /// R2 next due date of a type with a period: from the last record when there is one, else the stored
+    /// no-history baseline, else (legacy rows) creation date + 30 days. Throws for a « Sans période » type
+    /// (<see cref="MaintenanceTypeSnapshot.HasPeriod"/> is false): it has no due date.
     /// </summary>
     DateTime CalculateNextDueDate(MaintenanceTypeSnapshot snapshot);
 
@@ -33,13 +34,16 @@ public interface IMaintenanceCalculatorService
     /// <summary>R1 status for an « Après la dernière fois » type (period only).</summary>
     string CalculateStatus(DateTime nextDueDate, DateTime today, Periodicity periodicity, int? customDays, int? customMonths = null);
 
-    /// <summary>Counts and most urgent status of a set of types (device, house, dashboard).</summary>
+    /// <summary>
+    /// Counts and most urgent status of a set of types (device, house, dashboard). « Sans période » types are
+    /// ignored: a set made only of them has no status (<c>none</c>).
+    /// </summary>
     MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceTypeSnapshot> maintenanceTypes);
 
     /// <summary>Maintenance type with its R1 status and R2 dates.</summary>
     MaintenanceTypeWithStatusDto CalculateMaintenanceTypeWithStatus(MaintenanceTypeSnapshot snapshot);
 
-    /// <summary>The most urgent type of a set (earliest next due date), or null when the set is empty.</summary>
+    /// <summary>The most urgent type of a set (earliest next due date), or null when no type of the set has a period.</summary>
     MaintenanceTypeWithStatusDto? MostUrgent(IEnumerable<MaintenanceTypeSnapshot> maintenanceTypes);
 
     /// <summary>Baseline due date stored at creation for a type without history (R2).</summary>
