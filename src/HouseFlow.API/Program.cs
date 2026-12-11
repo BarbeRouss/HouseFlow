@@ -14,6 +14,7 @@ using HouseFlow.Core.Entities;
 using HouseFlow.Core.Enums;
 using HouseFlow.Infrastructure.Data;
 using HouseFlow.Infrastructure.Jobs;
+using HouseFlow.Infrastructure.Seeding;
 using Microsoft.AspNetCore.Authentication;
 using Azure.Core;
 using Azure.Identity;
@@ -196,6 +197,7 @@ builder.Services.AddOptions<DataRetentionOptions>()
     .ValidateOnStart();
 builder.Services.TryAddSingleton(TimeProvider.System);
 builder.Services.AddScoped<DataRetentionJob>();
+builder.Services.AddScoped<DemoDataSeeder>();
 
 // Hangfire (background jobs) — uses a separate "hangfire" schema.
 // Disabled by default: it polls PostgreSQL continuously (~6.6 SQL statements/s at rest)
@@ -389,53 +391,14 @@ if (app.Environment.IsDevelopment())
     }
 }
 
-// Seed demo user when DEMO_MODE is enabled (PR previews + local dev with DEMO_MODE=true).
-// The demo account is a platform administrator so demo environments showcase the admin
-// interface (see AdminBootstrap: DEMO_MODE is never enabled in production).
+// Seed the demo account and its static dataset when DEMO_MODE is enabled (previews, staging, preprod,
+// local dev with DEMO_MODE=true). The demo account is a platform administrator so demo environments
+// showcase the admin interface (see AdminBootstrap: DEMO_MODE is never enabled in production).
+// Idempotent: nothing is created or modified when the account already exists (#435).
 if (AdminBootstrap.IsDemoMode(app.Configuration))
 {
     using var scope = app.Services.CreateScope();
-    var dbContext = scope.ServiceProvider.GetRequiredService<HouseFlowDbContext>();
-    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-
-    const string demoEmail = AdminBootstrap.DemoEmail;
-    if (!dbContext.Users.Any(u => u.Email == demoEmail))
-    {
-        var demoUser = new User
-        {
-            Id = Guid.NewGuid(),
-            Email = demoEmail,
-            PasswordHash = BCryptNet.HashPassword("Demo@2026!"),
-            FirstName = "Demo",
-            LastName = "User",
-            IsAdmin = true,
-            CreatedAt = DateTime.UtcNow
-        };
-        dbContext.Users.Add(demoUser);
-
-        var house = new House
-        {
-            Id = Guid.NewGuid(),
-            Name = "Ma maison",
-            UserId = demoUser.Id,
-            CreatedAt = DateTime.UtcNow
-        };
-        dbContext.Houses.Add(house);
-
-        var member = new HouseMember
-        {
-            Id = Guid.NewGuid(),
-            UserId = demoUser.Id,
-            HouseId = house.Id,
-            Role = HouseRole.Owner,
-            CanLogMaintenance = true,
-            CreatedAt = DateTime.UtcNow
-        };
-        dbContext.HouseMembers.Add(member);
-
-        dbContext.SaveChanges();
-        logger.LogInformation("Demo user seeded (DEMO_MODE)");
-    }
+    await scope.ServiceProvider.GetRequiredService<DemoDataSeeder>().SeedAsync();
 }
 
 // Hangfire dashboard + recurring jobs
