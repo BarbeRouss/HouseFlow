@@ -521,6 +521,7 @@ public class UserAccountService : IUserAccountService
                         t.ScheduleMode.ToString(),
                         t.AnchorDay,
                         t.AnchorMonth,
+                        t.AnchorYear,
                         t.Notes))
                     .ToList()))
             .ToList());

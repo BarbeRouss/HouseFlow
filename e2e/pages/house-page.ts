@@ -13,7 +13,7 @@ export type DeviceCatalogId =
   | 'pressurePump'
   | 'other';
 
-/** « Dernier entretien » (R2): year + month, « Plus ancien » or « Je ne sais pas » (default). */
+/** « Dernier entretien » (R2): « Mois précis » (month + year), « Plus ancien » or « Je ne sais pas » (default). */
 export type LastMaintenanceInput = { year: number; month: number } | 'older' | 'unknown';
 
 export type NewDevice = {
@@ -82,9 +82,10 @@ export class HousePage {
     const year = this.deviceModal.getByTestId('device-last-maintenance-year');
     const month = this.deviceModal.getByTestId('device-last-maintenance-month');
     if (value === 'older' || value === 'unknown') {
-      await year.selectOption(value);
+      await this.deviceModal.getByTestId(`device-last-maintenance-${value}`).click();
       return;
     }
+    await this.deviceModal.getByTestId('device-last-maintenance-month-choice').click();
     await year.selectOption(String(value.year));
     await month.selectOption(String(value.month));
   }

@@ -43,6 +43,11 @@ export class SetupPage {
     return this.page.getByTestId(`setup-row-${id}`);
   }
 
+  /** « Mois précis » choice of the « Dernier entretien » picker (reveals the month and year lists). */
+  preciseMonthChoice(id: string): Locator {
+    return this.page.getByTestId(`setup-last-${id}-month-choice`);
+  }
+
   yearSelect(id: string): Locator {
     return this.page.getByTestId(`setup-last-${id}-year`);
   }

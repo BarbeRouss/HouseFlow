@@ -268,12 +268,13 @@ namespace HouseFlow.API.Generated
         /// <remarks>
         /// Mise à jour partielle. Changer la périodicité recalcule l'échéance depuis le dernier
         /// <br/>enregistrement (l'échéance est toujours dérivée, jamais stockée). Passer à une
-        /// <br/>périodicité non `Custom` efface `customDays` / `customMonths`. `scheduleMode`, `anchorDay` et
-        /// <br/>`anchorMonth` : voir `ScheduleMode` (validation de l'état fusionné ; 400 si incohérent).
+        /// <br/>périodicité non `Custom` efface `customDays` / `customMonths`, et à une périodicité sans année
+        /// <br/>(hors `Biennial` / `Custom`) efface `anchorYear`. `scheduleMode`, `anchorDay`,
+        /// <br/>`anchorMonth` et `anchorYear` : voir `ScheduleMode` (validation de l'état fusionné ; 400 si incohérent).
         /// <br/>`notes` (mémo) : omis ou `null` = inchangé, `""` = effacé.
         /// <br/>
         /// <br/>Passer à `None` (« Sans période ») remet `scheduleMode` à `AfterLastTime` et efface `customDays`,
-        /// <br/>`customMonths`, `anchorDay` et `anchorMonth` ; l'historique est conservé. Repasser de `None` à une
+        /// <br/>`customMonths`, `anchorDay`, `anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de `None` à une
         /// <br/>période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastMaintenance`
         /// <br/>(même schéma qu'à la création) applique la règle « jamais réalisé » — omis, l'échéance est dans
         /// <br/>30 jours à partir de ce passage (« Je ne sais pas »). `lastMaintenance` n'est accepté que pour un type

@@ -29,7 +29,7 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 2. **P06 : chaque équipement coché affiche 3 champs**, dans cet ordre :
    - **Nom de l'entretien** : pré-rempli depuis le catalogue, modifiable, requis, 100 caractères maximum. S'il est vidé, il reprend la valeur par défaut quand on quitte le champ.
    - **Fréquence** : liste 3 mois / 6 mois / 1 an / 2 ans, pré-remplie depuis le catalogue.
-   - **Dernier entretien** : mois et année, règle R2.
+   - **Dernier entretien** : choix en deux temps, règle R2. Trois choix visibles (`radiogroup`) : « Je ne sais pas » (défaut), « Plus ancien », « Mois précis ». Les listes Mois puis Année n'apparaissent que sous « Mois précis » (vides, requises). Compact : les trois choix sur une ligne, ou sur deux si la largeur manque, sans troncature.
 3. **P11 Compte : une seule colonne de 720 px, sans menu latéral.** Les ancres `#profil`, `#preferences`, etc. restent dans l'URL.
 4. **Icône de l'app : maison-calendrier dont une case prend la couleur du statut** (détails dans la section Assets).
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
@@ -236,7 +236,14 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Sous 640 px :** panneau ancré en bas, poignée de 40 × 5 px, boutons pleine largeur.
 - **Suppressions (M6, M7) :** bouton `destructive`, focus initial sur « Annuler ».
 - **M7 :** bouton désactivé tant que la case n'est pas cochée et le mot de passe saisi.
-- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background`.
+- **M4 :** Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » (« Autre ») / ancrage → « Dernier entretien » → Mémo. La **Fréquence** est un contrôle
+  segmenté `radiogroup` de 7 segments **sur une seule ligne** (1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre, Aucune ; EN 1 mo, 3 mo, 6 mo, 1 yr, 2 yrs, Other,
+  None) : `flex`, sans retour à la ligne, segments `flex-auto` (largeur du texte plus une part de l'espace libre), 13/600, padding horizontal de 2 px, 44 px de haut,
+  `whitespace-nowrap`, aucune troncature de 320 à 1280 px (mesuré en FR et en EN). La **Planification** (« Après la dernière fois » / « À date fixe ») est proposée
+  pour toutes les fréquences sauf « Aucune » (« Autre » dès que son intervalle est saisi en mois). En « À date fixe » : champs Jour du mois, À partir du mois de
+  (sauf 1 mois) et, pour 2 ans et Autre, Année de départ (nombre de 2000 à 2100, par défaut l'année de la prochaine occurrence du jour et du mois, recalculée
+  tant qu'elle n'est pas saisie) ; erreurs sous chaque champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
+- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background` (trois choix « Je ne sais pas » / « Plus ancien » / « Mois précis » ; Mois et Année seulement sous « Mois précis »). Même sélecteur dans M4.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».
 

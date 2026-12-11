@@ -33,14 +33,16 @@ public static class InitialDueRules
     /// due on the first occurrence on or after today + 30 days.
     /// </summary>
     public static DateOnly FirstDueFixedDate(
-        string? kind, int? year, int? month, string periodicity, int? anchorDay, int? anchorMonth, DateOnly today) =>
+        string? kind, int? year, int? month, string periodicity, int? anchorDay, int? anchorMonth, DateOnly today,
+        int? anchorYear = null, int? customMonths = null) =>
         kind switch
         {
             KindMonth when year is { } y && month is >= 1 and <= 12 =>
-                PeriodicityRules.NextDue(new DateOnly(y, month.Value, 1), periodicity, null, null,
-                    PeriodicityRules.FixedDate, anchorDay, anchorMonth),
+                PeriodicityRules.NextDue(new DateOnly(y, month.Value, 1), periodicity, customMonths, null,
+                    PeriodicityRules.FixedDate, anchorDay, anchorMonth, anchorYear),
             KindOlder => today,
-            _ => PeriodicityRules.FirstOccurrenceOnOrAfter(today.AddDays(UnknownGraceDays), periodicity, anchorDay, anchorMonth),
+            _ => PeriodicityRules.FirstOccurrenceOnOrAfter(
+                today.AddDays(UnknownGraceDays), periodicity, anchorDay, anchorMonth, anchorYear, customMonths),
         };
 
     /// <summary>

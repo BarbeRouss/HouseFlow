@@ -13,7 +13,7 @@ public class MaintenanceType
 
     /// <summary>
     /// How the next due date is derived: « Après la dernière fois » (last record + period, the default) or
-    /// « À date fixe » (a calendar grid defined by <see cref="AnchorDay"/> / <see cref="AnchorMonth"/>).
+    /// « À date fixe » (a calendar grid defined by <see cref="AnchorDay"/> / <see cref="AnchorMonth"/> / <see cref="AnchorYear"/>).
     /// </summary>
     public ScheduleMode ScheduleMode { get; set; } = ScheduleMode.AfterLastTime;
 
@@ -21,10 +21,17 @@ public class MaintenanceType
     public int? AnchorDay { get; set; }
 
     /// <summary>
-    /// Month (1-12) of the fixed-date grid for quarterly, semestrial and annual types (the grid then repeats every
-    /// 3, 6 or 12 months from it); null for monthly and in <see cref="ScheduleMode.AfterLastTime"/>.
+    /// Month (1-12) of the fixed-date grid for every periodicity but monthly (the grid then repeats every 3, 6, 12 or
+    /// 24 months, or every <see cref="CustomMonths"/>, from it); null for monthly and in <see cref="ScheduleMode.AfterLastTime"/>.
     /// </summary>
     public int? AnchorMonth { get; set; }
+
+    /// <summary>
+    /// Year (2000-2100) of the first occurrence of the fixed-date grid, for biennial and custom types: it fixes
+    /// which years the occurrences fall in (« every 2 years from 2027 » is not « from 2028 »). Null for the other
+    /// periodicities and in <see cref="ScheduleMode.AfterLastTime"/>.
+    /// </summary>
+    public int? AnchorYear { get; set; }
 
     /// <summary>
     /// R2 — due date applied while the type has no maintenance record: the creation date for

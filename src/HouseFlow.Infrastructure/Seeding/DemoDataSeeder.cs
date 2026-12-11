@@ -101,9 +101,15 @@ public class DemoDataSeeder
                 new Record(ventLast, 45m, "Aéro Services", null),
                 new Record(ventLast.AddMonths(-6), null, null, null)));
 
-        AddDevice(4, NamurHouseId, "Pompe à chaleur", "Pompe à Chaleur", "Daikin", "Altherma", now,
-            AddType(4, "Contrôle du circuit", Periodicity.Biennial, now, notes: null,
-                new Record(today.AddMonths(-5), 210m, "Froid & Confort", "Pression et fluide vérifiés"))); // due D + 19 months → À jour
+        // « À date fixe », tous les 2 ans à partir du jour de la dernière visite: the record covers its own occurrence.
+        var circuitLast = today.AddMonths(-5);
+        var circuit = AddType(4, "Contrôle du circuit", Periodicity.Biennial, now, notes: null,
+            new Record(circuitLast, 210m, "Froid & Confort", "Pression et fluide vérifiés")); // due D + 19 months → À jour
+        circuit.ScheduleMode = ScheduleMode.FixedDate;
+        circuit.AnchorDay = circuitLast.Day;
+        circuit.AnchorMonth = circuitLast.Month;
+        circuit.AnchorYear = circuitLast.Year;
+        AddDevice(4, NamurHouseId, "Pompe à chaleur", "Pompe à Chaleur", "Daikin", "Altherma", now, circuit);
 
         // ── Chalet de Spa ────────────────────────────────────────────────────────────────────────
         var stoveLast = LastFor(-8, 12); // due D − 8 → En retard (8 jours)

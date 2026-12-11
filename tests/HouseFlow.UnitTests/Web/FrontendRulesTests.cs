@@ -195,6 +195,50 @@ public class FrontendRulesTests
         Fixed(new DateOnly(y, m, d), periodicity, day, month).Should().Be(new DateOnly(ey, em, ed));
     }
 
+    // 2 ans / Autre: same cases as YearGrid_NextDue_IsTheOccurrenceAfterTheOneCovered on the backend.
+    [Theory]
+    [InlineData("Biennial", null, 1, 10, 2027, 2026, 3, 1, 2027, 10, 1)]
+    [InlineData("Biennial", null, 1, 10, 2027, 2027, 9, 20, 2029, 10, 1)]
+    [InlineData("Biennial", null, 1, 10, 2027, 2026, 12, 1, 2029, 10, 1)]
+    [InlineData("Biennial", null, 1, 10, 2028, 2027, 9, 20, 2028, 10, 1)]
+    [InlineData("Biennial", null, 1, 1, 2026, 2027, 1, 1, 2030, 1, 1)]
+    [InlineData("Biennial", null, 10, 3, 2020, 2026, 6, 15, 2028, 3, 10)]
+    [InlineData("Custom", 18, 15, 1, 2026, 2026, 2, 1, 2027, 7, 15)]
+    [InlineData("Custom", 18, 15, 1, 2026, 2027, 7, 10, 2029, 1, 15)]
+    [InlineData("Custom", 18, 15, 1, 2026, 2029, 1, 20, 2030, 7, 15)]
+    [InlineData("Custom", 4, 31, 10, 2026, 2026, 11, 10, 2027, 2, 28)]
+    [InlineData("Custom", 4, 31, 10, 2026, 2027, 3, 1, 2027, 6, 30)]
+    [InlineData("Custom", 4, 31, 10, 2026, 2027, 12, 15, 2028, 2, 29)]
+    [InlineData("Custom", 12, 1, 10, 2026, 2026, 6, 15, 2027, 10, 1)]
+    [InlineData("Custom", 3, 1, 11, 2026, 2026, 12, 20, 2027, 5, 1)]
+    public void FixedDate_YearGrid_MirrorsTheApi(
+        string periodicity, int? customMonths, int day, int month, int year, int y, int m, int d, int ey, int em, int ed)
+    {
+        PeriodicityRules.NextDue(new DateOnly(y, m, d), periodicity, customMonths, null, "FixedDate", day, month, year)
+            .Should().Be(new DateOnly(ey, em, ed));
+    }
+
+    [Fact]
+    public void FixedDate_YearGrid_FirstDue_MirrorsTheApiWithoutHistory()
+    {
+        var today = new DateOnly(2026, 6, 1); // + 30 days = July 1
+        InitialDueRules.FirstDueFixedDate("Unknown", null, null, "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
+        InitialDueRules.FirstDueFixedDate("Unknown", null, null, "Custom", 15, 1, today, anchorYear: 2026, customMonths: 18).Should().Be(new DateOnly(2027, 7, 15));
+        InitialDueRules.FirstDueFixedDate("Older", null, null, "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(today);
+        InitialDueRules.FirstDueFixedDate("Month", 2026, 3, "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
+    }
+
+    [Theory]
+    [InlineData(1, 10, 2026, 6, 15, 2026)]   // 1 October is still ahead this year
+    [InlineData(1, 3, 2026, 6, 15, 2027)]    // 1 March has passed: next year
+    [InlineData(15, 6, 2026, 6, 15, 2026)]   // today counts
+    [InlineData(14, 6, 2026, 6, 15, 2027)]
+    [InlineData(31, 2, 2026, 2, 10, 2026)]   // an absent day falls back on the last day of the month (28 February)
+    public void FixedDate_NextOccurrenceYear_IsTheDefaultOfTheYearField(int day, int month, int ty, int tm, int td, int expected)
+    {
+        PeriodicityRules.NextOccurrenceYear(day, month, new DateOnly(ty, tm, td)).Should().Be(expected);
+    }
+
     [Fact]
     public void FixedDate_AfterLastTime_KeepsThePeriodArithmetic()
     {
@@ -237,5 +281,9 @@ public class FrontendRulesTests
         PeriodicityRules.FixedDateLabel("Annual", 1, 10, "fr", T).Should().Be("maintenance.fixedYearly:day=1er,month=octobre");
         PeriodicityRules.FixedDateLabel("Annual", 1, 10, "en", T).Should().Be("maintenance.fixedYearly:day=1st,month=October");
         PeriodicityRules.FixedDateLabel("Quarterly", 15, 1, "fr", T).Should().Be("maintenance.fixedEvery:count=3,day=15,month=janvier");
+        PeriodicityRules.FixedDateLabel("Biennial", 1, 10, "fr", T, anchorYear: 2027)
+            .Should().Be("maintenance.fixedEveryFrom:period=maintenance.everyYears:count=2,day=1er,month=octobre,year=2027");
+        PeriodicityRules.FixedDateLabel("Custom", 15, 1, "en", T, anchorYear: 2026, customMonths: 18)
+            .Should().Be("maintenance.fixedEveryFrom:period=maintenance.everyMonths:count=18,day=15th,month=January,year=2026");
     }
 }
