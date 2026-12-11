@@ -118,6 +118,12 @@
                 <td>Performance of the contract — Art. 6(1)(b)</td>
                 <td>Lifetime of the account</td>
             </tr>
+            <tr>
+                <td>Audience measurement, <strong>only if you accept it</strong>: pages visited, clicks, recording of your sessions (with <strong>all texts and fields masked</strong>: house and device names, notes and email addresses are never readable), browser and screen type, approximate country. <strong>Anonymous sessions</strong>: no link with your account, name or email address; IP address not kept; page addresses without parameters</td>
+                <td>Learn how HouseFlow is really used, to decide how it evolves</td>
+                <td>Consent — Art. 6(1)(a), withdrawable at any time</td>
+                <td>1 year at PostHog, then automatic deletion. Your choice (accepted or refused) is kept for 6 months in your browser, then asked again</td>
+            </tr>
         </tbody>
     </table>
 </div>
@@ -195,9 +201,14 @@
     <strong>no</strong> user personal data.
 </p>
 <p>
-    We use <strong>no other processor</strong>: no analytics tool, no third-party emailing service,
-    no external monitoring tool. This list will be updated and this policy re-versioned should that
-    change.
+    <strong>Audience measurement (only if you accept it).</strong> If, and only if, you accept audience
+    measurement, we use <strong>PostHog</strong> (PostHog Inc.), which acts as a <em>processor</em> under its data
+    processing agreement (DPA) and hosts the data in the <strong>European Union</strong> (Frankfurt, Germany).
+    Without your consent, nothing is sent to PostHog.
+</p>
+<p>
+    We use <strong>no other processor</strong>: no third-party emailing service, no external monitoring tool.
+    This list will be updated and this policy re-versioned should that change.
 </p>
 
 <h2>6. Where is your data hosted? Are there transfers outside Europe?</h2>
@@ -212,6 +223,13 @@
     <strong>standard contractual clauses</strong> of 4 June 2021 (Art. 46(2)(c)), and by the
     <strong>EU-US Data Privacy Framework adequacy decision</strong> of 10 July 2023 (Art. 45),
     Microsoft being on the list of certified organisations.
+</p>
+<p>
+    <strong>Audience measurement.</strong> If you accept it, the measurement data is hosted by PostHog in
+    Frankfurt (European Union). PostHog Inc. being a US company, occasional access from the United States
+    (support, maintenance) remains possible: it is governed by the <strong>EU-US Data Privacy Framework adequacy
+    decision</strong> (Art. 45), PostHog Inc. being on the list of certified organisations, and by the
+    <strong>standard contractual clauses</strong> of its DPA (Art. 46(2)(c)).
 </p>
 <p>
     <strong>Exception at your initiative.</strong> If you authorise a connected application (§ 5), the data
@@ -263,9 +281,11 @@
     explain to you.
 </p>
 <p>
-    HouseFlow relies on no consent within the meaning of Article 6(1)(a), so there is no consent to
-    withdraw. Should we ever introduce processing based on consent (a newsletter, for instance), it
-    would be optional, collected separately, and withdrawable at any time as easily as it was given.
+    A single processing relies on your consent (Article 6(1)(a)): <strong>audience measurement</strong> (§ 3 and
+    § 11). It is optional, asked separately through a banner where "Accept" and "Refuse" are on the same level,
+    and you can <strong>withdraw your consent at any time</strong>, as easily as you gave it, through the "Manage my
+    cookies" link in the page footer: the measurement stops at once. Refusing or withdrawing deprives you of no
+    function of the service, and does not affect what was measured before the withdrawal.
 </p>
 
 <h3>How to exercise your rights</h3>
@@ -312,7 +332,8 @@
 <p>
     <strong>We take no automated decision producing legal effects concerning you, and we carry out
     no profiling.</strong> The maintenance scores shown in the app are a plain calculation of due
-    dates from the data you enter; they have no consequence beyond what is displayed.
+    dates from the data you enter; they have no consequence beyond what is displayed. Audience measurement (§ 11),
+    if you accept it, covers anonymous sessions: it builds no individual profile and takes no decision about you.
 </p>
 
 <h2>11. Cookies and trackers</h2>
@@ -321,8 +342,9 @@
     service you requested. As such they are exempt from consent (Article 5(3) of Directive
     2002/58/EC on privacy and electronic communications, transposed in Belgium by Article 129 of the
     Act of 13 June 2005 on electronic communications and in France by Article 82 of the Data
-    Protection Act): <strong>no cookie banner is forced upon you</strong>, since there would be no
-    real choice to offer. We inform you of them here.
+    Protection Act): <strong>no consent is requested for them</strong>, since there would be no
+    real choice to offer. We inform you of them here. <strong>Audience measurement</strong>, on the other hand,
+    is not strictly necessary: it starts only with your consent, requested through a banner (see below).
 </p>
 
 <div class="overflow-x-auto">
@@ -358,14 +380,36 @@
                 <td>Until you clear it</td>
                 <td>Exempt (a preference you expressed)</td>
             </tr>
+            <tr>
+                <td><code>hf-analytics-consent</code></td>
+                <td>Browser local storage (localStorage)</td>
+                <td>Remember your audience measurement choice (accepted or refused) and its date. No personal data, never sent to a server</td>
+                <td>6 months, then your choice is asked again</td>
+                <td>Exempt (strictly necessary: it remembers your choice)</td>
+            </tr>
+            <tr>
+                <td>PostHog <code>ph_…</code> keys</td>
+                <td>Browser local storage (localStorage)</td>
+                <td>Audience measurement: anonymous visitor and session identifiers. <strong>Created only if you accept</strong>, erased if you withdraw</td>
+                <td>1 year at most</td>
+                <td>Consent required</td>
+            </tr>
         </tbody>
     </table>
 </div>
 
 <p>
-    <strong>No third-party tracker</strong> (analytics, advertising, session replay, embedded
-    content) is used. Should we introduce one, we would deploy a genuine consent management tool,
-    with refusing as easy as accepting.
+    <strong>Audience measurement with PostHog (production only, and only if you accept).</strong> A banner asks
+    for your choice; "Accept" and "Refuse" are on the same level, nothing is loaded or stored before your
+    answer, and the service stays usable without answering. If you refuse, or do not answer, no script, no cookie
+    and no request to PostHog exists. If you accept, PostHog measures the pages visited and the clicks, and records
+    your sessions so that we can replay them: <strong>all displayed texts and all input fields are masked</strong>
+    before sending, page addresses are sent <strong>without parameters</strong>, your IP address is not kept, and
+    sessions are <strong>anonymous</strong> (no link with your account, name or email address). The authorisation
+    screens of a connected application and invitation links are never recorded. Your choice is kept for 6 months,
+    then asked again; you can change it at any time through the "Manage my cookies" link in the page footer, a
+    withdrawal stopping the measurement immediately. No other third-party tracker (advertising, embedded content)
+    is used.
 </p>
 
 <h2>12. Minors</h2>
@@ -432,6 +476,11 @@
 </p>
 <p><strong>Version history:</strong></p>
 <ul>
+    <li><strong>Version 2026-12-11</strong> — audience measurement with PostHog (EU hosting), with your consent:
+        new choice banner, "Manage my cookies" link, anonymous sessions with all texts masked, PostHog added as a
+        processor (§ 5), transfers (§ 6), legal basis and retention period (§ 3), withdrawal of consent (§ 8),
+        cookies and trackers (§ 11). These changes only apply once the measurement is switched on in production;
+        without your consent, nothing changes for you.</li>
     <li><strong>Version 2026-11-13</strong> — access by a connected application, write right: besides logging a
         maintenance record, the application can now correct a logged record, add a device and edit a device;
         deletion remains impossible (§ 4). No new category of data, no new recipient, no retention period changed.</li>

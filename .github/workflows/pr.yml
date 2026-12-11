@@ -464,5 +464,9 @@ jobs:
       - name: The script rejects the faulty examples
         run: bash scripts/ci/test-self-hosted-guard.sh
 
+      # Cheap script test riding on this job (#439): no PostHog key = no key written = analytics off.
+      - name: The runtime config script only writes a valid PostHog key
+        run: bash scripts/ci/test-write-runtime-config.sh
+
       - name: No workflow of the repository bypasses the rule
         run: bash scripts/ci/check-self-hosted-guard.sh

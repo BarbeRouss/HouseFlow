@@ -1,0 +1,44 @@
+@inherits AppComponentBase
+@inject AnalyticsService Analytics
+
+@* Analytics consent banner (#439). Rendered once at the root (App.razor), so it covers every layout.
+   Only exists where a PostHog key is configured (production): without a key AnalyticsService.Enabled is
+   false and nothing is rendered. CNIL-compliant: « Accepter » and « Refuser » are the same component with
+   the same style and size (refusing is as easy as accepting), nothing is stored before the choice, the
+   app stays usable (no overlay, no modal, no cookie wall). In the document flow at the very end and
+   sticky to the viewport bottom, so it never hides content nor action buttons; above the mobile tab bar
+   (see .hf-cookie-banner in app.input.css). *@
+@if (Analytics.BannerVisible)
+{
+    <div role="region" aria-label="@T("analytics.title")" data-testid="cookie-banner"
+         class="hf-cookie-banner sticky z-50 border-t border-border bg-card shadow-[0_-4px_16px_rgba(0,0,0,.06)]">
+        <div class="hf-gutter mx-auto flex max-w-[1100px] flex-col gap-3 py-3 sm:flex-row sm:items-center sm:gap-6">
+            <p class="flex-1 text-sm leading-normal text-foreground">
+                @T("analytics.message")
+                <a href="/@Locale/privacy" class="font-semibold text-primary-text underline-offset-2 hover:underline">@T("analytics.privacyLink")</a>
+            </p>
+            <div class="flex gap-2 sm:shrink-0">
+                <button type="button" @onclick="Analytics.RefuseAsync" data-testid="cookie-refuse"
+                        class="hf-btn hf-btn-sm hf-btn-outline flex-1 sm:flex-none">@T("analytics.refuse")</button>
+                <button type="button" @onclick="Analytics.AcceptAsync" data-testid="cookie-accept"
+                        class="hf-btn hf-btn-sm hf-btn-outline flex-1 sm:flex-none">@T("analytics.accept")</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        Analytics.OnChange += OnAnalyticsChanged;
+        await Analytics.InitializeAsync();
+    }
+
+    private void OnAnalyticsChanged() => InvokeAsync(StateHasChanged);
+
+    public override void Dispose()
+    {
+        Analytics.OnChange -= OnAnalyticsChanged;
+        base.Dispose();
+    }
+}

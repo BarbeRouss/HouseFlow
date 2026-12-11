@@ -1410,6 +1410,11 @@ jobs:
 
       - name: Deploy the frontend
         working-directory: ${{ env.TF_ROOT }}
+        env:
+          # Public PostHog project key (#439), a repository VARIABLE (not a secret: the key is public by
+          # nature). Empty or unset = analytics and the cookie banner stay off. Production only: no other
+          # deployment (preprod, previews, E2E, dev) passes it, so nothing else ever contacts PostHog.
+          POSTHOG_KEY: ${{ vars.POSTHOG_KEY }}
         run: |
           set -euo pipefail
           # The API URL and the demo mode come out of Terraform: copying them here
@@ -1417,7 +1422,8 @@ jobs:
           bash "$GITHUB_WORKSPACE/scripts/ci/write-runtime-config.sh" \
             "$GITHUB_WORKSPACE/wwwroot" \
             "$(terraform output -raw api_url)" \
-            "$(terraform output -raw demo_mode)"
+            "$(terraform output -raw demo_mode)" \
+            "${POSTHOG_KEY:-}"
 
           # The token never leaves this job: passing it as a job output would
           # make it readable in the runs API, where GitHub only masks the
