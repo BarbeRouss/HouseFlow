@@ -9,6 +9,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.0" />
     <PackageReference Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
+    <!-- Microsoft.IdentityModel.Tokens 8.23 tire Microsoft.Bcl.Cryptography 10.0.2 (GHSA-jhxf-6qff-p2jg, corrigé en 11.0.1) : version corrigée épinglée en direct -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="11.0.1" />
   </ItemGroup>
 
   <PropertyGroup>
