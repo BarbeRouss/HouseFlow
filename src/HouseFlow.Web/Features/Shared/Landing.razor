@@ -21,11 +21,13 @@
 else if (!_signedIn)
 {
     <header class="hf-gutter flex h-[68px] items-center justify-between">
-        <a href="/@Prefix" class="flex items-center gap-[9px] text-foreground no-underline" data-testid="landing-logo">
+        <a href="/@Prefix" class="flex items-center gap-[9px] text-foreground no-underline" aria-label="HouseFlow" data-testid="landing-logo">
             <Logo Size="28" />
-            <span class="font-display text-[19px] font-bold tracking-[-.01em]">HouseFlow</span>
+            @* Under 400 px the wordmark gives way to the language switch + « Se connecter » (no overflow at 320 px, #430). *@
+            <span class="font-display text-[19px] font-bold tracking-[-.01em] max-[400px]:hidden">HouseFlow</span>
         </a>
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3 sm:gap-4">
+            <LocaleSwitcher Compact="true" />
             <a href="/@Prefix/login" class="inline-flex min-h-11 items-center px-1 text-[15px] font-semibold text-foreground underline-offset-2 hover:underline"
                data-testid="landing-header-login">@T("landing.login")</a>
             <a href="/@Prefix/register" class="hf-btn hf-btn-primary max-sm:hidden" data-testid="landing-header-register">@T("landing.register")</a>
