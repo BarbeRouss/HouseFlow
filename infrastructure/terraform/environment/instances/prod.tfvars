@@ -24,3 +24,7 @@ preserved_emails = ["julienrousselle@outlook.be", "demo@demo.com"]
 
 frontend_host = "www"
 api_host      = "api"
+
+# Apex houseflow.cloud servi en HTTPS, 308 vers www (#217, bascule #440). Procédure et ordre des
+# étapes manuelles (redirection OVH à supprimer avant l'apply) : specs/architecture.md, « Redirection apex → www ».
+apex_redirect = true
