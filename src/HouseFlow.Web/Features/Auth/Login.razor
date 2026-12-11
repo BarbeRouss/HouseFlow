@@ -18,9 +18,12 @@
    Panel: three C3-like cards from DemoData (decorative) + the tagline. *@
 <div class="grid flex-1 lg:grid-cols-[minmax(0,1fr)_520px]">
     <div class="hf-gutter flex flex-col gap-6 pb-5 pt-4">
-        <div class="flex h-11 items-center gap-[9px]">
-            <Logo Size="28" />
-            <span class="font-display text-[19px] font-bold tracking-[-.01em] text-foreground">HouseFlow</span>
+        <div class="flex min-h-11 items-center justify-between gap-3">
+            <div class="flex items-center gap-[9px]">
+                <Logo Size="28" />
+                <span class="font-display text-[19px] font-bold tracking-[-.01em] text-foreground">HouseFlow</span>
+            </div>
+            <LocaleSwitcher Compact="true" />
         </div>
 
         <form @onsubmit="Submit" @onsubmit:preventDefault="true" class="mx-auto flex w-full max-w-login flex-1 flex-col justify-center gap-[18px]">
