@@ -274,10 +274,22 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-mode-FixedDate')).toContainText("L'entretien revient toujours à la même date du calendrier");
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
 
+    // « Fréquence » comes first, « Planification » under it (only for the frequencies that have a calendar grid).
+    const freqBox = await modal.getByTestId('type-freq-12').boundingBox();
+    const modeBox = await modal.getByTestId('type-mode-FixedDate').boundingBox();
+    expect(freqBox!.y).toBeLessThan(modeBox!.y);
     await modal.getByTestId('type-mode-FixedDate').click();
-    await expect(modal.getByTestId('type-freq-24')).toHaveCount(0); // no grid for « 2 ans » / « Autre »
-    await expect(modal.getByTestId('type-freq-other')).toHaveCount(0);
+    await expect(modal.getByTestId('type-anchor')).toBeVisible();
+    // « 1 mois » is offered whatever the mode; « 2 ans » has no grid: the mode goes back to « Après la dernière fois », no anchor.
+    await modal.getByTestId('type-freq-24').click();
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
+    await modal.getByTestId('type-freq-12').click();
+    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
+    await modal.getByTestId('type-mode-FixedDate').click();
     await modal.getByTestId('type-freq-1').click();
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true'); // kept across 1 mois…1 an
     await expect(modal.getByTestId('type-anchor-month')).toHaveCount(0); // no month in monthly
     await modal.getByTestId('type-last-year').selectOption(String(y));
     await modal.getByTestId('type-last-month').selectOption(String(m));
@@ -330,6 +342,52 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(page.getByTestId('toast-changes-saved')).toBeVisible();
     await expect(fixedRow.getByTestId('maintenance-row-fixed-badge')).toHaveCount(0);
     await expect(fixedRow.getByTestId('maintenance-row-subtitle')).toHaveText('Tous les mois');
+  });
+
+  test('M4 « Fréquence » then « Planification »: monthly after the last time, and the right frequency when editing', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await createType(request, s, deviceId, { name: 'Mensuel', periodicity: 'Monthly' });
+    await createType(request, s, deviceId, { name: 'Annuel perso', periodicity: 'Custom', customMonths: 12 });
+    await createType(request, s, deviceId, { name: 'Dix-huit mois', periodicity: 'Custom', customMonths: 18 });
+    await createType(request, s, deviceId, { name: 'Sans période', periodicity: 'None' });
+    await openDevice(page, s, deviceId);
+    const modal = page.getByTestId('type-modal');
+    const edit = async (name: string) => {
+      await row(page, name).getByTestId('maintenance-row-menu').click();
+      await page.getByTestId('menu-edit-type').click();
+      await expect(modal).toBeVisible();
+    };
+    const close = async () => { await page.keyboard.press('Escape'); await expect(modal).toBeHidden(); };
+
+    // 1 mois, after the last time: « 1 mois » (not « Autre »), planification visible.
+    await edit('Mensuel');
+    await expect(modal.getByTestId('type-freq-1')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await close();
+    // A custom 12 months opens on « 1 an ».
+    await edit('Annuel perso');
+    await expect(modal.getByTestId('type-freq-12')).toHaveAttribute('aria-checked', 'true');
+    await close();
+    // Any other duration: « Autre » with the count and the unit; no planification.
+    await edit('Dix-huit mois');
+    await expect(modal.getByTestId('type-freq-other')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-custom-count')).toHaveValue('18');
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await close();
+    // « Sans période » is a choice of the grid; no planification.
+    await edit('Sans période');
+    await expect(modal.getByTestId('type-freq-none')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await close();
+
+    // Creating a 1 mois type after the last time sends Monthly, with no anchor.
+    await page.getByTestId('add-maintenance-type').click();
+    await modal.getByTestId('type-name').fill('Filtre');
+    await modal.getByTestId('type-freq-1').click();
+    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    await modal.getByTestId('type-save').click();
+    expect((await post).request().postDataJSON()).toMatchObject({ name: 'Filtre', periodicity: 'Monthly', scheduleMode: 'AfterLastTime', anchorDay: null });
   });
 
   test('Mobile: status under the subtitle, 44 px button, toast with « Ajouter des détails »', async ({ page, request }) => {

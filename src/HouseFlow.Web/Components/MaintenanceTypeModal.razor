@@ -2,13 +2,14 @@
 @inject ApiService Api
 
 @* M4 · Type d'entretien — create (P10 « Ajouter un entretien ») or edit (C3 menu « Modifier
-   l'entretien »). Title + device name as subtitle. Full-width segmented frequency 3 mois / 6 mois / 1 an (default) / 2 ans / Autre → « Tous les
-   [n] [mois|ans] », and « Sans période » below it (one-off intervention: no schedule, no anchor, no « Dernier entretien »).
+   l'entretien »). Title + device name as subtitle. Order: Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » / ancrage → « Dernier entretien » → Mémo.
+   « Fréquence »: 2-column grid that wraps (1 mois / 3 mois / 6 mois / 1 an (default) / 2 ans / Autre / Sans période). « Autre » → « Tous les
+   [n] [mois|ans] »; « Sans période » (one-off intervention: no schedule, no anchor, no « Dernier entretien ») is a choice of the same grid.
    « Dernier entretien » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
    mode lets the API recalculate the due date from the latest record.
-   « Planification », under the frequency (so that it appearing/disappearing with « Aucune » doesn't move the frequency
-   control under the pointer): « Après la dernière fois » (default) or « À date fixe » (day of the month, plus month beyond
-   monthly; frequency then limited to 1 mois / 3 mois / 6 mois / 1 an). Input errors show under their field on save. *@
+   « Planification », under the frequency and only for the frequencies that have a calendar grid (1 mois / 3 mois / 6 mois / 1 an): « Après la
+   dernière fois » (default) or « À date fixe » (day of the month, plus month beyond monthly). Other frequencies are always « Après la dernière
+   fois », without anchor. Input errors show under their field on save. *@
 <Modal Open="Open" OnClose="OnClose" TestId="type-modal"
        Title="@(IsEdit ? T("typeModal.editTitle") : T("typeModal.addTitle"))" Description="@(Item?.DeviceName ?? DeviceName)"
        Error="@_error" PrimaryLabel="@(IsEdit ? T("typeModal.save") : T("typeModal.add"))" PrimaryTestId="type-save"
@@ -20,10 +21,9 @@
     </div>
     <div>
         <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
-        @* Full-width segmented control, 5 or 6 equal options (specs/ux 4d). « Sans période » is the last segment of the same group, labelled « Aucune ». *@
-        <div role="radiogroup" aria-labelledby="@($"{_id}-freq")">
-        <div class="hf-segmented flex w-full">
-            @foreach (var (value, key) in (_fixed ? FixedChoices : Choices))
+        @* 2-column grid that wraps: seven choices don't fit on one line on a phone. « Sans période » is a choice like the others. *@
+        <div role="radiogroup" aria-labelledby="@($"{_id}-freq")" class="hf-segmented grid w-full grid-cols-2">
+            @foreach (var (value, key) in Choices)
             {
                 var on = _none ? value == NoPeriod : _freq == value;
                 <button type="button" role="radio" aria-checked="@(on ? "true" : "false")"
@@ -33,8 +33,7 @@
                 </button>
             }
         </div>
-        </div>
-        @if (!_fixed && !_none && _freq == Other)
+        @if (!_none && _freq == Other)
         {
             <div class="mt-3 flex items-center gap-2" data-testid="type-custom">
                 <span class="text-base text-foreground sm:text-[15px]">@T("typeModal.every")</span>
@@ -49,7 +48,7 @@
             </div>
         }
     </div>
-    @if (!_none)
+    @if (HasGrid)
     {
     <div>
         <span class="hf-label" id="@($"{_id}-mode")">@T("typeModal.schedule")</span>
@@ -67,7 +66,7 @@
         </div>
     </div>
     }
-    @if (_fixed && !_none)
+    @if (_fixed)
     {
         <div class="flex flex-wrap items-start gap-3" data-testid="type-anchor">
             <div>
@@ -95,6 +94,16 @@
             }
         </div>
     }
+    @if (AsksLastMaintenance)
+    {
+        <div>
+            <LastMaintenancePicker @bind-Value="_last" TestId="type-last" SelectClass="hf-input-compact rounded-[9px]" />
+            @if (_last.IsComplete && NextDueLabel() is { } nextDue)
+            {
+                <p class="hf-help" data-testid="type-next-due">@T("typeModal.nextDue", new { date = nextDue })</p>
+            }
+        </div>
+    }
     <div>
         <label class="hf-label" for="@($"{_id}-memo")">@T("typeModal.memo") <span class="hf-optional">@T("typeModal.optional")</span></label>
         <textarea id="@($"{_id}-memo")" class="hf-input h-[72px] min-h-[72px] py-3" rows="2" data-testid="type-memo"
@@ -116,16 +125,6 @@
             <p class="hf-field-error" role="alert" data-testid="type-memo-error">@T("typeModal.memoTooLong", new { max = MemoMax })</p>
         }
     </div>
-    @if (AsksLastMaintenance)
-    {
-        <div>
-            <LastMaintenancePicker @bind-Value="_last" TestId="type-last" SelectClass="hf-input-compact rounded-[9px]" />
-            @if (_last.IsComplete && NextDueLabel() is { } nextDue)
-            {
-                <p class="hf-help" data-testid="type-next-due">@T("typeModal.nextDue", new { date = nextDue })</p>
-            }
-        </div>
-    }
 </Modal>
 
 @code {
@@ -135,21 +134,12 @@
 
     private static readonly (string Value, string Key)[] Choices =
     {
+        ("1", "typeModal.months1"),
         ("3", "typeModal.months3"),
         ("6", "typeModal.months6"),
         ("12", "typeModal.year1"),
         ("24", "typeModal.years2"),
         (Other, "typeModal.other"),
-        (NoPeriod, "typeModal.noPeriod"),
-    };
-
-    // FixedDate offers the periodicities that have a calendar grid (no 2 ans, no « Autre »).
-    private static readonly (string Value, string Key)[] FixedChoices =
-    {
-        ("1", "typeModal.months1"),
-        ("3", "typeModal.months3"),
-        ("6", "typeModal.months6"),
-        ("12", "typeModal.year1"),
         (NoPeriod, "typeModal.noPeriod"),
     };
 
@@ -204,9 +194,13 @@
     private void SelectFrequency(string value)
     {
         _none = value == NoPeriod;
-        if (_none) SetFixed(false);
-        else _freq = value;
+        if (!_none) _freq = value;
+        // Without a calendar grid (2 ans, Autre, Sans période) the mode is « Après la dernière fois », with no anchor.
+        if (!HasGrid) ClearFixed();
     }
+
+    /// <summary>The frequencies that have a calendar grid, the only ones that offer « Planification ».</summary>
+    private bool HasGrid => !_none && _freq is "1" or "3" or "6" or "12";
 
     private int? CustomMonths => _customCount is > 0 and var n ? n * (_unitYears ? 12 : 1) : null;
 
@@ -247,13 +241,14 @@
         if (_fixed == on) return;
         _fixed = on;
         _showAnchorErrors = false;
-        if (on && _freq is "24" or Other) _freq = "12";
-        else if (!on && _freq == "1")
-        {
-            _freq = Other;
-            _customCount = 1;
-            _unitYears = false;
-        }
+    }
+
+    private void ClearFixed()
+    {
+        _fixed = false;
+        _anchorDay = null;
+        _anchorMonth = 1;
+        _showAnchorErrors = false;
     }
 
     /// <summary>R2 first due date from « Dernier entretien » (« Prochain : mars 2027. »); null while the schedule is incomplete.</summary>
@@ -282,7 +277,7 @@
     private bool IsValid =>
         !string.IsNullOrWhiteSpace(_name) && _name.Trim().Length <= 100
         && !MemoTooLong
-        && (_none || _fixed || _freq != Other || CustomMonths is >= 1 and <= 120)
+        && (_none || _freq != Other || CustomMonths is >= 1 and <= 120)
         && (!AsksLastMaintenance || _last.IsComplete)
         && (IsEdit || !string.IsNullOrEmpty(DeviceId));
 
@@ -324,7 +319,7 @@
                 return;
             }
             var months = PeriodicityRules.Months(item.Periodicity, item.CustomMonths);
-            if (item.Periodicity != PeriodicityRules.Custom && months is 3 or 6 or 12 or 24)
+            if (months is 1 or 3 or 6 or 12 or 24)
             {
                 _freq = months.Value.ToString();
             }
@@ -353,6 +348,7 @@
 
     private (string Periodicity, int? CustomMonths) Periodicity() => _none ? (PeriodicityRules.None, null) : _fixed ? (FixedPeriodicity, null) : _freq switch
     {
+        "1" => (PeriodicityRules.Monthly, null),
         "3" => (PeriodicityRules.Quarterly, null),
         "6" => (PeriodicityRules.Semestrial, null),
         "24" => (PeriodicityRules.Biennial, null),
