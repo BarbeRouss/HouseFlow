@@ -70,7 +70,8 @@ test.describe('Public language switch (P01, P02, P03)', () => {
     await page.getByTestId('language-en').click();
     await expect(page).toHaveURL(new RegExp(`/en/register\\?invitation=${invitation.token}$`));
     await expect(page.getByTestId('register-invitation')).toHaveText('You will join “Maison des Lilas”.');
-    await expect(page.locator('input[type="email"]')).toBeDisabled();
+    // The invited address is locked (readonly, not disabled: it stays submitted with the form).
+    await expect(page.locator('input[type="email"]')).toHaveAttribute('readonly', '');
   });
 
   test('a visitor switch calls no API and stores nothing', async ({ page }) => {
