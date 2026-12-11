@@ -573,7 +573,9 @@
     .hf-tabbar-space { padding-bottom: 0; }
   }
   /* Analytics banner (#439, Features/Legal/CookieBanner.razor): sticky at the viewport bottom; above the
-     fixed tab bar when the signed-in shell shows it (< 640 px). */
+     fixed tab bar when the signed-in shell shows it (< 640 px). `bottom` lives only here, not in a bottom-*
+     utility on the element: the utilities layer would win over this components-layer rule. */
+  .hf-cookie-banner { bottom: 0; }
   @media (max-width: 639px) {
     body:has([data-hf-tabbar]) .hf-cookie-banner { bottom: calc(64px + env(safe-area-inset-bottom)); }
   }

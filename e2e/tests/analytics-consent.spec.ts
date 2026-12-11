@@ -1,4 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
+import { createHouse, openAs, registerUser } from '../fixtures/maintenance-seed';
 
 /**
  * Product analytics (#439): PostHog only after consent, and only where a key is configured.
@@ -239,5 +240,33 @@ test.describe('Avec une clé PostHog (production)', () => {
       return !(hit === el || el.contains(hit));
     });
     expect(covered).toBe(false);
+  });
+
+  test('sur mobile, connecté, le bandeau est au-dessus de la tab bar et ne la recouvre pas', async ({ page, request }) => {
+    await stubPostHog(page);
+    await withKey(page);
+    await page.setViewportSize({ width: 375, height: 667 });
+    const s = await registerUser(request, 'Cookie', 'Banner');
+    await createHouse(request, s, 'Maison bandeau');
+
+    await openAs(page, s, '/fr/dashboard');
+    const banner = page.getByTestId('cookie-banner');
+    const tabBar = page.locator('[data-hf-tabbar]');
+    await expect(banner).toBeVisible({ timeout: 15000 });
+    await expect(tabBar).toBeVisible();
+
+    const b = (await banner.boundingBox())!;
+    const t = (await tabBar.boundingBox())!;
+    // Le bas du bandeau touche le haut de la tab bar (1 px de tolérance d'arrondi), sans chevauchement.
+    expect(b.y + b.height).toBeLessThanOrEqual(t.y + 1);
+
+    // Les onglets restent atteignables : le point au centre de chaque lien de la tab bar tombe sur la tab bar.
+    const reachable = await tabBar.evaluate((nav) => Array.from(nav.querySelectorAll('a')).map((a) => {
+      const r = a.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return a === hit || a.contains(hit);
+    }));
+    expect(reachable.length).toBeGreaterThan(0);
+    expect(reachable.every(Boolean)).toBe(true);
   });
 });
