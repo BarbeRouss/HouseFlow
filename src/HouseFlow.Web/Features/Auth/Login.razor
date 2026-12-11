@@ -109,14 +109,14 @@
        backdrop (translucent, no shadow, pushed past the right edge so overflow-hidden cuts them,
        pointer-events-none) so they never read as clickable UI next to the form. *@
     <div class="relative hidden flex-col justify-between gap-7 overflow-hidden bg-brand-panel px-12 pb-12 pt-[72px] lg:flex" data-testid="login-panel">
-        <div class="pointer-events-none -mr-24 flex select-none flex-col gap-3 opacity-50" aria-hidden="true">
+        <div class="pointer-events-none -mr-24 flex select-none flex-col gap-3 opacity-70" aria-hidden="true">
             @foreach (var task in PanelTasks)
             {
-                <div class="flex items-center gap-3.5 rounded-[14px] bg-white/10 px-[18px] py-3.5 ring-1 ring-white/15">
+                <div class="flex items-center gap-3.5 rounded-[14px] bg-white/15 px-[18px] py-3.5 ring-1 ring-white/20">
                     <DeviceTile Type="@task.DeviceType" Size="44" />
                     <div class="min-w-0 flex-1">
-                        <div class="text-base font-semibold text-white/80">@task.Name</div>
-                        <div class="text-[13px] text-white/60">@task.DeviceName</div>
+                        <div class="text-base font-semibold text-white/90">@task.Name</div>
+                        <div class="text-[13px] text-white/70">@task.DeviceName</div>
                     </div>
                     <StatusBadge Status="task.DueStatus" Text="@Due(task)" Plain="true" Class="text-sm" />
                 </div>
