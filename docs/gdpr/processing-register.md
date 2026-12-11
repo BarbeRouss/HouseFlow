@@ -23,8 +23,8 @@
 | **Responsable conjoint (Art. 26)** | Aucun. |
 | **Autorité de contrôle chef de file (Art. 56)** | **Autorité de protection des données (APD/GBA), Belgique** — l'établissement principal du responsable, Rouss Consulting SRL, est situé en Belgique. Toute personne conserve le droit de saisir l'autorité de **son** État membre de résidence (Art. 77(1)). |
 | **Date de création du registre** | 2026-09-11 |
-| **Dernière mise à jour** | 2026-12-05 |
-| **Version** | 1.10 |
+| **Dernière mise à jour** | 2026-12-11 |
+| **Version** | 1.11 |
 
 ---
 
@@ -248,6 +248,29 @@ Le registre est par conséquent **obligatoire**, tenu sous forme écrite y compr
 
 ---
 
+### Traitement n° 10 — Mesure d'audience et enregistrement de sessions (PostHog)
+
+| Rubrique (Art. 30(1)) | Contenu |
+|---|---|
+| **Référence** | TR-10 |
+| **Finalité(s)** (b) | Mesurer l'usage réel du service (pages vues, clics, parcours, rétention) et revoir des sessions, afin de décider de ses évolutions sur des faits. Aucune finalité publicitaire ni de profilage individuel. |
+| **Base légale** | **Art. 6(1)(a) — consentement**, recueilli par un bandeau conforme aux recommandations de la CNIL : « Accepter » et « Refuser » au même niveau, refus aussi simple que l'acceptation, **aucun dépôt ni appel réseau avant le choix**, pas de mur de cookies, retrait possible à tout moment (lien « Gérer mes cookies », arrêt immédiat). Traceur non exempté (art. 5(3) de la directive 2002/58/CE ; art. 82 de la loi Informatique et Libertés ; art. 129 de la loi belge du 13 juin 2005). |
+| **Catégories de personnes** (c) | **Visiteurs et utilisateurs** qui acceptent la mesure, connectés ou non, **sur la production uniquement**. |
+| **Catégories de données** (c) | Événements d'usage **anonymes** : pages vues (adresse **sans paramètres ni fragment**, jeton d'invitation remplacé), clics (sans le texte des éléments), type de navigateur et d'écran, langue, pays approximatif ; identifiants anonymes de visiteur et de session (stockage local `ph_*`) ; **enregistrement de session** dont **tous les textes, tous les champs de saisie (mots de passe compris) et tous les attributs d'éléments sont masqués avant envoi**, sans corps ni en-têtes de requêtes réseau, suspendu sur les écrans d'autorisation OAuth et les liens d'invitation. **Aucun `identify`** : ni e-mail, ni nom, ni identifiant de compte ; aucune donnée de maison, d'appareil ou d'entretien en clair. **Adresse IP non conservée** (réglage « Discard client IP data » du projet PostHog, option `ip: false` du client). Le **choix** de la personne (`accepted` ou `refused`, avec sa date) est mémorisé dans son navigateur (`hf-analytics-consent`) : donnée strictement nécessaire (exemptée), sans donnée personnelle, jamais envoyée à un serveur. |
+| **Caractère obligatoire / facultatif** | **Facultatif** : refuser ou retirer son accord ne prive d'aucune fonction. |
+| **Source des données** | La personne (navigation), collectée par le navigateur. |
+| **Destinataires internes** (d) | L'éditeur (tableaux de bord et relecture de sessions dans PostHog). |
+| **Destinataires externes** (d) | **PostHog Inc.**, sous-traitant : voir [subprocessors.md § 3 bis](./subprocessors.md#3-bis-posthog-mesure-daudience). |
+| **Sous-traitants** | **PostHog** (Cloud EU, Francfort), ajouté le 2026-12-11. Microsoft Azure n'intervient pas : aucune donnée PostHog ne transite par l'API (frontend seul). |
+| **Transferts hors UE** (e) | Hébergement dans l'UE (Francfort). PostHog Inc. étant américaine, accès ponctuel possible depuis les États-Unis : décision d'adéquation EU-US DPF (PostHog Inc. certifiée) et clauses contractuelles types du DPA. |
+| **Durée de conservation** (f) | **1 an** chez PostHog (rétention de l'offre gratuite), puis suppression automatique assurée par PostHog. **Choix de consentement : 6 mois** dans le navigateur (recommandation CNIL), puis redemandé. Clés `ph_*` : effacées au retrait ou au refus, durée de vie d'au plus 1 an sinon. |
+| **Mécanisme technique de purge** | Aucun job HouseFlow : PostHog supprime les données après 1 an ; le navigateur expire le choix à 183 jours (`AnalyticsConsentRules`). Une demande d'effacement ou d'opposition relève du [journal des demandes](./rights-requests-log.md) : les sessions étant anonymes, la personne ne peut pas être retrouvée dans PostHog ; elle peut retirer son accord à tout moment, ce qui arrête la collecte. |
+| **Exercice des droits** | **Retrait du consentement** : « Gérer mes cookies » → « Refuser », effet immédiat. **Accès / effacement** : données non rattachables à une personne (aucun identifiant) ; la politique de confidentialité l'explique. |
+| **Mesures de sécurité** (g) | Production uniquement, par construction (la clé n'est écrite que par le déploiement de production, `scripts/ci/write-runtime-config.sh` ; sans clé, ni script ni bandeau) ; chargement après consentement ; masquage de tous les textes et champs ; adresses nettoyées sur chaque événement ; aucun corps ni en-tête de requête enregistré ; sessions anonymes ; hébergement UE. |
+| **Référence code** | `src/HouseFlow.Web/Services/AnalyticsService.cs`, `src/HouseFlow.Web/Rules/AnalyticsConsentRules.cs`, `src/HouseFlow.Web/wwwroot/js/analytics.js`, `src/HouseFlow.Web/Features/Legal/CookieBanner.razor`, `scripts/ci/write-runtime-config.sh`, [ADR-001](../architecture/adr-001-product-analytics-posthog.md). |
+
+---
+
 ## Annexe A — Analyse de la nécessité de désigner un DPO (Art. 37)
 
 L'article 37(1) impose la désignation d'un délégué à la protection des données dans **trois cas limitativement énumérés**.
@@ -433,3 +456,4 @@ Revue complète **annuelle** du registre par le référent vie privée, même en
 | 1.8 | 2026-12-04 | Éditeur (issue #411) | Fiche TR-07 : staging permanent du homelab (`staging.houseflow.cloud`) restaure le même dump pseudonymisé sur la même machine, à chaque push sur `main` ; sa base est remplacée au déploiement suivant (pas de TTL). Aucune nouvelle donnée, finalité, destinataire ni sous-traitant ; politique de confidentialité et politique de conservation inchangées. |
 | 1.9 | 2026-12-05 | Éditeur (issue #411) | Fiche TR-07 : l'environnement permanent du homelab prend le nom `staging` (`staging.houseflow.cloud`, `preview.sh up --reset staging`). Renommage seul : même dump, même machine, même finalité, même durée de conservation (base remplacée à chaque push sur `main`) ; aucune nouvelle donnée ni sous-traitant ; politique de confidentialité et politique de conservation inchangées. |
 | 1.10 | 2026-12-05 | Éditeur (issue #416) | Fiche TR-02 : nouveau champ libre facultatif **mémo d'un entretien** (`MaintenanceTypes.Notes`, 2000 caractères — « acheter un nouveau filtre » pour la prochaine échéance), de même nature que la note d'une intervention : même finalité (suivi des entretiens), même base légale, même durée de conservation (il suit l'entretien et disparaît avec lui, par la cascade existante, et avec la maison ou le compte), mêmes destinataires (membres de la maison selon leur rôle ; modifiable avec les droits de l'entretien), mêmes mesures (libellé d'aide dissuadant les données sensibles, non copié dans le journal d'audit). Inclus dans l'export (Art. 15 / 20). Fiche TR-07 : le mémo est pseudonymisé pour toutes les maisons, comptes préservés compris (`dbtools/pseudonymize.sql`, `verify.sql`). Politique de confidentialité : le § « Entretiens (dates, coûts, prestataires, notes libres) » couvre déjà ce champ — texte et version inchangés. |
+| 1.11 | 2026-12-11 | Éditeur (issue #439) | Nouvelle fiche **TR-10** — mesure d'audience et enregistrement de sessions par **PostHog** (Cloud EU, Francfort), **sur consentement** (Art. 6(1)(a)) et en production uniquement : sessions anonymes, tous les textes et champs masqués, adresses sans paramètres, IP non conservée, durée 1 an chez PostHog et 6 mois pour le choix. **Nouveau sous-traitant** ([subprocessors.md § 3 bis](./subprocessors.md#3-bis-posthog-mesure-daudience)), premier traceur non exempté : bandeau de consentement ajouté. Politique de confidentialité en version 2026-12-11 (**tous les utilisateurs doivent la ré-accepter** à leur prochaine connexion). Politique de conservation et README du dossier mis à jour. |

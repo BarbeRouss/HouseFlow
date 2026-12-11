@@ -2,6 +2,8 @@
 
 Architecture diagrams of HouseFlow and of its agent team.
 
+- [`adr-001-product-analytics-posthog.md`](adr-001-product-analytics-posthog.md): ADR — product analytics with PostHog EU
+  (consent, production only through the runtime key, anonymous masked sessions, URL stripping), #439.
 - [`hf-dispatch-states.md`](hf-dispatch-states.md): the workflow of the agent team (Mermaid, rendered by GitHub):
   issue lifecycle, labels and the transitions allowed per role (`hf-state`), comment routing, priority, delivery
   guarantees, Discord notifications, PR lifecycle with the review slot, dev work list, implementation status.
