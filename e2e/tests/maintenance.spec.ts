@@ -220,7 +220,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(page.getByTestId('history-row').filter({ hasText: 'Contrôle pression' })).toHaveCount(1);
   });
 
-  test('M4 « Dernier entretien » in two steps: the lists only exist for « Mois précis », « Plus ancien » is overdue at once', async ({ page, request }) => {
+  test('M4 « Dernier entretien » in two steps: the lists only exist for « Mois précis », « Plus ancien » is due on the creation day', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
 
@@ -256,12 +256,12 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-last-year')).toHaveValue('');
     await expect(save).toBeDisabled();
 
-    // « Plus ancien »: due at once, hence overdue after creation.
+    // « Plus ancien »: due from the creation day (status « due » that day, overdue from the next one).
     await modal.getByTestId('type-last-older').click();
     await expect(modal.getByTestId('type-last-month')).toHaveCount(0);
     await save.click();
     await expect(modal).toBeHidden();
-    await expect(row(page, 'Détartrage')).toHaveAttribute('data-status', 'overdue');
+    await expect(row(page, 'Détartrage')).toHaveAttribute('data-status', 'due');
   });
 
   test('M4 edit changes the frequency; M6 deletes the maintenance', async ({ page, request }) => {
