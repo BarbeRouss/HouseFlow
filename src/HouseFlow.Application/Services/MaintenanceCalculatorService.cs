@@ -92,6 +92,7 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
             snapshot.ScheduleMode,
             snapshot.AnchorDay,
             snapshot.AnchorMonth,
+            snapshot.AnchorYear,
             snapshot.DeviceId,
             snapshot.CreatedAt,
             nextDueDate is { } due ? CalculateStatus(due, Today, snapshot.Schedule) : MaintenanceStatuses.None,

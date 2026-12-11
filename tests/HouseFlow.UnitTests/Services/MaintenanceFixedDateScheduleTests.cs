@@ -21,10 +21,14 @@ public class MaintenanceFixedDateScheduleTests
     private static MaintenanceSchedule Fixed(Periodicity periodicity, int day, int? month = null) =>
         new(periodicity, null, null, ScheduleMode.FixedDate, day, month);
 
+    // 2 ans / Autre: the grid starts at the first occurrence (day, month, year).
+    private static MaintenanceSchedule FixedFrom(Periodicity periodicity, int day, int month, int year, int? customMonths = null) =>
+        new(periodicity, null, customMonths, ScheduleMode.FixedDate, day, month, year);
+
     private static MaintenanceTypeSnapshot Snapshot(
         MaintenanceSchedule schedule, DateTime createdAt, DateTime? baseline = null, DateTime? last = null) =>
         new(Guid.NewGuid(), "Type", schedule.Periodicity, schedule.CustomDays, schedule.CustomMonths,
-            schedule.Mode, schedule.AnchorDay, schedule.AnchorMonth, Guid.NewGuid(), createdAt, baseline, last);
+            schedule.Mode, schedule.AnchorDay, schedule.AnchorMonth, schedule.AnchorYear, Guid.NewGuid(), createdAt, baseline, last);
 
     #region Next due date after a record
 
@@ -98,6 +102,68 @@ public class MaintenanceFixedDateScheduleTests
     public void ARecordIgnoresTimeOfDay()
     {
         Fixed(Periodicity.Monthly, 1).NextDue(new DateTime(2026, 9, 29, 23, 30, 0, DateTimeKind.Utc)).Should().Be(Date(2026, 11, 1));
+    }
+
+    #endregion
+
+    #region 2 ans and Autre (anchor year)
+
+    // Mirrored by FixedDate_YearGrid_MirrorsTheApi in FrontendRulesTests: keep both lists identical.
+    [Theory]
+    // Every 2 years from 1 October 2027: 2025-10-01, 2027-10-01, 2029-10-01…
+    [InlineData(Periodicity.Biennial, null, 1, 10, 2027, 2026, 3, 1, 2027, 10, 1)]   // covers 2025-10-01 (151 days) → 2027-10-01
+    [InlineData(Periodicity.Biennial, null, 1, 10, 2027, 2027, 9, 20, 2029, 10, 1)]  // covers 2027-10-01 → 2029-10-01
+    [InlineData(Periodicity.Biennial, null, 1, 10, 2027, 2026, 12, 1, 2029, 10, 1)]  // 2027-10-01 is nearer (304 days) than 2025-10-01 (426)
+    // The year, not only the month, places the grid: from 2028 the occurrences are 2026-10-01, 2028-10-01…
+    [InlineData(Periodicity.Biennial, null, 1, 10, 2028, 2027, 9, 20, 2028, 10, 1)]
+    // Tie between two occurrences (730 days apart): the upcoming one is covered
+    [InlineData(Periodicity.Biennial, null, 1, 1, 2026, 2027, 1, 1, 2030, 1, 1)]
+    // Missed occurrences are not claimed back: one record, one step
+    [InlineData(Periodicity.Biennial, null, 10, 3, 2020, 2026, 6, 15, 2028, 3, 10)]
+    // Autre, 18 months from 15 January 2026: 2026-01-15, 2027-07-15, 2029-01-15, 2030-07-15…
+    [InlineData(Periodicity.Custom, 18, 15, 1, 2026, 2026, 2, 1, 2027, 7, 15)]
+    [InlineData(Periodicity.Custom, 18, 15, 1, 2026, 2027, 7, 10, 2029, 1, 15)]
+    [InlineData(Periodicity.Custom, 18, 15, 1, 2026, 2029, 1, 20, 2030, 7, 15)]
+    // Autre, 4 months from 31 October 2026: the 31st falls back on the last day of short months
+    [InlineData(Periodicity.Custom, 4, 31, 10, 2026, 2026, 11, 10, 2027, 2, 28)]
+    [InlineData(Periodicity.Custom, 4, 31, 10, 2026, 2027, 3, 1, 2027, 6, 30)]
+    [InlineData(Periodicity.Custom, 4, 31, 10, 2026, 2027, 12, 15, 2028, 2, 29)]
+    // Autre, 12 or 3 months is the same grid as 1 an or 3 mois
+    [InlineData(Periodicity.Custom, 12, 1, 10, 2026, 2026, 6, 15, 2027, 10, 1)]
+    [InlineData(Periodicity.Custom, 3, 1, 11, 2026, 2026, 12, 20, 2027, 5, 1)]
+    public void YearGrid_NextDue_IsTheOccurrenceAfterTheOneCovered(
+        Periodicity periodicity, int? customMonths, int day, int month, int year, int y, int m, int d, int ey, int em, int ed)
+    {
+        FixedFrom(periodicity, day, month, year, customMonths).NextDue(Date(y, m, d)).Should().Be(Date(ey, em, ed));
+    }
+
+    [Fact]
+    public void YearGrid_NeverDone_FollowsTheGrid()
+    {
+        var created = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
+        var unknown = _sut.NoHistoryBaseline(created, olderThanKnown: false); // creation + 30 days = 2026-07-01
+        var older = _sut.NoHistoryBaseline(created, olderThanKnown: true);
+        var biennial = FixedFrom(Periodicity.Biennial, 1, 10, 2027);
+        var custom = FixedFrom(Periodicity.Custom, 15, 1, 2026, customMonths: 18);
+
+        _sut.CalculateNextDueDate(Snapshot(biennial, created, unknown)).Should().Be(Date(2027, 10, 1));
+        _sut.CalculateNextDueDate(Snapshot(custom, created, unknown)).Should().Be(Date(2027, 7, 15));
+        _sut.CalculateNextDueDate(Snapshot(biennial, created, older)).Should().Be(Date(2026, 6, 1)); // « Plus ancien »: overdue at once
+    }
+
+    [Fact]
+    public void YearGrid_StatusWindow_IsTenPercentOfTheGapToTheNextOccurrence()
+    {
+        // Every 2 years from 2026-07-01; done 2024-06-20 covers 2024-07-01 → due 2026-07-01, 16 days after "today" (2026-06-15).
+        // The window is 10 % of 731 days (2026-07-01 → 2028-07-01) = 74 days: pending.
+        var snapshot = Snapshot(FixedFrom(Periodicity.Biennial, 1, 7, 2026), Date(2020, 1, 1), last: Date(2024, 6, 20));
+
+        var result = _sut.CalculateMaintenanceTypeWithStatus(snapshot);
+
+        result.NextDueDate.Should().Be(Date(2026, 7, 1));
+        result.Status.Should().Be("pending");
+        result.AnchorYear.Should().Be(2026);
+        result.CustomMonths.Should().BeNull();
     }
 
     #endregion
@@ -214,8 +280,8 @@ public class MaintenanceFixedDateScheduleTests
     }
 
     [Theory]
-    [InlineData(Periodicity.Custom, 1, null)]    // no grid
-    [InlineData(Periodicity.Biennial, 1, 1)]     // no grid
+    [InlineData(Periodicity.Custom, 1, null)]    // no interval, no month
+    [InlineData(Periodicity.Biennial, 1, 1)]     // year missing
     [InlineData(Periodicity.Annual, null, 10)]   // day missing
     [InlineData(Periodicity.Annual, 1, null)]    // month missing
     [InlineData(Periodicity.Quarterly, 1, null)] // month missing
@@ -230,6 +296,70 @@ public class MaintenanceFixedDateScheduleTests
         var act = () => MaintenanceSchedule.Validate(periodicity, null, null, ScheduleMode.FixedDate, day, month);
 
         act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Theory]
+    [InlineData(Periodicity.Biennial, null, 1, 10, 2027)]
+    [InlineData(Periodicity.Biennial, null, 29, 2, 2028)]
+    [InlineData(Periodicity.Custom, 18, 15, 1, 2026)]
+    [InlineData(Periodicity.Custom, 12, 1, 10, 2026)]  // even at 12 months: one rule, the year is always required
+    [InlineData(Periodicity.Custom, 1, 1, 1, 2000)]
+    [InlineData(Periodicity.Custom, 120, 31, 12, 2100)]
+    public void Validate_FixedDate_AcceptsABiennialOrCustomGridWithItsYear(
+        Periodicity periodicity, int? customMonths, int day, int month, int year)
+    {
+        var act = () => MaintenanceSchedule.Validate(periodicity, null, customMonths, ScheduleMode.FixedDate, day, month, year);
+
+        act.Should().NotThrow();
+    }
+
+    [Theory]
+    [InlineData(Periodicity.Biennial, null, null, 1, 10, null)]  // year missing
+    [InlineData(Periodicity.Biennial, null, null, 1, null, 2027)] // month missing
+    [InlineData(Periodicity.Biennial, null, null, null, 10, 2027)] // day missing
+    [InlineData(Periodicity.Biennial, null, null, 1, 10, 1999)]  // year out of range
+    [InlineData(Periodicity.Biennial, null, null, 1, 10, 2101)]
+    [InlineData(Periodicity.Biennial, null, null, 30, 2, 2027)]  // 30 February
+    [InlineData(Periodicity.Biennial, null, 24, 1, 10, 2027)]    // customMonths only exists for Custom
+    [InlineData(Periodicity.Custom, null, null, 1, 10, 2027)]    // interval missing
+    [InlineData(Periodicity.Custom, 0, null, 1, 10, 2027)]       // interval below 1
+    [InlineData(Periodicity.Custom, 18, null, 1, 10, null)]      // year missing
+    [InlineData(Periodicity.Custom, 18, 90, 1, 10, 2027)]        // legacy days refused
+    [InlineData(Periodicity.Custom, null, 90, 1, 10, 2027)]      // legacy days: no calendar grid
+    [InlineData(Periodicity.Custom, 18, null, 1, null, 2027)]    // month missing
+    [InlineData(Periodicity.Annual, null, null, 1, 10, 2027)]    // a year only exists for 2 ans / Autre
+    [InlineData(Periodicity.Semestrial, null, null, 1, 3, 2027)]
+    [InlineData(Periodicity.Quarterly, null, null, 1, 3, 2027)]
+    [InlineData(Periodicity.Monthly, null, null, 1, null, 2027)]
+    public void Validate_FixedDate_RejectsAnInconsistentYearOrInterval(
+        Periodicity periodicity, int? customMonths, int? customDays, int? day, int? month, int? year)
+    {
+        var act = () => MaintenanceSchedule.Validate(periodicity, customDays, customMonths, ScheduleMode.FixedDate, day, month, year);
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Theory]
+    [InlineData(Periodicity.Biennial)]
+    [InlineData(Periodicity.Custom)]
+    [InlineData(Periodicity.Annual)]
+    [InlineData(Periodicity.None)]
+    public void Validate_NoFixedDate_RejectsAYear(Periodicity periodicity)
+    {
+        var act = () => MaintenanceSchedule.Validate(periodicity, null, null, ScheduleMode.AfterLastTime, null, null, 2027);
+
+        act.Should().Throw<InvalidOperationException>();
+    }
+
+    [Fact]
+    public void GridMonths_CoversEveryGridPeriodicity()
+    {
+        MaintenanceSchedule.GridMonths(Periodicity.Monthly).Should().Be(1);
+        MaintenanceSchedule.GridMonths(Periodicity.Annual).Should().Be(12);
+        MaintenanceSchedule.GridMonths(Periodicity.Biennial).Should().Be(24);
+        MaintenanceSchedule.GridMonths(Periodicity.Custom, 18).Should().Be(18);
+        MaintenanceSchedule.GridMonths(Periodicity.Custom).Should().BeNull();   // legacy interval in days: no grid
+        MaintenanceSchedule.GridMonths(Periodicity.None).Should().BeNull();
     }
 
     [Fact]

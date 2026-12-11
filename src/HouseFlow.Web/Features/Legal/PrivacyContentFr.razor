@@ -125,6 +125,12 @@
                 <td>Exécution du contrat — art. 6(1)(b)</td>
                 <td>Durée de vie du compte</td>
             </tr>
+            <tr>
+                <td>Mesure d'audience, <strong>uniquement si vous l'acceptez</strong> : pages visitées, clics, enregistrement de vos sessions (avec <strong>tous les textes et champs masqués</strong> : noms de maisons et d'appareils, notes, adresses e-mail ne sont jamais lisibles), type de navigateur et d'écran, pays approximatif. <strong>Sessions anonymes</strong> : aucun lien avec votre compte, votre nom ou votre adresse e-mail ; adresse IP non conservée ; adresses des pages sans paramètres</td>
+                <td>Savoir comment HouseFlow est réellement utilisé pour décider de ses évolutions</td>
+                <td>Consentement — art. 6(1)(a), retirable à tout moment</td>
+                <td>1 an chez PostHog, puis suppression automatique. Votre choix (accepter ou refuser) est conservé 6 mois dans votre navigateur, puis redemandé</td>
+            </tr>
         </tbody>
     </table>
 </div>
@@ -206,9 +212,14 @@
     contient <strong>aucune</strong> donnée personnelle de nos utilisateurs.
 </p>
 <p>
-    Nous n'utilisons <strong>aucun</strong> autre sous-traitant : pas d'outil de mesure d'audience,
-    pas de service d'emailing tiers, pas d'outil de supervision externe. Cette liste sera mise à
-    jour et cette politique versionnée si cela change.
+    <strong>Mesure d'audience (uniquement si vous l'acceptez).</strong> Si, et seulement si, vous acceptez la
+    mesure d'audience, nous faisons appel à <strong>PostHog</strong> (PostHog Inc.), qui agit comme
+    <em>sous-traitant</em> sur la base de son accord de traitement des données (DPA), et héberge les données en
+    <strong>Union européenne</strong> (Francfort, Allemagne). Sans votre accord, rien n'est envoyé à PostHog.
+</p>
+<p>
+    Nous n'utilisons <strong>aucun</strong> autre sous-traitant : pas de service d'emailing tiers, pas d'outil de
+    supervision externe. Cette liste sera mise à jour et cette politique versionnée si cela change.
 </p>
 
 <h2>6. Où sont hébergées vos données ? Y a-t-il des transferts hors d'Europe ?</h2>
@@ -224,6 +235,13 @@
     <strong>clauses contractuelles types</strong> de la Commission européenne du 4 juin 2021
     (art. 46(2)(c)), et par la <strong>décision d'adéquation EU-US Data Privacy Framework</strong>
     du 10 juillet 2023 (art. 45), Microsoft figurant sur la liste des organisations certifiées.
+</p>
+<p>
+    <strong>Mesure d'audience.</strong> Si vous l'acceptez, les données de mesure sont hébergées chez PostHog à
+    Francfort (Union européenne). PostHog Inc. étant une société américaine, un accès ponctuel depuis les
+    États-Unis (support, maintenance) reste possible : il est encadré par la <strong>décision d'adéquation
+    EU-US Data Privacy Framework</strong> (art. 45), PostHog Inc. figurant sur la liste des organisations
+    certifiées, et par les <strong>clauses contractuelles types</strong> de son DPA (art. 46(2)(c)).
 </p>
 <p>
     <strong>Exception à votre initiative.</strong> Si vous autorisez une application connectée (§ 5), les
@@ -275,10 +293,12 @@
     nous cesserons le traitement, sauf motif légitime impérieux que nous vous exposerons.
 </p>
 <p>
-    HouseFlow ne repose sur aucun consentement au sens de l'article 6(1)(a) : il n'y a donc pas de
-    consentement à retirer. Si nous introduisions un jour un traitement fondé sur le consentement
-    (par exemple une lettre d'information), il serait facultatif, recueilli séparément, et
-    retirable à tout moment aussi facilement qu'il aurait été donné.
+    Un seul traitement repose sur votre consentement (article 6(1)(a)) : la <strong>mesure d'audience</strong>
+    (§ 3 et § 11). Elle est facultative, demandée séparément par un bandeau où « Accepter » et « Refuser » sont
+    au même niveau, et vous pouvez <strong>retirer votre consentement à tout moment</strong>, aussi simplement
+    que vous l'avez donné, par le lien « Gérer mes cookies » en pied de page : la mesure s'arrête aussitôt.
+    Refuser ou retirer ne vous prive d'aucune fonction du service, et ne remet pas en cause ce qui a été
+    mesuré avant le retrait.
 </p>
 
 <h3>Comment exercer vos droits</h3>
@@ -327,7 +347,9 @@
     <strong>Nous ne prenons aucune décision automatisée produisant des effets juridiques à votre
     égard, et nous ne réalisons aucun profilage.</strong> Les scores d'entretien affichés dans
     l'application sont un simple calcul d'échéances à partir des données que vous saisissez ; ils
-    ne produisent aucune conséquence en dehors de l'affichage.
+    ne produisent aucune conséquence en dehors de l'affichage. La mesure d'audience (§ 11), si vous
+    l'acceptez, porte sur des sessions anonymes : elle ne crée aucun profil individuel et ne prend aucune
+    décision vous concernant.
 </p>
 
 <h2>11. Cookies et traceurs</h2>
@@ -337,8 +359,9 @@
     directive 2002/58/CE « vie privée et communications électroniques », transposé en Belgique par
     l'article 129 de la loi du 13 juin 2005 relative aux communications électroniques et en France
     par l'article 82 de la loi Informatique et Libertés) :
-    <strong>aucune bannière de cookies ne vous est donc imposée</strong>,
-    puisqu'il n'y aurait aucun choix réel à vous proposer. Nous vous en informons ici.
+    <strong>aucun consentement n'est demandé pour eux</strong>, puisqu'il n'y aurait aucun choix réel à vous
+    proposer. Nous vous en informons ici. La <strong>mesure d'audience</strong>, elle, n'est pas strictement
+    nécessaire : elle ne démarre qu'avec votre accord, demandé par un bandeau (voir plus bas).
 </p>
 
 <div class="overflow-x-auto">
@@ -374,14 +397,37 @@
                 <td>Jusqu'à effacement par vos soins</td>
                 <td>Exempté (préférence que vous exprimez)</td>
             </tr>
+            <tr>
+                <td><code>hf-analytics-consent</code></td>
+                <td>Stockage local du navigateur (localStorage)</td>
+                <td>Mémoriser votre choix pour la mesure d'audience (accepté ou refusé) et sa date. Aucune donnée personnelle, jamais envoyé à un serveur</td>
+                <td>6 mois, puis votre choix est redemandé</td>
+                <td>Exempté (strictement nécessaire : il mémorise votre choix)</td>
+            </tr>
+            <tr>
+                <td>Clés <code>ph_…</code> de PostHog</td>
+                <td>Stockage local du navigateur (localStorage)</td>
+                <td>Mesure d'audience : identifiant anonyme de visiteur et de session. <strong>Créées seulement si vous acceptez</strong>, effacées si vous retirez votre accord</td>
+                <td>1 an au plus</td>
+                <td>Consentement requis</td>
+            </tr>
         </tbody>
     </table>
 </div>
 
 <p>
-    <strong>Aucun traceur tiers</strong> (mesure d'audience, publicité, enregistrement de session,
-    contenu embarqué) n'est utilisé. Si nous devions en introduire un, nous mettrions en place un
-    véritable outil de recueil du consentement, avec un refus aussi simple que l'acceptation.
+    <strong>Mesure d'audience avec PostHog (uniquement en production, et seulement si vous acceptez).</strong>
+    Un bandeau vous demande votre choix ; « Accepter » et « Refuser » sont au même niveau, rien n'est chargé ni
+    déposé avant votre réponse, et le service reste utilisable sans répondre. Si vous refusez, ou ne répondez
+    pas, aucun script, aucun cookie et aucune requête vers PostHog n'existent. Si vous acceptez, PostHog mesure
+    les pages visitées et les clics, et enregistre vos sessions pour que nous les revoyons : <strong>tous les
+    textes affichés et tous les champs de saisie sont masqués</strong> avant envoi, les adresses des pages sont
+    envoyées <strong>sans paramètres</strong>, votre adresse IP n'est pas conservée, et les sessions sont
+    <strong>anonymes</strong> (aucun lien avec votre compte, votre nom ou votre adresse e-mail). Les écrans
+    d'autorisation d'une application connectée et les liens d'invitation ne sont jamais enregistrés. Votre choix
+    est conservé 6 mois, puis redemandé ; vous pouvez le modifier à tout moment par le lien « Gérer mes
+    cookies » du pied de page, un retrait arrêtant la mesure immédiatement. Aucun autre traceur tiers
+    (publicité, contenu embarqué) n'est utilisé.
 </p>
 
 <h2>12. Mineurs</h2>
@@ -451,6 +497,11 @@
 </p>
 <p><strong>Historique des versions :</strong></p>
 <ul>
+    <li><strong>Version 2026-12-11</strong> — mesure d'audience par PostHog (hébergement UE), avec votre
+        consentement : nouveau bandeau de choix, lien « Gérer mes cookies », sessions anonymes et textes masqués,
+        PostHog ajouté comme sous-traitant (§ 5), transferts (§ 6), base légale et durée de conservation (§ 3),
+        retrait du consentement (§ 8), cookies et traceurs (§ 11). Ces nouveautés ne s'appliquent qu'à partir de
+        l'activation de la mesure en production ; sans votre accord, rien ne change pour vous.</li>
     <li><strong>Version 2026-11-13</strong> — accès par une application connectée, droit d'écriture : l'application
         peut désormais, en plus d'enregistrer un entretien, corriger un entretien enregistré, ajouter un appareil et
         modifier un appareil ; la suppression reste impossible (§ 4). Aucune nouvelle catégorie de données, aucun

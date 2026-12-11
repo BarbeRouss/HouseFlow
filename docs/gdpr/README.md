@@ -31,10 +31,10 @@
 
 | Document | Objet | Fondement |
 |---|---|---|
-| **[processing-register.md](./processing-register.md)** | **Registre des activités de traitement** — 9 fiches de traitement au format du modèle simplifié CNIL, analyse DPO, analyse AIPD, description générale des mesures de sécurité, procédure de mise à jour. | Art. 30 |
+| **[processing-register.md](./processing-register.md)** | **Registre des activités de traitement** — 10 fiches de traitement au format du modèle simplifié CNIL, analyse DPO, analyse AIPD, description générale des mesures de sécurité, procédure de mise à jour. | Art. 30 |
 | **[legitimate-interest-assessment.md](./legitimate-interest-assessment.md)** | **Test de mise en balance (LIA)** en trois étapes pour les trois traitements fondés sur l'intérêt légitime : journaux d'audit, refresh tokens et adresses IP, invitations. | Art. 6(1)(f), 5(2) |
 | **[data-retention-policy.md](./data-retention-policy.md)** | **Politique de conservation** — trois phases du cycle de vie, tableau des durées avec justification et mécanisme de purge, sauvegardes, comptes inactifs, journaux applicatifs, arbitrages documentés, requêtes de contrôle. | Art. 5(1)(e), 5(2), 17 |
-| **[subprocessors.md](./subprocessors.md)** | **Sous-traitants et destinataires** — Microsoft Azure, GitHub ; localisation, mécanismes de transfert, couverture des huit obligations de l'Art. 28(3) ; procédure d'ajout d'un sous-traitant. | Art. 28, 44-49 |
+| **[subprocessors.md](./subprocessors.md)** | **Sous-traitants et destinataires** — Microsoft Azure, PostHog (mesure d'audience, avec consentement), GitHub ; localisation, mécanismes de transfert, couverture des huit obligations de l'Art. 28(3) ; procédure d'ajout d'un sous-traitant. | Art. 28, 44-49 |
 | **[rights-requests-log.md](./rights-requests-log.md)** | **Journal des demandes d'exercice de droits** — règles de délai et de gratuité, traitement par droit, procédure en huit étapes, tableau de suivi, modèles de réponse. | Art. 12-22, 5(2) |
 
 ### Sécurité — `docs/security/`
@@ -76,8 +76,8 @@ Quatre choix structurent l'ensemble du dossier et méritent d'être connus avant
 
 | Principe | Conséquence |
 |---|---|
-| **Aucun consentement n'est collecté** | Les traitements reposent sur l'**exécution du contrat** (Art. 6(1)(b)) et l'**intérêt légitime** (Art. 6(1)(f)). La case cochée à l'inscription est une **acceptation des CGU** doublée d'une **information** au titre de l'Art. 13 — jamais un consentement au sens de l'Art. 7. Les champs `consentAccepted`, `ConsentGivenAt` et `ConsentPolicyVersion` conservent ce nom pour des raisons historiques, sans que cela n'emporte de qualification juridique. |
-| **Aucun traceur non exempté** | Le cookie `refreshToken` et les clés de stockage local `houseflow_session` et `houseflow_theme` sont **strictement nécessaires au service expressément demandé** et donc exemptés de consentement (art. 82 de la loi Informatique et Libertés). **Aucun bandeau cookies n'est affiché** — en afficher un serait trompeur, puisqu'il suggérerait un choix inexistant. L'information reste assurée par une section dédiée de la politique de confidentialité. |
+| **Un seul consentement est collecté : la mesure d'audience** | Les traitements reposent sur l'**exécution du contrat** (Art. 6(1)(b)) et l'**intérêt légitime** (Art. 6(1)(f)) ; seule la mesure d'audience PostHog (TR-10) repose sur le **consentement** (Art. 6(1)(a)), recueilli par le bandeau décrit ci-dessous. La case cochée à l'inscription est une **acceptation des CGU** doublée d'une **information** au titre de l'Art. 13 — jamais un consentement au sens de l'Art. 7. Les champs `consentAccepted`, `ConsentGivenAt` et `ConsentPolicyVersion` conservent ce nom pour des raisons historiques, sans que cela n'emporte de qualification juridique. |
+| **Un seul traceur non exempté, sur consentement, en production** | Le cookie `refreshToken` et les clés de stockage local `houseflow_session` et `houseflow_theme` sont **strictement nécessaires au service expressément demandé** et exemptés de consentement (art. 82 de la loi Informatique et Libertés). Depuis le 2026-12-11 (#439), **PostHog** (mesure d'audience et replay, [TR-10](./processing-register.md)) est le seul traceur non exempté : il n'existe **qu'en production** (la clé n'y est écrite que par le déploiement) et ne démarre **qu'après consentement**, recueilli par un bandeau conforme (Accepter / Refuser au même niveau, aucun dépôt avant le choix, choix valable 6 mois, retrait par « Gérer mes cookies »). **Hors production, sans clé, il n'y a ni traceur ni bandeau.** |
 | **Chaque durée est appliquée par un mécanisme automatique** | Une durée écrite sans purge effective est requalifiée en manquement à l'Art. 5(1)(e). Chaque ligne du [tableau des durées](./data-retention-policy.md#2-tableau-des-durées-de-conservation) est associée à un job, une cascade de suppression ou une procédure manuelle datée. |
 | **Aucune donnée réelle hors production** | Le dump nocturne est pseudonymisé puis vérifié avant de quitter la production ; `verify.sql` bloque la publication au moindre écart. Seuls les comptes de `preserved_emails` restent intacts : à ce jour le compte du mainteneur et un compte de démonstration fictif, aucune donnée de tiers. |
 
@@ -151,7 +151,7 @@ Une fonctionnalité manipulant des données personnelles n'est **pas terminée**
 | Changement de base légale | Registre, LIA, politique de confidentialité |
 | Changement de durée de conservation | Politique de conservation, registre, `appsettings.json`, politique de confidentialité |
 | Nouveau transfert hors EEE | Sous-traitants, registre, politique de confidentialité |
-| Ajout d'un traceur non exempté | Politique de confidentialité **et mise en place d'un CMP conforme** |
+| Ajout d'un traceur non exempté | Politique de confidentialité **et mise en place d'un CMP conforme** (fait pour PostHog le 2026-12-11 : `CookieBanner`, [ADR-001](../architecture/adr-001-product-analytics-posthog.md)) |
 | Évolution des mesures de sécurité | Registre (annexe C), `SECURITY.md` |
 | Violation de données | Registre des violations, et procédure de violation après post-mortem |
 

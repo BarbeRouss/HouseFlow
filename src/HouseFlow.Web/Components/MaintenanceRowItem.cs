@@ -34,6 +34,8 @@ public sealed record MaintenanceRowItem
     public string ScheduleMode { get; init; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; init; }
     public int? AnchorMonth { get; init; }
+    /// <summary>Year of the first occurrence of a 2 ans / Autre « À date fixe » grid; null otherwise.</summary>
+    public int? AnchorYear { get; init; }
     /// <summary>Memo for the next occurrence (not the intervention notes); null = none.</summary>
     public string? Notes { get; init; }
 
@@ -77,6 +79,7 @@ public sealed record MaintenanceRowItem
         ScheduleMode = t.ScheduleMode,
         AnchorDay = t.AnchorDay,
         AnchorMonth = t.AnchorMonth,
+        AnchorYear = t.AnchorYear,
         Notes = t.Notes,
         CanLog = t.CanLogMaintenance,
         CanEdit = t.Capabilities?.CanEditDevices ?? false,
@@ -101,6 +104,7 @@ public sealed record MaintenanceRowItem
         ScheduleMode = t.ScheduleMode,
         AnchorDay = t.AnchorDay,
         AnchorMonth = t.AnchorMonth,
+        AnchorYear = t.AnchorYear,
         Notes = t.Notes,
         CanLog = device.Capabilities.CanLogMaintenance,
         CanEdit = device.Capabilities.CanEditDevices,
@@ -123,6 +127,6 @@ public sealed record MaintenanceRowItem
     {
         var last = DateFormatter.ParseDate(LastMaintenanceDate);
         var from = last is { } l && l > done ? l : done;
-        return PeriodicityRules.NextDue(from, Periodicity, CustomMonths, CustomDays, ScheduleMode, AnchorDay, AnchorMonth);
+        return PeriodicityRules.NextDue(from, Periodicity, CustomMonths, CustomDays, ScheduleMode, AnchorDay, AnchorMonth, AnchorYear);
     }
 }

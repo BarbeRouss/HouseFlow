@@ -173,7 +173,8 @@
             if (IsDashboard)
                 return string.IsNullOrEmpty(Item.HouseName) ? Item.DeviceName : $"{Item.DeviceName} · {Item.HouseName}";
             if (Item.IsFixedDate)
-                return PeriodicityRules.FixedDateLabel(Item.Periodicity, Item.AnchorDay, Item.AnchorMonth, Locale, (k, a) => T(k, a));
+                return PeriodicityRules.FixedDateLabel(Item.Periodicity, Item.AnchorDay, Item.AnchorMonth, Locale, (k, a) => T(k, a),
+                    Item.AnchorYear, Item.CustomMonths);
             var (key, count) = PeriodicityRules.Words(Item.Periodicity, Item.CustomMonths, Item.CustomDays);
             return T(key, new { count });
         }
