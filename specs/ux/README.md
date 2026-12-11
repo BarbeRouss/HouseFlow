@@ -29,7 +29,7 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 2. **P06 : chaque équipement coché affiche 3 champs**, dans cet ordre :
    - **Nom de l'entretien** : pré-rempli depuis le catalogue, modifiable, requis, 100 caractères maximum. S'il est vidé, il reprend la valeur par défaut quand on quitte le champ.
    - **Fréquence** : liste 3 mois / 6 mois / 1 an / 2 ans, pré-remplie depuis le catalogue.
-   - **Dernier entretien** : mois et année, règle R2.
+   - **Dernier entretien** : choix en deux temps, règle R2. Trois choix visibles (`radiogroup`) : « Je ne sais pas » (défaut), « Plus ancien », « Mois précis ». Les listes Mois puis Année n'apparaissent que sous « Mois précis » (vides, requises). Compact : les trois choix sur une ligne, ou sur deux si la largeur manque, sans troncature.
 3. **P11 Compte : une seule colonne de 720 px, sans menu latéral.** Les ancres `#profil`, `#preferences`, etc. restent dans l'URL.
 4. **Icône de l'app : maison-calendrier dont une case prend la couleur du statut** (détails dans la section Assets).
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
@@ -236,7 +236,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Sous 640 px :** panneau ancré en bas, poignée de 40 × 5 px, boutons pleine largeur.
 - **Suppressions (M6, M7) :** bouton `destructive`, focus initial sur « Annuler ».
 - **M7 :** bouton désactivé tant que la case n'est pas cochée et le mot de passe saisi.
-- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background`.
+- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background` (trois choix « Je ne sais pas » / « Plus ancien » / « Mois précis » ; Mois et Année seulement sous « Mois précis »). Même sélecteur dans M4.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».
 

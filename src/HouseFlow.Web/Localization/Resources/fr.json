@@ -611,7 +611,9 @@
     "year": "Année",
     "older": "Plus ancien",
     "unknown": "Je ne sais pas",
-    "chooseMonth": "Choisissez le mois"
+    "precise": "Mois précis",
+    "chooseMonth": "Choisissez le mois",
+    "chooseYear": "Choisissez l'année"
   },
   "recordModal": {
     "title": "{type} · {device}",

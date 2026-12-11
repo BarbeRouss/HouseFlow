@@ -20,7 +20,7 @@
      aucune maison d'office : la première maison naît ici ;
   2. **Équipements** : catalogue d'équipements à cocher ; pour chacun, le nom de l'entretien
      (pré-rempli, modifiable, 100 caractères max), sa fréquence (3 mois / 6 mois / 1 an / 2 ans)
-     et la date du dernier entretien (mois + année, « Plus ancien » ou « Je ne sais pas »), avec
+     et la date du dernier entretien (choix en deux temps : « Je ne sais pas », « Plus ancien » ou « Mois précis » ; mois et année demandés seulement pour ce dernier), avec
      l'échéancier qui en découle affiché en direct.
 
 ### Fonctionnalités
@@ -106,7 +106,9 @@ Règles de « À date fixe » :
 - Fin de mois : le jour est ramené au dernier jour des mois plus courts (31 → 28/29/30) sans dériver ensuite ;
   l'ancrage au 29 février est accepté (28 février les années non bissextiles), le 30 février est refusé.
 - Jamais réalisé : « Plus ancien » → en retard tout de suite (échéance = date de création) ; « Je ne sais pas »
-  → première occurrence à partir de la création + 30 jours ; « Mois et année » → règle générale.
+  → première occurrence à partir de la création + 30 jours ; « Mois précis » (mois et année) → règle générale.
+  Le sélecteur « Dernier entretien » est un choix en deux temps : d'abord « Je ne sais pas » (défaut), « Plus ancien » ou
+  « Mois précis » ; les listes Mois puis Année n'apparaissent, vides et obligatoires, que pour « Mois précis ».
 - La fenêtre « À faire » vaut 10 % de l'écart entre l'échéance et l'occurrence suivante.
 - On peut changer de mode à tout moment ; l'échéance se recalcule d'après l'historique. Repasser en « Après la
   dernière fois » efface l'ancrage.

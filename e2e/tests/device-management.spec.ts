@@ -28,9 +28,10 @@ test.describe('User Flow 2: Device Management', () => {
     await modal.getByTestId('device-brand').fill('Viessmann');
     await modal.getByTestId('device-model').fill('Vitodens 200');
 
-    // « Dernier entretien »: a year without a month keeps « Ajouter » disabled. Serviced this month
+    // « Dernier entretien »: « Mois précis » without its month keeps « Ajouter » disabled. Serviced this month
     // → next due in a year (À jour).
     const now = new Date();
+    await modal.getByTestId('device-last-maintenance-month-choice').click();
     await modal.getByTestId('device-last-maintenance-year').selectOption(String(now.getFullYear()));
     await expect(modal.getByTestId('device-last-maintenance-hint')).toHaveText(/choisissez le mois/i);
     await expect(modal.getByTestId('device-modal-submit')).toBeDisabled();

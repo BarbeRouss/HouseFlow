@@ -45,6 +45,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Developers/ApiReferenceModel.cs" Link="Web/Features/Developers/ApiReferenceModel.cs" />
     <!-- Target URL of a language switch, P01/P02/P03/P11 (#430). -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Localization/LocaleUrl.cs" Link="Web/Localization/LocaleUrl.cs" />
+    <!-- « Dernier entretien » choice model (#429); needs the client LastMaintenance contract. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Components/LastMaintenanceChoice.cs" Link="Web/Components/LastMaintenanceChoice.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Api/Dtos.cs" Link="Web/Api/Dtos.cs" />
   </ItemGroup>
 
   <ItemGroup>
