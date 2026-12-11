@@ -213,7 +213,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 | ID | Route | Points visuels clés |
 |---|---|---|
 | P01 | `/{locale}` | Hero + aperçu du dashboard dans une **fenêtre de navigateur** (3 points, barre d'adresse `houseflow.cloud/fr/dashboard`), fondu vers `background` sur les 110 derniers px. L'aperçu est rendu avec **les vrais composants de P07 et des données de démo** (pas de capture d'écran). Au-dessus de 640 px : dashboard desktop à l'échelle 0,7. En dessous : version mobile, à plat. |
-| P02 | `/login` | Formulaire de 400 px. Erreur en bandeau `late-soft`. Panneau indigo ≥ 1024 px avec 3 lignes d'entretien et une phrase d'accroche. |
+| P02 | `/login` | Formulaire de 400 px. Erreur en bandeau `late-soft`. Panneau indigo ≥ 1024 px, décoratif (`aria-hidden`), avec la seule phrase d'accroche : aucune carte d'entretien, rien d'interactif. |
 | P03 | `/register` | Étapes. Prénom et nom sur 2 colonnes. Case CGU (24 px, cochée = `primary`). |
 | P04 | `/invitations/{token}` | Bandeau de la maison (150 px), « {invitant} vous invite à rejoindre », carte de rôle, boutons Rejoindre (2/3) et Refuser (1/3). |
 | P05 | `/setup/house` | Tuile de 64 px à la couleur de la future maison, 2 champs, « Continuer » et « Passer ». |

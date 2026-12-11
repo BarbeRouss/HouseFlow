@@ -15,7 +15,7 @@
    without border, Email, Mot de passe with a 44 px eye button, « Se souvenir de moi », « Se
    connecter » full width, « Pas encore de compte ? Créer un compte », demo login) · compact C7 footer
    at the bottom of the column (frozen footer.* labels; AuthLayout draws no footer on this page).
-   Panel: three C3-like cards from DemoData (decorative) + the tagline. *@
+   Panel: the tagline alone on the indigo background (decorative, no card, nothing interactive). *@
 <div class="grid flex-1 lg:grid-cols-[minmax(0,1fr)_520px]">
     <div class="hf-gutter flex flex-col gap-6 pb-5 pt-4">
         <div class="flex h-11 items-center gap-[9px]">
@@ -104,21 +104,8 @@
         <Footer Compact="true" />
     </div>
 
-    @* ≥ 1024 only, decorative: the tagline is the only text worth reading, the cards illustrate it. *@
-    <div class="hidden flex-col justify-between gap-7 bg-brand-panel px-12 pb-12 pt-[72px] lg:flex" data-testid="login-panel">
-        <div class="flex flex-col gap-3" aria-hidden="true">
-            @foreach (var task in PanelTasks)
-            {
-                <div class="flex items-center gap-3.5 rounded-[14px] bg-card px-[18px] py-3.5 shadow-panel">
-                    <DeviceTile Type="@task.DeviceType" Size="44" />
-                    <div class="min-w-0 flex-1">
-                        <div class="text-base font-semibold text-foreground">@task.Name</div>
-                        <div class="text-[13px] text-muted-foreground">@task.DeviceName</div>
-                    </div>
-                    <StatusBadge Status="task.DueStatus" Text="@Due(task)" Plain="true" Class="text-sm" />
-                </div>
-            }
-        </div>
+    @* ≥ 1024 only, purely decorative: the tagline alone, so nothing competes with the form. *@
+    <div class="hidden flex-col justify-end bg-brand-panel px-12 pb-12 pt-[72px] lg:flex" data-testid="login-panel" aria-hidden="true">
         <p class="max-w-[420px] font-display text-[30px] font-semibold leading-[1.15] tracking-[-.015em] text-balance text-white">@T("auth.loginTagline")</p>
     </div>
 </div>
@@ -237,11 +224,4 @@
         Redirect.SetFormRedirecting();
         Nav.NavigateTo(AppRoutes.AfterLogin(ReturnUrl, target), replace: true);
     }
-
-    /// <summary>P02 panel cards: the DemoData tasks (same data as the P01 preview).</summary>
-    private IEnumerable<MaintenanceRowItem> PanelTasks =>
-        HouseFlow.Web.Features.Shared.DemoData.Build(ParisClock.Today, key => T(key)).Tasks.Select(x => MaintenanceRowItem.From(x));
-
-    /// <summary>« En retard de 8 j », « Dans 12 j »: capital at the start (specs/ux C3).</summary>
-    private string Due(MaintenanceRowItem task) => DueLabel(task.NextDueDate);
 }

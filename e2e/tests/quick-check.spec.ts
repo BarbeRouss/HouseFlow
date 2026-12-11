@@ -50,3 +50,25 @@ test('Page loads without errors', async ({ page }) => {
   expect(brand).toContain('HouseFlow');
   expect(errors.length).toBe(0);
 });
+
+test.describe('P02 · decorative panel', () => {
+  test('≥ 1024 px: the indigo panel shows the tagline alone, without maintenance cards', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/fr/login');
+
+    const panel = page.getByTestId('login-panel');
+    await expect(panel).toBeVisible();
+    await expect(panel).toContainText('Chaque échéance calculée pour vous');
+    // Only the tagline: no card, no device tile, no status badge, nothing interactive.
+    await expect(panel.locator('p')).toHaveCount(1);
+    await expect(panel.locator('svg, img, a, button, input, [tabindex]')).toHaveCount(0);
+  });
+
+  test('< 1024 px: the panel is hidden', async ({ page }) => {
+    await page.setViewportSize({ width: 800, height: 800 });
+    await page.goto('/fr/login');
+
+    await expect(page.locator('h1')).toContainText('Bon retour');
+    await expect(page.getByTestId('login-panel')).toBeHidden();
+  });
+});
