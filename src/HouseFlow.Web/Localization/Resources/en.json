@@ -633,7 +633,7 @@
     "memo": "Task memo"
   },
   "typeModal": {
-    "noPeriod": "None",
+    "noPeriod": "No period",
     "addTitle": "New task",
     "editTitle": "Edit task",
     "name": "Name",

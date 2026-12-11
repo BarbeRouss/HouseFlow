@@ -71,6 +71,10 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
 ### Périodicités
 
 - Mensuel, Trimestriel, Semestriel, Annuel, Tous les 2 ans, Personnalisé (« tous les n mois / ans »)
+- Dans le formulaire d'un type d'entretien, la **Fréquence** est choisie d'abord, sur plusieurs lignes (grille de 2
+  colonnes) : 1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre, Sans période. Le **mode de planification**
+  s'affiche dessous. À l'édition, une durée de 1, 3, 6, 12 ou 24 mois rouvre le préréglage correspondant ; toute autre
+  durée rouvre « Autre » avec le nombre et l'unité.
 - **Sans période** : une intervention ponctuelle, sans rythme fixe (piles, ampoule, joint). Elle n'a ni échéance, ni
   mode de planification, ni ancrage, ni « Jamais réalisé » (à la création) ; elle ne passe jamais « En retard ».
   On la crée comme les autres et on l'enregistre avec « C'est fait » (date, notes) ; le mémo et l'historique
@@ -85,7 +89,9 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
 
 ### Mode de planification (échéance)
 
-Deux modes, au choix pour chaque type d'entretien :
+Deux modes, au choix pour chaque type d'entretien dont la fréquence est 1 mois, 3 mois, 6 mois ou 1 an (les seules
+qui ont une grille de dates ; pour 2 ans, Autre et Sans période, le mode est toujours « Après la dernière fois » et le
+choix n'est pas proposé) :
 
 - **Après la dernière fois** (défaut) : échéance = date du dernier entretien + période. Faire l'entretien
   plus tôt ou plus tard décale le suivant. Convient à un filtre, un détartrage.
@@ -95,6 +101,9 @@ Deux modes, au choix pour chaque type d'entretien :
 Règles de « À date fixe » :
 
 - Périodicités : mensuelle, trimestrielle, semestrielle, annuelle (pas « Tous les 2 ans », pas « Personnalisé »).
+- Passer à une fréquence sans grille (2 ans, Autre, Sans période) depuis « À date fixe » remet « Après la dernière fois »
+  et efface l'ancrage ; passer d'une fréquence à grille à une autre conserve le mode (le mois de l'ancrage
+  apparaît ou disparaît selon la fréquence).
 - Ancrage : le **jour du mois** (1–31) ; plus le **mois de départ** pour trimestriel, semestriel et annuel
   (trimestriel ancré en janvier : janvier, avril, juillet, octobre). Pas de mois en mensuel.
 - Un entretien **couvre l'occurrence de la grille la plus proche de sa date** (la prochaine à égalité) ; l'échéance
