@@ -220,7 +220,6 @@ chaque commit de `main` sur **https://staging.houseflow.cloud** (API : `https://
 sans approbation, sans ressource Azure. `staging` est le homelab (suit `main`, permanent, gratuit) ; `preprod` est Azure (à la
 demande). Prérequis DNS et Traefik : voir *Prérequis* plus haut ; le déploiement et `verify.sh` réussissent sans eux (en-tête
 `Host` sur le Traefik de la LXC), mais l'adresse publique ne répond pas tant qu'ils manquent.
-L'ancienne pile « recette » est détruite au premier déploiement (étape `LEGACY(#411)`, à retirer avec #413).
 Indépendant de `pipeline.yml` : aucun `needs` commun, staging ne bloque ni la preprod Azure ni la production.
 
 | Job | Où | Rôle |
