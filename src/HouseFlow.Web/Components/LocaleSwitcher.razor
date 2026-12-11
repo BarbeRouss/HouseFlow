@@ -6,23 +6,33 @@
 @inject ToastService Toasts
 
 @* P11 Préférences · Langue: Français / English, as a segmented radio group. Saved to the
-   account, then the /{locale} prefix of the URL is switched (same page). *@
-<div role="radiogroup" aria-labelledby="@LabelId" class="hf-segmented" data-testid="language-options">
+   account, then the /{locale} prefix of the URL is switched (same page).
+   Compact (P01/P02/P03, visitors, #430): two short segments « FR » / « EN », no icon, no visible label
+   (aria-label instead). A visitor has no session, so the switch is only a navigation; the query string
+   (?invitation=…, ?returnUrl=…) is kept. *@
+<div role="radiogroup" aria-label="@(Compact ? T("settings.language") : null)" aria-labelledby="@(Compact ? null : LabelId)"
+     class="hf-segmented" data-testid="language-options">
     @foreach (var l in Locales)
     {
         var selected = Locale == l.Code;
         <button type="button" role="radio" aria-checked="@(selected ? "true" : "false")" lang="@l.Code"
-                class="hf-segment"
+                class="@(Compact ? "hf-segment px-3" : "hf-segment")"
                 data-testid="language-@l.Code" @onclick="() => Switch(l.Code)">
-            <LucideIcon Name="languages" Size="16" />
-            @l.Name
+            @if (!Compact)
+            {
+                <LucideIcon Name="languages" Size="16" />
+            }
+            @(Compact ? l.Code.ToUpperInvariant() : l.Name)
         </button>
     }
 </div>
 
 @code {
-    /// <summary>Id of the visible label of the group ("Langue").</summary>
-    [Parameter, EditorRequired] public string LabelId { get; set; } = "";
+    /// <summary>Id of the visible label of the group ("Langue"). Not used by the compact variant.</summary>
+    [Parameter] public string LabelId { get; set; } = "";
+
+    /// <summary>Compact variant for the public pages: "FR" / "EN", no icon, no visible label.</summary>
+    [Parameter] public bool Compact { get; set; }
 
     /// <summary>Fragment kept after the switch (e.g. "preferences" to stay on the section).</summary>
     [Parameter] public string? Fragment { get; set; }
@@ -46,8 +56,14 @@
             }
         }
 
-        var path = new Uri(Nav.Uri).AbsolutePath;
-        var newPath = System.Text.RegularExpressions.Regex.Replace(path, $"^/{Locale}(?=/|$)", $"/{newLocale}");
-        Nav.NavigateTo(Fragment is null ? newPath : $"{newPath}#{Fragment}");
+        var target = LocaleUrl.Switch(Nav.Uri, newLocale);
+        if (Fragment is not null)
+        {
+            // An explicit fragment (P11 "preferences") wins over the one of the current URL.
+            var hash = target.IndexOf('#');
+            if (hash >= 0) target = target[..hash];
+            target = $"{target}#{Fragment}";
+        }
+        Nav.NavigateTo(target);
     }
 }

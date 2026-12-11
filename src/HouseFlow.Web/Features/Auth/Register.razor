@@ -17,21 +17,20 @@
    « Vous rejoindrez « {maison} ». », "Créer mon compte et rejoindre" → the invitation is accepted by
    the API → P09 + toast. No C1/C8; the C7 footer comes from AuthLayout (decision 2). *@
 <div class="hf-gutter mx-auto flex w-full max-w-form flex-col gap-[22px] pb-9 pt-4">
-    <div class="flex h-11 items-center justify-between">
+    <div class="flex min-h-11 items-center justify-between gap-3">
         <div class="flex items-center gap-[9px]">
             <Logo Size="28" />
             <span class="font-display text-[19px] font-bold tracking-[-.01em] text-foreground">HouseFlow</span>
         </div>
-        @if (ShowStepper)
-        {
-            @* The stepper's list carries the same text for assistive tech. *@
-            <span class="text-[13px] font-semibold text-muted-foreground sm:hidden" aria-hidden="true" data-testid="step-counter">@T("stepper.label", new { current = 1, total = 3 })</span>
-        }
+        <LocaleSwitcher Compact="true" />
     </div>
 
     <form @onsubmit="Submit" @onsubmit:preventDefault="true" class="flex flex-col gap-[22px]">
         @if (ShowStepper)
         {
+            @* Under 640 px the counter sits on its own line above the stepper (the logo line holds the language
+               switch); the stepper's list carries the same text for assistive tech. *@
+            <span class="text-[13px] font-semibold text-muted-foreground sm:hidden" aria-hidden="true" data-testid="step-counter">@T("stepper.label", new { current = 1, total = 3 })</span>
             <Stepper Current="1" />
         }
 
