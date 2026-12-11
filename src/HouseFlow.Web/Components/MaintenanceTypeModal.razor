@@ -6,7 +6,8 @@
    [n] [mois|ans] », and « Sans période » below it (one-off intervention: no schedule, no anchor, no « Dernier entretien »).
    « Dernier entretien » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
    mode lets the API recalculate the due date from the latest record.
-   « Planification »: « Après la dernière fois » (default) or « À date fixe » (day of the month, plus month beyond
+   « Planification », under the frequency (so that it appearing/disappearing with « Aucune » doesn't move the frequency
+   control under the pointer): « Après la dernière fois » (default) or « À date fixe » (day of the month, plus month beyond
    monthly; frequency then limited to 1 mois / 3 mois / 6 mois / 1 an). Input errors show under their field on save. *@
 <Modal Open="Open" OnClose="OnClose" TestId="type-modal"
        Title="@(IsEdit ? T("typeModal.editTitle") : T("typeModal.addTitle"))" Description="@(Item?.DeviceName ?? DeviceName)"
@@ -17,24 +18,6 @@
         <input id="@($"{_id}-name")" type="text" class="hf-input" maxlength="100" required data-testid="type-name"
                placeholder="@T("typeModal.namePlaceholder")" @bind="_name" @bind:event="oninput" />
     </div>
-    @if (!_none)
-    {
-    <div>
-        <span class="hf-label" id="@($"{_id}-mode")">@T("typeModal.schedule")</span>
-        <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="@($"{_id}-mode")">
-            @foreach (var (value, label, help) in Modes)
-            {
-                var on = (_fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime) == value;
-                <button type="button" role="radio" aria-checked="@(on ? "true" : "false")" data-testid="@($"type-mode-{value}")"
-                        class="flex w-full flex-col items-start rounded-[10px] border-2 px-3 py-2 text-left transition-colors @(on ? "border-primary bg-primary-soft" : "border-border bg-card")"
-                        @onclick="() => SetFixed(value == ScheduleModes.FixedDate)">
-                    <span class="text-[15px] font-semibold text-foreground">@T(label)</span>
-                    <span class="mt-0.5 text-[13px] leading-snug text-muted-foreground">@T(help)</span>
-                </button>
-            }
-        </div>
-    </div>
-    }
     <div>
         <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
         @* Full-width segmented control, 5 or 6 equal options (specs/ux 4d). « Sans période » is the last segment of the same group, labelled « Aucune ». *@
@@ -66,6 +49,24 @@
             </div>
         }
     </div>
+    @if (!_none)
+    {
+    <div>
+        <span class="hf-label" id="@($"{_id}-mode")">@T("typeModal.schedule")</span>
+        <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="@($"{_id}-mode")">
+            @foreach (var (value, label, help) in Modes)
+            {
+                var on = (_fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime) == value;
+                <button type="button" role="radio" aria-checked="@(on ? "true" : "false")" data-testid="@($"type-mode-{value}")"
+                        class="flex w-full flex-col items-start rounded-[10px] border-2 px-3 py-2 text-left transition-colors @(on ? "border-primary bg-primary-soft" : "border-border bg-card")"
+                        @onclick="() => SetFixed(value == ScheduleModes.FixedDate)">
+                    <span class="text-[15px] font-semibold text-foreground">@T(label)</span>
+                    <span class="mt-0.5 text-[13px] leading-snug text-muted-foreground">@T(help)</span>
+                </button>
+            }
+        </div>
+    </div>
+    }
     @if (_fixed && !_none)
     {
         <div class="flex flex-wrap items-start gap-3" data-testid="type-anchor">
