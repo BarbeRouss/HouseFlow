@@ -132,7 +132,6 @@ jobs:
       id-token: write
     outputs:
       dump_date: ${{ steps.dump.outputs.date }}
-      legacy_cleanup: ${{ steps.legacy-cleanup.outcome }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -201,16 +200,6 @@ jobs:
           echo "Dump: $(stat -c %s "$dump") bytes, published on $date"
           echo "date=$date" >> "$GITHUB_OUTPUT"
 
-      # LEGACY(#411): staging used to be called "recette"; renaming the compose project does not migrate the old
-      # stack, which would stay in service (~240 MiB). Temporary, idempotent step (no effect if the stack
-      # no longer exists), BEFORE `up` to free the memory first. A failure does not block the deployment:
-      # it is reported in the run summary (`report` job) and the step starts over at the next deployment.
-      # To be removed later (together with `LEGACY_RECETTE_ID` in preview.sh and the GHCR purge).
-      - name: "Remove the legacy stack (LEGACY #411)"
-        id: legacy-cleanup
-        continue-on-error: true
-        run: scripts/preview/preview.sh down recette
-
       - name: Deploy the stack (image pull, restore, migrations)
         run: scripts/preview/preview.sh up --reset staging "$RUNNER_TEMP/dump/latest.dump"
 
@@ -249,7 +238,6 @@ jobs:
       BUILD_RESULT: ${{ needs.build.result }}
       DEPLOY_RESULT: ${{ needs.deploy.result }}
       DUMP_DATE: ${{ needs.deploy.outputs.dump_date }}
-      LEGACY_CLEANUP: ${{ needs.deploy.outputs.legacy_cleanup }}
     steps:
       - name: Run summary
         run: |
@@ -272,10 +260,6 @@ jobs:
             else
               echo "- Image build: \`$BUILD_RESULT\`; deployment: \`$DEPLOY_RESULT\`"
               echo "- Cause: see the logs of the \"Deploy staging (LXC)\" job of the [run]($RUN_URL). The previous staging stays in service if the failure happened before it was replaced (images or dump unavailable); otherwise it is down."
-            fi
-            # LEGACY(#411): empty if the job stopped before the step (nothing more to report).
-            if [ -n "$LEGACY_CLEANUP" ] && [ "$LEGACY_CLEANUP" != "success" ]; then
-              echo "- ⚠️ Cleanup of the old \"recette\" stack (LEGACY #411): \`$LEGACY_CLEANUP\` — it may still be in service; it will be retried at the next deployment"
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 

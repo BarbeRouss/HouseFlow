@@ -69,19 +69,13 @@ require_tools() {
 
 readonly STAGING_ID="staging"
 
-# LEGACY(#411): former name of staging ("recette"), accepted by `down` only, so that the first
-# staging deployment destroys the old stack. To be removed later.
-readonly LEGACY_RECETTE_ID="recette"
-
-# `validate_id <id> [legacy]`: with `legacy`, the former identifier is also accepted (`down` only).
 validate_id() {
   [[ "${1:-}" =~ ^([1-9][0-9]*|$STAGING_ID)$ ]] ||
-    { [ "${2:-}" = "legacy" ] && [ "${1:-}" = "$LEGACY_RECETTE_ID" ]; } ||
     die "invalid identifier: '${1:-}' (PR number, positive integer, or '$STAGING_ID')"
 }
 
-# The permanent environments (staging, and the former name until its removal) are not under `pr-*`.
-is_permanent() { [ "$1" = "$STAGING_ID" ] || [ "$1" = "$LEGACY_RECETTE_ID" ]; }
+# The permanent environment (staging) is not under `pr-*`.
+is_permanent() { [ "$1" = "$STAGING_ID" ]; }
 
 # DNS zone per identifier: staging under `houseflow.cloud` (a single level, like preprod), the PR
 # previews under `pr.houseflow.cloud`. Settings: STAGING_DOMAIN, PREVIEW_DOMAIN.
@@ -263,7 +257,7 @@ cmd_up() {
 
 cmd_down() {
   local n="${1:-}" name image dir
-  validate_id "$n" legacy
+  validate_id "$n"
   dir=$(state_dir "$n")
   log "Deleting $(project_name "$n")…"
   # `down` of a missing project is not an error: the command is idempotent.
@@ -346,7 +340,7 @@ usage: preview.sh <command>
   up [--no-pull] [--reset] <id> [<dump>]
                                 deploys the preview of PR <id> (or staging: id "staging"); images pulled
                                 from GHCR, local dump to restore; --reset recreates the database from the dump (requires a dump)
-  down <id>                     deletes the preview of PR <id> (or staging, by hand only; "recette": former stack, LEGACY(#411))
+  down <id>                     deletes the preview of PR <id> (or staging, by hand only)
   ls                            lists the previews and staging
   reap <ttl_hours>              deletes the previews older than the TTL, purges the unused images
 

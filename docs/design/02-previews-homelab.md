@@ -46,8 +46,6 @@ dans le même run : aucun second pipeline.
   celui de la production — et la même route que les previews (`geoblock-be`, vers le Traefik de la LXC). Le
   déploiement et `verify.sh` passent par le Traefik de la LXC (en-tête `Host`) : ils réussissent sans ces deux
   actions, mais `https://staging.houseflow.cloud` ne répond pas à l'extérieur tant qu'elles manquent.
-- **Ancien nom** : staging s'appelait « recette » (#411, PR #412). Le premier déploiement détruit l'ancienne pile
-  (`preview.sh down recette`, étape temporaire `LEGACY(#411)` à retirer avec #413).
 - **Workflow dédié** `.github/workflows/staging.yml` (`push` sur `main` + `workflow_dispatch`), pas une étape de
   `pipeline.yml` : aucun `needs` commun avec `plan-prod`, `preprod-approval`, `prod-approval`. Un échec ou une
   indisponibilité de staging (LXC arrêtée, build ARM en échec) n'arrête ni la preprod ni la production, et un
