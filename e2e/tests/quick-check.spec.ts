@@ -50,3 +50,12 @@ test('Page loads without errors', async ({ page }) => {
   expect(brand).toContain('HouseFlow');
   expect(errors.length).toBe(0);
 });
+
+test('P02: the indigo panel shows from 1024 px and is hidden below', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/fr/login');
+  await expect(page.getByTestId('login-panel')).toBeVisible();
+
+  await page.setViewportSize({ width: 800, height: 800 });
+  await expect(page.getByTestId('login-panel')).toBeHidden();
+});
