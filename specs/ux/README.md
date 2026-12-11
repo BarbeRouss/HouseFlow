@@ -203,6 +203,8 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 
 **Contrôle segmenté.** Fond `segment`, padding 3 px, rayon 10. Option active : fond `card`, texte `foreground`, ombre `0 1px 3px rgba(0,0,0,.14)`.
 
+**Sélecteur de langue (`LocaleSwitcher`).** Contrôle segmenté `radiogroup`, un seul composant à deux rendus. Complet (P11 Préférences) : « Français » / « English » avec icône et libellé visible « Langue », enregistré sur le compte. Compact (P01, P02, P03, visiteurs) : segments « FR » / « EN » sans icône ni libellé visible (`aria-label` « Langue »), `aria-checked` sur le segment actif, `lang` sur chaque segment, 44 px de haut sous 640 px. Pour un visiteur, la langue est l'URL : le choix remplace le préfixe `/fr` / `/en` (ou l'ajoute depuis `/`), conserve la query string (`?invitation=…`, `?returnUrl=…`), n'appelle aucune API et ne stocke rien (ni cookie ni localStorage) ; le choix n'est donc pas retenu au retour sur `/`.
+
 **Étapes (P03, P05, P06).**
 - 3 barres de 4 px (`primary` jusqu'à l'étape en cours, `border` ensuite), espacées de 8 px.
 - Libellés « n · Compte / Maison / Équipements » au-dessus de 640 px ; « Étape n sur 3 » à droite du logo en dessous.
@@ -212,9 +214,9 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 ## Pages (voir `ecrans-houseflow.html` pour chaque page, format et thème)
 | ID | Route | Points visuels clés |
 |---|---|---|
-| P01 | `/{locale}` | Hero + aperçu du dashboard dans une **fenêtre de navigateur** (3 points, barre d'adresse `houseflow.cloud/fr/dashboard`), fondu vers `background` sur les 110 derniers px. L'aperçu est rendu avec **les vrais composants de P07 et des données de démo** (pas de capture d'écran). Au-dessus de 640 px : dashboard desktop à l'échelle 0,7. En dessous : version mobile, à plat. |
-| P02 | `/login` | Formulaire de 400 px. Erreur en bandeau `late-soft`. Panneau indigo ≥ 1024 px avec 3 lignes d'entretien et une phrase d'accroche. |
-| P03 | `/register` | Étapes. Prénom et nom sur 2 colonnes. Case CGU (24 px, cochée = `primary`). |
+| P01 | `/{locale}` | Hero + aperçu du dashboard dans une **fenêtre de navigateur** (3 points, barre d'adresse `houseflow.cloud/fr/dashboard`), fondu vers `background` sur les 110 derniers px. L'aperçu est rendu avec **les vrais composants de P07 et des données de démo** (pas de capture d'écran). Au-dessus de 640 px : dashboard desktop à l'échelle 0,7. En dessous : version mobile, à plat. En-tête public : sélecteur de langue compact FR / EN dans le groupe de droite, avant « Se connecter » (« Créer un compte » reste masqué sous 640 px ; pas de débordement à 320 px). |
+| P02 | `/login` | Formulaire de 400 px. Erreur en bandeau `late-soft`. Panneau indigo ≥ 1024 px avec 3 lignes d'entretien et une phrase d'accroche. Sélecteur de langue compact FR / EN à droite de la ligne de logo (la query `returnUrl` est conservée). |
+| P03 | `/register` | Étapes. Prénom et nom sur 2 colonnes. Case CGU (24 px, cochée = `primary`). Sélecteur de langue compact FR / EN à droite de la ligne de logo (la query `invitation` est conservée) ; sous 640 px, « Étape 1 sur 3 » passe sur sa propre ligne au-dessus du stepper. |
 | P04 | `/invitations/{token}` | Bandeau de la maison (150 px), « {invitant} vous invite à rejoindre », carte de rôle, boutons Rejoindre (2/3) et Refuser (1/3). |
 | P05 | `/setup/house` | Tuile de 64 px à la couleur de la future maison, 2 champs, « Continuer » et « Passer ». |
 | P06 | `/setup/devices` | Catalogue en cartes (bordure 2 px `primary` si coché), 3 champs par équipement coché (voir les écarts), échéancier en direct. Mobile : barre fixe en bas « n entretiens · Voir l'échéancier » + bouton « Créer ». |
