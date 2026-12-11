@@ -4,9 +4,8 @@
 #
 #   purge-preview-images.sh pr <n>     the versions tagged `pr-<n>` of the three packages
 #   purge-preview-images.sh orphans    the versions tagged `pr-<n>` of a CLOSED PR (never the
-#                                      `staging` tag), the legacy `recette` tag (LEGACY #411), and the
-#                                      untagged versions older than one day (previous contents of a
-#                                      `pr-<n>` tag pushed again on every push)
+#                                      `staging` tag), and the untagged versions older than one day
+#                                      (previous contents of a `pr-<n>` tag pushed again on every push)
 #
 # Runs on a HOSTED runner with `packages: write` (GITHUB_TOKEN); the repository must have the Admin
 # role on each package (deploy/preview/README.md). Variables: GH_TOKEN, GITHUB_REPOSITORY.
@@ -73,9 +72,6 @@ for package in "${PACKAGES[@]}"; do
       for tag in ${tags//,/ }; do
         if [[ "$tag" =~ ^pr-([0-9]+)$ ]] && [ "$(state_of "${BASH_REMATCH[1]}")" = "closed" ]; then
           reason="tag $tag, PR closed"
-        elif [ "$tag" = "recette" ]; then
-          # LEGACY(#411): former staging tag, never pushed again; to be removed later.
-          reason="tag recette (former name of staging)"
         fi
       done
     fi
