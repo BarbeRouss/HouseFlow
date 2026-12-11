@@ -236,6 +236,13 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Sous 640 px :** panneau ancré en bas, poignée de 40 × 5 px, boutons pleine largeur.
 - **Suppressions (M6, M7) :** bouton `destructive`, focus initial sur « Annuler ».
 - **M7 :** bouton désactivé tant que la case n'est pas cochée et le mot de passe saisi.
+- **M4 :** Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » (« Autre ») / ancrage → « Dernier entretien » → Mémo. La **Fréquence** est un contrôle
+  segmenté `radiogroup` de 7 segments **sur une seule ligne** (1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre, Aucune ; EN 1 mo, 3 mo, 6 mo, 1 yr, 2 yrs, Other,
+  None) : `flex`, sans retour à la ligne, segments `flex-auto` (largeur du texte plus une part de l'espace libre), 13/600, padding horizontal de 2 px, 44 px de haut,
+  `whitespace-nowrap`, aucune troncature de 320 à 1280 px (mesuré en FR et en EN). La **Planification** (« Après la dernière fois » / « À date fixe ») est proposée
+  pour toutes les fréquences sauf « Aucune » (« Autre » dès que son intervalle est saisi en mois). En « À date fixe » : champs Jour du mois, À partir du mois de
+  (sauf 1 mois) et, pour 2 ans et Autre, Année de départ (nombre de 2000 à 2100, par défaut l'année de la prochaine occurrence du jour et du mois, recalculée
+  tant qu'elle n'est pas saisie) ; erreurs sous chaque champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
 - **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background` (trois choix « Je ne sais pas » / « Plus ancien » / « Mois précis » ; Mois et Année seulement sous « Mois précis »). Même sélecteur dans M4.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».

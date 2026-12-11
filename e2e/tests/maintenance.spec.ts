@@ -321,18 +321,20 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-mode-FixedDate')).toContainText("L'entretien revient toujours à la même date du calendrier");
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
 
-    // « Fréquence » comes first, « Planification » under it (only for the frequencies that have a calendar grid).
+    // « Fréquence » comes first, « Planification » under it (every frequency but « Aucune »).
     const freqBox = await modal.getByTestId('type-freq-12').boundingBox();
     const modeBox = await modal.getByTestId('type-mode-FixedDate').boundingBox();
     expect(freqBox!.y).toBeLessThan(modeBox!.y);
     await modal.getByTestId('type-mode-FixedDate').click();
     await expect(modal.getByTestId('type-anchor')).toBeVisible();
-    // « 1 mois » is offered whatever the mode; « 2 ans » has no grid: the mode goes back to « Après la dernière fois », no anchor.
+    // « 2 ans » offers the mode too, with a year; « 1 an » takes none: the mode is kept, the year goes.
     await modal.getByTestId('type-freq-24').click();
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
-    await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-anchor-year')).toBeVisible();
     await modal.getByTestId('type-freq-12').click();
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-anchor-year')).toHaveCount(0);
+    await modal.getByTestId('type-mode-AfterLastTime').click();
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
     await modal.getByTestId('type-mode-FixedDate').click();
     await modal.getByTestId('type-freq-1').click();
@@ -416,13 +418,14 @@ test.describe('Maintenance on the device page (P10)', () => {
     await edit('Annuel perso');
     await expect(modal.getByTestId('type-freq-12')).toHaveAttribute('aria-checked', 'true');
     await close();
-    // Any other duration: « Autre » with the count and the unit; no planification.
+    // Any other duration: « Autre » with the count and the unit; planification offered, after the last time.
     await edit('Dix-huit mois');
     await expect(modal.getByTestId('type-freq-other')).toHaveAttribute('aria-checked', 'true');
     await expect(modal.getByTestId('type-custom-count')).toHaveValue('18');
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode-FixedDate')).toBeVisible();
     await close();
-    // « Sans période » is a choice of the grid; no planification.
+    // « Aucune » (« Sans période ») is a choice of the control; no planification.
     await edit('Sans période');
     await expect(modal.getByTestId('type-freq-none')).toHaveAttribute('aria-checked', 'true');
     await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
@@ -437,6 +440,203 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({ name: 'Filtre', periodicity: 'Monthly', scheduleMode: 'AfterLastTime', anchorDay: null });
   });
+
+  // « À date fixe » for 2 ans and Autre (#429): the first occurrence needs its year, which defaults to the next one on the calendar.
+  test('M4 « À date fixe » 2 ans: the year follows the day and month until edited, the grid is sent and reopens as saved', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+    const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).split('-').map(Number);
+    // Year of the next 1 October / 1 March (today included).
+    const nextYear = (month: number) => (month > m || (month === m && 1 >= d) ? y : y + 1);
+
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Contrôle du circuit');
+    await modal.getByTestId('type-freq-24').click();
+    await modal.getByTestId('type-mode-FixedDate').click();
+    // No year without a day: the error shows under the field on save, nothing is sent.
+    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('');
+    let posted = false;
+    page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/maintenance-types')) posted = true; });
+    await modal.getByTestId('type-save').click();
+    await expect(modal.getByTestId('type-anchor-day-error')).toHaveText('Indiquez le jour du mois.');
+    await expect(modal.getByTestId('type-anchor-year-error')).toHaveText("Indiquez l'année de la première échéance.");
+    expect(posted).toBe(false);
+
+    // The default is the year of the next occurrence of the day and month; it follows them…
+    await modal.getByTestId('type-anchor-day').fill('1');
+    await modal.getByTestId('type-anchor-month').selectOption('10');
+    await expect(modal.getByTestId('type-anchor-year')).toHaveValue(String(nextYear(10)));
+    await modal.getByTestId('type-anchor-month').selectOption('3');
+    await expect(modal.getByTestId('type-anchor-year')).toHaveValue(String(nextYear(3)));
+    // …until the user types one himself.
+    await modal.getByTestId('type-anchor-year').fill('2031');
+    await modal.getByTestId('type-anchor-month').selectOption('11');
+    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2031');
+    await modal.getByTestId('type-anchor-year').fill('1999');
+    await modal.getByTestId('type-save').click();
+    await expect(modal.getByTestId('type-anchor-year-error')).toHaveText("L'année doit être comprise entre 2000 et 2100.");
+    await modal.getByTestId('type-anchor-year').fill('2031');
+    await expect(modal.getByTestId('type-anchor-year-error')).toHaveCount(0);
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochain');
+
+    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    await modal.getByTestId('type-save').click();
+    expect((await post).request().postDataJSON()).toMatchObject({
+      name: 'Contrôle du circuit', periodicity: 'Biennial', scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 11, anchorYear: 2031,
+    });
+    await expect(modal).toBeHidden();
+    const created = row(page, 'Contrôle du circuit');
+    await expect(created.getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 2 ans, à partir du 1er novembre 2031');
+    await expect(created.getByTestId('maintenance-row-fixed-badge')).toHaveText('À date fixe');
+
+    // Reopened as saved: frequency, mode, day, month and year.
+    await created.getByTestId('maintenance-row-menu').click();
+    await page.getByTestId('menu-edit-type').click();
+    await expect(modal.getByTestId('type-freq-24')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('1');
+    await expect(modal.getByTestId('type-anchor-month')).toHaveValue('11');
+    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2031');
+    // A day or a month changed on the existing type does not overwrite its stored year.
+    await modal.getByTestId('type-anchor-month').selectOption('12');
+    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2031');
+    // « 1 an » takes no year: it goes, the mode stays.
+    await modal.getByTestId('type-freq-12').click();
+    await expect(modal.getByTestId('type-anchor-year')).toHaveCount(0);
+    const put = page.waitForResponse(r => /\/maintenance-types\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    await modal.getByTestId('type-save').click();
+    expect((await put).request().postDataJSON()).toMatchObject({
+      periodicity: 'Annual', scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 12, anchorYear: null,
+    });
+    await expect(page.getByTestId('toast-changes-saved')).toBeVisible();
+    await expect(created.getByTestId('maintenance-row-subtitle')).toHaveText('Chaque année le 1er décembre');
+  });
+
+  test('M4 « À date fixe » Autre: every n months from a first occurrence, and the frequency back to « Aucune » forgets the schedule', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Filtre à air');
+    await modal.getByTestId('type-freq-other').click();
+    // « Autre » needs its interval before a calendar grid makes sense.
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await modal.getByTestId('type-custom-count').fill('18');
+    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await modal.getByTestId('type-mode-FixedDate').click();
+    await expect(modal.getByTestId('type-anchor-month')).toBeVisible();
+    await expect(modal.getByTestId('type-anchor-year')).toBeVisible();
+    await modal.getByTestId('type-anchor-day').fill('15');
+    await modal.getByTestId('type-anchor-month').selectOption('1');
+    await modal.getByTestId('type-anchor-year').fill('2026');
+
+    // Back to « Aucune »: no schedule, no anchor, no year; « Autre » again keeps nothing of it.
+    await modal.getByTestId('type-freq-none').click();
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
+    await modal.getByTestId('type-freq-other').click();
+    await modal.getByTestId('type-custom-count').fill('18');
+    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
+
+    await modal.getByTestId('type-mode-FixedDate').click();
+    await modal.getByTestId('type-anchor-day').fill('15');
+    await modal.getByTestId('type-anchor-month').selectOption('1');
+    await modal.getByTestId('type-anchor-year').fill('2026');
+    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    await modal.getByTestId('type-save').click();
+    expect((await post).request().postDataJSON()).toMatchObject({
+      name: 'Filtre à air', periodicity: 'Custom', customMonths: 18, scheduleMode: 'FixedDate', anchorDay: 15, anchorMonth: 1, anchorYear: 2026,
+    });
+    await expect(modal).toBeHidden();
+    await expect(row(page, 'Filtre à air').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 18 mois, à partir du 15 janvier 2026');
+
+    // « Aucune » sent from a form that had a schedule: nothing of the period goes along.
+    await page.getByTestId('add-maintenance-type').click();
+    await modal.getByTestId('type-name').fill('Piles');
+    await modal.getByTestId('type-freq-24').click();
+    await modal.getByTestId('type-mode-FixedDate').click();
+    await modal.getByTestId('type-anchor-day').fill('1');
+    await modal.getByTestId('type-freq-none').click();
+    const postNone = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    await modal.getByTestId('type-save').click();
+    expect((await postNone).request().postDataJSON()).toMatchObject({
+      periodicity: 'None', scheduleMode: 'AfterLastTime', anchorDay: null, anchorMonth: null, anchorYear: null,
+    });
+  });
+
+  test('M4 reopens an existing 2 ans / Autre « À date fixe » type with its frequency, anchor and year', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await createType(request, s, deviceId, {
+      name: 'Circuit', periodicity: 'Biennial', scheduleMode: 'FixedDate', anchorDay: 10, anchorMonth: 3, anchorYear: 2028,
+    });
+    await createType(request, s, deviceId, {
+      name: 'Filtre', periodicity: 'Custom', customMonths: 18, scheduleMode: 'FixedDate', anchorDay: 15, anchorMonth: 1, anchorYear: 2026,
+    });
+    await openDevice(page, s, deviceId);
+    await expect(row(page, 'Circuit').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 2 ans, à partir du 10 mars 2028');
+    await expect(row(page, 'Filtre').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 18 mois, à partir du 15 janvier 2026');
+
+    const modal = page.getByTestId('type-modal');
+    await row(page, 'Circuit').getByTestId('maintenance-row-menu').click();
+    await page.getByTestId('menu-edit-type').click();
+    await expect(modal.getByTestId('type-freq-24')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('10');
+    await expect(modal.getByTestId('type-anchor-month')).toHaveValue('3');
+    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2028');
+    await page.keyboard.press('Escape');
+    await expect(modal).toBeHidden();
+
+    await row(page, 'Filtre').getByTestId('maintenance-row-menu').click();
+    await page.getByTestId('menu-edit-type').click();
+    await expect(modal.getByTestId('type-freq-other')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-custom-count')).toHaveValue('18');
+    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('15');
+    await expect(modal.getByTestId('type-anchor-month')).toHaveValue('1');
+    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2026');
+  });
+
+  // « Fréquence »: the seven choices stay on ONE line, readable, 44 px tall, from 320 px up, in French and in English.
+  for (const locale of ['fr', 'en']) {
+    for (const width of [320, 360, 375, 768, 1280]) {
+      test(`M4 « Fréquence » on one line at ${width} px (${locale})`, async ({ page, request }) => {
+        await page.setViewportSize({ width, height: 800 });
+        const { s, deviceId } = await seedDevice(request);
+        await openAs(page, s, `/${locale}/devices/${deviceId}`);
+        await expect(page.getByTestId('add-maintenance-type')).toBeVisible();
+        await page.getByTestId('add-maintenance-type').click();
+        const control = page.getByTestId('type-modal').getByTestId('type-freq');
+        await expect(control).toBeVisible();
+
+        const m = await control.evaluate(el => {
+          const segs = [...el.querySelectorAll<HTMLElement>('[role="radio"]')];
+          const boxes = segs.map(b => b.getBoundingClientRect());
+          return {
+            count: segs.length,
+            tops: boxes.map(b => Math.round(b.top)),
+            heights: boxes.map(b => b.height),
+            // The label must fit inside its own segment (a centred overflow is not reported by scrollWidth: measure the text).
+            clipped: segs.filter(b => {
+              const range = document.createRange();
+              range.selectNodeContents(b);
+              return range.getBoundingClientRect().width > b.clientWidth + 0.5;
+            }).map(b => b.textContent),
+            groupOverflows: el.scrollWidth > el.clientWidth + 1,
+          };
+        });
+        expect(m.count).toBe(7);
+        expect(new Set(m.tops).size).toBe(1); // one line
+        expect(Math.min(...m.heights)).toBeGreaterThanOrEqual(43.5); // 44 px touch target
+        expect(m.clipped).toEqual([]); // nothing truncated
+        expect(m.groupOverflows).toBe(false);
+        expect(Math.max(...m.heights)).toBeLessThanOrEqual(44.5); // no label wraps (a second line would make the segment taller)
+      });
+    }
+  }
 
   test('Mobile: status under the subtitle, 44 px button, toast with « Ajouter des détails »', async ({ page, request }) => {
     await page.setViewportSize({ width: 390, height: 844 });

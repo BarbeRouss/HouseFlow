@@ -71,10 +71,11 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
 ### Périodicités
 
 - Mensuel, Trimestriel, Semestriel, Annuel, Tous les 2 ans, Personnalisé (« tous les n mois / ans »)
-- Dans le formulaire d'un type d'entretien, la **Fréquence** est choisie d'abord, sur plusieurs lignes (grille de 2
-  colonnes) : 1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre, Sans période. Le **mode de planification**
-  s'affiche dessous. À l'édition, une durée de 1, 3, 6, 12 ou 24 mois rouvre le préréglage correspondant ; toute autre
-  durée rouvre « Autre » avec le nombre et l'unité.
+- Dans le formulaire d'un type d'entretien, la **Fréquence** est choisie d'abord, sur **une seule ligne** (contrôle
+  segmenté de sept choix, libellés courts, sans retour à la ligne ni troncature dès 320 px) : 1 mois, 3 mois, 6 mois,
+  1 an (défaut), 2 ans, Autre, Aucune (« Sans période »). Le **mode de planification** s'affiche dessous. À l'édition,
+  une durée de 1, 3, 6, 12 ou 24 mois rouvre le préréglage correspondant ; toute autre durée rouvre « Autre » avec le
+  nombre et l'unité.
 - **Sans période** : une intervention ponctuelle, sans rythme fixe (piles, ampoule, joint). Elle n'a ni échéance, ni
   mode de planification, ni ancrage, ni « Jamais réalisé » (à la création) ; elle ne passe jamais « En retard ».
   On la crée comme les autres et on l'enregistre avec « C'est fait » (date, notes) ; le mémo et l'historique
@@ -89,9 +90,9 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
 
 ### Mode de planification (échéance)
 
-Deux modes, au choix pour chaque type d'entretien dont la fréquence est 1 mois, 3 mois, 6 mois ou 1 an (les seules
-qui ont une grille de dates ; pour 2 ans, Autre et Sans période, le mode est toujours « Après la dernière fois » et le
-choix n'est pas proposé) :
+Deux modes, au choix pour chaque type d'entretien dont la fréquence est 1 mois, 3 mois, 6 mois, 1 an, 2 ans ou Autre
+(en mois ou en ans ; seule « Sans période » n'a pas de planification, et un ancien intervalle « Autre » en jours reste
+« Après la dernière fois ») :
 
 - **Après la dernière fois** (défaut) : échéance = date du dernier entretien + période. Faire l'entretien
   plus tôt ou plus tard décale le suivant. Convient à un filtre, un détartrage.
@@ -100,17 +101,25 @@ choix n'est pas proposé) :
 
 Règles de « À date fixe » :
 
-- Périodicités : mensuelle, trimestrielle, semestrielle, annuelle (pas « Tous les 2 ans », pas « Personnalisé »).
-- Passer à une fréquence sans grille (2 ans, Autre, Sans période) depuis « À date fixe » remet « Après la dernière fois »
-  et efface l'ancrage ; passer d'une fréquence à grille à une autre conserve le mode (le mois de l'ancrage
-  apparaît ou disparaît selon la fréquence).
-- Ancrage : le **jour du mois** (1–31) ; plus le **mois de départ** pour trimestriel, semestriel et annuel
-  (trimestriel ancré en janvier : janvier, avril, juillet, octobre). Pas de mois en mensuel.
+- Périodicités : mensuelle, trimestrielle, semestrielle, annuelle, tous les 2 ans, personnalisée (« tous les n mois /
+  ans »). Seule « Sans période » n'a pas de grille : la passer depuis « À date fixe » remet « Après la dernière fois »
+  et efface l'ancrage. Passer d'une fréquence à une autre en restant en « À date fixe » conserve le mode (le mois et
+  l'année de l'ancrage apparaissent ou disparaissent selon la fréquence ; l'année est oubliée quand la fréquence n'en
+  prend pas).
+- Ancrage : le **jour du mois** (1–31) ; plus le **mois de départ** pour toutes les fréquences sauf mensuel
+  (trimestriel ancré en janvier : janvier, avril, juillet, octobre) ; plus l'**année de la première échéance** (2000 à
+  2100) pour « 2 ans » et « Autre », où le mois seul ne dit pas quelle année tombe l'échéance (« tous les 2 ans à partir
+  de 2027 » n'est pas « à partir de 2028 »). Par défaut, l'année est celle de la prochaine occurrence du jour et du mois
+  choisis ; elle se recalcule quand le jour ou le mois change, tant que l'utilisateur ne l'a pas saisie lui-même. Les
+  occurrences sont « première échéance + k × période » : tous les 24 mois pour « 2 ans », tous les n mois pour « Autre »
+  (le jour et le mois sont obligatoires, même pour n = 12). Pas de mois en mensuel.
 - Un entretien **couvre l'occurrence de la grille la plus proche de sa date** (la prochaine à égalité) ; l'échéance
   est l'occurrence suivante. Elle ne dépend que de la date du dernier entretien : modifier ou supprimer un
   enregistrement la recalcule. Mensuel au 1er : fait le 29/09 ou le 05/10 → échéance le 01/11. Annuel au
   1er octobre : fait le 15/06 → échéance le 01/10 de l'année suivante ; fait le 15/03 (plus de six mois avant) → il
   couvre le 1er octobre précédent, l'échéance reste le 01/10 de cette année.
+  « 2 ans » à partir du 1er octobre 2027 : fait le 20/09/2027 → échéance le 01/10/2029 ; « Autre » tous les 18 mois à
+  partir du 15 janvier 2026 (15/01/2026, 15/07/2027, 15/01/2029…) : fait le 01/02/2026 → échéance le 15/07/2027.
 - Plusieurs occurrences manquées : un seul entretien remet à jour, aucun rattrapage n'est réclamé.
 - Fin de mois : le jour est ramené au dernier jour des mois plus courts (31 → 28/29/30) sans dériver ensuite ;
   l'ancrage au 29 février est accepté (28 février les années non bissextiles), le 30 février est refusé.
@@ -118,7 +127,7 @@ Règles de « À date fixe » :
   → première occurrence à partir de la création + 30 jours ; « Mois précis » (mois et année) → règle générale.
   Le sélecteur « Dernier entretien » est un choix en deux temps : d'abord « Je ne sais pas » (défaut), « Plus ancien » ou
   « Mois précis » ; les listes Mois puis Année n'apparaissent, vides et obligatoires, que pour « Mois précis ».
-- La fenêtre « À faire » vaut 10 % de l'écart entre l'échéance et l'occurrence suivante.
+- La fenêtre « À faire » vaut 10 % de l'écart entre l'échéance et l'occurrence suivante (73 à 74 jours pour « 2 ans »).
 - On peut changer de mode à tout moment ; l'échéance se recalcule d'après l'historique. Repasser en « Après la
   dernière fois » efface l'ancrage.
 

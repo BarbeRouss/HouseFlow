@@ -23,13 +23,15 @@
     </div>
     <div>
         <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
-        @* One line, seven short segments (13 px, reduced padding, 44 px tall): never wrapped nor truncated. « Aucune » is a choice like the others. *@
+        @* One line, seven short segments (13 px, reduced padding, 44 px tall): never wrapped nor truncated, measured down to 320 px in FR and
+           EN (flex-auto: each segment takes its text width plus a share of the free space; flex-1 would cut « Aucune » and « 6 months »).
+           Short labels (« 1 mo », « 2 yrs » in English). « Aucune » is a choice like the others. *@
         <div role="radiogroup" aria-labelledby="@($"{_id}-freq")" class="hf-segmented flex w-full" data-testid="type-freq">
             @foreach (var (value, key) in Choices)
             {
                 var on = _none ? value == NoPeriod : _freq == value;
                 <button type="button" role="radio" aria-checked="@(on ? "true" : "false")"
-                        data-testid="@($"type-freq-{value}")" class="hf-segment h-11 min-w-0 flex-1 px-0.5 text-[13px] whitespace-nowrap"
+                        data-testid="@($"type-freq-{value}")" class="hf-segment h-11 min-w-0 flex-auto px-0.5 text-[13px] whitespace-nowrap"
                         @onclick="() => SelectFrequency(value)">
                     @T(key)
                 </button>
@@ -149,11 +151,11 @@
 
     private static readonly (string Value, string Key)[] Choices =
     {
-        ("1", "typeModal.months1"),
-        ("3", "typeModal.months3"),
-        ("6", "typeModal.months6"),
-        ("12", "typeModal.year1"),
-        ("24", "typeModal.years2"),
+        ("1", "typeModal.shortMonths1"),
+        ("3", "typeModal.shortMonths3"),
+        ("6", "typeModal.shortMonths6"),
+        ("12", "typeModal.shortYear1"),
+        ("24", "typeModal.shortYears2"),
         (Other, "typeModal.other"),
         (NoPeriod, "typeModal.noPeriod"),
     };
