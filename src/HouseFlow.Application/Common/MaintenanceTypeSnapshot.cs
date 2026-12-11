@@ -19,6 +19,7 @@ public sealed record MaintenanceTypeSnapshot(
     ScheduleMode ScheduleMode,
     int? AnchorDay,
     int? AnchorMonth,
+    int? AnchorYear,
     Guid DeviceId,
     DateTime CreatedAt,
     DateTime? BaselineDueDate,
@@ -31,11 +32,11 @@ public sealed record MaintenanceTypeSnapshot(
     public bool HasPeriod => Periodicity != Periodicity.None;
 
     /// <summary>Period and fixed-date grid of this type, the input of every due-date computation.</summary>
-    public MaintenanceSchedule Schedule => new(Periodicity, CustomDays, CustomMonths, ScheduleMode, AnchorDay, AnchorMonth);
+    public MaintenanceSchedule Schedule => new(Periodicity, CustomDays, CustomMonths, ScheduleMode, AnchorDay, AnchorMonth, AnchorYear);
 
     /// <summary>Snapshot of an entity whose <see cref="MaintenanceType.MaintenanceInstances"/> are loaded.</summary>
     public static MaintenanceTypeSnapshot From(MaintenanceType type) => new(
-        type.Id, type.Name, type.Periodicity, type.CustomDays, type.CustomMonths, type.ScheduleMode, type.AnchorDay, type.AnchorMonth,
+        type.Id, type.Name, type.Periodicity, type.CustomDays, type.CustomMonths, type.ScheduleMode, type.AnchorDay, type.AnchorMonth, type.AnchorYear,
         type.DeviceId, type.CreatedAt,
         type.BaselineDueDate,
         type.MaintenanceInstances.Count == 0 ? null : type.MaintenanceInstances.Max(i => i.Date),

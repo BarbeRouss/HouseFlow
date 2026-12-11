@@ -21,13 +21,13 @@ internal static class MaintenanceTypeFactory
         if (request.Periodicity == Periodicity.None)
         {
             // « Sans période »: nothing of a period is accepted (400), and there is no last maintenance to choose.
-            MaintenanceSchedule.Validate(Periodicity.None, request.CustomDays, request.CustomMonths, mode, request.AnchorDay, request.AnchorMonth);
+            MaintenanceSchedule.Validate(Periodicity.None, request.CustomDays, request.CustomMonths, mode, request.AnchorDay, request.AnchorMonth, request.AnchorYear);
             EnsureNoLastMaintenanceChoice(request.LastMaintenance);
         }
 
         var (customDays, customMonths) = NormalizeCustomInterval(request.Periodicity, request.CustomDays, request.CustomMonths);
-        EnsureNoIntervalInFixedDate(mode, request.CustomDays, request.CustomMonths);
-        MaintenanceSchedule.Validate(request.Periodicity, customDays, customMonths, mode, request.AnchorDay, request.AnchorMonth);
+        EnsureNoIntervalInFixedDate(mode, request.Periodicity, request.CustomDays, request.CustomMonths);
+        MaintenanceSchedule.Validate(request.Periodicity, customDays, customMonths, mode, request.AnchorDay, request.AnchorMonth, request.AnchorYear);
 
         var now = DateTime.UtcNow;
         var type = new MaintenanceType
@@ -40,6 +40,7 @@ internal static class MaintenanceTypeFactory
             ScheduleMode = mode,
             AnchorDay = request.AnchorDay,
             AnchorMonth = request.AnchorMonth,
+            AnchorYear = request.AnchorYear,
             Notes = NormalizeNotes(request.Notes),
             DeviceId = deviceId,
             CreatedAt = now
@@ -97,6 +98,7 @@ internal static class MaintenanceTypeFactory
         request.ScheduleMode is { } mode ? Enum.Parse<ScheduleMode>(mode.ToString()) : null,
         request.AnchorDay,
         request.AnchorMonth,
+        request.AnchorYear,
         request.Notes);
 
     /// <summary>Memo storage rule: trimmed, and a blank memo is no memo (null).</summary>
@@ -115,12 +117,16 @@ internal static class MaintenanceTypeFactory
 
     /// <summary>
     /// A fixed-date schedule follows the calendar grid of its periodicity: an interval sent in the request is
-    /// refused (400) rather than silently dropped by <see cref="NormalizeCustomInterval"/>.
+    /// refused (400) rather than silently dropped by <see cref="NormalizeCustomInterval"/>. Only the Custom grid
+    /// has an interval of its own (<c>customMonths</c>); <c>customDays</c> (legacy) never has one.
     /// </summary>
-    public static void EnsureNoIntervalInFixedDate(ScheduleMode mode, int? customDays, int? customMonths)
+    public static void EnsureNoIntervalInFixedDate(ScheduleMode mode, Periodicity periodicity, int? customDays, int? customMonths)
     {
-        if (mode == ScheduleMode.FixedDate && (customDays is not null || customMonths is not null))
-            throw new InvalidOperationException("customDays and customMonths are not allowed when scheduleMode is FixedDate.");
+        if (mode != ScheduleMode.FixedDate) return;
+        if (customDays is not null)
+            throw new InvalidOperationException("customDays is not allowed when scheduleMode is FixedDate.");
+        if (customMonths is not null && periodicity != Periodicity.Custom)
+            throw new InvalidOperationException("customMonths is only allowed for a Custom periodicity when scheduleMode is FixedDate.");
     }
 
     private static DateTime FirstOfMonth(LastMaintenanceDto choice, DateTime today)

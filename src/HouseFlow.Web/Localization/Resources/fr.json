@@ -180,7 +180,8 @@
     "fixedBadge": "À date fixe",
     "fixedMonthly": "Le {day} de chaque mois",
     "fixedYearly": "Chaque année le {day} {month}",
-    "fixedEvery": "Tous les {count} mois, à partir du {day} {month}"
+    "fixedEvery": "Tous les {count} mois, à partir du {day} {month}",
+    "fixedEveryFrom": "{period}, à partir du {day} {month} {year}"
   },
   "header": {
     "home": "Accueil"
@@ -641,7 +642,7 @@
     "memo": "Mémo de l'entretien"
   },
   "typeModal": {
-    "noPeriod": "Sans période",
+    "noPeriod": "Aucune",
     "addTitle": "Nouvel entretien",
     "editTitle": "Modifier l'entretien",
     "name": "Nom",
@@ -654,6 +655,9 @@
     "modeFixedDateHelp": "L'entretien revient toujours à la même date du calendrier (ex. le 1er de chaque mois), que vous l'ayez fait en avance ou en retard.",
     "anchorDay": "Jour du mois",
     "anchorMonth": "À partir du mois de",
+    "anchorYear": "Année de départ",
+    "anchorYearRequired": "Indiquez l'année de la première échéance.",
+    "anchorYearRange": "L'année doit être comprise entre 2000 et 2100.",
     "anchorDayRequired": "Indiquez le jour du mois.",
     "anchorDayRange": "Le jour doit être compris entre 1 et 31.",
     "anchorDayMonth": "Ce jour n'existe pas dans le mois choisi.",

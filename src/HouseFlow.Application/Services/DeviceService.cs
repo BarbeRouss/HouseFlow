@@ -48,6 +48,7 @@ public class DeviceService : IDeviceService
                 ScheduleMode = (ScheduleMode?)t.ScheduleMode,
                 t.AnchorDay,
                 t.AnchorMonth,
+                t.AnchorYear,
                 TypeCreatedAt = (DateTime?)t.CreatedAt,
                 t.BaselineDueDate,
                 LastMaintenanceDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date)
@@ -63,7 +64,7 @@ public class DeviceService : IDeviceService
                     .Where(r => r.Periodicity != null)
                     .Select(r => new MaintenanceTypeSnapshot(
                         Guid.Empty, r.TypeName ?? string.Empty, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
-                        r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, Guid.Empty,
+                        r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, Guid.Empty,
                         r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastMaintenanceDate))
                     .ToList();
                 var summary = _calculator.Summarize(snapshots);
@@ -142,6 +143,7 @@ public class DeviceService : IDeviceService
                 t.ScheduleMode,
                 t.AnchorDay,
                 t.AnchorMonth,
+                t.AnchorYear,
                 t.CreatedAt,
                 t.BaselineDueDate,
                 t.Notes,
@@ -151,7 +153,7 @@ public class DeviceService : IDeviceService
 
         var snapshots = typeRows
             .Select(r => new MaintenanceTypeSnapshot(r.Id, r.Name, r.Periodicity, r.CustomDays, r.CustomMonths,
-                r.ScheduleMode, r.AnchorDay, r.AnchorMonth, deviceId,
+                r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, deviceId,
                 r.CreatedAt, r.BaselineDueDate, r.LastMaintenanceDate, r.Notes))
             .ToList();
 

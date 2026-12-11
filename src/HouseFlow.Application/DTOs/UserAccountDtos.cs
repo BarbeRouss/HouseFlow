@@ -101,6 +101,7 @@ public record ExportMaintenanceTypeDto(
     string ScheduleMode = "AfterLastTime",
     int? AnchorDay = null,
     int? AnchorMonth = null,
+    int? AnchorYear = null,
     // Memo for the next occurrence (free text entered by the user).
     string? Notes = null
 );

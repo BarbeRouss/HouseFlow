@@ -251,6 +251,7 @@ public sealed class MaintenanceTypeWithStatus
     public string ScheduleMode { get; set; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; set; }
     public int? AnchorMonth { get; set; }
+    public int? AnchorYear { get; set; }
     public string DeviceId { get; set; } = "";
     public string? CreatedAt { get; set; }
     public string Status { get; set; } = "up_to_date"; // up_to_date | pending | overdue | none (« Sans période »)
@@ -352,6 +353,8 @@ public sealed class CreateMaintenanceTypeRequest
     public int? AnchorDay { get; set; }
     /// <summary>FixedDate beyond monthly: start month of the grid (1-12).</summary>
     public int? AnchorMonth { get; set; }
+    /// <summary>FixedDate with 2 ans / Autre: year (2000-2100) of the first occurrence of the grid.</summary>
+    public int? AnchorYear { get; set; }
     /// <summary>Null = « Je ne sais pas ».</summary>
     public LastMaintenance? LastMaintenance { get; set; }
     /// <summary>Memo for the next occurrence (max 2000); null or blank = none.</summary>
@@ -368,6 +371,7 @@ public sealed class UpdateMaintenanceTypeRequest
     public string? ScheduleMode { get; set; }
     public int? AnchorDay { get; set; }
     public int? AnchorMonth { get; set; }
+    public int? AnchorYear { get; set; }
     /// <summary>Memo: null = unchanged, "" = cleared (JSON cannot tell an absent field from null), otherwise the new text.</summary>
     public string? Notes { get; set; }
     /// <summary>Leaving « Sans période » for a period with no record yet: the « Dernier entretien » choice (null = unchanged).</summary>
@@ -385,6 +389,7 @@ public sealed class MaintenanceTypeDto
     public string ScheduleMode { get; set; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; set; }
     public int? AnchorMonth { get; set; }
+    public int? AnchorYear { get; set; }
     public string DeviceId { get; set; } = "";
 }
 
@@ -448,6 +453,7 @@ public sealed class UpcomingTask
     public string ScheduleMode { get; set; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; set; }
     public int? AnchorMonth { get; set; }
+    public int? AnchorYear { get; set; }
     /// <summary>The current user may press "C'est fait" on it (R5).</summary>
     public bool CanLogMaintenance { get; set; }
     /// <summary>The current user's R5 rights on the task's house (e.g. CanViewCosts for M3 from P07).</summary>

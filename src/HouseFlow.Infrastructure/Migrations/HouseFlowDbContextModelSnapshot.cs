@@ -374,6 +374,9 @@ namespace HouseFlow.Infrastructure.Migrations
                     b.Property<int?>("AnchorMonth")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("AnchorYear")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("BaselineDueDate")
                         .HasColumnType("timestamp with time zone");
 

@@ -1080,7 +1080,7 @@ namespace HouseFlow.Contracts
     public partial class CreateMaintenanceTypeRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string @name, string? @notes, Periodicity @periodicity, ScheduleMode? @scheduleMode)
+        public CreateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string @name, string? @notes, Periodicity @periodicity, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.Periodicity = @periodicity;
@@ -1090,6 +1090,7 @@ namespace HouseFlow.Contracts
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
+            this.AnchorYear = @anchorYear;
             this.Notes = @notes;
         }
 
@@ -1140,6 +1141,15 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
         [System.ComponentModel.DataAnnotations.Range(1, 12)]
         public int? AnchorMonth { get; }
+
+        /// <summary>
+        /// Année de la première échéance de la grille (`FixedDate` avec `Biennial` ou `Custom` seulement,
+        /// <br/>obligatoire alors ; refusée sinon, 400) — ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
+        [System.ComponentModel.DataAnnotations.Range(2000, 2100)]
+        public int? AnchorYear { get; }
 
         /// <summary>
         /// Mémo de l'entretien pour la prochaine échéance (texte libre, ex. « acheter un nouveau filtre »),
@@ -1214,7 +1224,7 @@ namespace HouseFlow.Contracts
     public partial class UpdateMaintenanceTypeRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string? @name, string? @notes, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
+        public UpdateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string? @name, string? @notes, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.Periodicity = @periodicity;
@@ -1223,6 +1233,7 @@ namespace HouseFlow.Contracts
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
+            this.AnchorYear = @anchorYear;
             this.Notes = @notes;
             this.LastMaintenance = @lastMaintenance;
         }
@@ -1262,6 +1273,15 @@ namespace HouseFlow.Contracts
         public int? AnchorMonth { get; }
 
         /// <summary>
+        /// Année de la première échéance de la grille (`FixedDate` avec `Biennial` ou `Custom` seulement,
+        /// <br/>obligatoire alors ; refusée sinon, 400) — ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
+        [System.ComponentModel.DataAnnotations.Range(2000, 2100)]
+        public int? AnchorYear { get; }
+
+        /// <summary>
         /// Mémo de l'entretien pour la prochaine échéance (distinct de la note d'une intervention). Omis ou
         /// <br/>`null` = inchangé (en JSON, absent et `null` sont indiscernables) ; chaîne vide ou blanche =
         /// <br/>mémo effacé ; sinon rogné aux extrémités et enregistré. Plus de 2000 caractères : 400.
@@ -1296,18 +1316,23 @@ namespace HouseFlow.Contracts
     /// Mode de planification de l'échéance. Omis = `AfterLastTime` à la création, valeur existante à la
     /// <br/>modification.
     /// <br/>- `AfterLastTime` (« Après la dernière fois », défaut) : échéance = dernier entretien + période.
-    /// <br/>  Aucun ancrage (`anchorDay` / `anchorMonth` refusés, 400).
+    /// <br/>  Aucun ancrage (`anchorDay` / `anchorMonth` / `anchorYear` refusés, 400).
     /// <br/>- `FixedDate` (« À date fixe ») : l'échéance revient à une date fixe du calendrier, quelle que soit la
     /// <br/>  date réelle du dernier entretien. Règles (400 sinon) : périodicité `Monthly`, `Quarterly`,
-    /// <br/>  `Semestrial` ou `Annual` seulement (`Custom` et `Biennial` refusées) ; `customDays` / `customMonths`
-    /// <br/>  refusés ; `anchorDay` obligatoire ; `anchorMonth` obligatoire sauf en `Monthly` (où il est refusé) ;
+    /// <br/>  `Semestrial`, `Annual`, `Biennial` ou `Custom` avec `customMonths` (`Custom` en `customDays` refusée) ;
+    /// <br/>  `customDays` refusé, `customMonths` refusé sauf en `Custom` (où il est obligatoire) ;
+    /// <br/>  `anchorDay` obligatoire ; `anchorMonth` obligatoire sauf en `Monthly` (où il est refusé) ;
+    /// <br/>  `anchorYear` (année de la première échéance) obligatoire en `Biennial` et `Custom`, refusée ailleurs ;
     /// <br/>  le 30 février est refusé, le 29 février accepté (ramené au 28 les années non bissextiles).
-    /// <br/>  Les occurrences tombent le `anchorDay` de chaque mois (`Monthly`) ou de chaque 3, 6 ou 12 mois à
-    /// <br/>  partir de `anchorMonth` ; un jour absent du mois (31 en avril) donne le dernier jour du mois.
+    /// <br/>  Les occurrences tombent le `anchorDay` de chaque mois (`Monthly`), de chaque 3, 6 ou 12 mois à
+    /// <br/>  partir de `anchorMonth` (`Quarterly`, `Semestrial`, `Annual`), ou de chaque 24 mois (`Biennial`) /
+    /// <br/>  `customMonths` mois (`Custom`) à partir du mois `anchorMonth` de l'année `anchorYear` ; un jour absent
+    /// <br/>  du mois (31 en avril) donne le dernier jour du mois.
     /// <br/>  Un entretien **couvre l'occurrence la plus proche de sa date** (la prochaine en cas d'égalité) et
-    /// <br/>  l'échéance est l'occurrence suivante. Sans historique : date de création (« Plus ancien »), ou
-    /// <br/>  première occurrence à partir de création + 30 jours (« Je ne sais pas »).
-    /// <br/>  Repasser en `AfterLastTime` efface l'ancrage.
+    /// <br/>  l'échéance est l'occurrence suivante ; les occurrences manquées ne sont pas rattrapées. Sans
+    /// <br/>  historique : date de création (« Plus ancien »), ou première occurrence à partir de création + 30 jours
+    /// <br/>  (« Je ne sais pas »).
+    /// <br/>  Repasser en `AfterLastTime` efface l'ancrage (jour, mois, année).
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -1328,7 +1353,7 @@ namespace HouseFlow.Contracts
     /// <br/>  Biennial : 2 ans
     /// <br/>- Custom : `customMonths` mois, ou `customDays` jours (historique)
     /// <br/>- None : « Sans période » — aucune échéance ni statut (suivi de la dernière intervention).
-    /// <br/>  `scheduleMode` vaut `AfterLastTime` ; `customDays`, `customMonths`, `anchorDay`, `anchorMonth`,
+    /// <br/>  `scheduleMode` vaut `AfterLastTime` ; `customDays`, `customMonths`, `anchorDay`, `anchorMonth`, `anchorYear`,
     /// <br/>  `FixedDate` et `lastMaintenance` sont refusés (400). Ignoré par le statut des appareils et des maisons,
     /// <br/>  par `/dashboard` et `/upcoming-tasks`.
     /// <br/>
@@ -1364,7 +1389,7 @@ namespace HouseFlow.Contracts
     public partial class MaintenanceType
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceType(int? @anchorDay, int? @anchorMonth, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, string? @name, string? @notes, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode)
+        public MaintenanceType(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, string? @name, string? @notes, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode)
         {
             this.Id = @id;
             this.Name = @name;
@@ -1374,6 +1399,7 @@ namespace HouseFlow.Contracts
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
+            this.AnchorYear = @anchorYear;
             this.DeviceId = @deviceId;
             this.Notes = @notes;
             this.CreatedAt = @createdAt;
@@ -1408,6 +1434,12 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
         public int? AnchorMonth { get; }
 
+        /// <summary>
+        /// Année de la première échéance (`FixedDate` avec `Biennial` ou `Custom`), null sinon.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
+        public int? AnchorYear { get; }
+
         [System.Text.Json.Serialization.JsonPropertyName("deviceId")]
         public System.Guid? DeviceId { get; }
 
@@ -1439,8 +1471,8 @@ namespace HouseFlow.Contracts
     public partial class MaintenanceTypeWithStatus : MaintenanceType
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceTypeWithStatus(int? @anchorDay, int? @anchorMonth, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, System.DateTime? @lastMaintenanceDate, string? @name, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode, MaintenanceTypeWithStatusStatus? @status)
-            : base(anchorDay, anchorMonth, createdAt, customDays, customMonths, deviceId, id, name, notes, periodicity, scheduleMode)
+        public MaintenanceTypeWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, System.DateTime? @lastMaintenanceDate, string? @name, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode, MaintenanceTypeWithStatusStatus? @status)
+            : base(anchorDay, anchorMonth, anchorYear, createdAt, customDays, customMonths, deviceId, id, name, notes, periodicity, scheduleMode)
         {
             this.Status = @status;
             this.LastMaintenanceDate = @lastMaintenanceDate;
@@ -1676,7 +1708,7 @@ namespace HouseFlow.Contracts
     public partial class UpcomingTask
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpcomingTask(int? @anchorDay, int? @anchorMonth, bool? @canLogMaintenance, Capabilities? @capabilities, int? @customDays, int? @customMonths, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, System.DateTime? @lastMaintenanceDate, System.Guid? @maintenanceTypeId, string? @maintenanceTypeName, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, UpcomingTaskScheduleMode? @scheduleMode, UpcomingTaskStatus? @status)
+        public UpcomingTask(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogMaintenance, Capabilities? @capabilities, int? @customDays, int? @customMonths, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, System.DateTime? @lastMaintenanceDate, System.Guid? @maintenanceTypeId, string? @maintenanceTypeName, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, UpcomingTaskScheduleMode? @scheduleMode, UpcomingTaskStatus? @status)
         {
             this.MaintenanceTypeId = @maintenanceTypeId;
             this.MaintenanceTypeName = @maintenanceTypeName;
@@ -1694,6 +1726,7 @@ namespace HouseFlow.Contracts
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
+            this.AnchorYear = @anchorYear;
             this.Notes = @notes;
             this.CanLogMaintenance = @canLogMaintenance;
             this.Capabilities = @capabilities;
@@ -1761,6 +1794,12 @@ namespace HouseFlow.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
         public int? AnchorMonth { get; }
+
+        /// <summary>
+        /// Année de la première échéance (`FixedDate` avec `Biennial` ou `Custom`), null sinon.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
+        public int? AnchorYear { get; }
 
         /// <summary>
         /// Mémo de l'entretien pour la prochaine échéance (null = aucun). Distinct de la note d'une intervention.

@@ -3,13 +3,15 @@
 
 @* M4 · Type d'entretien — create (P10 « Ajouter un entretien ») or edit (C3 menu « Modifier
    l'entretien »). Title + device name as subtitle. Order: Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » / ancrage → « Dernier entretien » → Mémo.
-   « Fréquence »: 2-column grid that wraps (1 mois / 3 mois / 6 mois / 1 an (default) / 2 ans / Autre / Sans période). « Autre » → « Tous les
-   [n] [mois|ans] »; « Sans période » (one-off intervention: no schedule, no anchor, no « Dernier entretien ») is a choice of the same grid.
+   « Fréquence »: one single-line segmented control (1 mois / 3 mois / 6 mois / 1 an (default) / 2 ans / Autre / Aucune), short labels at 13 px,
+   never wrapped nor truncated. « Autre » → « Tous les [n] [mois|ans] »; « Aucune » (a one-off intervention: no schedule, no anchor, no
+   « Dernier entretien ») is a choice of the same control.
    « Dernier entretien » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
    mode lets the API recalculate the due date from the latest record.
-   « Planification », under the frequency and only for the frequencies that have a calendar grid (1 mois / 3 mois / 6 mois / 1 an): « Après la
-   dernière fois » (default) or « À date fixe » (day of the month, plus month beyond monthly). Other frequencies are always « Après la dernière
-   fois », without anchor. Input errors show under their field on save. *@
+   « Planification », under the frequency and for every frequency but « Aucune » (« Autre » once its interval is entered in months; a legacy
+   interval in days stays « Après la dernière fois »): « Après la dernière fois » (default) or « À date fixe » (day of the month, plus the month
+   beyond monthly, plus the year of the first occurrence for 2 ans and Autre — by default the next occurrence of the day and month, recomputed
+   until the user edits it). Input errors show under their field on save. *@
 <Modal Open="Open" OnClose="OnClose" TestId="type-modal"
        Title="@(IsEdit ? T("typeModal.editTitle") : T("typeModal.addTitle"))" Description="@(Item?.DeviceName ?? DeviceName)"
        Error="@_error" PrimaryLabel="@(IsEdit ? T("typeModal.save") : T("typeModal.add"))" PrimaryTestId="type-save"
@@ -21,13 +23,13 @@
     </div>
     <div>
         <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
-        @* 2-column grid that wraps: seven choices don't fit on one line on a phone. « Sans période » is a choice like the others. *@
-        <div role="radiogroup" aria-labelledby="@($"{_id}-freq")" class="hf-segmented grid w-full grid-cols-2">
+        @* One line, seven short segments (13 px, reduced padding, 44 px tall): never wrapped nor truncated. « Aucune » is a choice like the others. *@
+        <div role="radiogroup" aria-labelledby="@($"{_id}-freq")" class="hf-segmented flex w-full" data-testid="type-freq">
             @foreach (var (value, key) in Choices)
             {
                 var on = _none ? value == NoPeriod : _freq == value;
                 <button type="button" role="radio" aria-checked="@(on ? "true" : "false")"
-                        data-testid="@($"type-freq-{value}")" class="hf-segment min-w-0 px-1"
+                        data-testid="@($"type-freq-{value}")" class="hf-segment h-11 min-w-0 flex-1 px-0.5 text-[13px] whitespace-nowrap"
                         @onclick="() => SelectFrequency(value)">
                     @T(key)
                 </button>
@@ -39,7 +41,7 @@
                 <span class="text-base text-foreground sm:text-[15px]">@T("typeModal.every")</span>
                 <input type="number" inputmode="numeric" min="1" max="@(_unitYears ? 10 : 120)" class="hf-input hf-input-compact w-20"
                        aria-label="@T("typeModal.count")" data-testid="type-custom-count"
-                       @bind="_customCount" @bind:event="oninput" />
+                       value="@_customCount" @oninput="OnCustomCountChanged" />
                 <select class="hf-input hf-input-compact w-28" aria-label="@T("typeModal.unit")" data-testid="type-custom-unit"
                         value="@(_unitYears ? "years" : "months")" @onchange="OnUnitChanged">
                     <option value="months">@T("typeModal.unitMonths")</option>
@@ -55,7 +57,7 @@
         <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="@($"{_id}-mode")">
             @foreach (var (value, label, help) in Modes)
             {
-                var on = (_fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime) == value;
+                var on = (Fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime) == value;
                 <button type="button" role="radio" aria-checked="@(on ? "true" : "false")" data-testid="@($"type-mode-{value}")"
                         class="flex w-full flex-col items-start rounded-[10px] border-2 px-3 py-2 text-left transition-colors @(on ? "border-primary bg-primary-soft" : "border-border bg-card")"
                         @onclick="() => SetFixed(value == ScheduleModes.FixedDate)">
@@ -66,14 +68,14 @@
         </div>
     </div>
     }
-    @if (_fixed)
+    @if (Fixed)
     {
         <div class="flex flex-wrap items-start gap-3" data-testid="type-anchor">
             <div>
                 <label class="hf-label" for="@($"{_id}-day")">@T("typeModal.anchorDay")</label>
                 <input id="@($"{_id}-day")" type="number" inputmode="numeric" min="1" max="31" class="hf-input hf-input-compact w-24"
                        data-testid="type-anchor-day" aria-invalid="@(DayError is null ? "false" : "true")"
-                       @bind="_anchorDay" @bind:event="oninput" />
+                       value="@_anchorDay" @oninput="OnDayChanged" />
                 @if (DayError is { } dayError)
                 {
                     <p class="hf-field-error" role="alert" data-testid="type-anchor-day-error">@T(dayError)</p>
@@ -90,6 +92,19 @@
                             <option value="@m" selected="@(m == _anchorMonth)">@MonthName(m)</option>
                         }
                     </select>
+                </div>
+            }
+            @if (NeedsYear)
+            {
+                <div>
+                    <label class="hf-label" for="@($"{_id}-year")">@T("typeModal.anchorYear")</label>
+                    <input id="@($"{_id}-year")" type="number" inputmode="numeric" min="2000" max="2100" class="hf-input hf-input-compact w-28"
+                           data-testid="type-anchor-year" aria-invalid="@(YearError is null ? "false" : "true")"
+                           value="@_anchorYear" @oninput="OnYearChanged" />
+                    @if (YearError is { } yearError)
+                    {
+                        <p class="hf-field-error" role="alert" data-testid="type-anchor-year-error">@T(yearError)</p>
+                    }
                 </div>
             }
         </div>
@@ -176,6 +191,10 @@
     private bool _fixed;
     private int? _anchorDay;
     private int _anchorMonth = 1;
+    private int? _anchorYear;
+
+    /// <summary>The year was typed by the user: the default (next occurrence of the day and month) is no longer recomputed.</summary>
+    private bool _yearTouched;
     private bool _showAnchorErrors;
     private string _notes = "";
 
@@ -195,34 +214,48 @@
     {
         _none = value == NoPeriod;
         if (!_none) _freq = value;
-        // Without a calendar grid (2 ans, Autre, Sans période) the mode is « Après la dernière fois », with no anchor.
-        if (!HasGrid) ClearFixed();
+        // « Aucune » has no schedule at all: no mode, no anchor.
+        if (_none) ClearFixed();
+        // The year only exists for the frequencies that take one (2 ans, Autre): forgotten otherwise, defaulted when it appears.
+        else if (!PeriodicityRules.UsesAnchorYear(FixedPeriodicity)) ForgetYear();
+        else SyncDefaultYear();
     }
 
-    /// <summary>The frequencies that have a calendar grid, the only ones that offer « Planification ».</summary>
-    private bool HasGrid => !_none && _freq is "1" or "3" or "6" or "12";
+    /// <summary>
+    /// « Planification » is offered for every frequency but « Aucune »; « Autre » needs its interval in months first (a
+    /// legacy interval in days has no calendar grid and stays « Après la dernière fois »).
+    /// </summary>
+    private bool HasGrid => !_none && (_freq != Other || CustomMonths is >= 1);
+
+    /// <summary>« À date fixe » is in force: chosen, and the frequency has a grid.</summary>
+    private bool Fixed => _fixed && HasGrid;
 
     private int? CustomMonths => _customCount is > 0 and var n ? n * (_unitYears ? 12 : 1) : null;
 
     /// <summary>Chosen period in months (null while « Autre » is incomplete).</summary>
     private int? FrequencyMonths => _freq == Other ? CustomMonths : int.Parse(_freq);
 
-    private bool NeedsMonth => _fixed && !_none && _freq != "1";
+    private bool NeedsMonth => Fixed && _freq != "1";
+
+    /// <summary>2 ans and Autre: the grid is placed by the year of its first occurrence, not by the month alone.</summary>
+    private bool NeedsYear => Fixed && PeriodicityRules.UsesAnchorYear(FixedPeriodicity);
 
     private string FixedPeriodicity => _freq switch
     {
         "1" => PeriodicityRules.Monthly,
         "3" => PeriodicityRules.Quarterly,
         "6" => PeriodicityRules.Semestrial,
+        "24" => PeriodicityRules.Biennial,
+        Other => PeriodicityRules.Custom,
         _ => PeriodicityRules.Annual,
     };
 
     /// <summary>Translation key of the anchor-day problem (empty, out of 1-31, or absent from the chosen month), else null.</summary>
-    private string? AnchorError
+    private string? DayErrorKey
     {
         get
         {
-            if (!_fixed) return null;
+            if (!Fixed) return null;
             if (_anchorDay is not { } day) return "typeModal.anchorDayRequired";
             if (day is < 1 or > 31) return "typeModal.anchorDayRange";
             // 29 February is accepted (brought back to the 28th in non-leap years), 30 and 31 February are not.
@@ -230,8 +263,19 @@
         }
     }
 
-    /// <summary>The error is shown once a save was attempted (the button stays enabled so the message can appear).</summary>
-    private string? DayError => _showAnchorErrors ? AnchorError : null;
+    /// <summary>Translation key of the anchor-year problem (empty or outside 2000-2100), else null.</summary>
+    private string? YearErrorKey =>
+        !NeedsYear ? null
+        : _anchorYear is not { } year ? "typeModal.anchorYearRequired"
+        : year is < 2000 or > 2100 ? "typeModal.anchorYearRange"
+        : null;
+
+    private string? AnchorError => DayErrorKey ?? YearErrorKey;
+
+    /// <summary>The errors are shown once a save was attempted (the button stays enabled so the messages can appear).</summary>
+    private string? DayError => _showAnchorErrors ? DayErrorKey : null;
+
+    private string? YearError => _showAnchorErrors ? YearErrorKey : null;
 
     private string MonthName(int month) =>
         DateFormatter.Capitalize(new DateOnly(2001, month, 1).ToString("MMMM", DateFormatter.Culture(Locale)), Locale);
@@ -241,6 +285,7 @@
         if (_fixed == on) return;
         _fixed = on;
         _showAnchorErrors = false;
+        SyncDefaultYear();
     }
 
     private void ClearFixed()
@@ -248,7 +293,24 @@
         _fixed = false;
         _anchorDay = null;
         _anchorMonth = 1;
+        ForgetYear();
         _showAnchorErrors = false;
+    }
+
+    private void ForgetYear()
+    {
+        _anchorYear = null;
+        _yearTouched = false;
+    }
+
+    /// <summary>
+    /// Default of « Année »: the year of the next occurrence of the chosen day and month, so that the first due date is the next
+    /// one on the calendar. Recomputed whenever the day or the month changes, until the user types a year himself.
+    /// </summary>
+    private void SyncDefaultYear()
+    {
+        if (!NeedsYear || _yearTouched) return;
+        _anchorYear = _anchorDay is >= 1 and <= 31 ? PeriodicityRules.NextOccurrenceYear(_anchorDay.Value, _anchorMonth, ParisClock.Today) : null;
     }
 
     /// <summary>R2 first due date from « Dernier entretien » (« Prochain : mars 2027. »); null while the schedule is incomplete.</summary>
@@ -257,11 +319,12 @@
         if (_none) return null;
         var today = ParisClock.Today;
         DateOnly due;
-        if (_fixed)
+        if (Fixed)
         {
             if (AnchorError is not null) return null;
             due = InitialDueRules.FirstDueFixedDate(_last.Kind, _last.Year, _last.Month, FixedPeriodicity,
-                _anchorDay, NeedsMonth ? _anchorMonth : null, today);
+                _anchorDay, NeedsMonth ? _anchorMonth : null, today,
+                NeedsYear ? _anchorYear : null, FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null);
         }
         else
         {
@@ -298,6 +361,7 @@
         _none = false;
         _anchorDay = null;
         _anchorMonth = 1;
+        ForgetYear();
         _showAnchorErrors = false;
         _notes = Item?.Notes ?? "";
         if (Item is { } item)
@@ -315,8 +379,8 @@
                 _fixed = true;
                 _anchorDay = item.AnchorDay;
                 _anchorMonth = item.AnchorMonth ?? 1;
-                _freq = PeriodicityRules.Months(item.Periodicity, item.CustomMonths).ToString()!;
-                return;
+                _anchorYear = item.AnchorYear;
+                _yearTouched = item.AnchorYear is not null; // a stored year is never overwritten by the default
             }
             var months = PeriodicityRules.Months(item.Periodicity, item.CustomMonths);
             if (months is 1 or 3 or 6 or 12 or 24)
@@ -340,13 +404,39 @@
         }
     }
 
-    private string Mode => _fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime;
+    private string Mode => Fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime;
 
-    private void OnMonthChanged(ChangeEventArgs e) => _anchorMonth = int.TryParse(e.Value?.ToString(), out var m) ? m : 1;
+    private void OnDayChanged(ChangeEventArgs e)
+    {
+        _anchorDay = int.TryParse(e.Value?.ToString(), out var d) ? d : null;
+        SyncDefaultYear();
+    }
 
-    private void OnUnitChanged(ChangeEventArgs e) => _unitYears = e.Value?.ToString() == "years";
+    private void OnMonthChanged(ChangeEventArgs e)
+    {
+        _anchorMonth = int.TryParse(e.Value?.ToString(), out var m) ? m : 1;
+        SyncDefaultYear();
+    }
 
-    private (string Periodicity, int? CustomMonths) Periodicity() => _none ? (PeriodicityRules.None, null) : _fixed ? (FixedPeriodicity, null) : _freq switch
+    private void OnYearChanged(ChangeEventArgs e)
+    {
+        _anchorYear = int.TryParse(e.Value?.ToString(), out var y) ? y : null;
+        _yearTouched = true;
+    }
+
+    private void OnCustomCountChanged(ChangeEventArgs e)
+    {
+        _customCount = int.TryParse(e.Value?.ToString(), out var n) ? n : null;
+        SyncDefaultYear(); // the grid (and its year) appears once the interval is a valid number of months
+    }
+
+    private void OnUnitChanged(ChangeEventArgs e)
+    {
+        _unitYears = e.Value?.ToString() == "years";
+        SyncDefaultYear();
+    }
+
+    private (string Periodicity, int? CustomMonths) Periodicity() => _none ? (PeriodicityRules.None, null) : _freq switch
     {
         "1" => (PeriodicityRules.Monthly, null),
         "3" => (PeriodicityRules.Quarterly, null),
@@ -375,8 +465,9 @@
                     CustomMonths = customMonths,
                     // Always sent: a switch back to « Après la dernière fois » must clear the anchor.
                     ScheduleMode = Mode,
-                    AnchorDay = _fixed ? _anchorDay : null,
+                    AnchorDay = Fixed ? _anchorDay : null,
                     AnchorMonth = NeedsMonth ? _anchorMonth : null,
+                    AnchorYear = NeedsYear ? _anchorYear : null,
                     // « » (not null) clears the memo: an absent or null field means « unchanged ».
                     Notes = _notes.Trim(),
                     // Only when a « Sans période » type with no record gets a period: the API refuses it otherwise.
@@ -391,8 +482,9 @@
                     Periodicity = periodicity,
                     CustomMonths = customMonths,
                     ScheduleMode = Mode,
-                    AnchorDay = _fixed ? _anchorDay : null,
+                    AnchorDay = Fixed ? _anchorDay : null,
                     AnchorMonth = NeedsMonth ? _anchorMonth : null,
+                    AnchorYear = NeedsYear ? _anchorYear : null,
                     LastMaintenance = _none ? null : _last.ToRequest(),
                     Notes = _notes.Trim().Length == 0 ? null : _notes.Trim(),
                 });

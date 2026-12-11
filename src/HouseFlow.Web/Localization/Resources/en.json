@@ -180,7 +180,8 @@
     "fixedBadge": "On a fixed date",
     "fixedMonthly": "On the {day} of every month",
     "fixedYearly": "Every year on {month} {day}",
-    "fixedEvery": "Every {count} months, starting {month} {day}"
+    "fixedEvery": "Every {count} months, starting {month} {day}",
+    "fixedEveryFrom": "{period}, starting {month} {day}, {year}"
   },
   "header": {
     "home": "Home"
@@ -641,7 +642,7 @@
     "memo": "Task memo"
   },
   "typeModal": {
-    "noPeriod": "No period",
+    "noPeriod": "None",
     "addTitle": "New task",
     "editTitle": "Edit task",
     "name": "Name",
@@ -654,6 +655,9 @@
     "modeFixedDateHelp": "The task always comes back on the same calendar date (e.g. the 1st of every month), whether you did it early or late.",
     "anchorDay": "Day of the month",
     "anchorMonth": "Starting in",
+    "anchorYear": "Starting year",
+    "anchorYearRequired": "Enter the year of the first due date.",
+    "anchorYearRange": "The year must be between 2000 and 2100.",
     "anchorDayRequired": "Enter the day of the month.",
     "anchorDayRange": "The day must be between 1 and 31.",
     "anchorDayMonth": "This day does not exist in the chosen month.",

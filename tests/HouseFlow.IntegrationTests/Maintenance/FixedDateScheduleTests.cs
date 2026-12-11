@@ -39,14 +39,16 @@ public class FixedDateScheduleTests
     }
 
     private static object Body(string name, string periodicity, string? mode = null, int? anchorDay = null, int? anchorMonth = null,
-        int? customMonths = null, object? lastMaintenance = null) => new
+        int? customMonths = null, object? lastMaintenance = null, int? anchorYear = null, int? customDays = null) => new
         {
             name,
             periodicity,
             scheduleMode = mode,
             anchorDay,
             anchorMonth,
+            anchorYear,
             customMonths,
+            customDays,
             lastMaintenance,
         };
 
@@ -111,31 +113,79 @@ public class FixedDateScheduleTests
         read.AnchorMonth.Should().Be(10);
     }
 
-    public static TheoryData<string, string, string?, int?, int?, int?> InvalidFixedDateBodies => new()
+    [Fact]
+    public async Task Create_FixedDate_Biennial_StoresTheYear_AndTheDueDateFollowsTheGrid()
     {
-        { "Custom periodicity", "Custom", "FixedDate", 1, null, 6 },
-        { "Biennial periodicity", "Biennial", "FixedDate", 1, 1, null },
-        { "Missing day", "Annual", "FixedDate", null, 10, null },
-        { "Missing month (annual)", "Annual", "FixedDate", 1, null, null },
-        { "Missing month (quarterly)", "Quarterly", "FixedDate", 1, null, null },
-        { "Month in monthly", "Monthly", "FixedDate", 1, 3, null },
-        { "30 February", "Annual", "FixedDate", 30, 2, null },
-        { "31 April", "Semestrial", "FixedDate", 31, 4, null },
-        { "Custom interval", "Monthly", "FixedDate", 1, null, 2 },
-        { "Anchor in AfterLastTime", "Annual", "AfterLastTime", 1, 10, null },
-        { "Anchor with default mode", "Monthly", null, 1, null, null },
+        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
+
+        // Every 2 years from 1 October 2027; the record of 1 March 2026 covers 1 October 2025 (151 days away,
+        // against 579 for 2027) → the next due date is 1 October 2027.
+        var created = await (await CreateTypeAsync(client, deviceId,
+                Body("Circuit", "Biennial", "FixedDate", 1, 10, anchorYear: 2027, lastMaintenance: Month(2026, 3))))
+            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+
+        created!.AnchorYear.Should().Be(2027);
+        var read = await GetTypeAsync(client, deviceId, created.Id);
+        read.ScheduleMode.Should().Be(ScheduleMode.FixedDate);
+        read.AnchorDay.Should().Be(1);
+        read.AnchorMonth.Should().Be(10);
+        read.AnchorYear.Should().Be(2027);
+        read.NextDueDate.Should().Be(new DateTime(2027, 10, 1, 0, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task Create_FixedDate_Custom_StoresTheIntervalAndTheYear_AndTheDueDateFollowsTheGrid()
+    {
+        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
+
+        // Every 18 months from 15 January 2026: occurrences 2026-01-15, 2027-07-15, 2029-01-15… The record of
+        // 1 March 2026 covers 2026-01-15 → next due date 2027-07-15.
+        var created = await (await CreateTypeAsync(client, deviceId,
+                Body("Filtre", "Custom", "FixedDate", 15, 1, customMonths: 18, anchorYear: 2026, lastMaintenance: Month(2026, 3))))
+            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+
+        var read = await GetTypeAsync(client, deviceId, created!.Id);
+        read.CustomMonths.Should().Be(18);
+        read.AnchorYear.Should().Be(2026);
+        read.NextDueDate.Should().Be(new DateTime(2027, 7, 15, 0, 0, 0, DateTimeKind.Utc));
+    }
+
+    public static TheoryData<string, string, string?, int?, int?, int?, int?, int?> InvalidFixedDateBodies => new()
+    {
+        { "Custom without interval", "Custom", "FixedDate", 1, 1, null, 2027, null },
+        { "Custom without year", "Custom", "FixedDate", 1, 1, 6, null, null },
+        { "Custom in legacy days", "Custom", "FixedDate", 1, 1, null, 2027, 90 },
+        { "Custom with both intervals", "Custom", "FixedDate", 1, 1, 6, 2027, 90 },
+        { "Biennial without year", "Biennial", "FixedDate", 1, 1, null, null, null },
+        { "Biennial without month", "Biennial", "FixedDate", 1, null, null, 2027, null },
+        { "Year below 2000", "Biennial", "FixedDate", 1, 1, null, 1999, null },
+        { "Year above 2100", "Biennial", "FixedDate", 1, 1, null, 2101, null },
+        { "Year in annual", "Annual", "FixedDate", 1, 10, null, 2027, null },
+        { "Year in monthly", "Monthly", "FixedDate", 1, null, null, 2027, null },
+        { "Year in AfterLastTime", "Biennial", "AfterLastTime", null, null, null, 2027, null },
+        { "Missing day", "Annual", "FixedDate", null, 10, null, null, null },
+        { "Missing month (annual)", "Annual", "FixedDate", 1, null, null, null, null },
+        { "Missing month (quarterly)", "Quarterly", "FixedDate", 1, null, null, null, null },
+        { "Month in monthly", "Monthly", "FixedDate", 1, 3, null, null, null },
+        { "30 February", "Annual", "FixedDate", 30, 2, null, null, null },
+        { "31 April", "Semestrial", "FixedDate", 31, 4, null, null, null },
+        { "30 February in biennial", "Biennial", "FixedDate", 30, 2, null, 2027, null },
+        { "Custom interval in monthly", "Monthly", "FixedDate", 1, null, 2, null, null },
+        { "Anchor in AfterLastTime", "Annual", "AfterLastTime", 1, 10, null, null, null },
+        { "Anchor with default mode", "Monthly", null, 1, null, null, null, null },
     };
 
     [Theory]
     [MemberData(nameof(InvalidFixedDateBodies))]
     public async Task Create_InconsistentSchedule_Returns400_AndStoresNothing(
-        string scenario, string periodicity, string? mode, int? day, int? month, int? customMonths)
+        string scenario, string periodicity, string? mode, int? day, int? month, int? customMonths, int? year, int? customDays)
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
 
-        var response = await CreateTypeAsync(client, deviceId, Body("Refusé", periodicity, mode, day, month, customMonths));
+        var response = await CreateTypeAsync(client, deviceId,
+            Body("Refusé", periodicity, mode, day, month, customMonths, anchorYear: year, customDays: customDays));
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, scenario);
         var types = await client.GetFromJsonAsync<List<MaintenanceTypeWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenance-types", JsonOptions);
         types.Should().BeEmpty();
     }
@@ -276,9 +326,12 @@ public class FixedDateScheduleTests
         var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", "Annual", "FixedDate", 1, 10)))
             .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
 
-        // Fixed date + a periodicity without grid.
+        // Fixed date + a periodicity that needs the year of its first occurrence (the stored annual grid has none).
         (await UpdateTypeAsync(client, created!.Id, new { periodicity = "Biennial" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await UpdateTypeAsync(client, created.Id, new { periodicity = "Custom", customMonths = 18 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // A year sent for a periodicity that takes none; a legacy interval in days for a fixed date.
+        (await UpdateTypeAsync(client, created.Id, new { anchorYear = 2027 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await UpdateTypeAsync(client, created.Id, new { periodicity = "Custom", customDays = 90, anchorYear = 2027 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         // 30 February (day sent, month kept from the stored anchor… then changed to February).
         (await UpdateTypeAsync(client, created.Id, new { anchorDay = 30, anchorMonth = 2 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         // Anchor sent while going back to AfterLastTime.
@@ -318,6 +371,67 @@ public class FixedDateScheduleTests
         var read = await GetTypeAsync(client, deviceId, created.Id);
         read.AnchorMonth.Should().BeNull();
         read.AnchorDay.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Update_AnnualToBiennialToAnnual_NeedsTheYear_AndDropsItBack()
+    {
+        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
+        var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", "Annual", "FixedDate", 1, 10)))
+            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+
+        (await UpdateTypeAsync(client, created!.Id, new { periodicity = "Biennial", anchorYear = 2027 })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var biennial = await GetTypeAsync(client, deviceId, created.Id);
+        biennial.Periodicity.Should().Be(Periodicity.Biennial);
+        biennial.AnchorYear.Should().Be(2027);
+        biennial.AnchorMonth.Should().Be(10);
+
+        // Back to annual without a year in the request: the year of the previous grid is dropped, not rejected.
+        (await UpdateTypeAsync(client, created.Id, new { periodicity = "Annual" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var annual = await GetTypeAsync(client, deviceId, created.Id);
+        annual.AnchorYear.Should().BeNull();
+        annual.AnchorMonth.Should().Be(10);
+        annual.ScheduleMode.Should().Be(ScheduleMode.FixedDate);
+
+        // Explicit year with a periodicity that takes none: refused.
+        (await UpdateTypeAsync(client, created.Id, new { periodicity = "Annual", anchorYear = 2027 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Update_BackToAfterLastTime_ClearsTheYear_AndKeepsTheOmittedYearOtherwise()
+    {
+        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
+        var created = await (await CreateTypeAsync(client, deviceId,
+                Body("Circuit", "Biennial", "FixedDate", 1, 10, anchorYear: 2027)))
+            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+
+        (await UpdateTypeAsync(client, created!.Id, new { name = "Circuit frigorifique" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await GetTypeAsync(client, deviceId, created.Id)).AnchorYear.Should().Be(2027);
+
+        (await UpdateTypeAsync(client, created.Id, new { scheduleMode = "AfterLastTime" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        var read = await GetTypeAsync(client, deviceId, created.Id);
+        read.AnchorYear.Should().BeNull();
+        read.AnchorMonth.Should().BeNull();
+        read.AnchorDay.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Update_BiennialToCustomFixedDate_KeepsTheYear_AndTakesTheInterval()
+    {
+        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
+        var created = await (await CreateTypeAsync(client, deviceId,
+                Body("Circuit", "Biennial", "FixedDate", 1, 10, anchorYear: 2027)))
+            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+
+        // The interval is mandatory for Custom, and a fixed date refuses a legacy interval in days.
+        (await UpdateTypeAsync(client, created!.Id, new { periodicity = "Custom" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await UpdateTypeAsync(client, created.Id, new { periodicity = "Custom", customDays = 90 })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await UpdateTypeAsync(client, created.Id, new { periodicity = "Custom", customMonths = 18 })).StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var read = await GetTypeAsync(client, deviceId, created.Id);
+        read.Periodicity.Should().Be(Periodicity.Custom);
+        read.CustomMonths.Should().Be(18);
+        read.AnchorYear.Should().Be(2027);
     }
 
     #endregion
