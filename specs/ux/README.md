@@ -166,8 +166,8 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Entretien sans période** (P10 seulement : P07 ne liste que ce qui est à traiter) : point `input` (neutre) et, à la place de la
   fréquence, une pastille neutre « Sans période » (point de 7 px + libellé 12/600, fond `muted`) ; la colonne d'échéance affiche
   « Dernier : 8 oct. 2026 » ou « Jamais enregistré » en 15/600 `muted-foreground`. Jamais d'échéance, de « dans n j » ni de
-  « en retard ». « C'est fait » reste en contour. Dans M4, « Sans période » est un choix à part sous le contrôle de fréquence
-  (carte à bordure, comme « Planification ») ; il masque la planification, l'ancrage et « Dernier entretien ».
+  « en retard ». « C'est fait » reste en contour. Dans M4, « Sans période » est le dernier segment du contrôle de fréquence,
+  libellé « Aucune » (EN « None ») sans texte d'aide ; il masque la planification, l'ancrage et « Dernier entretien ».
 - Sur la ligne d'un appareil (P09) qui n'a que des entretiens sans période : « Sans période » en `muted-foreground` à la place de
   la pastille de statut et de la fraction.
 

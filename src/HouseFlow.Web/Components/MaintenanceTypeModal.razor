@@ -6,7 +6,8 @@
    [n] [mois|ans] », and « Sans période » below it (one-off intervention: no schedule, no anchor, no « Dernier entretien »).
    « Dernier entretien » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
    mode lets the API recalculate the due date from the latest record.
-   « Planification »: « Après la dernière fois » (default) or « À date fixe » (day of the month, plus month beyond
+   « Planification », under the frequency (so that it appearing/disappearing with « Aucune » doesn't move the frequency
+   control under the pointer): « Après la dernière fois » (default) or « À date fixe » (day of the month, plus month beyond
    monthly; frequency then limited to 1 mois / 3 mois / 6 mois / 1 an). Input errors show under their field on save. *@
 <Modal Open="Open" OnClose="OnClose" TestId="type-modal"
        Title="@(IsEdit ? T("typeModal.editTitle") : T("typeModal.addTitle"))" Description="@(Item?.DeviceName ?? DeviceName)"
@@ -16,6 +17,37 @@
         <label class="hf-label" for="@($"{_id}-name")">@T("typeModal.name")</label>
         <input id="@($"{_id}-name")" type="text" class="hf-input" maxlength="100" required data-testid="type-name"
                placeholder="@T("typeModal.namePlaceholder")" @bind="_name" @bind:event="oninput" />
+    </div>
+    <div>
+        <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
+        @* Full-width segmented control, 5 or 6 equal options (specs/ux 4d). « Sans période » is the last segment of the same group, labelled « Aucune ». *@
+        <div role="radiogroup" aria-labelledby="@($"{_id}-freq")">
+        <div class="hf-segmented flex w-full">
+            @foreach (var (value, key) in (_fixed ? FixedChoices : Choices))
+            {
+                var on = _none ? value == NoPeriod : _freq == value;
+                <button type="button" role="radio" aria-checked="@(on ? "true" : "false")"
+                        data-testid="@($"type-freq-{value}")" class="hf-segment min-w-0 px-1"
+                        @onclick="() => SelectFrequency(value)">
+                    @T(key)
+                </button>
+            }
+        </div>
+        </div>
+        @if (!_fixed && !_none && _freq == Other)
+        {
+            <div class="mt-3 flex items-center gap-2" data-testid="type-custom">
+                <span class="text-base text-foreground sm:text-[15px]">@T("typeModal.every")</span>
+                <input type="number" inputmode="numeric" min="1" max="@(_unitYears ? 10 : 120)" class="hf-input hf-input-compact w-20"
+                       aria-label="@T("typeModal.count")" data-testid="type-custom-count"
+                       @bind="_customCount" @bind:event="oninput" />
+                <select class="hf-input hf-input-compact w-28" aria-label="@T("typeModal.unit")" data-testid="type-custom-unit"
+                        value="@(_unitYears ? "years" : "months")" @onchange="OnUnitChanged">
+                    <option value="months">@T("typeModal.unitMonths")</option>
+                    <option value="years">@T("typeModal.unitYears")</option>
+                </select>
+            </div>
+        }
     </div>
     @if (!_none)
     {
@@ -35,43 +67,6 @@
         </div>
     </div>
     }
-    <div>
-        <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
-        @* Full-width segmented control, 5 equal options (specs/ux 4d). « Sans période » is a separate choice of the same group. *@
-        <div role="radiogroup" aria-labelledby="@($"{_id}-freq")">
-        <div class="hf-segmented flex w-full">
-            @foreach (var (value, key) in (_fixed ? FixedChoices : Choices))
-            {
-                var on = !_none && _freq == value;
-                <button type="button" role="radio" aria-checked="@(on ? "true" : "false")"
-                        data-testid="@($"type-freq-{value}")" class="hf-segment min-w-0 px-1"
-                        @onclick="() => SelectFrequency(value)">
-                    @T(key)
-                </button>
-            }
-        </div>
-        <button type="button" role="radio" aria-checked="@(_none ? "true" : "false")" data-testid="type-freq-none"
-                class="mt-2 flex w-full flex-col items-start rounded-[10px] border-2 px-3 py-2 text-left transition-colors @(_none ? "border-primary bg-primary-soft" : "border-border bg-card")"
-                @onclick="() => SelectFrequency(NoPeriod)">
-            <span class="text-[15px] font-semibold text-foreground">@T("typeModal.noPeriod")</span>
-            <span class="mt-0.5 text-[13px] leading-snug text-muted-foreground">@T("typeModal.noPeriodHelp")</span>
-        </button>
-        </div>
-        @if (!_fixed && !_none && _freq == Other)
-        {
-            <div class="mt-3 flex items-center gap-2" data-testid="type-custom">
-                <span class="text-base text-foreground sm:text-[15px]">@T("typeModal.every")</span>
-                <input type="number" inputmode="numeric" min="1" max="@(_unitYears ? 10 : 120)" class="hf-input hf-input-compact w-20"
-                       aria-label="@T("typeModal.count")" data-testid="type-custom-count"
-                       @bind="_customCount" @bind:event="oninput" />
-                <select class="hf-input hf-input-compact w-28" aria-label="@T("typeModal.unit")" data-testid="type-custom-unit"
-                        value="@(_unitYears ? "years" : "months")" @onchange="OnUnitChanged">
-                    <option value="months">@T("typeModal.unitMonths")</option>
-                    <option value="years">@T("typeModal.unitYears")</option>
-                </select>
-            </div>
-        }
-    </div>
     @if (_fixed && !_none)
     {
         <div class="flex flex-wrap items-start gap-3" data-testid="type-anchor">
@@ -145,6 +140,7 @@
         ("12", "typeModal.year1"),
         ("24", "typeModal.years2"),
         (Other, "typeModal.other"),
+        (NoPeriod, "typeModal.noPeriod"),
     };
 
     // FixedDate offers the periodicities that have a calendar grid (no 2 ans, no « Autre »).
@@ -154,6 +150,7 @@
         ("3", "typeModal.months3"),
         ("6", "typeModal.months6"),
         ("12", "typeModal.year1"),
+        (NoPeriod, "typeModal.noPeriod"),
     };
 
     private static readonly (string Value, string Label, string Help)[] Modes =
