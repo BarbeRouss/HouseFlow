@@ -43,6 +43,9 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Developers/ClaudeConnectorTools.cs" Link="Web/Features/Developers/ClaudeConnectorTools.cs" />
     <!-- Model of the generated API reference rendered by /developers/api (#399). -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Developers/ApiReferenceModel.cs" Link="Web/Features/Developers/ApiReferenceModel.cs" />
+    <!-- Product analytics (#439): consent service and runtime config, driven with a fake IJSRuntime. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/AppConfig.cs" Link="Web/AppConfig.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Services/AnalyticsService.cs" Link="Web/Services/AnalyticsService.cs" />
     <!-- Target URL of a language switch, P01/P02/P03/P11 (#430). -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Localization/LocaleUrl.cs" Link="Web/Localization/LocaleUrl.cs" />
   </ItemGroup>

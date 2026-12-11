@@ -522,7 +522,15 @@
     "copyright": "© HouseFlow",
     "privacy": "Politique de confidentialité",
     "terms": "Conditions d'utilisation",
-    "api": "API pour développeurs"
+    "api": "API pour développeurs",
+    "cookies": "Gérer mes cookies"
+  },
+  "analytics": {
+    "title": "Mesure d'audience",
+    "message": "Avec votre accord, nous mesurons l'usage de HouseFlow (pages visitées, clics, enregistrement anonymisé de sessions dont les textes sont masqués) pour l'améliorer. Rien n'est déposé avant votre choix, qui reste modifiable à tout moment.",
+    "privacyLink": "En savoir plus",
+    "accept": "Accepter",
+    "refuse": "Refuser"
   },
   "admin": {
     "title": "Administration",
