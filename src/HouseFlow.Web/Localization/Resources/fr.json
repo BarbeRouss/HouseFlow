@@ -631,8 +631,7 @@
     "memo": "Mémo de l'entretien"
   },
   "typeModal": {
-    "noPeriod": "Sans période",
-    "noPeriodHelp": "Intervention ponctuelle, sans rythme fixe : pas d'échéance, jamais « En retard ».",
+    "noPeriod": "Aucune",
     "addTitle": "Nouvel entretien",
     "editTitle": "Modifier l'entretien",
     "name": "Nom",
