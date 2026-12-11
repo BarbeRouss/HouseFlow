@@ -15,7 +15,8 @@
    without border, Email, Mot de passe with a 44 px eye button, « Se souvenir de moi », « Se
    connecter » full width, « Pas encore de compte ? Créer un compte », demo login) · compact C7 footer
    at the bottom of the column (frozen footer.* labels; AuthLayout draws no footer on this page).
-   Panel: three C3-like cards from DemoData (decorative) + the tagline. *@
+   Panel: three translucent decorative cards (no shadow, faded, cut by the panel edge, not
+   interactive) + the tagline. *@
 <div class="grid flex-1 lg:grid-cols-[minmax(0,1fr)_520px]">
     <div class="hf-gutter flex flex-col gap-6 pb-5 pt-4">
         <div class="flex min-h-11 items-center justify-between gap-3">
@@ -107,22 +108,24 @@
         <Footer Compact="true" />
     </div>
 
-    @* ≥ 1024 only, decorative: the tagline is the only text worth reading, the cards illustrate it. *@
-    <div class="hidden flex-col justify-between gap-7 bg-brand-panel px-12 pb-12 pt-[72px] lg:flex" data-testid="login-panel">
-        <div class="flex flex-col gap-3" aria-hidden="true">
+    @* ≥ 1024 only, decorative: the tagline is the only text worth reading. The cards are a faded
+       backdrop (translucent, no shadow, pushed past the right edge so overflow-hidden cuts them,
+       pointer-events-none) so they never read as clickable UI next to the form. *@
+    <div class="relative hidden flex-col justify-between gap-7 overflow-hidden bg-brand-panel px-12 pb-12 pt-[72px] lg:flex" data-testid="login-panel">
+        <div class="pointer-events-none -mr-24 flex select-none flex-col gap-3 opacity-70" aria-hidden="true">
             @foreach (var task in PanelTasks)
             {
-                <div class="flex items-center gap-3.5 rounded-[14px] bg-card px-[18px] py-3.5 shadow-panel">
+                <div class="flex items-center gap-3.5 rounded-[14px] bg-white/15 px-[18px] py-3.5 ring-1 ring-white/20">
                     <DeviceTile Type="@task.DeviceType" Size="44" />
                     <div class="min-w-0 flex-1">
-                        <div class="text-base font-semibold text-foreground">@task.Name</div>
-                        <div class="text-[13px] text-muted-foreground">@task.DeviceName</div>
+                        <div class="text-base font-semibold text-white/90">@task.Name</div>
+                        <div class="text-[13px] text-white/70">@task.DeviceName</div>
                     </div>
                     <StatusBadge Status="task.DueStatus" Text="@Due(task)" Plain="true" Class="text-sm" />
                 </div>
             }
         </div>
-        <p class="max-w-[420px] font-display text-[30px] font-semibold leading-[1.15] tracking-[-.015em] text-balance text-white">@T("auth.loginTagline")</p>
+        <p class="relative max-w-[420px] font-display text-[30px] font-semibold leading-[1.15] tracking-[-.015em] text-balance text-white">@T("auth.loginTagline")</p>
     </div>
 </div>
 
