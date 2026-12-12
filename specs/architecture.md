@@ -438,6 +438,25 @@ Détail (format PFX, idempotence, serveur ACME de staging) :
 
 ---
 
+### Journaux de l'API
+
+Serilog écrit sur la console (asynchrone) : Azure Container Apps la transmet à **Log Analytics**, qui reste la référence de
+diagnostic Azure (30 jours). **En production seulement**, une copie part aussi vers **PostHog Logs** (Cloud EU) par le sink
+OTLP de Serilog, en lot et en asynchrone (#450, [ADR-002](../docs/architecture/adr-002-server-logs-posthog.md)) :
+
+- L'export n'existe que si `PostHog__LogsEndpoint`, `PostHog__ProjectKey` (clé publique `phc_...`, pas un secret) et
+  `PostHog__Environment` sont posées sur la Container App de l'API. Terraform ne les pose que si
+  `posthog_logs_enabled = true` (`instances/prod.tfvars`) et si `posthog_key` est fourni (`TF_VAR_posthog_key` : étape
+  `Plan` de `plan-prod` dans `pipeline.yml`, variable de dépôt `POSTHOG_KEY`). Preprod, previews, dev, E2E et tests n'exportent rien.
+- Un PostHog absent, mal configuré ou injoignable ne bloque jamais le démarrage ni une requête : avertissement console
+  (sans la clé) ou échec d'envoi tracé par `SelfLog` sur la console.
+- Un filtre (`SensitivePropertyScrubber`) retire d'abord les propriétés à risque (e-mail, IP, jeton, mot de passe...) et
+  remplace l'exception par son type et sa pile d'appels.
+- **Couper l'export** : vider `PostHog__LogsEndpoint` sur la Container App (portail ou `az containerapp update`) crée une
+  révision sans export, sans toucher au code ; le prochain `apply` remettrait la valeur, la coupure durable est
+  `posthog_logs_enabled = false` dans `prod.tfvars`. La sortie console, donc Log Analytics, n'est jamais touchée.
+- Coût : 0 (offre gratuite, 10 Go ingérés par mois, 14 jours de rétention ; à la limite l'ingestion s'arrête, sans facturation).
+
 ## Coûts estimés (MVP)
 
 La production est la seule dépense Azure permanente ; les previews de PR tournent sur le homelab (pas de coût

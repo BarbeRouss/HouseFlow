@@ -6,8 +6,8 @@
 |---|---|
 | **Responsable de traitement** | **Rouss Consulting SRL** (service HouseFlow) |
 | **Contact vie privée** | `privacy@houseflow.cloud` |
-| **Date** | 2026-12-11 |
-| **Version** | 1.2 |
+| **Date** | 2026-12-12 |
+| **Version** | 1.3 |
 | **Revue** | annuelle, et à chaque ajout ou changement de sous-traitant |
 
 > **Rappel.** L'article 28(1) interdit de faire appel à un sous-traitant qui ne présenterait pas de **garanties suffisantes**, et l'article 28(3) impose un **contrat écrit** couvrant huit obligations précises. Répondre « notre hébergeur est conforme au RGPD » n'exonère de rien : la conformité incombe au **responsable de traitement**, qui doit démontrer avoir choisi, encadré et vérifié chacun de ses sous-traitants.
@@ -19,7 +19,7 @@
 | Sous-traitant | Rôle | Données traitées | Localisation | Mécanisme de transfert | DPA |
 |---|---|---|---|---|---|
 | [**Microsoft Azure**](#2-microsoft-azure) | Hébergement, base de données, réseau, journaux de plateforme | **Toutes** les données applicatives | West Europe (Pays-Bas) | Adéquation EU-US DPF + CCT (pour le support hors EEE) | Microsoft Products and Services DPA, **édition de novembre 2026** (voir § 2.5) |
-| [**PostHog**](#3-bis-posthog-mesure-daudience) *(uniquement avec le consentement de l'utilisateur, en production)* | Mesure d'audience et enregistrement de sessions | Événements d'usage anonymes, textes et champs masqués ; **aucune** donnée de compte | Francfort (UE), société américaine | Adéquation EU-US DPF + CCT | PostHog DPA, à accepter dans l'application PostHog (voir § 3 bis) |
+| [**PostHog**](#3-bis-posthog-mesure-daudience) *(en production uniquement : mesure d'audience **avec le consentement** de l'utilisateur ; journaux serveur **sans consentement**, intérêt légitime)* | Mesure d'audience et enregistrement de sessions ; journaux applicatifs de l'API (PostHog Logs) | Événements d'usage anonymes, textes et champs masqués ; journaux techniques de l'API (identifiants techniques, sans e-mail ni IP) ; **aucune** donnée de compte en clair | Francfort (UE), société américaine | Adéquation EU-US DPF + CCT | PostHog DPA, à accepter dans l'application PostHog (voir § 3 bis) |
 | **GitHub** *(non sous-traitant — voir [§ 3](#3-github))* | Dépôt de code, CI/CD, registre d'images de conteneurs | **Aucune donnée personnelle d'utilisateur** | États-Unis / mondial | Sans objet | **Aucun contrat requis** (Art. 28 inapplicable) |
 
 **Deux destinataires techniques, qualifiés le 2026-09-23 :**
@@ -33,7 +33,7 @@
 
 En dehors d'eux, HouseFlow n'utilise :
 
-- **aucun autre outil d'analytics** que PostHog (§ 3 bis, avec consentement, production seulement) : ni Google Analytics, ni Matomo, ni Plausible, ni aucun équivalent ;
+- **aucun autre outil d'analytics** que PostHog (§ 3 bis, mesure d'audience avec consentement, production seulement) : ni Google Analytics, ni Matomo, ni Plausible, ni aucun équivalent ;
 - **aucun fournisseur d'emailing transactionnel** (l'envoi d'emails n'est pas implémenté) ;
 - **aucun outil de support ou de ticketing tiers** (le support est assuré par messagerie directe) ;
 - **aucun outil de supervision ou d'APM tiers** (ni Sentry, ni Datadog, ni New Relic) ;
@@ -243,8 +243,8 @@ Ces règles valent aussi pour les agents Claude Code qui lisent le dépôt (c'é
 |---|---|
 | **Entité** | **PostHog Inc.** (société américaine) — filiales internes listées dans son DPA : PostHog GmbH (Allemagne), Hiberly Ltd (Royaume-Uni) |
 | **Qualification** | **Sous-traitant** (Art. 28) : il traite des données personnelles — événements d'usage et enregistrements de sessions, qui peuvent contenir des identifiants en ligne — pour le compte de Rouss Consulting SRL. Contrairement à GitHub, un contrat est donc requis. |
-| **Usage** | Mesure d'audience (pages vues, clics, parcours) et enregistrement de sessions, pour piloter le produit sur des faits. **Production uniquement**, et **uniquement après le consentement** de la personne (bandeau, [fiche TR-10](./processing-register.md)). Aucune prévisualisation, preprod, environnement local ni test n'envoie quoi que ce soit : la clé du projet n'est écrite que par le déploiement de production. |
-| **Offre** | Gratuite, sans carte bancaire : 1 M d'événements et 5 000 enregistrements par mois, 1 projet, 1 an de rétention. À la limite, la collecte **s'arrête** : aucun coût possible. |
+| **Usage** | **(1) Mesure d'audience** (pages vues, clics, parcours) et enregistrement de sessions, pour piloter le produit sur des faits. **Production uniquement**, et **uniquement après le consentement** de la personne (bandeau, [fiche TR-10](./processing-register.md)). **(2) Journaux applicatifs de l'API** (PostHog Logs, depuis le 2026-12-12, #450) : copie des journaux Serilog pour diagnostiquer une panne, **sans consentement** (intérêt légitime, Art. 6(1)(f), [fiche TR-04](./processing-register.md)) ; la mesure d'audience, elle, reste soumise au bandeau. Aucune prévisualisation, preprod, environnement local ni test n'envoie quoi que ce soit : la clé du projet n'est écrite que par le déploiement de production. |
+| **Offre** | Gratuite, sans carte bancaire : 1 M d'événements et 5 000 enregistrements par mois, 1 projet, 1 an de rétention ; journaux : 10 Go ingérés par mois, **14 jours** de rétention (relevé du 2026-12-08). À la limite, la collecte **s'arrête** : aucun coût possible. |
 
 ### 3 bis.2 Données traitées
 
@@ -254,6 +254,8 @@ Ces règles valent aussi pour les agents Claude Code qui lisent le dépôt (c'é
 | Enregistrement de session (structure de la page) | **Oui**, après consentement — **tous les textes** (`mask_all_text`, `maskTextSelector: '*'`), **tous les champs de saisie** (`maskAllInputs`, mots de passe compris) et **tous les attributs** d'éléments sont masqués **avant envoi** ; ni corps ni en-têtes de requêtes réseau ; enregistrement suspendu sur les écrans d'autorisation OAuth et les liens d'invitation |
 | Identifiant de compte, e-mail, nom, prénom, noms de maisons ou d'appareils, notes, prestataires | **NON** — aucun `identify`, sessions **anonymes** (`person_profiles: never`) |
 | Adresse IP | **Non conservée** : réglage « Discard client IP data » du projet PostHog **à activer** (voir activation ci-dessous) et option `ip: false` du client |
+| **Journaux applicatifs de l'API** : date, gravité, message, identifiants techniques (`UserId`, `FamilyId`, `ClientId`, préfixe de clé API), type et pile d'appels d'une exception | **Oui, sans consentement**, en production — `service.name = houseflow-api`, `deployment.environment.name = prod` |
+| Journaux applicatifs : e-mail, adresse IP, jeton, mot de passe, secret, cookie, téléphone, adresse, message d'exception | **NON** — jamais journalisés (règle du projet) ; le filtre d'export `SensitivePropertyScrubber` retire en plus les propriétés dont le nom les désigne, masque e-mails et IPv4 restés dans une valeur et remplace l'exception par son type et sa pile d'appels |
 
 ### 3 bis.3 Localisation, transferts et contrat
 
@@ -268,13 +270,15 @@ Ces règles valent aussi pour les agents Claude Code qui lisent le dépôt (c'é
 |---|---|
 | **DPA signé par l'éditeur** | *[à renseigner par l'éditeur : date de signature et lieu d'archivage de la copie PandaDoc, avant l'activation]* |
 | **« Discard client IP data »** | *[à confirmer par l'éditeur à la création du projet]* |
-| **Clé publique `phc_…`** | Variable de dépôt GitHub `POSTHOG_KEY` (non secrète) ; absente = mesure et bandeau désactivés |
+| **Clé publique `phc_…`** | Variable de dépôt GitHub `POSTHOG_KEY` (non secrète) ; absente = mesure, bandeau et export des journaux désactivés |
+| **Export des journaux** | Variables `PostHog__LogsEndpoint`, `PostHog__ProjectKey` et `PostHog__Environment` posées sur la Container App de l'API par Terraform, **prod seulement** (`posthog_logs_enabled = true` dans `instances/prod.tfvars`). Les vider sur la Container App coupe l'export sans redéploiement de code ; la coupure durable est `posthog_logs_enabled = false`. La sortie console (Log Analytics) n'est jamais touchée. |
 
 ### 3 bis.4 Mesures de sécurité et risque résiduel
 
 - Chargement **après consentement uniquement**, depuis le CDN de PostHog (script non épinglé, tiers de confiance disposant d'un accès JavaScript complet à la page une fois le consentement donné — arbitrage assumé dans l'ADR).
 - Nettoyage des adresses sur **chaque** événement (`before_send`) : aucun jeton de lien d'invitation, aucun paramètre OAuth ne part, quelle que soit la route.
 - Retrait du consentement : arrêt immédiat, effacement des clés `ph_*` du navigateur.
+- Journaux de l'API : envoi en lot et asynchrone (un PostHog indisponible ne ralentit ni ne bloque aucune requête ; un lot perdu est signalé sur la console), file bornée, exporteur jamais activé hors production, TLS, clé publique du projet seule (aucun secret). [ADR-002](../architecture/adr-002-server-logs-posthog.md).
 - **À vérifier une fois en production** après activation : qu'aucun texte en clair n'apparaît dans les premiers enregistrements.
 
 ## 4. Autres destinataires
@@ -337,6 +341,7 @@ Un nouveau sous-traitant ne peut être mis en production qu'après avoir franchi
 | 1.0 | 2026-09-11 | Création — Microsoft Azure et GitHub ; confirmation de l'absence d'analytics, d'emailing et d'outil de support tiers ; procédure d'ajout d'un sous-traitant. |
 | 1.1 | 2026-11-11 | Qualification du fournisseur d'un client IA connecté par MCP (#307) : destinataire choisi par l'utilisateur, non sous-traitant ; serveur d'autorisation embarqué, aucun sous-traitant ajouté. |
 | 1.2 | 2026-12-11 | **PostHog** ajouté (#439) : mesure d'audience et enregistrement de sessions, Cloud EU (Francfort), sous-traitant Art. 28, avec consentement et en production uniquement ; transfert encadré par le DPF et les CCT du DPA. DPA à signer par l'éditeur avant l'activation. |
+| 1.3 | 2026-12-12 | **PostHog** reçoit aussi les **journaux applicatifs de l'API** (#450) : PostHog Logs, production uniquement, **sans consentement** (intérêt légitime, TR-04), sans e-mail ni IP, 14 jours de rétention. La mention « uniquement avec le consentement » ne vise plus que la mesure d'audience. |
 
 ---
 

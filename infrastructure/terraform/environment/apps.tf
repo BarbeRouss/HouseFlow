@@ -145,6 +145,21 @@ resource "azurerm_container_app" "api" {
         name  = "DEMO_MODE"
         value = tostring(var.demo_mode)
       }
+      # Journaux de l'API vers PostHog Logs (#450, sink OTLP de Serilog) : prod uniquement. L'export n'existe que si les
+      # trois variables sont posées ; la clé est la clé publique du projet (phc_...), pas un secret. Vider
+      # PostHog__LogsEndpoint (ou la clé) sur la Container App coupe l'export sans toucher au code ; la coupure durable
+      # est posthog_logs_enabled = false dans prod.tfvars. La sortie console, donc Log Analytics, reste inchangée.
+      dynamic "env" {
+        for_each = var.posthog_logs_enabled && var.posthog_key != "" ? {
+          LogsEndpoint = "https://eu.i.posthog.com/i/v1/logs"
+          ProjectKey   = var.posthog_key
+          Environment  = var.name
+        } : {}
+        content {
+          name  = "PostHog__${env.key}"
+          value = env.value
+        }
+      }
       # Apex → www (#217) : l'API répond 308 vers le frontend aux requêtes adressées à l'apex.
       # Sans ces deux variables (tout sauf la prod), le middleware n'est pas enregistré.
       dynamic "env" {

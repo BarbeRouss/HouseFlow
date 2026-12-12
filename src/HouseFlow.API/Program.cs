@@ -4,6 +4,7 @@ using Hangfire.PostgreSql;
 using HouseFlow.API.Authentication;
 using HouseFlow.API.Configuration;
 using HouseFlow.API.Filters;
+using HouseFlow.API.Logging;
 using HouseFlow.API.Mcp;
 using HouseFlow.API.Middleware;
 using HouseFlow.API.OAuth;
@@ -27,31 +28,21 @@ using Npgsql;
 using OpenIddict.Abstractions;
 using OpenIddict.EntityFrameworkCore.Models;
 using Serilog;
-using Serilog.Events;
 using BCryptNet = BCrypt.Net.BCrypt;
 
-// Configure Serilog with async console sink for better performance
-Log.Logger = new LoggerConfiguration()
-    .MinimumLevel.Information()
-    .MinimumLevel.Override("Microsoft.AspNetCore", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Database.Command", LogEventLevel.Warning)
-    .MinimumLevel.Override("Microsoft.EntityFrameworkCore.Query", LogEventLevel.Error)
-    // OpenIddict dumps every protocol request and response at Information level; it redacts codes
-    // and tokens but not code_verifier, state or login_hint (an email). Warnings (token replay
-    // detection…) carry identifiers only.
-    .MinimumLevel.Override("OpenIddict", LogEventLevel.Warning)
-    .Enrich.FromLogContext()
-    .WriteTo.Async(a => a.Console())
-    .CreateLogger();
+// Bootstrap logger (console only): live before the host and its configuration exist, so startup
+// errors reach the console. The host replaces it below (LoggingSetup).
+Log.Logger = LoggingSetup.CreateBootstrapLogger();
+LoggingSetup.EnableSelfLog();
 
 try
 {
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Use Serilog
-builder.Host.UseSerilog();
+// Serilog: async console (Log Analytics) and, in production only, PostHog Logs over OTLP (issue #450).
+builder.Host.UseSerilog((context, _, logger) => LoggingSetup.Configure(
+    logger, context.Configuration, warning => Log.Warning("{Warning}", warning)));
 
 // Add services to the container.
 builder.Services.AddControllers(options =>

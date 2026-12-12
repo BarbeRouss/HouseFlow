@@ -131,6 +131,23 @@ variable "demo_mode" {
   default     = false
 }
 
+variable "posthog_logs_enabled" {
+  description = "Exporte les journaux de l'API vers PostHog Logs (OTLP, #450). Activé par instances/prod.tfvars uniquement : toute autre instance (preprod, previews) n'exporte rien, par construction. La sortie console (Log Analytics) n'est jamais touchée."
+  type        = bool
+  default     = false
+}
+
+variable "posthog_key" {
+  description = "Clé publique du projet PostHog (phc_..., la même que celle du frontend, #439) : ce n'est pas un secret. Posée par le plan de la prod uniquement (TF_VAR_posthog_key dans pipeline.yml). Vide = aucun export, même si posthog_logs_enabled est vrai."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.posthog_key == "" || startswith(var.posthog_key, "phc_")
+    error_message = "posthog_key doit être la clé publique du projet PostHog (phc_...), ou vide."
+  }
+}
+
 variable "preserved_emails" {
   description = "Comptes laissés intacts par la pseudonymisation du dump nocturne (instance permanente uniquement) : tous les autres sont remplacés avant que la donnée ne quitte la prod"
   type        = list(string)

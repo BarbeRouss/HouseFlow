@@ -597,6 +597,10 @@ jobs:
           TF_VAR_jwt_key: ${{ secrets.JWT_KEY }}
           TF_VAR_image_tag: ${{ needs.build.outputs.version }}
           TF_VAR_dumps_storage_account_name: ${{ env.TFSTATE_ACCOUNT }}
+          # Public PostHog project key (#439), a repository VARIABLE (not a secret): the API exports its logs to
+          # PostHog Logs (#450). Prod plan only (`apply-prod` applies this plan file), and only with
+          # posthog_logs_enabled in prod.tfvars: the preprod job, previews, E2E and dev never get it.
+          TF_VAR_posthog_key: ${{ vars.POSTHOG_KEY }}
         run: |
           set -euo pipefail
           terraform plan -input=false -out=tfplan -var-file=instances/prod.tfvars

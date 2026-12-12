@@ -108,6 +108,12 @@
                 <td>Autorisation : jusqu'à ce que vous la révoquiez (Paramètres → Applications connectées) ou supprimiez votre compte ; jeton de renouvellement valable 30 jours, prolongé à chaque renouvellement. Jeton révoqué ou expiré, et autorisation révoquée : purgés au plus 30 jours après. Application enregistrée mais jamais autorisée : supprimée 30 jours après son enregistrement. Journal d'appel : 1 an sous forme identifiante, puis anonymisation ; purge définitive à 3 ans</td>
             </tr>
             <tr>
+                <td>Journaux techniques de fonctionnement du serveur (événements de l'application : date, gravité, message, identifiants techniques tels que l'identifiant de compte, erreurs ; <strong>jamais</strong> d'adresse e-mail, d'adresse IP, de jeton ni de mot de passe, retirés avant l'envoi à PostHog)</td>
+                <td>Diagnostiquer une panne ou un incident de sécurité</td>
+                <td>Intérêt légitime (sécurité et bon fonctionnement) — art. 6(1)(f)</td>
+                <td>30 jours chez Microsoft Azure ; 14 jours chez PostHog, puis suppression automatique</td>
+            </tr>
+            <tr>
                 <td>Journaux d'audit (identifiant de compte, adresse e-mail, adresse IP, chaîne d'identification du navigateur « User-Agent », valeurs avant / après modification — jamais de mot de passe, de jeton ni de clé)</td>
                 <td>Sécurité, traçabilité des modifications, preuve en cas d'incident</td>
                 <td>Intérêt légitime (sécurité) — art. 6(1)(f)</td>
@@ -215,7 +221,16 @@
     <strong>Mesure d'audience (uniquement si vous l'acceptez).</strong> Si, et seulement si, vous acceptez la
     mesure d'audience, nous faisons appel à <strong>PostHog</strong> (PostHog Inc.), qui agit comme
     <em>sous-traitant</em> sur la base de son accord de traitement des données (DPA), et héberge les données en
-    <strong>Union européenne</strong> (Francfort, Allemagne). Sans votre accord, rien n'est envoyé à PostHog.
+    <strong>Union européenne</strong> (Francfort, Allemagne). Sans votre accord, aucune donnée de navigation n'est envoyée à PostHog depuis votre navigateur.
+</p>
+<p>
+    <strong>Journaux techniques du serveur (sans consentement).</strong> Pour diagnostiquer une panne depuis un
+    seul outil, le serveur envoie aussi à PostHog, en plus de Microsoft Azure, ses journaux de fonctionnement :
+    date, gravité, message et identifiants techniques (par exemple l'identifiant de compte). Ils ne contiennent
+    <strong>ni adresse e-mail, ni adresse IP, ni jeton, ni mot de passe</strong> : ces champs sont retirés avant
+    l'envoi. Cet envoi ne dépend pas du choix du bandeau (qui ne concerne que votre navigateur) : il se fonde sur
+    notre intérêt légitime (art. 6(1)(f)). Il n'a lieu qu'en production, et PostHog supprime ces journaux
+    au bout de 14 jours.
 </p>
 <p>
     Nous n'utilisons <strong>aucun</strong> autre sous-traitant : pas de service d'emailing tiers, pas d'outil de
@@ -241,7 +256,8 @@
     Francfort (Union européenne). PostHog Inc. étant une société américaine, un accès ponctuel depuis les
     États-Unis (support, maintenance) reste possible : il est encadré par la <strong>décision d'adéquation
     EU-US Data Privacy Framework</strong> (art. 45), PostHog Inc. figurant sur la liste des organisations
-    certifiées, et par les <strong>clauses contractuelles types</strong> de son DPA (art. 46(2)(c)).
+    certifiées, et par les <strong>clauses contractuelles types</strong> de son DPA (art. 46(2)(c)). Il en va de même
+    pour les journaux techniques du serveur (§ 5).
 </p>
 <p>
     <strong>Exception à votre initiative.</strong> Si vous autorisez une application connectée (§ 5), les
@@ -288,7 +304,7 @@
 <p class="rounded-lg border border-warning-border bg-warning-soft p-4">
     <strong>Vous avez le droit de vous opposer</strong> à tout moment, pour des raisons tenant à votre
     situation particulière, aux traitements fondés sur notre intérêt légitime : journaux d'audit,
-    jetons de session et invitations. Écrivez-nous à
+    journaux techniques du serveur, jetons de session et invitations. Écrivez-nous à
     <a href="mailto:@LegalConstants.PrivacyContactEmail">@LegalConstants.PrivacyContactEmail</a> :
     nous cesserons le traitement, sauf motif légitime impérieux que nous vous exposerons.
 </p>
@@ -497,6 +513,11 @@
 </p>
 <p><strong>Historique des versions :</strong></p>
 <ul>
+    <li><strong>Version 2026-12-12</strong> — journaux techniques du serveur : PostHog (hébergement UE) reçoit
+        désormais, en plus de Microsoft Azure, les journaux de fonctionnement de l'application (date, gravité, message,
+        identifiants techniques), sans adresse e-mail, adresse IP, jeton ni mot de passe, sans consentement, sur la
+        base de notre intérêt légitime et pour 14 jours (§ 3, § 5, § 6). La mesure d'audience du navigateur
+        (version 2026-12-11) reste soumise à votre accord.</li>
     <li><strong>Version 2026-12-11</strong> — mesure d'audience par PostHog (hébergement UE), avec votre
         consentement : nouveau bandeau de choix, lien « Gérer mes cookies », sessions anonymes et textes masqués,
         PostHog ajouté comme sous-traitant (§ 5), transferts (§ 6), base légale et durée de conservation (§ 3),

@@ -101,6 +101,12 @@
                 <td>Authorisation: until you revoke it (Settings → Connected apps) or delete your account; refresh token valid 30 days, extended at each renewal. Revoked or expired token, and revoked authorisation: purged at most 30 days later. Application registered but never authorised: deleted 30 days after registration. Call log: 1 year in identifiable form, then anonymised; permanently purged after 3 years</td>
             </tr>
             <tr>
+                <td>Technical server logs (application events: date, severity, message, technical identifiers such as the account id, errors; <strong>never</strong> an email address, IP address, token or password, removed before being sent to PostHog)</td>
+                <td>Diagnose an outage or a security incident</td>
+                <td>Legitimate interests (security and proper operation) — Art. 6(1)(f)</td>
+                <td>30 days at Microsoft Azure; 14 days at PostHog, then automatic deletion</td>
+            </tr>
+            <tr>
                 <td>Audit logs (account id, email address, IP address, browser "User-Agent" string, values before / after a change — never a password, token or key)</td>
                 <td>Security, traceability of changes, evidence in case of an incident</td>
                 <td>Legitimate interests (security) — Art. 6(1)(f)</td>
@@ -204,7 +210,15 @@
     <strong>Audience measurement (only if you accept it).</strong> If, and only if, you accept audience
     measurement, we use <strong>PostHog</strong> (PostHog Inc.), which acts as a <em>processor</em> under its data
     processing agreement (DPA) and hosts the data in the <strong>European Union</strong> (Frankfurt, Germany).
-    Without your consent, nothing is sent to PostHog.
+    Without your consent, no browsing data is sent to PostHog from your browser.
+</p>
+<p>
+    <strong>Technical server logs (without consent).</strong> To diagnose an outage from a single tool, the
+    server also sends PostHog, in addition to Microsoft Azure, its operating logs: date, severity, message and
+    technical identifiers (for example the account id). They contain <strong>no email address, IP address, token
+    or password</strong>: these fields are removed before sending. This does not depend on the banner choice
+    (which only concerns your browser): it is based on our legitimate interests (Art. 6(1)(f)). It only happens in
+    production, and PostHog deletes these logs after 14 days.
 </p>
 <p>
     We use <strong>no other processor</strong>: no third-party emailing service, no external monitoring tool.
@@ -229,7 +243,8 @@
     Frankfurt (European Union). PostHog Inc. being a US company, occasional access from the United States
     (support, maintenance) remains possible: it is governed by the <strong>EU-US Data Privacy Framework adequacy
     decision</strong> (Art. 45), PostHog Inc. being on the list of certified organisations, and by the
-    <strong>standard contractual clauses</strong> of its DPA (Art. 46(2)(c)).
+    <strong>standard contractual clauses</strong> of its DPA (Art. 46(2)(c)). The same applies to the technical
+    server logs (§ 5).
 </p>
 <p>
     <strong>Exception at your initiative.</strong> If you authorise a connected application (§ 5), the data
@@ -274,8 +289,8 @@
      separately" from any other information — hence this callout. -->
 <p class="rounded-lg border border-warning-border bg-warning-soft p-4">
     <strong>You have the right to object</strong> at any time, on grounds relating to your particular
-    situation, to the processing based on our legitimate interests: audit logs, session tokens and
-    invitations. Write to
+    situation, to the processing based on our legitimate interests: audit logs, technical server logs,
+    session tokens and invitations. Write to
     <a href="mailto:@LegalConstants.PrivacyContactEmail">@LegalConstants.PrivacyContactEmail</a>:
     we will stop the processing unless we demonstrate compelling legitimate grounds, which we will
     explain to you.
@@ -476,6 +491,11 @@
 </p>
 <p><strong>Version history:</strong></p>
 <ul>
+    <li><strong>Version 2026-12-12</strong> — technical server logs: PostHog (EU hosting) now receives, in
+        addition to Microsoft Azure, the application's operating logs (date, severity, message, technical
+        identifiers), without email address, IP address, token or password, without consent, on the basis of our
+        legitimate interests and for 14 days (§ 3, § 5, § 6). Browser audience measurement (version 2026-12-11)
+        remains subject to your consent.</li>
     <li><strong>Version 2026-12-11</strong> — audience measurement with PostHog (EU hosting), with your consent:
         new choice banner, "Manage my cookies" link, anonymous sessions with all texts masked, PostHog added as a
         processor (§ 5), transfers (§ 6), legal basis and retention period (§ 3), withdrawal of consent (§ 8),
