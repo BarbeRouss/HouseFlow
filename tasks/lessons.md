@@ -603,3 +603,7 @@ Même ordre d'idée : un Traefik < 3.6 ne se connecte pas à Docker 29 (« clien
 ### Jamais de valeur pouvant contenir `/` dans un segment de chemin
 **Contexte:** #389 — le `client_id` URL de Claude (CIMD) mis dans `GET /oauth/clients/{clientId}` : en production l'ingress Azure Container Apps décode `%2F` avant Kestrel, la route est perdue (404), alors que le test en mémoire (TestServer) passe.
 **Leçon:** une URL ou un identifiant externe va en paramètre de requête ou dans le corps, jamais dans un segment de chemin. Ne pas contourner par double encodage (dépend de l'ingress).
+
+### Migration EF et mesure de mise en page : deux pièges de l'outillage
+**Contexte:** #429 (colonne `AnchorYear`, contrôle de fréquence sur une ligne).
+**Leçon:** (1) `dotnet ef migrations add` en EF 11 réécrit tout `HouseFlowDbContextModelSnapshot.cs` au nouveau format (espaces de noms de fichier, indentation) : un diff de 900 lignes. Écrire la migration, son `Designer.cs` (copie du précédent) et la ligne du snapshot à la main, dans le style des fichiers existants. (2) `scrollWidth` ne signale pas un texte centré qui déborde des deux côtés (il ne voit que la moitié droite) : pour prouver qu'un libellé tient dans son segment, mesurer la largeur du texte (`Range.selectNodeContents(...).getBoundingClientRect()`) contre `clientWidth`. Les classes Tailwind absentes des sources (`flex-none`, `px-0.5`…) ne sont pas dans `app.css` : une page de test statique doit utiliser le CSS construit après la modification.

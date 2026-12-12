@@ -180,7 +180,8 @@
     "fixedBadge": "À date fixe",
     "fixedMonthly": "Le {day} de chaque mois",
     "fixedYearly": "Chaque année le {day} {month}",
-    "fixedEvery": "Tous les {count} mois, à partir du {day} {month}"
+    "fixedEvery": "Tous les {count} mois, à partir du {day} {month}",
+    "fixedEveryFrom": "{period}, à partir du {day} {month} {year}"
   },
   "header": {
     "home": "Accueil"
@@ -522,7 +523,15 @@
     "copyright": "© HouseFlow",
     "privacy": "Politique de confidentialité",
     "terms": "Conditions d'utilisation",
-    "api": "API pour développeurs"
+    "api": "API pour développeurs",
+    "cookies": "Gérer mes cookies"
+  },
+  "analytics": {
+    "title": "Mesure d'audience",
+    "message": "Avec votre accord, nous mesurons l'usage de HouseFlow (pages visitées, clics, enregistrement anonymisé de sessions dont les textes sont masqués) pour l'améliorer. Rien n'est déposé avant votre choix, qui reste modifiable à tout moment.",
+    "privacyLink": "En savoir plus",
+    "accept": "Accepter",
+    "refuse": "Refuser"
   },
   "admin": {
     "title": "Administration",
@@ -611,7 +620,9 @@
     "year": "Année",
     "older": "Plus ancien",
     "unknown": "Je ne sais pas",
-    "chooseMonth": "Choisissez le mois"
+    "precise": "Mois précis",
+    "chooseMonth": "Choisissez le mois",
+    "chooseYear": "Choisissez l'année"
   },
   "recordModal": {
     "title": "{type} · {device}",
@@ -644,14 +655,21 @@
     "modeFixedDateHelp": "L'entretien revient toujours à la même date du calendrier (ex. le 1er de chaque mois), que vous l'ayez fait en avance ou en retard.",
     "anchorDay": "Jour du mois",
     "anchorMonth": "À partir du mois de",
+    "anchorYear": "Année de départ",
+    "anchorYearRequired": "Indiquez l'année de la première échéance.",
+    "anchorYearRange": "L'année doit être comprise entre 2000 et 2100.",
     "anchorDayRequired": "Indiquez le jour du mois.",
     "anchorDayRange": "Le jour doit être compris entre 1 et 31.",
     "anchorDayMonth": "Ce jour n'existe pas dans le mois choisi.",
-    "months1": "1 mois",
     "months3": "3 mois",
     "months6": "6 mois",
     "year1": "1 an",
     "years2": "2 ans",
+    "shortMonths1": "1 mois",
+    "shortMonths3": "3 mois",
+    "shortMonths6": "6 mois",
+    "shortYear1": "1 an",
+    "shortYears2": "2 ans",
     "other": "Autre",
     "every": "Tous les",
     "count": "Nombre",

@@ -29,7 +29,7 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 2. **P06 : chaque équipement coché affiche 3 champs**, dans cet ordre :
    - **Nom de l'entretien** : pré-rempli depuis le catalogue, modifiable, requis, 100 caractères maximum. S'il est vidé, il reprend la valeur par défaut quand on quitte le champ.
    - **Fréquence** : liste 3 mois / 6 mois / 1 an / 2 ans, pré-remplie depuis le catalogue.
-   - **Dernier entretien** : mois et année, règle R2.
+   - **Dernier entretien** : choix en deux temps, règle R2. Trois choix visibles (`radiogroup`) : « Je ne sais pas » (défaut), « Plus ancien », « Mois précis ». Les listes Mois puis Année n'apparaissent que sous « Mois précis » (vides, requises). Compact : les trois choix sur une ligne, ou sur deux si la largeur manque, sans troncature.
 3. **P11 Compte : une seule colonne de 720 px, sans menu latéral.** Les ancres `#profil`, `#preferences`, etc. restent dans l'URL.
 4. **Icône de l'app : maison-calendrier dont une case prend la couleur du statut** (détails dans la section Assets).
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
@@ -215,7 +215,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 | ID | Route | Points visuels clés |
 |---|---|---|
 | P01 | `/{locale}` | Hero + aperçu du dashboard dans une **fenêtre de navigateur** (3 points, barre d'adresse `houseflow.cloud/fr/dashboard`), fondu vers `background` sur les 110 derniers px. L'aperçu est rendu avec **les vrais composants de P07 et des données de démo** (pas de capture d'écran). Au-dessus de 640 px : dashboard desktop à l'échelle 0,7. En dessous : version mobile, à plat. En-tête public : sélecteur de langue compact FR / EN dans le groupe de droite, avant « Se connecter » (« Créer un compte » reste masqué sous 640 px ; pas de débordement à 320 px). |
-| P02 | `/login` | Formulaire de 400 px. Erreur en bandeau `late-soft`. Panneau indigo ≥ 1024 px avec 3 lignes d'entretien et une phrase d'accroche. Sélecteur de langue compact FR / EN à droite de la ligne de logo (la query `returnUrl` est conservée). |
+| P02 | `/login` | Formulaire de 400 px. Erreur en bandeau `late-soft`. Panneau indigo ≥ 1024 px : 3 lignes d'entretien en décor atténué (translucides, sans ombre, atténuées, coupées par le bord du panneau, non interactives, `aria-hidden`) puis une phrase d'accroche lisible (blanc sur `brand-panel`, AA texte large). Sélecteur de langue compact FR / EN à droite de la ligne de logo (la query `returnUrl` est conservée). |
 | P03 | `/register` | Étapes. Prénom et nom sur 2 colonnes. Case CGU (24 px, cochée = `primary`). Sélecteur de langue compact FR / EN à droite de la ligne de logo (la query `invitation` est conservée) ; sous 640 px, « Étape 1 sur 3 » passe sur sa propre ligne au-dessus du stepper. |
 | P04 | `/invitations/{token}` | Bandeau de la maison (150 px), « {invitant} vous invite à rejoindre », carte de rôle, boutons Rejoindre (2/3) et Refuser (1/3). |
 | P05 | `/setup/house` | Tuile de 64 px à la couleur de la future maison, 2 champs, « Continuer » et « Passer ». |
@@ -236,7 +236,14 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Sous 640 px :** panneau ancré en bas, poignée de 40 × 5 px, boutons pleine largeur.
 - **Suppressions (M6, M7) :** bouton `destructive`, focus initial sur « Annuler ».
 - **M7 :** bouton désactivé tant que la case n'est pas cochée et le mot de passe saisi.
-- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background`.
+- **M4 :** Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » (« Autre ») / ancrage → « Dernier entretien » → Mémo. La **Fréquence** est un contrôle
+  segmenté `radiogroup` de 7 segments **sur une seule ligne** (1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre, Aucune ; EN 1 mo, 3 mo, 6 mo, 1 yr, 2 yrs, Other,
+  None) : `flex`, sans retour à la ligne, segments `flex-auto` (largeur du texte plus une part de l'espace libre), 13/600, padding horizontal de 2 px, 44 px de haut,
+  `whitespace-nowrap`, aucune troncature de 320 à 1280 px (mesuré en FR et en EN). La **Planification** (« Après la dernière fois » / « À date fixe ») est proposée
+  pour toutes les fréquences sauf « Aucune » (« Autre » dès que son intervalle est saisi en mois). En « À date fixe » : champs Jour du mois, À partir du mois de
+  (sauf 1 mois) et, pour 2 ans et Autre, Année de départ (nombre de 2000 à 2100, par défaut l'année de la prochaine occurrence du jour et du mois, recalculée
+  tant qu'elle n'est pas saisie) ; erreurs sous chaque champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
+- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background` (trois choix « Je ne sais pas » / « Plus ancien » / « Mois précis » ; Mois et Année seulement sous « Mois précis »). Même sélecteur dans M4.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».
 

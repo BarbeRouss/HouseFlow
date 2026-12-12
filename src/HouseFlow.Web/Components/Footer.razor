@@ -1,4 +1,5 @@
 @inherits AppComponentBase
+@inject AnalyticsService Analytics
 
 @* C7 · legal footer on every page (P01–P15), signed in or not. RGPD art. 12(1)/13: the privacy
    policy and the terms must be reachable everywhere without an account. In the flow at the
@@ -13,6 +14,12 @@
         <a href="/@Locale/terms" class="inline-flex min-h-11 items-center text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:min-h-0">@T("footer.terms")</a>
         <a href="/@Locale/developers/api" class="inline-flex min-h-11 items-center text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:min-h-0" data-testid="footer-api-docs">@T("footer.api")</a>
         <a href="mailto:@LegalConstants.PrivacyContactEmail" class="inline-flex min-h-11 items-center text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:min-h-0">@LegalConstants.PrivacyContactEmail</a>
+        @if (Analytics.Enabled)
+        {
+            @* #439: only where analytics exist (a PostHog key is configured): reopens the consent banner. *@
+            <button type="button" @onclick="Analytics.Reopen" data-testid="footer-cookies"
+                    class="inline-flex min-h-11 items-center text-muted-foreground underline-offset-2 hover:text-foreground hover:underline sm:min-h-0">@T("footer.cookies")</button>
+        }
         @if (!Compact)
         {
             <span>@T("footer.copyright")</span>

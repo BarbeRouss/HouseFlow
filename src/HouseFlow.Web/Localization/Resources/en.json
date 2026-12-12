@@ -180,7 +180,8 @@
     "fixedBadge": "On a fixed date",
     "fixedMonthly": "On the {day} of every month",
     "fixedYearly": "Every year on {month} {day}",
-    "fixedEvery": "Every {count} months, starting {month} {day}"
+    "fixedEvery": "Every {count} months, starting {month} {day}",
+    "fixedEveryFrom": "{period}, starting {month} {day}, {year}"
   },
   "header": {
     "home": "Home"
@@ -522,7 +523,15 @@
     "copyright": "© HouseFlow",
     "privacy": "Privacy Policy",
     "terms": "Terms of Service",
-    "api": "Developer API"
+    "api": "Developer API",
+    "cookies": "Manage my cookies"
+  },
+  "analytics": {
+    "title": "Audience measurement",
+    "message": "With your consent, we measure how HouseFlow is used (pages visited, clicks, anonymous session recordings with all text masked) to improve it. Nothing is stored before you choose, and you can change your mind at any time.",
+    "privacyLink": "Learn more",
+    "accept": "Accept",
+    "refuse": "Refuse"
   },
   "admin": {
     "title": "Administration",
@@ -611,7 +620,9 @@
     "year": "Year",
     "older": "Earlier",
     "unknown": "I don't know",
-    "chooseMonth": "Choose the month"
+    "precise": "Specific month",
+    "chooseMonth": "Choose the month",
+    "chooseYear": "Choose the year"
   },
   "recordModal": {
     "title": "{type} · {device}",
@@ -644,14 +655,21 @@
     "modeFixedDateHelp": "The task always comes back on the same calendar date (e.g. the 1st of every month), whether you did it early or late.",
     "anchorDay": "Day of the month",
     "anchorMonth": "Starting in",
+    "anchorYear": "Starting year",
+    "anchorYearRequired": "Enter the year of the first due date.",
+    "anchorYearRange": "The year must be between 2000 and 2100.",
     "anchorDayRequired": "Enter the day of the month.",
     "anchorDayRange": "The day must be between 1 and 31.",
     "anchorDayMonth": "This day does not exist in the chosen month.",
-    "months1": "1 month",
     "months3": "3 months",
     "months6": "6 months",
     "year1": "1 year",
     "years2": "2 years",
+    "shortMonths1": "1 mo",
+    "shortMonths3": "3 mo",
+    "shortMonths6": "6 mo",
+    "shortYear1": "1 yr",
+    "shortYears2": "2 yrs",
     "other": "Other",
     "every": "Every",
     "count": "Number",

@@ -1,71 +1,97 @@
 @inherits AppComponentBase
 
-@* « Dernier entretien » month + year picker (P06, M2, M4 — R2).
-   Year (logical first choice): current year + 10 previous, « Plus ancien », « Je ne sais pas » (default).
-   Month: disabled and empty unless a year is chosen, required then; future months hidden for the
-   current year. Visually Month comes before Year (mockup). Value never null: Unknown by default. *@
+@* « Dernier entretien » two-step picker (P06, M2, M4 — R2 / #429).
+   Step 1: three choices in a radiogroup — « Je ne sais pas » (default), « Plus ancien », « Mois précis ».
+   Step 2: Month then Year lists, shown only for « Mois précis », both empty and required; the year
+   holds years only (current + 10 previous), future months are hidden for the current year.
+   Value never null: Unknown by default. *@
 <div class="@Class" data-testid="@TestId">
     @if (ShowLabel)
     {
         <span class="hf-label" id="@_labelId">@(Label ?? T("lastMaintenance.label"))</span>
     }
-    <div class="flex gap-2">
-        <select class="hf-input flex-1 min-w-0 @SelectClass"
-                aria-label="@T("lastMaintenance.month")"
-                aria-describedby="@(ShowMonthHint ? _hintId : null)"
-                aria-invalid="@(ShowMonthHint ? "true" : null)"
-                data-testid="@($"{TestId}-month")"
-                disabled="@(!Current.IsMonth || Disabled)"
-                value="@(Current.Month?.ToString() ?? "")"
-                @onchange="OnMonthChanged">
-            <option value="">@T("lastMaintenance.month")</option>
-            @if (Current.IsMonth && Current.Year is { } year)
-            {
-                @for (var m = 1; m <= MaxMonth(year); m++)
+    <div role="radiogroup"
+         aria-labelledby="@(ShowLabel ? _labelId : null)"
+         aria-label="@(ShowLabel ? null : (Label ?? T("lastMaintenance.label")))"
+         class="hf-segmented flex w-full flex-wrap">
+        @for (var i = 0; i < Choices.Length; i++)
+        {
+            var index = i;
+            var (kind, key, suffix) = Choices[i];
+            var on = Current.Kind == kind;
+            <button type="button" role="radio" @ref="_radios[index]"
+                    aria-checked="@(on ? "true" : "false")"
+                    tabindex="@(on ? 0 : -1)"
+                    class="hf-segment flex-auto px-2"
+                    data-testid="@($"{TestId}-{suffix}")"
+                    disabled="@Disabled"
+                    @onclick="() => Choose(kind)"
+                    @onkeydown="e => OnRadioKeyDown(e, index)">
+                @T(key)
+            </button>
+        }
+    </div>
+    @if (Current.IsMonth)
+    {
+        <div class="mt-2 flex gap-2">
+            <select class="hf-input flex-1 min-w-0 @SelectClass"
+                    aria-label="@T("lastMaintenance.month")"
+                    aria-describedby="@(ShowMonthHint ? _hintId : null)"
+                    aria-invalid="@(ShowMonthHint ? "true" : null)"
+                    data-testid="@($"{TestId}-month")"
+                    disabled="@Disabled"
+                    value="@(Current.Month?.ToString() ?? "")"
+                    @onchange="OnMonthChanged">
+                <option value="">@T("lastMaintenance.month")</option>
+                @for (var m = 1; m <= MaxMonth(Current.Year); m++)
                 {
                     <option value="@m">@MonthName(m)</option>
                 }
-            }
-        </select>
-        <select class="hf-input flex-1 min-w-0 @SelectClass"
-                aria-label="@T("lastMaintenance.year")"
-                data-testid="@($"{TestId}-year")"
-                disabled="@Disabled"
-                value="@YearValue"
-                @onchange="OnYearChanged">
-            @for (var y = Today.Year; y >= Today.Year - 10; y--)
-            {
-                <option value="@y">@y</option>
-            }
-            <option value="@OlderValue">@T("lastMaintenance.older")</option>
-            <option value="@UnknownValue">@T("lastMaintenance.unknown")</option>
-        </select>
-    </div>
+            </select>
+            <select class="hf-input flex-1 min-w-0 @SelectClass"
+                    aria-label="@T("lastMaintenance.year")"
+                    data-testid="@($"{TestId}-year")"
+                    disabled="@Disabled"
+                    value="@(Current.Year?.ToString() ?? "")"
+                    @onchange="OnYearChanged">
+                <option value="">@T("lastMaintenance.year")</option>
+                @for (var y = Today.Year; y >= Today.Year - 10; y--)
+                {
+                    <option value="@y">@y</option>
+                }
+            </select>
+        </div>
+    }
     @if (ShowMonthHint)
     {
-        <p id="@_hintId" class="mt-1 text-xs text-late" data-testid="@($"{TestId}-hint")">@T("lastMaintenance.chooseMonth")</p>
+        <p id="@_hintId" class="mt-1 text-xs text-late" data-testid="@($"{TestId}-hint")">@T(Current.Month is null ? "lastMaintenance.chooseMonth" : "lastMaintenance.chooseYear")</p>
     }
 </div>
 
 @code {
-    private const string OlderValue = "older";
-    private const string UnknownValue = "unknown";
+    // Display order: the three choices of step 1 (kind, i18n key, data-testid suffix).
+    private static readonly (string Kind, string Key, string Suffix)[] Choices =
+    [
+        (LastMaintenance.KindUnknown, "lastMaintenance.unknown", "unknown"),
+        (LastMaintenance.KindOlder, "lastMaintenance.older", "older"),
+        (LastMaintenance.KindMonth, "lastMaintenance.precise", "month-choice"),
+    ];
 
     /// <summary>Current choice; null is treated as « Je ne sais pas ».</summary>
     [Parameter] public LastMaintenanceChoice? Value { get; set; }
     [Parameter] public EventCallback<LastMaintenanceChoice> ValueChanged { get; set; }
 
-    /// <summary>Shows the « Dernier entretien » label above the selects (off in P06 rows).</summary>
+    /// <summary>Shows the « Dernier entretien » label above the choices (off in P06 rows).</summary>
     [Parameter] public bool ShowLabel { get; set; } = true;
     [Parameter] public string? Label { get; set; }
 
-    /// <summary>Shows « Choisissez le mois » under the selects when a year has no month.</summary>
+    /// <summary>Shows « Choisissez le mois / l'année » under the lists while « Mois précis » is incomplete.</summary>
     [Parameter] public bool ShowHint { get; set; } = true;
 
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>Extra classes on both selects (P06: compact 44 px fields).</summary>
+    /// <summary>Extra classes on both selects (Mois, Année) (P06: compact 44 px fields).</summary>
     [Parameter] public string? SelectClass { get; set; }
     [Parameter] public string TestId { get; set; } = "last-maintenance";
 
@@ -76,39 +102,50 @@
     private static DateOnly Today => ParisClock.Today;
     private bool ShowMonthHint => ShowHint && !Current.IsComplete;
 
-    private string YearValue => Current.Kind switch
-    {
-        LastMaintenance.KindOlder => OlderValue,
-        LastMaintenance.KindMonth when Current.Year is { } y => y.ToString(),
-        _ => UnknownValue,
-    };
+    private readonly ElementReference[] _radios = new ElementReference[3];
 
-    private static int MaxMonth(int year) => year == Today.Year ? Today.Month : 12;
+    // Future months are hidden for the current year; all twelve while no year is chosen.
+    private static int MaxMonth(int? year) => year == Today.Year ? Today.Month : 12;
 
     // Capitalised as in the mockups (« Octobre »): the French culture gives lower-case names.
     private string MonthName(int month) =>
         Capitalize(DateFormatter.Culture(Locale).DateTimeFormat.GetMonthName(month));
 
+    // Switching away from « Mois précis » forgets month and year (InMonth() starts empty).
+    private Task Choose(string kind) => Set(kind switch
+    {
+        LastMaintenance.KindOlder => LastMaintenanceChoice.Older,
+        LastMaintenance.KindMonth => Current.IsMonth ? Current : LastMaintenanceChoice.InMonth(),
+        _ => LastMaintenanceChoice.Unknown,
+    });
+
+    // Native radio-group keyboard behaviour: arrows move the selection (and the focus) with wrap-around.
+    private async Task OnRadioKeyDown(KeyboardEventArgs e, int index)
+    {
+        var step = e.Key switch
+        {
+            "ArrowRight" or "ArrowDown" => 1,
+            "ArrowLeft" or "ArrowUp" => -1,
+            _ => 0,
+        };
+        if (step == 0 || Disabled) return;
+        var next = (index + step + Choices.Length) % Choices.Length;
+        await Choose(Choices[next].Kind);
+        await _radios[next].FocusAsync();
+    }
+
     private Task OnYearChanged(ChangeEventArgs e)
     {
-        var raw = e.Value?.ToString();
-        LastMaintenanceChoice next;
-        if (raw == OlderValue) next = LastMaintenanceChoice.Older;
-        else if (int.TryParse(raw, out var year))
-        {
-            // Keep the month if still valid for the new year (future months are hidden this year).
-            var month = Current.Month is { } m && m <= MaxMonth(year) ? m : (int?)null;
-            next = LastMaintenanceChoice.InMonth(year, month);
-        }
-        else next = LastMaintenanceChoice.Unknown;
-        return Set(next);
+        int? year = int.TryParse(e.Value?.ToString(), out var y) ? y : null;
+        // Keep the month if still valid for the new year (future months are hidden this year).
+        var month = Current.Month is { } m && m <= MaxMonth(year) ? m : (int?)null;
+        return Set(LastMaintenanceChoice.InMonth(year, month));
     }
 
     private Task OnMonthChanged(ChangeEventArgs e)
     {
-        if (Current.Year is not { } year) return Task.CompletedTask;
         int? month = int.TryParse(e.Value?.ToString(), out var m) ? m : null;
-        return Set(LastMaintenanceChoice.InMonth(year, month));
+        return Set(LastMaintenanceChoice.InMonth(Current.Year, month));
     }
 
     private async Task Set(LastMaintenanceChoice next)

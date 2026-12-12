@@ -29,7 +29,7 @@ public class MaintenanceNoPeriodTests
 
     private static MaintenanceTypeSnapshot Snapshot(
         Periodicity periodicity, DateTime? last = null, DateTime? baseline = null, string name = "Type") =>
-        new(Guid.NewGuid(), name, periodicity, null, null, ScheduleMode.AfterLastTime, null, null, Guid.NewGuid(),
+        new(Guid.NewGuid(), name, periodicity, null, null, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(),
             Date(2026, 1, 1), baseline, last);
 
     #region Schedule

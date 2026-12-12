@@ -32,6 +32,9 @@ public record CreateMaintenanceTypeRequestDto(
     [Range(1, 12, ErrorMessage = "Anchor month must be between 1 and 12")]
     int? AnchorMonth = null,
 
+    [Range(2000, 2100, ErrorMessage = "Anchor year must be between 2000 and 2100")]
+    int? AnchorYear = null,
+
     /// <summary>Memo for the next occurrence (not the intervention notes); trimmed, blank = none.</summary>
     [StringLength(2000, ErrorMessage = "Notes cannot exceed 2000 characters")]
     string? Notes = null
@@ -59,6 +62,9 @@ public record UpdateMaintenanceTypeRequestDto(
     [Range(1, 12, ErrorMessage = "Anchor month must be between 1 and 12")]
     int? AnchorMonth = null,
 
+    [Range(2000, 2100, ErrorMessage = "Anchor year must be between 2000 and 2100")]
+    int? AnchorYear = null,
+
     /// <summary>Memo for the next occurrence: null = unchanged, empty or blank = cleared, otherwise trimmed and stored.</summary>
     [StringLength(2000, ErrorMessage = "Notes cannot exceed 2000 characters")]
     string? Notes = null,
@@ -79,6 +85,7 @@ public record MaintenanceTypeDto(
     ScheduleMode ScheduleMode,
     int? AnchorDay,
     int? AnchorMonth,
+    int? AnchorYear,
     Guid DeviceId,
     DateTime CreatedAt,
     // Memo for the next occurrence, not the intervention notes.
@@ -94,6 +101,7 @@ public record MaintenanceTypeWithStatusDto(
     ScheduleMode ScheduleMode,
     int? AnchorDay,
     int? AnchorMonth,
+    int? AnchorYear,
     Guid DeviceId,
     DateTime CreatedAt,
     string Status, // up_to_date, pending, overdue (R1); none for a « Sans période » type
@@ -151,6 +159,7 @@ public record UpcomingTaskDto(
     string ScheduleMode,
     int? AnchorDay,
     int? AnchorMonth,
+    int? AnchorYear,
     int? CustomDays = null,
     int? CustomMonths = null,
     bool CanLogMaintenance = false,

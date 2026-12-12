@@ -89,6 +89,10 @@ public class DemoDataSeederTests
         types.Single(t => t.Name == "Nettoyage des bouches").Periodicity.Should().Be(Periodicity.Semestrial);
         types.Single(t => t.Name == "Contrôle du circuit").Periodicity.Should().Be(Periodicity.Biennial);
         types.Single(t => t.Name == "Groupe de sécurité").Periodicity.Should().Be(Periodicity.Biennial);
+        // « À date fixe » every 2 years: the grid starts on the day of the last visit (5 months ago).
+        types.Single(t => t.Name == "Contrôle du circuit").Should().Match<MaintenanceType>(t =>
+            t.ScheduleMode == ScheduleMode.FixedDate && t.AnchorYear != null && t.AnchorMonth != null && t.AnchorDay != null);
+        types.Single(t => t.Name == "Groupe de sécurité").ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         types.Single(t => t.Name == "Remplacement de la batterie").Periodicity.Should().Be(Periodicity.None);
         types.Single(t => t.Name == "Ramonage").Notes.Should().Be("Prévoir le ramoneur avant la saison de chauffe");
         types.Where(t => t.Name != "Ramonage").Should().OnlyContain(t => t.Notes == null);

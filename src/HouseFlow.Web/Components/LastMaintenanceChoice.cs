@@ -5,7 +5,8 @@ namespace HouseFlow.Web.Components;
 /// <summary>
 /// « Dernier entretien » value edited by <see cref="LastMaintenancePicker"/> (P06, M2, M4 — R2).
 /// Maps 1:1 to the API <c>lastMaintenance {kind, year, month}</c>. A year without a month is an
-/// incomplete choice (<see cref="IsComplete"/> false): the form must stay disabled.
+/// incomplete choice (<see cref="IsComplete"/> false): the form must stay disabled. « Mois précis »
+/// starts empty (no year, no month) until the owner fills both lists.
 /// </summary>
 public sealed record LastMaintenanceChoice(string Kind, int? Year = null, int? Month = null)
 {
@@ -15,11 +16,12 @@ public sealed record LastMaintenanceChoice(string Kind, int? Year = null, int? M
     /// <summary>« Plus ancien ».</summary>
     public static LastMaintenanceChoice Older { get; } = new(LastMaintenance.KindOlder);
 
-    public static LastMaintenanceChoice InMonth(int year, int? month) => new(LastMaintenance.KindMonth, year, month);
+    /// <summary>« Mois précis »; without arguments, the empty (incomplete) state right after choosing it.</summary>
+    public static LastMaintenanceChoice InMonth(int? year = null, int? month = null) => new(LastMaintenance.KindMonth, year, month);
 
     public bool IsMonth => Kind == LastMaintenance.KindMonth;
 
-    /// <summary>False while a year is chosen without its month (« Choisissez le mois »).</summary>
+    /// <summary>False while « Mois précis » lacks its month or its year (« Choisissez le mois / l'année »).</summary>
     public bool IsComplete => !IsMonth || (Year is not null && Month is not null);
 
     /// <summary>Request payload; only call when <see cref="IsComplete"/>.</summary>

@@ -17,9 +17,9 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 // appsettings.json loading of WebAssemblyHostBuilder.CreateDefault gets trimmed out
 // of the published (Release) build, so builder.Configuration is empty there and the
 // app fell back to localhost:5203 / DemoMode=false. JsonDocument is trim-safe.
-var (apiBaseUrl, demoMode) = await LoadRuntimeConfigAsync(builder.HostEnvironment.BaseAddress);
+var (apiBaseUrl, demoMode, postHogKey) = await LoadRuntimeConfigAsync(builder.HostEnvironment.BaseAddress);
 
-builder.Services.AddSingleton(new AppConfig { ApiBaseUrl = apiBaseUrl, DemoMode = demoMode });
+builder.Services.AddSingleton(new AppConfig { ApiBaseUrl = apiBaseUrl, DemoMode = demoMode, PostHogKey = postHogKey });
 
 // Localization (message catalogs embedded in the assembly).
 builder.Services.AddSingleton<Localizer>();
@@ -57,16 +57,19 @@ builder.Services.AddScoped<HouseFlow.Web.Services.NavCounterService>();
 builder.Services.AddScoped<HouseFlow.Web.Services.AppIconService>();
 // Sign-out / end of session (C1 + P11 logout, M7 account deletion).
 builder.Services.AddScoped<HouseFlow.Web.Services.SessionService>();
+// Product analytics (#439): PostHog, after consent only, and only when a key is configured (production).
+builder.Services.AddScoped<HouseFlow.Web.Services.AnalyticsService>();
 builder.Services.AddBlazorBlueprintComponents();
 
 await builder.Build().RunAsync();
 
 // Fetches and parses wwwroot/appsettings.json without the (trimmed-away) config
 // providers. Defaults keep local dev working if the file is missing.
-static async Task<(string ApiBaseUrl, bool DemoMode)> LoadRuntimeConfigAsync(string baseAddress)
+static async Task<(string ApiBaseUrl, bool DemoMode, string? PostHogKey)> LoadRuntimeConfigAsync(string baseAddress)
 {
     var apiBaseUrl = "http://localhost:5203";
     var demoMode = false;
+    string? postHogKey = null;
     try
     {
         using var http = new HttpClient { BaseAddress = new Uri(baseAddress) };
@@ -79,10 +82,15 @@ static async Task<(string ApiBaseUrl, bool DemoMode)> LoadRuntimeConfigAsync(str
             demoMode = d.ValueKind == JsonValueKind.True ||
                        (d.ValueKind == JsonValueKind.String &&
                         string.Equals(d.GetString(), "true", StringComparison.OrdinalIgnoreCase));
+        // Public PostHog key (#439), written by the production deployment only. An absent or malformed value
+        // leaves analytics (and the banner) off.
+        if (root.TryGetProperty("PostHogKey", out var k) && k.ValueKind == JsonValueKind.String &&
+            HouseFlow.Web.Rules.AnalyticsConsentRules.IsValidKey(k.GetString()))
+            postHogKey = k.GetString();
     }
     catch
     {
         // Missing/unreadable config → keep the local-dev defaults.
     }
-    return (apiBaseUrl, demoMode);
+    return (apiBaseUrl, demoMode, postHogKey);
 }

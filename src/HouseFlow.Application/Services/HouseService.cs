@@ -46,7 +46,7 @@ public class HouseService : IHouseService
                 from t in d.MaintenanceTypes
                 select new
                 {
-                    t.Periodicity, t.CustomDays, t.CustomMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.CreatedAt, t.BaselineDueDate,
+                    t.Periodicity, t.CustomDays, t.CustomMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear, t.CreatedAt, t.BaselineDueDate,
                     LastDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date)
                 }
             ).DefaultIfEmpty()
@@ -71,6 +71,7 @@ public class HouseService : IHouseService
                 ScheduleMode = (ScheduleMode?)mt.ScheduleMode,
                 mt.AnchorDay,
                 mt.AnchorMonth,
+                mt.AnchorYear,
                 TypeCreatedAt = (DateTime?)mt.CreatedAt,
                 mt.BaselineDueDate,
                 LastMaintenanceDate = mt.LastDate
@@ -93,7 +94,7 @@ public class HouseService : IHouseService
                 var summary = _calculator.Summarize(g
                     .Where(r => r.Periodicity != null)
                     .Select(r => Snapshot(null, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
-                        r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastMaintenanceDate)));
+                        r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastMaintenanceDate)));
 
                 return new HouseSummaryDto(
                     first.Id,
@@ -171,6 +172,7 @@ public class HouseService : IHouseService
                 ScheduleMode = (ScheduleMode?)t.ScheduleMode,
                 t.AnchorDay,
                 t.AnchorMonth,
+                t.AnchorYear,
                 TypeCreatedAt = (DateTime?)t.CreatedAt,
                 t.BaselineDueDate,
                 LastMaintenanceDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date)
@@ -182,7 +184,7 @@ public class HouseService : IHouseService
             .Select(g => (Device: g.First(), Snapshots: g
                 .Where(r => r.Periodicity != null)
                 .Select(r => Snapshot(r.TypeName, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
-                    r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastMaintenanceDate))
+                    r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastMaintenanceDate))
                 .ToList()))
             .ToList();
 
@@ -243,8 +245,8 @@ public class HouseService : IHouseService
     /// </summary>
     private static MaintenanceTypeSnapshot Snapshot(
         string? name, Periodicity periodicity, int? customDays, int? customMonths, ScheduleMode scheduleMode,
-        int? anchorDay, int? anchorMonth, DateTime createdAt, DateTime? baselineDueDate, DateTime? lastMaintenanceDate) =>
-        new(Guid.Empty, name ?? string.Empty, periodicity, customDays, customMonths, scheduleMode, anchorDay, anchorMonth,
+        int? anchorDay, int? anchorMonth, int? anchorYear, DateTime createdAt, DateTime? baselineDueDate, DateTime? lastMaintenanceDate) =>
+        new(Guid.Empty, name ?? string.Empty, periodicity, customDays, customMonths, scheduleMode, anchorDay, anchorMonth, anchorYear,
             Guid.Empty, createdAt,
             baselineDueDate, lastMaintenanceDate);
 
