@@ -12,13 +12,40 @@ const REPLAY_BLOCKLIST = [{ matching: 'regex', url: '/(fr|en)/(oauth|invitations
 
 let started = false;
 
-// Removes the query string and fragment of a URL (OAuth `code`, `state`, `redirect_uri`, reset or
-// verification tokens...) and the token segment of an invitation link. A value that is not an absolute
-// URL is returned unchanged.
+// Campaign parameters kept in the page addresses (#449): the only query parameters allowed through, so the
+// PostHog web analytics can tell where visitors come from. Everything else in the query (OAuth `code`/`state`,
+// reset or verification tokens, e-mails...) is dropped.
+const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content'];
+const UTM_MAX_LENGTH = 100;
+
+// A campaign value that carries an e-mail address (« @ », also once decoded from %40) is dropped (null); any
+// other value is truncated.
+function sanitizeUtm(value) {
+    if (typeof value !== 'string' || value.indexOf('@') >= 0) return null;
+    return value.length > UTM_MAX_LENGTH ? value.substring(0, UTM_MAX_LENGTH) : value;
+}
+
+// posthog-js also sends the campaign as plain-text properties (`utm_*`, `$initial_utm_*`, `$session_entry_utm_*`):
+// they get the same filter as the addresses.
+const UTM_PROPERTY = /^(\$initial_|\$session_entry_)?utm_(source|medium|campaign|term|content)$/;
+
+// Click identifiers posthog-js reads from the address: not campaign parameters, never sent. Best effort: a key
+// added by a later posthog-js (array.js is loaded unversioned from the CDN) would go through as is.
+const CLICK_ID_PROPERTY = /^(\$initial_|\$session_entry_)?(gclid|gad_source|fbclid|msclkid|dclid|gbraid|wbraid|twclid|li_fat_id|mc_cid|igshid|ttclid|rdt_cid|epik|qclid|sccid|irclid|_kx)$/;
+
+// Keeps only the `utm_*` query parameters (sanitized), removes the fragment and the token segment of an
+// invitation link. A value that is not an absolute URL is returned unchanged.
 function cleanUrl(value) {
     try {
         const url = new URL(value);
-        url.search = '';
+        const kept = new URLSearchParams();
+        for (const [name, paramValue] of url.searchParams) {
+            const key = name.toLowerCase();
+            if (UTM_KEYS.indexOf(key) < 0) continue;
+            const clean = sanitizeUtm(paramValue);
+            if (clean !== null) kept.append(key, clean);
+        }
+        url.search = kept.toString();
         url.hash = '';
         url.pathname = cleanPath(url.pathname);
         return url.toString();
@@ -34,7 +61,17 @@ function cleanPath(path) {
 function cleanProperties(props) {
     if (!props || typeof props !== 'object') return;
     for (const key of Object.keys(props)) {
+        if (CLICK_ID_PROPERTY.test(key)) {
+            delete props[key];
+            continue;
+        }
         const value = props[key];
+        if (UTM_PROPERTY.test(key)) {
+            const clean = sanitizeUtm(value);
+            if (clean === null) delete props[key];
+            else props[key] = clean;
+            continue;
+        }
         if (typeof value !== 'string') continue;
         if (/^https?:\/\//i.test(value)) props[key] = cleanUrl(value);
         else if (key === '$pathname') props[key] = cleanPath(value);
