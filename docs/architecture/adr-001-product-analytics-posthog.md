@@ -16,7 +16,7 @@ compliant, nothing sent from any environment but production, and no personal dat
 ## Decision
 
 **PostHog Cloud EU (Frankfurt), free tier, session replay with all text masked, loaded only after consent and only
-in production.** Frontend only: no API, no OpenAPI, no migration; no PostHog data ever transits through the backend.
+in production.** Frontend only: no API, no OpenAPI, no migration; no browser PostHog data ever transits through the backend (the server-side MCP events of #451 are a separate flow: see the addendum).
 
 - **Production only, by construction.** The public project key (`phc_...`, public by nature but configuration, not code)
   is the runtime config key `PostHogKey` of `wwwroot/appsettings.json`. `scripts/ci/write-runtime-config.sh` writes it
@@ -73,3 +73,28 @@ in production.** Frontend only: no API, no OpenAPI, no migration; no PostHog dat
 - **PostHog without consent (cookieless, memory persistence)**: session replay and autocapture are not strictly
   necessary to deliver the service, so they require consent anyway; a consent banner is the compliant choice.
 - **Detecting production in the app** (host name check): fragile; the deployment writing the key is the single switch.
+
+## Addendum — server-side events (issue #451, 2026-12-12)
+
+PostHog now also receives events **from the API**, with **no consent**: the usage of the MCP servers (`/mcp`, `/mcp-docs`). It does
+not contradict the decision above, because these events are **anonymous by construction** and involve **no tracker on the device**
+(nothing is stored or read on the user's terminal), so neither a consent (art. 5(3) ePrivacy) nor a banner applies; the legal basis
+is the legitimate interest (LIA § 4, register TR-11).
+
+- **One interception point.** A single call-tool filter around the execution of every tool (`McpUsageAnalytics`), registered before
+  the argument validation so that a validation error is measured too. No call in each tool: a new tool is measured with no code.
+- **A random `distinct_id` per call.** The MCP server is stateless (no session, no user), so the identifier of an event is a UUID
+  drawn for each call, with `$process_person_profile = false` and `$geoip_disable = true`: we measure calls, not unique users, and
+  two calls of the same user cannot be linked. Never the account id, the `sub` of the token, the OAuth client id, an e-mail or an IP.
+- **No values, no messages.** Only the tool name, the server called, the client software (name/version announced, `User-Agent`,
+  `X-Anthropic-Client`, cut to 256 characters), the duration, the result and, on failure, a **fixed code** (`validation`,
+  `tool_error`, `cancelled`, `internal`) — never `exception.Message`, a trace, an argument value, a response or the agent's free-text
+  `context`, which can hold personal data. Argument **names** only, filtered to plain identifiers.
+- **Never in the way of a tool.** The event goes into the SDK's bounded in-memory queue and is sent in batches; an unavailable
+  PostHog, a full queue or a bug of the measure is swallowed and never changes the result, nor the latency, of the tool.
+- **Production only, by construction**, with the same idea as the frontend: the project token reaches the API only through the
+  production plan (`TF_VAR_posthog_project_token` in `pipeline.yml` → `PostHog__ProjectToken`); without it the API registers a null
+  sink and builds nothing. Previews, preprod, local development and tests have no token.
+- **Seam.** `IProductEventSink` hides the PostHog client (tests with no network, and a later server-side use such as feature flags).
+- **No `$mcp_tool_call` for an unknown tool** (PostHog would create a fake tool): `$mcp_unknown_tool` instead, with the name cut to 100
+  characters.

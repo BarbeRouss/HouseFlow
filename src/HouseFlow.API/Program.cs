@@ -1,6 +1,7 @@
 using System.Text;
 using Hangfire;
 using Hangfire.PostgreSql;
+using HouseFlow.API.Analytics;
 using HouseFlow.API.Authentication;
 using HouseFlow.API.Configuration;
 using HouseFlow.API.Filters;
@@ -285,6 +286,9 @@ builder.Services.AddAuthorization();
 // OAuth 2.1 authorization server for third-party clients (Claude via MCP, issue #304): OpenIddict,
 // protocol endpoints under /connect and /.well-known, keys derived from the JWT key.
 builder.Services.AddHouseFlowOAuth(builder.Configuration, jwtKey, jwtIssuer);
+
+// Server-side product events to PostHog (issue #451): on only when PostHog:ProjectToken is set (production deployment).
+builder.Services.AddProductAnalytics(builder.Configuration);
 
 // MCP server (issue #305): Streamable HTTP on /mcp, protected by the OAuth tokens above.
 builder.Services.AddHouseFlowMcp();

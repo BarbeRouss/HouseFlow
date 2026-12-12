@@ -23,8 +23,9 @@ production only.** Nothing else in the logging changes.
   `UseSerilog((context, services, logger) => ...)`, because the bootstrap logger is created before the configuration
   exists. The minimum level and the overrides apply before the sinks, so the export sees exactly what the console sees
   (`Information`, OpenIddict at `Warning`...).
-- **On only if configured** (`PostHogLogsOptions`): `PostHog:LogsEndpoint` (absolute https), `PostHog:ProjectKey` (`phc_...`)
-  and `PostHog:Environment`. Nothing configured: no exporter, no noise. Half-configured or malformed: no exporter and one
+- **On only if configured** (`PostHogLogsOptions`): `PostHog:LogsEndpoint` (absolute https), `PostHog:ProjectToken` (`phc_...`, the
+  same public key as the MCP usage events of #451) and `PostHog:Environment`. No endpoint: no exporter, no noise (the key
+  alone only serves the MCP events). Endpoint without key, or malformed: no exporter and one
   console warning that never quotes the key. **The API always starts.** Terraform sets the three variables on the
   production Container App only (`posthog_logs_enabled = true` in `instances/prod.tfvars`, key from the repository
   variable `POSTHOG_KEY` passed to the prod plan only). Previews, preprod, dev, E2E and tests have none of them.
@@ -45,7 +46,7 @@ production only.** Nothing else in the logging changes.
   leaks through the rendered message. The list of names is a safety net; the rule stays « never log personal data »
   (`CLAUDE.md`), audited on every existing log call (only `UserId`, `FamilyId`, `ClientId`, `AuthorizationId`, API key
   prefix, third-party hosts, counts and fixed reasons are logged).
-- **Switch off without a code change**: emptying `PostHog__LogsEndpoint` or `PostHog__ProjectKey` on the Container App
+- **Switch off without a code change**: emptying `PostHog__LogsEndpoint` on the Container App
   creates a new revision with no export (console untouched). The next `terraform apply` would put the value back: the
   lasting switch-off is `posthog_logs_enabled = false` in `prod.tfvars`.
 

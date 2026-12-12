@@ -20,7 +20,7 @@ public class LoggingSetupTests
     private static readonly (string, string?)[] Complete =
     [
         ("PostHog:LogsEndpoint", "https://eu.i.posthog.com/i/v1/logs"),
-        ("PostHog:ProjectKey", Key),
+        ("PostHog:ProjectToken", Key),
         ("PostHog:Environment", "prod")
     ];
 
@@ -72,7 +72,7 @@ public class LoggingSetupTests
     [Fact]
     public void An_invalid_configuration_starts_without_export_and_warns_without_the_key()
     {
-        var run = Build(Config(("PostHog:LogsEndpoint", "http://insecure.example"), ("PostHog:ProjectKey", Key)));
+        var run = Build(Config(("PostHog:LogsEndpoint", "http://insecure.example"), ("PostHog:ProjectToken", Key)));
 
         run.Registered.Should().BeEmpty();
         run.Warnings.Should().ContainSingle().Which.Should().NotContain(Key);

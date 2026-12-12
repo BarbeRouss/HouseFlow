@@ -114,6 +114,12 @@
                 <td>30 jours chez Microsoft Azure ; 14 jours chez PostHog, puis suppression automatique</td>
             </tr>
             <tr>
+                <td>Utilisation des applications connectées, mesurée de façon <strong>anonyme</strong>, côté serveur : pour chaque outil appelé, son nom, le serveur appelé (données ou documentation), le logiciel client (nom et version qu'il annonce, « User-Agent »), la durée, le résultat (réussite ou code d'erreur fixe) et les <em>noms</em> des paramètres. <strong>Aucun lien avec vous</strong> : chaque appel reçoit un identifiant aléatoire à usage unique ; ni adresse e-mail, ni identifiant de compte ou de jeton, ni adresse IP, ni donnée lue ou saisie, ni message d'erreur n'est envoyé. Envoi à PostHog (§ 5)</td>
+                <td>Savoir quels outils des applications connectées sont utiles, et corriger ceux qui échouent</td>
+                <td>Intérêt légitime — art. 6(1)(f) : données anonymes, traitement côté serveur, aucun traceur sur votre appareil</td>
+                <td>1 an chez PostHog, puis suppression automatique</td>
+            </tr>
+            <tr>
                 <td>Journaux d'audit (identifiant de compte, adresse e-mail, adresse IP, chaîne d'identification du navigateur « User-Agent », valeurs avant / après modification — jamais de mot de passe, de jeton ni de clé)</td>
                 <td>Sécurité, traçabilité des modifications, preuve en cas d'incident</td>
                 <td>Intérêt légitime (sécurité) — art. 6(1)(f)</td>
@@ -233,6 +239,18 @@
     au bout de 14 jours.
 </p>
 <p>
+    <strong>Statistiques d'usage anonymes des applications connectées (sans consentement, côté serveur).</strong>
+    Pour savoir quels outils sont utiles et corriger ceux qui échouent, notre serveur envoie aussi à PostHog, pour
+    chaque outil appelé par une application connectée, un événement <strong>anonyme</strong> : nom de l'outil, serveur
+    appelé, logiciel client, durée, réussite ou code d'erreur fixe, noms (jamais les valeurs) des paramètres.
+    Chaque événement porte un identifiant aléatoire différent : <strong>il n'est rattaché ni à votre compte, ni à
+    votre adresse e-mail, ni à votre adresse IP</strong>, et ne contient ni les données lues ou saisies, ni le
+    message d'une erreur. Cet envoi ne dépend pas du choix du bandeau (qui ne concerne que votre navigateur) : il se
+    fonde sur notre intérêt légitime (art. 6(1)(f)). Il n'a lieu qu'en production. Comme aucun événement ne peut
+    être rattaché à une personne, nous ne pourrions pas retrouver les vôtres ; vous pouvez néanmoins vous y opposer
+    en écrivant à <a href="mailto:privacy@houseflow.cloud">privacy@houseflow.cloud</a>.
+</p>
+<p>
     Nous n'utilisons <strong>aucun</strong> autre sous-traitant : pas de service d'emailing tiers, pas d'outil de
     supervision externe. Cette liste sera mise à jour et cette politique versionnée si cela change.
 </p>
@@ -257,7 +275,7 @@
     États-Unis (support, maintenance) reste possible : il est encadré par la <strong>décision d'adéquation
     EU-US Data Privacy Framework</strong> (art. 45), PostHog Inc. figurant sur la liste des organisations
     certifiées, et par les <strong>clauses contractuelles types</strong> de son DPA (art. 46(2)(c)). Il en va de même
-    pour les journaux techniques du serveur (§ 5).
+    pour les journaux techniques du serveur et les statistiques d'usage anonymes des applications connectées (§ 5).
 </p>
 <p>
     <strong>Exception à votre initiative.</strong> Si vous autorisez une application connectée (§ 5), les
@@ -513,11 +531,14 @@
 </p>
 <p><strong>Historique des versions :</strong></p>
 <ul>
-    <li><strong>Version 2026-12-12</strong> — journaux techniques du serveur : PostHog (hébergement UE) reçoit
-        désormais, en plus de Microsoft Azure, les journaux de fonctionnement de l'application (date, gravité, message,
-        identifiants techniques), sans adresse e-mail, adresse IP, jeton ni mot de passe, sans consentement, sur la
-        base de notre intérêt légitime et pour 14 jours (§ 3, § 5, § 6). La mesure d'audience du navigateur
-        (version 2026-12-11) reste soumise à votre accord.</li>
+    <li><strong>Version 2026-12-12</strong> — données envoyées côté serveur à PostHog (hébergement UE), sans
+        consentement, sur la base de notre intérêt légitime (§ 3, § 5, § 6) : (1) statistiques d'usage anonymes des
+        applications connectées : pour chaque outil appelé, un événement sans lien avec votre compte, votre adresse
+        e-mail ni votre adresse IP (nom de l'outil, logiciel client, durée, résultat, noms des paramètres) ;
+        (2) journaux techniques du serveur : PostHog reçoit désormais, en plus de Microsoft Azure, les journaux de
+        fonctionnement de l'application (date, gravité, message, identifiants techniques), sans adresse e-mail,
+        adresse IP, jeton ni mot de passe, pour 14 jours. Aucune donnée que vous saisissez n'est concernée par (1) ;
+        la mesure d'audience du navigateur (version 2026-12-11) reste soumise à votre accord.</li>
     <li><strong>Version 2026-12-11</strong> — mesure d'audience par PostHog (hébergement UE), avec votre
         consentement : nouveau bandeau de choix, lien « Gérer mes cookies », sessions anonymes et textes masqués,
         PostHog ajouté comme sous-traitant (§ 5), transferts (§ 6), base légale et durée de conservation (§ 3),

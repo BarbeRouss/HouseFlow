@@ -444,9 +444,10 @@ Serilog écrit sur la console (asynchrone) : Azure Container Apps la transmet à
 diagnostic Azure (30 jours). **En production seulement**, une copie part aussi vers **PostHog Logs** (Cloud EU) par le sink
 OTLP de Serilog, en lot et en asynchrone (#450, [ADR-002](../docs/architecture/adr-002-server-logs-posthog.md)) :
 
-- L'export n'existe que si `PostHog__LogsEndpoint`, `PostHog__ProjectKey` (clé publique `phc_...`, pas un secret) et
-  `PostHog__Environment` sont posées sur la Container App de l'API. Terraform ne les pose que si
-  `posthog_logs_enabled = true` (`instances/prod.tfvars`) et si `posthog_key` est fourni (`TF_VAR_posthog_key` : étape
+- L'export n'existe que si `PostHog__LogsEndpoint`, `PostHog__ProjectToken` (clé publique `phc_...`, pas un secret, la
+  même que celle des événements MCP de #451) et `PostHog__Environment` sont posées sur la Container App de l'API.
+  Terraform pose les deux premières ensemble avec `posthog_logs_enabled = true` (`instances/prod.tfvars`) si
+  `posthog_project_token` est fourni (`TF_VAR_posthog_project_token` : étape
   `Plan` de `plan-prod` dans `pipeline.yml`, variable de dépôt `POSTHOG_KEY`). Preprod, previews, dev, E2E et tests n'exportent rien.
 - Un PostHog absent, mal configuré ou injoignable ne bloque jamais le démarrage ni une requête : avertissement console
   (sans la clé) ou échec d'envoi tracé par `SelfLog` sur la console.

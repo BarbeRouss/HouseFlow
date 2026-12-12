@@ -145,14 +145,23 @@ resource "azurerm_container_app" "api" {
         name  = "DEMO_MODE"
         value = tostring(var.demo_mode)
       }
-      # Journaux de l'API vers PostHog Logs (#450, sink OTLP de Serilog) : prod uniquement. L'export n'existe que si les
-      # trois variables sont posées ; la clé est la clé publique du projet (phc_...), pas un secret. Vider
-      # PostHog__LogsEndpoint (ou la clé) sur la Container App coupe l'export sans toucher au code ; la coupure durable
-      # est posthog_logs_enabled = false dans prod.tfvars. La sortie console, donc Log Analytics, reste inchangée.
+      # Événements MCP vers PostHog (#451) : la clé publique du projet (phc_...) n'est posée que par le plan de la prod
+      # (TF_VAR_posthog_project_token dans pipeline.yml). Vide ailleurs : pas de variable, l'API n'envoie rien.
       dynamic "env" {
-        for_each = var.posthog_logs_enabled && var.posthog_key != "" ? {
+        for_each = var.posthog_project_token != "" ? { ProjectToken = var.posthog_project_token } : {}
+        content {
+          name  = "PostHog__${env.key}"
+          value = env.value
+        }
+      }
+      # Journaux de l'API vers PostHog Logs (#450, sink OTLP de Serilog) : prod uniquement, avec la même clé publique
+      # que ci-dessus. L'export n'existe que si PostHog__LogsEndpoint et la clé sont posés. Vider
+      # PostHog__LogsEndpoint sur la Container App coupe l'export sans toucher au code (les événements MCP continuent) ;
+      # la coupure durable est posthog_logs_enabled = false dans prod.tfvars. La sortie console, donc Log Analytics,
+      # reste inchangée.
+      dynamic "env" {
+        for_each = var.posthog_logs_enabled && var.posthog_project_token != "" ? {
           LogsEndpoint = "https://eu.i.posthog.com/i/v1/logs"
-          ProjectKey   = var.posthog_key
           Environment  = var.name
         } : {}
         content {

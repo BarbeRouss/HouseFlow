@@ -29,9 +29,20 @@ public class PostHogLogsOptionsTests
     {
         // Emptying the variables on the Container App is how the export is switched off.
         var enabled = PostHogLogsOptions.TryCreate(
-            Config(("PostHog:LogsEndpoint", ""), ("PostHog:ProjectKey", " ")), out _, out var warning);
+            Config(("PostHog:LogsEndpoint", ""), ("PostHog:ProjectToken", " ")), out _, out var warning);
 
         enabled.Should().BeFalse();
+        warning.Should().BeNull();
+    }
+
+    [Fact]
+    public void Key_without_endpoint_disables_the_export_without_a_warning()
+    {
+        // The key alone is what the MCP usage events need (#451): it must not make the log export noisy.
+        var enabled = PostHogLogsOptions.TryCreate(Config(("PostHog:ProjectToken", Key)), out var options, out var warning);
+
+        enabled.Should().BeFalse();
+        options.Should().BeNull();
         warning.Should().BeNull();
     }
 
@@ -39,7 +50,7 @@ public class PostHogLogsOptionsTests
     public void Complete_configuration_enables_the_export()
     {
         var enabled = PostHogLogsOptions.TryCreate(
-            Config(("PostHog:LogsEndpoint", Endpoint), ("PostHog:ProjectKey", Key), ("PostHog:Environment", "prod")),
+            Config(("PostHog:LogsEndpoint", Endpoint), ("PostHog:ProjectToken", Key), ("PostHog:Environment", "prod")),
             out var options, out var warning);
 
         enabled.Should().BeTrue();
@@ -50,7 +61,6 @@ public class PostHogLogsOptionsTests
     }
 
     [Theory]
-    [InlineData(null, Key)]                          // key without endpoint
     [InlineData(Endpoint, null)]                     // endpoint without key
     [InlineData("not a url", Key)]                   // malformed endpoint
     [InlineData("/i/v1/logs", Key)]                  // relative endpoint
@@ -60,7 +70,7 @@ public class PostHogLogsOptionsTests
     public void Invalid_configuration_disables_the_export_with_a_warning_that_never_quotes_the_key(string? endpoint, string? key)
     {
         var enabled = PostHogLogsOptions.TryCreate(
-            Config(("PostHog:LogsEndpoint", endpoint), ("PostHog:ProjectKey", key)), out var options, out var warning);
+            Config(("PostHog:LogsEndpoint", endpoint), ("PostHog:ProjectToken", key)), out var options, out var warning);
 
         enabled.Should().BeFalse();
         options.Should().BeNull();
@@ -72,7 +82,7 @@ public class PostHogLogsOptionsTests
     public void Missing_environment_is_labelled_unknown_rather_than_guessed()
     {
         PostHogLogsOptions.TryCreate(
-            Config(("PostHog:LogsEndpoint", Endpoint), ("PostHog:ProjectKey", Key)), out var options, out _);
+            Config(("PostHog:LogsEndpoint", Endpoint), ("PostHog:ProjectToken", Key)), out var options, out _);
 
         options!.Environment.Should().Be("unknown");
     }

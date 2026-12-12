@@ -6,8 +6,8 @@
 |---|---|
 | **Responsable de traitement** | **Rouss Consulting SRL** (service HouseFlow) |
 | **Contact vie privée** | `privacy@houseflow.cloud` |
-| **Date de réalisation** | 2026-09-11 (§ 3 refait le 2026-09-28) |
-| **Version** | 1.1 |
+| **Date de réalisation** | 2026-09-11 (§ 3 refait le 2026-09-28, § 4 ajouté le 2026-12-12) |
+| **Version** | 1.2 |
 | **Prochaine revue** | annuelle, ou à toute évolution des traitements concernés |
 
 ---
@@ -33,6 +33,7 @@ Ce document est un élément d'**accountability** (Art. 5(2)) : il doit pouvoir 
 | [1](#1--journaux-daudit) | Journaux d'audit | [TR-04](./processing-register.md#traitement-n-4--sécurité-journalisation-et-traçabilité) |
 | [2](#2--refresh-tokens-adresses-ip-et-limitation-de-débit) | Refresh tokens, adresses IP et limitation de débit | [TR-04](./processing-register.md#traitement-n-4--sécurité-journalisation-et-traçabilité) |
 | [3](#3--invitations-de-partage) | Invitations de partage | [TR-03](./processing-register.md#traitement-n-3--collaboration-et-invitations) |
+| [4](#4--mesure-dusage-du-serveur-mcp) | Mesure d'usage du serveur MCP (PostHog, côté serveur) | [TR-11](./processing-register.md#traitement-n-11--mesure-dusage-du-serveur-mcp-posthog-côté-serveur) |
 
 ---
 
@@ -255,21 +256,67 @@ Les intérêts des personnes **ne prévalent pas**. Le traitement est déclench�
 
 ---
 
-## 4 — Synthèse
+## 4 — Mesure d'usage du serveur MCP
+
+### 4.1 Description du traitement
+
+Chaque appel d'un outil des serveurs MCP de HouseFlow (`/mcp`, données de l'utilisateur ; `/mcp-docs`, documentation publique) produit, **côté serveur**, un événement envoyé à **PostHog** (Cloud EU, sous-traitant : [subprocessors.md § 3 bis](./subprocessors.md#3-bis-posthog-mesure-daudience)) : nom de l'outil, serveur appelé, logiciel client (nom et version annoncés, `User-Agent`, `X-Anthropic-Client`), durée, réussite ou code d'erreur fixe, **noms** (jamais les valeurs) des arguments. Le serveur étant **sans état**, l'identifiant de l'événement est un **UUID aléatoire tiré à chaque appel** et aucun profil de personne n'est créé : on mesure des **appels**, pas des utilisateurs. Ni adresse IP, ni identifiant de compte, de jeton ou de client OAuth, ni valeur d'argument, ni contenu de réponse, ni message d'erreur ne sont envoyés. Fiche du registre : [TR-11](./processing-register.md#traitement-n-11--mesure-dusage-du-serveur-mcp-posthog-côté-serveur).
+
+### 4.2 Étape 1 — Test de finalité
+
+| Question | Réponse |
+|---|---|
+| **Quel est l'intérêt poursuivi ?** | Savoir quels outils MCP sont utilisés, lesquels échouent et avec quels clients, pour **prioriser** les outils utiles et **corriger** les défaillances. Intérêt de l'éditeur, qui profite aussi aux utilisateurs (outils qui fonctionnent). |
+| **Cet intérêt est-il légitime ?** | **Oui.** Pilotage et amélioration d'un service, sans finalité publicitaire, de profilage ni de revente. |
+| **Cet intérêt est-il réel et actuel ?** | **Oui.** Le serveur MCP est une fonction récente dont l'usage n'est mesuré nulle part ; sans mesure, les échecs ne sont vus qu'à la plainte d'un utilisateur. |
+
+**Conclusion étape 1 : test franchi.**
+
+### 4.3 Étape 2 — Test de nécessité
+
+| Question | Réponse |
+|---|---|
+| **Le traitement est-il nécessaire ?** | **Oui** pour la finalité : compter les appels par outil, par résultat et par client suppose d'enregistrer chaque appel. |
+| **Existe-t-il un moyen moins intrusif ?** | Le dispositif est **déjà réduit au minimum** : **aucun identifiant de personne** (identifiant aléatoire par appel : deux appels du même utilisateur ne sont pas reliables), **aucune valeur** d'argument ni de réponse, **aucun message d'erreur** (un code fixe), **aucune IP**, **aucune « intention »** libre de l'agent. Les journaux d'audit (TR-04, TR-09) existent mais identifient l'utilisateur et servent la sécurité : ils ne sont pas réutilisés ici. |
+| **La divulgation est-elle minimisée ?** | **Oui.** Seul PostHog (sous-traitant, UE) reçoit l'événement, et l'éditeur n'y voit que des statistiques. |
+| **La durée est-elle nécessaire ?** | **1 an** (rétention de l'offre gratuite de PostHog), pour comparer l'usage sur une année ; données anonymes. |
+
+**Conclusion étape 2 : test franchi.**
+
+### 4.4 Étape 3 — Test de mise en balance
+
+| Question | Réponse |
+|---|---|
+| **Quelles sont les attentes raisonnables des personnes ?** | Un service en ligne compte ses appels ; la politique de confidentialité (§ 3, § 5, § 6) l'indique expressément, et l'utilisateur ne le saisit pas : il n'est ni suivi ni profilé. |
+| **Quel est l'impact sur elles ?** | **Quasi nul** : données non rattachables à une personne, y compris par l'éditeur (identifiant aléatoire, pas d'IP, pas de compte) ; aucune décision n'est prise sur une personne. |
+| **Y a-t-il des données sensibles ou de personnes vulnérables ?** | **Non** : aucune valeur saisie ou lue n'est envoyée ; les noms d'arguments sont des identifiants techniques filtrés (lettres, chiffres, `_`). |
+| **Un traceur ou un accès à l'appareil est-il en jeu ?** | **Non** : traitement côté serveur, rien n'est déposé ni lu sur l'appareil ; le consentement de l'art. 5(3) de la directive 2002/58/CE n'est pas requis. |
+| **Quelles garanties ?** | Production uniquement (jeton PostHog posé par le plan de production seul) ; filtre unique, test unitaire vérifiant l'absence de valeur d'argument, de message d'erreur et d'identifiant de compte ; sous-traitant avec DPA (signé le 2026-12-12) ; hébergement UE ; une panne de PostHog est sans effet sur l'appel. |
+
+### 4.5 Conclusion
+
+**Le traitement est licite sur le fondement de l'article 6(1)(f).**
+
+**Position en cas d'opposition (Art. 21(1)).** Les événements n'étant rattachables à aucune personne, une opposition ne peut être appliquée à un appel passé : l'éditeur **répond à la personne en le lui expliquant** (la collecte ne dépendant d'aucun identifiant, elle ne peut pas être suspendue pour une seule personne). Une opposition est consignée dans le [journal des demandes](./rights-requests-log.md).
+
+---
+
+## 5 — Synthèse
 
 | Traitement | Étape 1 : finalité | Étape 2 : nécessité | Étape 3 : balance | Conclusion | Suite donnée à une opposition |
 |---|:---:|:---:|:---:|---|---|
 | Journaux d'audit | ✅ | ✅ | ✅ | **Licite** — Art. 6(1)(f) | Refus motivé (motifs légitimes impérieux : sécurité, Art. 32, preuve) ; troncature anticipée de l'IP acceptée |
 | Refresh tokens, IP, limitation de débit | ✅ | ✅ | ✅ | **Licite** — Art. 6(1)(f), + Art. 6(1)(b) pour le maintien de session | Refus motivé pour le jeton ; troncature anticipée de l'IP acceptée |
 | Invitations de partage | ✅ | ✅ | ✅ | **Licite** — Art. 6(1)(f) ; Art. 6(1)(b) après acceptation | **Accueillie** : révocation de l'invitation, suppression de l'adhésion |
+| Mesure d'usage du serveur MCP (PostHog, côté serveur) | ✅ | ✅ | ✅ | **Licite** — Art. 6(1)(f), données anonymes, sans traceur | Explication à la personne : aucun événement n'est rattachable à elle, la collecte ne peut être suspendue pour une seule personne |
 
-**Revue.** Ce test de mise en balance est réexaminé **annuellement** par le référent vie privée, et **immédiatement** en cas de : modification d'une durée de conservation, ajout d'une catégorie de données à l'un de ces traitements, introduction de l'envoi d'invitations par email, ou toute évolution vers une exploitation analytique ou comportementale des journaux.
+**Revue.** Ce test de mise en balance est réexaminé **annuellement** par le référent vie privée, et **immédiatement** en cas de : modification d'une durée de conservation, ajout d'une catégorie de données à l'un de ces traitements, introduction de l'envoi d'invitations par email, ou toute évolution vers une exploitation analytique ou comportementale des journaux ; pour le § 4, l'ajout à l'événement d'une valeur d'argument, d'un message d'erreur, d'une adresse IP ou d'un identifiant rattachable à une personne.
 
 ---
 
-## 5 — Documents liés
+## 6 — Documents liés
 
-- [Registre des activités de traitement](./processing-register.md) — fiches TR-03 et TR-04
+- [Registre des activités de traitement](./processing-register.md) — fiches TR-03, TR-04 et TR-11
 - [Politique de conservation des données](./data-retention-policy.md) — durées et mécanismes de purge
 - [Journal des demandes d'exercice de droits](./rights-requests-log.md) — traitement des oppositions (Art. 21)
 - [Index du dossier de conformité](./README.md)
