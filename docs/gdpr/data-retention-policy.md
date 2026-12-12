@@ -6,8 +6,8 @@
 |---|---|
 | **Responsable de traitement** | **Rouss Consulting SRL** (service HouseFlow) |
 | **Contact vie privée** | `privacy@houseflow.cloud` |
-| **Date** | 2026-11-11 |
-| **Version** | 1.2 |
+| **Date** | 2026-12-12 |
+| **Version** | 1.3 |
 | **Revue** | annuelle, et à chaque évolution du [registre des traitements](./processing-register.md) |
 
 > **Principe directeur.** L'article 5(1)(e) impose que les données soient conservées « sous une forme permettant l'identification des personnes concernées pendant une durée n'excédant pas celle nécessaire au regard des finalités ». Lors d'un contrôle, l'autorité vérifie en premier lieu **la durée réellement appliquée en base** — typiquement par un export des enregistrements les plus anciens — et non celle qui est annoncée. Une durée écrite sans mécanisme de purge est systématiquement requalifiée en manquement. Chaque ligne du présent document est donc associée à un **mécanisme technique effectif**.
@@ -66,6 +66,7 @@ L'anonymisation n'est retenue que lorsqu'elle est **réelle** au sens de l'avis 
 | 11 | **Clients OAuth enregistrés anonymement** (`OpenIddictApplications`, `POST /connect/register`) | **30 jours** après l'enregistrement s'ils n'ont **aucune autorisation valide** ; un client qui a une autorisation valide n'est jamais supprimé. | Un client que personne n'a autorisé n'a pas de raison d'être conservé (Art. 5(1)(c) et (e)) ; il se réenregistre au besoin. Aligné sur la durée du refresh token. | `DataRetentionJob` — règle « delete unused OAuth clients » (`UnusedOAuthClientRetentionDays`) ; la date vient de `client_id_issued_at`. |
 | 12 | **Mesure d'audience** (PostHog : événements anonymes, enregistrements de sessions masqués, identifiants anonymes) — uniquement avec le consentement, en production | **1 an**, puis suppression | Rétention de l'offre gratuite de PostHog Cloud EU, suffisante pour suivre l'usage sur une année ; données anonymes (aucun `identify`, textes et champs masqués, IP non conservée). Base : consentement (Art. 6(1)(a)), retirable à tout moment — le retrait arrête la collecte. | **Assurée par PostHog** (rétention du projet) ; aucun job HouseFlow. Fiche [TR-10](./processing-register.md). |
 | 13 | **Choix de consentement à la mesure d'audience** (`hf-analytics-consent`, localStorage du navigateur : `accepted` / `refused` et date) | **6 mois**, puis redemandé | Recommandation de la CNIL pour la durée de validité d'un choix de consentement. Donnée strictement nécessaire (elle mémorise un refus), exemptée de consentement : aucune donnée personnelle, jamais envoyée à un serveur. | Expiration lue par `AnalyticsConsentRules` (183 jours) : un choix plus ancien est ignoré et le bandeau réapparaît. |
+| 14 | **Mesure d'usage des serveurs MCP** (PostHog : un événement par appel d'outil, **anonyme** — identifiant aléatoire par appel, ni IP, ni valeur d'argument, ni message d'erreur) — côté serveur, sans consentement, en production | **1 an**, puis suppression | Rétention de l'offre gratuite de PostHog Cloud EU, suffisante pour suivre l'usage des outils sur une année ; données anonymes, non rattachables à une personne. Base : intérêt légitime (Art. 6(1)(f), [LIA § 4](./legitimate-interest-assessment.md#4--mesure-dusage-du-serveur-mcp)). | **Assurée par PostHog** (rétention du projet) ; aucun job HouseFlow. Fiche [TR-11](./processing-register.md#traitement-n-11--mesure-dusage-du-serveur-mcp-posthog-côté-serveur). |
 
 ### 2.1 Paramétrage applicatif
 

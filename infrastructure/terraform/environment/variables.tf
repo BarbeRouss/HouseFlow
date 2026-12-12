@@ -131,6 +131,17 @@ variable "demo_mode" {
   default     = false
 }
 
+variable "posthog_project_token" {
+  description = "Clé publique du projet PostHog (phc_..., #451) : l'API envoie ses événements d'usage MCP (anonymes, côté serveur) à PostHog EU. Vide = rien n'est envoyé. Posée par le plan de la prod uniquement (pipeline.yml)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.posthog_project_token == "" || startswith(var.posthog_project_token, "phc_")
+    error_message = "posthog_project_token doit être la clé publique du projet PostHog (phc_...), ou vide."
+  }
+}
+
 variable "preserved_emails" {
   description = "Comptes laissés intacts par la pseudonymisation du dump nocturne (instance permanente uniquement) : tous les autres sont remplacés avant que la donnée ne quitte la prod"
   type        = list(string)

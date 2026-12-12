@@ -7,7 +7,7 @@
 | **Responsable de traitement** | **Rouss Consulting SRL** (service HouseFlow) |
 | **Contact vie privée** | `privacy@houseflow.cloud` |
 | **Date** | 2026-12-12 |
-| **Version** | 1.3 |
+| **Version** | 1.4 |
 | **Revue** | annuelle, et à chaque ajout ou changement de sous-traitant |
 
 > **Rappel.** L'article 28(1) interdit de faire appel à un sous-traitant qui ne présenterait pas de **garanties suffisantes**, et l'article 28(3) impose un **contrat écrit** couvrant huit obligations précises. Répondre « notre hébergeur est conforme au RGPD » n'exonère de rien : la conformité incombe au **responsable de traitement**, qui doit démontrer avoir choisi, encadré et vérifié chacun de ses sous-traitants.
@@ -19,7 +19,7 @@
 | Sous-traitant | Rôle | Données traitées | Localisation | Mécanisme de transfert | DPA |
 |---|---|---|---|---|---|
 | [**Microsoft Azure**](#2-microsoft-azure) | Hébergement, base de données, réseau, journaux de plateforme | **Toutes** les données applicatives | West Europe (Pays-Bas) | Adéquation EU-US DPF + CCT (pour le support hors EEE) | Microsoft Products and Services DPA, **édition de novembre 2026** (voir § 2.5) |
-| [**PostHog**](#3-bis-posthog-mesure-daudience) *(uniquement avec le consentement de l'utilisateur, en production)* | Mesure d'audience et enregistrement de sessions | Événements d'usage anonymes, textes et champs masqués ; **aucune** donnée de compte | Francfort (UE), société américaine | Adéquation EU-US DPF + CCT | PostHog DPA, signé le 2026-12-12 (voir § 3 bis) |
+| [**PostHog**](#3-bis-posthog-mesure-daudience) *(en production ; mesure d'audience du navigateur uniquement avec le consentement, événements MCP côté serveur sans consentement car anonymes)* | Mesure d'audience et enregistrement de sessions ; mesure d'usage des serveurs MCP | Événements d'usage anonymes, textes et champs masqués ; événements MCP sans identifiant de personne ni IP ; **aucune** donnée de compte | Francfort (UE), société américaine | Adéquation EU-US DPF + CCT | PostHog DPA, signé le 2026-12-12 (voir § 3 bis) |
 | **GitHub** *(non sous-traitant — voir [§ 3](#3-github))* | Dépôt de code, CI/CD, registre d'images de conteneurs | **Aucune donnée personnelle d'utilisateur** | États-Unis / mondial | Sans objet | **Aucun contrat requis** (Art. 28 inapplicable) |
 
 **Deux destinataires techniques, qualifiés le 2026-09-23 :**
@@ -33,7 +33,7 @@
 
 En dehors d'eux, HouseFlow n'utilise :
 
-- **aucun autre outil d'analytics** que PostHog (§ 3 bis, avec consentement, production seulement) : ni Google Analytics, ni Matomo, ni Plausible, ni aucun équivalent ;
+- **aucun autre outil d'analytics** que PostHog (§ 3 bis, production seulement ; avec consentement pour le navigateur) : ni Google Analytics, ni Matomo, ni Plausible, ni aucun équivalent ;
 - **aucun fournisseur d'emailing transactionnel** (l'envoi d'emails n'est pas implémenté) ;
 - **aucun outil de support ou de ticketing tiers** (le support est assuré par messagerie directe) ;
 - **aucun outil de supervision ou d'APM tiers** (ni Sentry, ni Datadog, ni New Relic) ;
@@ -235,7 +235,7 @@ Ces règles valent aussi pour les agents Claude Code qui lisent le dépôt (c'é
 
 ## 3 bis. PostHog (mesure d'audience)
 
-> Ajouté le 2026-12-11 (issue #439). Décision de l'éditeur du 2026-12-08 : PostHog Cloud **EU**, offre gratuite, enregistrement de sessions avec masquage de tous les textes. Choix et alternatives écartées : [ADR-001](../architecture/adr-001-product-analytics-posthog.md).
+> Ajouté le 2026-12-11 (issue #439) ; usage étendu aux événements MCP côté serveur le 2026-12-12 (issue #451). Décision de l'éditeur du 2026-12-08 : PostHog Cloud **EU**, offre gratuite, enregistrement de sessions avec masquage de tous les textes. Choix et alternatives écartées : [ADR-001](../architecture/adr-001-product-analytics-posthog.md).
 
 ### 3 bis.1 Identification et rôle
 
@@ -243,7 +243,7 @@ Ces règles valent aussi pour les agents Claude Code qui lisent le dépôt (c'é
 |---|---|
 | **Entité** | **PostHog Inc.** (société américaine) — filiales internes listées dans son DPA : PostHog GmbH (Allemagne), Hiberly Ltd (Royaume-Uni) |
 | **Qualification** | **Sous-traitant** (Art. 28) : il traite des données personnelles — événements d'usage et enregistrements de sessions, qui peuvent contenir des identifiants en ligne — pour le compte de Rouss Consulting SRL. Contrairement à GitHub, un contrat est donc requis. |
-| **Usage** | Mesure d'audience (pages vues, clics, parcours) et enregistrement de sessions, pour piloter le produit sur des faits. **Production uniquement**, et **uniquement après le consentement** de la personne (bandeau, [fiche TR-10](./processing-register.md)). Aucune prévisualisation, preprod, environnement local ni test n'envoie quoi que ce soit : la clé du projet n'est écrite que par le déploiement de production. |
+| **Usage** | (1) **Navigateur** : mesure d'audience (pages vues, clics, parcours) et enregistrement de sessions, pour piloter le produit sur des faits, **uniquement après le consentement** de la personne (bandeau, [fiche TR-10](./processing-register.md)). (2) **Serveur** (#451, depuis le 2026-12-12) : l'API envoie un événement **anonyme** par appel d'outil des serveurs MCP (`/mcp`, `/mcp-docs`), **sans consentement** — intérêt légitime, aucun traceur sur l'appareil, aucun identifiant de personne ([fiche TR-11](./processing-register.md#traitement-n-11--mesure-dusage-du-serveur-mcp-posthog-côté-serveur), [LIA § 4](./legitimate-interest-assessment.md#4--mesure-dusage-du-serveur-mcp)). **Production uniquement** dans les deux cas : aucune prévisualisation, preprod, environnement local ni test n'envoie quoi que ce soit ; la clé du projet n'est écrite que par le déploiement de production (frontend) et par le plan de production (API). |
 | **Offre** | Gratuite, sans carte bancaire : 1 M d'événements et 5 000 enregistrements par mois, 1 projet, 1 an de rétention. À la limite, la collecte **s'arrête** : aucun coût possible. |
 
 ### 3 bis.2 Données traitées
@@ -253,7 +253,9 @@ Ces règles valent aussi pour les agents Claude Code qui lisent le dépôt (c'é
 | Pages vues (adresse **sans fragment**, **sans paramètres hormis les paramètres de campagne `utm_*`** — `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`, tronqués à 100 caractères, supprimés s'ils contiennent un `@` ; identifiants de clic publicitaire jamais envoyés ; jeton d'invitation remplacé), clics (sans le texte des éléments), type de navigateur, système, taille d'écran, langue, pays approximatif | **Oui**, après consentement |
 | Enregistrement de session (structure de la page) | **Oui**, après consentement — **tous les textes** (`mask_all_text`, `maskTextSelector: '*'`), **tous les champs de saisie** (`maskAllInputs`, mots de passe compris) et **tous les attributs** d'éléments sont masqués **avant envoi** ; ni corps ni en-têtes de requêtes réseau ; enregistrement suspendu sur les écrans d'autorisation OAuth et les liens d'invitation |
 | Identifiant de compte, e-mail, nom, prénom, noms de maisons ou d'appareils, notes, prestataires | **NON** — aucun `identify`, sessions **anonymes** (`person_profiles: never`) |
-| Adresse IP | **Non conservée** : réglage « Discard client IP data » du projet PostHog **activé** et option `ip: false` du client |
+| **Événements MCP côté serveur** (#451) : nom de l'outil, serveur appelé, logiciel client (nom, version, `User-Agent`, `X-Anthropic-Client`), durée, réussite ou code d'erreur fixe, **noms** des arguments | **Oui, sans consentement** (production), identifiant **aléatoire par appel**, `$process_person_profile = false` |
+| Valeurs d'arguments, contenu de réponses, message ou trace d'erreur, « intention » de l'agent, identifiant de compte ou de jeton, identifiant de client OAuth | **NON** — jamais, dans aucun événement MCP |
+| Adresse IP | **Non conservée** : réglage « Discard client IP data » du projet PostHog **activé** et option `ip: false` du client. Événements MCP côté serveur : PostHog ne voit que l'IP sortante d'Azure (jamais celle de l'appelant), et `$geoip_disable` évite sa géolocalisation |
 
 ### 3 bis.3 Localisation, transferts et contrat
 
@@ -268,13 +270,14 @@ Ces règles valent aussi pour les agents Claude Code qui lisent le dépôt (c'é
 |---|---|
 | **DPA signé par l'éditeur** | **Signé le 2026-12-12** par l'éditeur. Copie consultable dans l'application PostHog (`app.posthog.com/legal`) ; pas d'archive séparée (décision du responsable, 2026-12-12). |
 | **« Discard client IP data »** | **Activé** (confirmé par l'éditeur le 2026-12-12) |
-| **Clé publique `phc_…`** | Variable de dépôt GitHub `POSTHOG_KEY` (non secrète) ; absente = mesure et bandeau désactivés |
+| **Clé publique `phc_…`** | Variable de dépôt GitHub `POSTHOG_KEY` (non secrète), la même pour le frontend (`write-runtime-config.sh`) et l'API (`TF_VAR_posthog_project_token` du plan de production, variable d'environnement `PostHog__ProjectToken`) ; absente = mesure, bandeau et événements MCP désactivés |
 
 ### 3 bis.4 Mesures de sécurité et risque résiduel
 
 - Chargement **après consentement uniquement**, depuis le CDN de PostHog (script non épinglé, tiers de confiance disposant d'un accès JavaScript complet à la page une fois le consentement donné — arbitrage assumé dans l'ADR).
 - Nettoyage des adresses sur **chaque** événement (`before_send`) : aucun jeton de lien d'invitation, aucun paramètre OAuth ne part, quelle que soit la route ; seuls les paramètres de campagne `utm_*` sont conservés (#449), filtrés (`@`, longueur) y compris dans les propriétés de campagne calculées par posthog-js.
 - Retrait du consentement : arrêt immédiat, effacement des clés `ph_*` du navigateur.
+- **Événements côté serveur (#451)** : un seul filtre autour des outils MCP, envoi asynchrone et en lot vers l'hôte UE (`eu.i.posthog.com`), jamais de valeur d'argument ni de message d'erreur, identifiant aléatoire par appel (aucun profil de personne), client PostHog sans capture des exceptions non gérées ; une panne de PostHog est sans effet sur l'appel d'outil.
 - **À vérifier une fois en production** après activation : qu'aucun texte en clair n'apparaît dans les premiers enregistrements.
 
 ## 4. Autres destinataires
@@ -337,7 +340,8 @@ Un nouveau sous-traitant ne peut être mis en production qu'après avoir franchi
 | 1.0 | 2026-09-11 | Création — Microsoft Azure et GitHub ; confirmation de l'absence d'analytics, d'emailing et d'outil de support tiers ; procédure d'ajout d'un sous-traitant. |
 | 1.1 | 2026-11-11 | Qualification du fournisseur d'un client IA connecté par MCP (#307) : destinataire choisi par l'utilisateur, non sous-traitant ; serveur d'autorisation embarqué, aucun sous-traitant ajouté. |
 | 1.2 | 2026-12-11 | **PostHog** ajouté (#439) : mesure d'audience et enregistrement de sessions, Cloud EU (Francfort), sous-traitant Art. 28, avec consentement et en production uniquement ; transfert encadré par le DPF et les CCT du DPA. DPA à signer par l'éditeur avant l'activation. |
-| 1.3 | 2026-12-12 | **PostHog** (#449) : seuls les paramètres de campagne `utm_*` sont conservés dans les adresses envoyées (liste blanche, `@` refusé, 100 caractères) ; DPA **signé le 2026-12-12** (copie dans l'application PostHog) ; « Discard client IP data » **activé**. |
+| 1.3 | 2026-12-12 | **PostHog** : usage étendu (#451) aux événements **côté serveur** de l'API (usage des outils MCP), anonymes, **sans consentement** (intérêt légitime) ; la mention « uniquement avec consentement » ne vise plus que la mesure d'audience du navigateur. DPA signé le 2026-12-12 (date indiquée par l'éditeur). |
+| 1.4 | 2026-12-12 | **PostHog** (#449) : seuls les paramètres de campagne `utm_*` sont conservés dans les adresses envoyées (liste blanche, `@` refusé, 100 caractères) ; DPA **signé le 2026-12-12** (copie dans l'application PostHog) ; « Discard client IP data » **activé**. |
 
 ---
 

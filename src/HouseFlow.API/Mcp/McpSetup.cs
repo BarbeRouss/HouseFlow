@@ -54,10 +54,17 @@ public static class McpSetup
             })
             .WithTools<HouseFlowTools>()
             .WithTools<ApiDocsTools>()
-            .WithArgumentValidation();
+            .WithHouseFlowRequestFilters();
 
         return services;
     }
+
+    /// <summary>
+    /// The call-tool filters, outermost first: the usage measure (#451) goes around the argument validation (#400) so a
+    /// validation error is measured too. A test fixes this order.
+    /// </summary>
+    public static IMcpServerBuilder WithHouseFlowRequestFilters(this IMcpServerBuilder builder) =>
+        builder.WithUsageAnalytics().WithArgumentValidation();
 
     public static bool IsDocsRequest(HttpRequest request) => request.Path.StartsWithSegments(DocsPath);
 
