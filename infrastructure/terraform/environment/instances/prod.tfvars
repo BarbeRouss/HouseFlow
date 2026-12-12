@@ -28,3 +28,7 @@ api_host      = "api"
 # Apex houseflow.cloud servi en HTTPS, 308 vers www (#217, bascule #440). Procédure et ordre des
 # étapes manuelles (redirection OVH à supprimer avant l'apply) : specs/architecture.md, « Redirection apex → www ».
 apex_redirect = true
+
+# Journaux de l'API envoyés à PostHog Logs (#450), en plus de Log Analytics. Seule la prod : la clé publique du
+# projet n'est fournie qu'au plan de la prod (pipeline.yml). Le passer à false coupe l'export au prochain apply.
+posthog_logs_enabled = true

@@ -154,6 +154,21 @@ resource "azurerm_container_app" "api" {
           value = env.value
         }
       }
+      # Journaux de l'API vers PostHog Logs (#450, sink OTLP de Serilog) : prod uniquement, avec la même clé publique
+      # que ci-dessus. L'export n'existe que si PostHog__LogsEndpoint et la clé sont posés. Vider
+      # PostHog__LogsEndpoint sur la Container App coupe l'export sans toucher au code (les événements MCP continuent) ;
+      # la coupure durable est posthog_logs_enabled = false dans prod.tfvars. La sortie console, donc Log Analytics,
+      # reste inchangée.
+      dynamic "env" {
+        for_each = var.posthog_logs_enabled && var.posthog_project_token != "" ? {
+          LogsEndpoint = "https://eu.i.posthog.com/i/v1/logs"
+          Environment  = var.name
+        } : {}
+        content {
+          name  = "PostHog__${env.key}"
+          value = env.value
+        }
+      }
       # Apex → www (#217) : l'API répond 308 vers le frontend aux requêtes adressées à l'apex.
       # Sans ces deux variables (tout sauf la prod), le middleware n'est pas enregistré.
       dynamic "env" {

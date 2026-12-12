@@ -308,11 +308,11 @@ Les **références nominatives** à l'utilisateur supprimé sont anonymisées da
 
 | Élément | Valeur |
 |---|---|
-| **Bibliothèque** | Serilog, niveau minimal `Information`, sortie console asynchrone |
-| **Collecte** | Sortie standard du conteneur → Azure Container Apps → Log Analytics |
-| **Rétention** | **30 jours** — `retention_in_days = 30` dans `infrastructure/terraform/environment/container-env.tf`. Cette valeur coïncide avec la période gratuite par défaut d'Azure Monitor ; elle est ici **explicitement configurée**, et non subie. |
-| **Contenu personnel** | **Aucune donnée personnelle depuis le 2026-09-11.** Les événements d'authentification sont journalisés par identifiant technique (`UserId`), jamais par adresse email. Aucun mot de passe, jeton ou secret n'y figure. |
-| **Accès** | Restreint aux administrateurs Azure, sous authentification Entra ID. |
+| **Bibliothèque** | Serilog, niveau minimal `Information`, sortie console asynchrone ; en production, copie vers PostHog Logs par le sink OTLP de Serilog (#450) |
+| **Collecte** | Sortie standard du conteneur → Azure Container Apps → Log Analytics. **En production aussi** : export OTLP asynchrone vers PostHog Logs (Cloud EU), derrière un filtre qui retire les propriétés à risque |
+| **Rétention** | **30 jours** — `retention_in_days = 30` dans `infrastructure/terraform/environment/container-env.tf`. Cette valeur coïncide avec la période gratuite par défaut d'Azure Monitor ; elle est ici **explicitement configurée**, et non subie. **Chez PostHog (journaux de l'API, depuis le 2026-12-12) : 14 jours**, rétention par défaut de PostHog Logs ; purge automatique assurée par PostHog, aucun job HouseFlow. Base : intérêt légitime (Art. 6(1)(f)), sans consentement ([TR-04](./processing-register.md)). |
+| **Contenu personnel** | **Aucune donnée personnelle depuis le 2026-09-11** (relevé complet des appels de journalisation refait le 2026-12-12, #450 : identifiants techniques seulement). Les événements d'authentification sont journalisés par identifiant technique (`UserId`), jamais par adresse email. Aucun mot de passe, jeton ou secret n'y figure. |
+| **Accès** | Restreint aux administrateurs Azure, sous authentification Entra ID ; PostHog : compte de l'éditeur. |
 
 **Point de vigilance permanent.** Toute nouvelle instruction de journalisation doit être vérifiée avant fusion : **aucune adresse email, aucun nom, aucun secret ne doit être écrit dans les journaux applicatifs**. Ces journaux échappent au `DataRetentionJob` et ne sont ni anonymisés à la suppression de compte, ni couverts par l'export de données.
 

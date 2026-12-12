@@ -131,8 +131,14 @@ variable "demo_mode" {
   default     = false
 }
 
+variable "posthog_logs_enabled" {
+  description = "Exporte les journaux de l'API vers PostHog Logs (OTLP, #450), avec la clé de posthog_project_token. Activé par instances/prod.tfvars uniquement : toute autre instance (preprod, previews) n'exporte rien, par construction. La sortie console (Log Analytics) n'est jamais touchée."
+  type        = bool
+  default     = false
+}
+
 variable "posthog_project_token" {
-  description = "Clé publique du projet PostHog (phc_..., #451) : l'API envoie ses événements d'usage MCP (anonymes, côté serveur) à PostHog EU. Vide = rien n'est envoyé. Posée par le plan de la prod uniquement (pipeline.yml)."
+  description = "Clé publique du projet PostHog (phc_..., #451 et #450) : l'API envoie ses événements d'usage MCP (anonymes, côté serveur) à PostHog EU et, si posthog_logs_enabled, ses journaux à PostHog Logs. Vide = rien n'est envoyé. Posée par le plan de la prod uniquement (pipeline.yml)."
   type        = string
   default     = ""
 

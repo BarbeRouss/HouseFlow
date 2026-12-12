@@ -101,6 +101,16 @@ Les intérêts, libertés et droits fondamentaux de la personne **ne prévalent 
 
 **Position en cas d'opposition (Art. 21(1)).** La demande sera examinée individuellement et recevra une **réponse motivée par écrit** dans le délai d'un mois. L'issue attendue est le **refus**, fondé sur des motifs légitimes et impérieux : la sécurité du service et des données de l'ensemble des utilisateurs, l'exécution de l'obligation de l'article 32, et la constitution de preuves en cas de litige (Art. 21(1) *in fine*). La personne sera informée de ce motif ainsi que de son droit d'introduire une réclamation auprès d'une autorité de contrôle (Art. 12(4), 77). **La demande sera en revanche accueillie** si l'opposition porte sur une donnée dont la conservation n'est pas nécessaire à la finalité de sécurité : une troncature anticipée de l'IP sera alors mise en œuvre.
 
+
+### 1.6 Extension — journaux applicatifs de l'API copiés vers PostHog (2026-12-12, #450)
+
+Les journaux de fonctionnement de l'API (Serilog) sont, en production, copiés vers PostHog Logs (Cloud EU) en plus de Log Analytics, pour diagnostiquer une panne depuis un seul outil. Même base (Art. 6(1)(f)), mêmes intérêts (sécurité et bon fonctionnement du service, considérant 49), sans consentement : le traitement ne repose pas sur le navigateur et ne dépose rien sur l'appareil.
+
+- **Nécessité** : l'intérêt (retrouver une panne ou un incident à côté des événements) n'a pas d'équivalent moins intrusif ; les journaux Azure existent mais sont dans un autre outil. La copie ne contient que ce que contenait déjà la sortie console.
+- **Impact** : très faible. Identifiants techniques pseudonymes (`UserId`, `FamilyId`, `ClientId`) et messages techniques ; **jamais** d'e-mail, d'IP, de jeton ni de mot de passe (règle de journalisation de `CLAUDE.md`, vérifiée sur tous les appels existants, et filtre d'export `SensitivePropertyScrubber` qui retire en plus les propriétés à risque, masque e-mails et IPv4 dans les valeurs et remplace l'exception par son type et sa pile d'appels).
+- **Atténuations** : production uniquement ; hébergement UE ; DPA PostHog signé ; rétention de **14 jours** (contre 30 chez Azure) ; export coupable sans déploiement de code.
+- **Conclusion** : la balance reste favorable ; l'opposition (Art. 21) suit la même position que ci-dessus.
+
 ---
 
 ## 2 — Refresh tokens, adresses IP et limitation de débit
