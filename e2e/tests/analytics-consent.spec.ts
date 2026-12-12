@@ -161,6 +161,50 @@ test.describe('Avec une clé PostHog (production)', () => {
     expect(stored.choice).toBe('accepted');
   });
 
+  test('before_send : seuls les paramètres utm_* sont conservés, filtrés (@, longueur), identifiants de clic retirés (#449)', async ({ page }) => {
+    const requests = await stubPostHog(page);
+    await withKey(page);
+    await page.goto('/fr/login');
+    await page.getByTestId('cookie-accept').click();
+    await expect.poll(() => requests.length).toBeGreaterThan(0);
+
+    const out = await page.evaluate(() => {
+      const beforeSend = (window as any).posthog._i[0][1].before_send;
+      const send = (properties: Record<string, any>) => beforeSend({ event: 'x', properties }).properties;
+      const long = 'a'.repeat(300);
+      return {
+        withUtmAndToken: send({ $current_url: 'https://x/fr/login?utm_source=news&token=abc#frag' }).$current_url,
+        withoutUtm: send({ $current_url: 'https://x/fr/login?token=abc&code=1#frag' }).$current_url,
+        emailInUrl: send({ $current_url: 'https://x/fr/login?utm_campaign=a%40b.fr&utm_medium=email' }).$current_url,
+        longValue: new URL(send({ $current_url: `https://x/fr/login?utm_term=${long}` }).$current_url).searchParams.get('utm_term')!.length,
+        invitation: send({ $current_url: 'https://x/fr/invitations/secret?utm_source=x&token=y', $pathname: '/fr/invitations/secret' }),
+        props: send({
+          utm_source: 'a@b.fr',
+          $initial_utm_source: 'a@b.fr',
+          $session_entry_utm_source: 'a@b.fr',
+          utm_medium: 'email',
+          utm_content: long,
+          gclid: 'x',
+          $initial_fbclid: 'y',
+        }),
+      };
+    });
+
+    expect(out.withUtmAndToken).toBe('https://x/fr/login?utm_source=news');
+    expect(out.withoutUtm).toBe('https://x/fr/login');
+    expect(out.emailInUrl).toBe('https://x/fr/login?utm_medium=email');
+    expect(out.longValue).toBe(100);
+    expect(out.invitation.$current_url).toBe('https://x/fr/invitations/:token?utm_source=x');
+    expect(out.invitation.$pathname).toBe('/fr/invitations/:token');
+    expect(out.props.utm_source).toBeUndefined();
+    expect(out.props.$initial_utm_source).toBeUndefined();
+    expect(out.props.$session_entry_utm_source).toBeUndefined();
+    expect(out.props.utm_medium).toBe('email');
+    expect(out.props.utm_content).toHaveLength(100);
+    expect(out.props.gclid).toBeUndefined();
+    expect(out.props.$initial_fbclid).toBeUndefined();
+  });
+
   test('l\'acceptation mémorisée relance PostHog au rechargement, sans bandeau', async ({ page }) => {
     const requests = await stubPostHog(page);
     await withKey(page);

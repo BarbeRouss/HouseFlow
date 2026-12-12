@@ -125,7 +125,7 @@
                 <td>Lifetime of the account</td>
             </tr>
             <tr>
-                <td>Audience measurement, <strong>only if you accept it</strong>: pages visited, clicks, recording of your sessions (with <strong>all texts and fields masked</strong>: house and device names, notes and email addresses are never readable), browser and screen type, approximate country. <strong>Anonymous sessions</strong>: no link with your account, name or email address; IP address not kept; page addresses without parameters</td>
+                <td>Audience measurement, <strong>only if you accept it</strong>: pages visited, clicks, recording of your sessions (with <strong>all texts and fields masked</strong>: house and device names, notes and email addresses are never readable), browser and screen type, approximate country. <strong>Anonymous sessions</strong>: no link with your account, name or email address; IP address not kept; page addresses without parameters, except <code>utm_*</code> campaign parameters</td>
                 <td>Learn how HouseFlow is really used, to decide how it evolves</td>
                 <td>Consent — Art. 6(1)(a), withdrawable at any time</td>
                 <td>1 year at PostHog, then automatic deletion. Your choice (accepted or refused) is kept for 6 months in your browser, then asked again</td>
@@ -423,7 +423,7 @@
     answer, and the service stays usable without answering. If you refuse, or do not answer, no script, no cookie
     and no request to PostHog exists. If you accept, PostHog measures the pages visited and the clicks, and records
     your sessions so that we can replay them: <strong>all displayed texts and all input fields are masked</strong>
-    before sending, page addresses are sent <strong>without parameters</strong>, your IP address is not kept, and
+    before sending, page addresses are sent <strong>without parameters</strong>, except <code>utm_*</code> campaign parameters, your IP address is not kept, and
     sessions are <strong>anonymous</strong> (no link with your account, name or email address). The authorisation
     screens of a connected application and invitation links are never recorded. Your choice is kept for 6 months,
     then asked again; you can change it at any time through the "Manage my cookies" link in the page footer, a
