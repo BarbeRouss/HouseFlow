@@ -101,6 +101,12 @@
                 <td>Authorisation: until you revoke it (Settings → Connected apps) or delete your account; refresh token valid 30 days, extended at each renewal. Revoked or expired token, and revoked authorisation: purged at most 30 days later. Application registered but never authorised: deleted 30 days after registration. Call log: 1 year in identifiable form, then anonymised; permanently purged after 3 years</td>
             </tr>
             <tr>
+                <td>Use of connected applications, measured <strong>anonymously</strong>, on the server: for each tool called, its name, the server called (data or documentation), the client software (name and version it announces, "User-Agent"), the duration, the result (success or a fixed error code) and the <em>names</em> of the parameters. <strong>No link with you</strong>: each call gets a random single-use identifier; no email address, no account or token identifier, no IP address, no data read or entered and no error message is sent. Sent to PostHog (§ 5)</td>
+                <td>Know which tools of the connected applications are useful, and fix those that fail</td>
+                <td>Legitimate interest — art. 6(1)(f): anonymous data, server-side processing, no tracker on your device</td>
+                <td>1 year at PostHog, then automatic deletion</td>
+            </tr>
+            <tr>
                 <td>Audit logs (account id, email address, IP address, browser "User-Agent" string, values before / after a change — never a password, token or key)</td>
                 <td>Security, traceability of changes, evidence in case of an incident</td>
                 <td>Legitimate interests (security) — Art. 6(1)(f)</td>
@@ -204,7 +210,19 @@
     <strong>Audience measurement (only if you accept it).</strong> If, and only if, you accept audience
     measurement, we use <strong>PostHog</strong> (PostHog Inc.), which acts as a <em>processor</em> under its data
     processing agreement (DPA) and hosts the data in the <strong>European Union</strong> (Frankfurt, Germany).
-    Without your consent, nothing is sent to PostHog.
+    Without your consent, no browsing data is sent to PostHog from your browser.
+</p>
+<p>
+    <strong>Anonymous usage statistics of connected applications (no consent, server-side).</strong>
+    To know which tools are useful and fix those that fail, our server also sends PostHog, for each tool called by
+    a connected application, an <strong>anonymous</strong> event: tool name, server called, client software,
+    duration, success or a fixed error code, and the names (never the values) of the parameters. Each event carries
+    a different random identifier: <strong>it is linked neither to your account, nor to your email address, nor to
+    your IP address</strong>, and it contains neither the data read or entered nor the message of an error. This does
+    not depend on the choice made in the banner (which only concerns your browser): it is based on our legitimate
+    interest (art. 6(1)(f)). It only happens in production. As no event can be linked to a person, we could not
+    find yours; you can nevertheless object by writing to
+    <a href="mailto:privacy@houseflow.cloud">privacy@houseflow.cloud</a>.
 </p>
 <p>
     We use <strong>no other processor</strong>: no third-party emailing service, no external monitoring tool.
@@ -229,7 +247,8 @@
     Frankfurt (European Union). PostHog Inc. being a US company, occasional access from the United States
     (support, maintenance) remains possible: it is governed by the <strong>EU-US Data Privacy Framework adequacy
     decision</strong> (Art. 45), PostHog Inc. being on the list of certified organisations, and by the
-    <strong>standard contractual clauses</strong> of its DPA (Art. 46(2)(c)).
+    <strong>standard contractual clauses</strong> of its DPA (Art. 46(2)(c)). The same applies to the anonymous
+    usage statistics of connected applications (§ 5).
 </p>
 <p>
     <strong>Exception at your initiative.</strong> If you authorise a connected application (§ 5), the data
@@ -476,6 +495,11 @@
 </p>
 <p><strong>Version history:</strong></p>
 <ul>
+    <li><strong>Version 2026-12-12</strong> — anonymous usage statistics of connected applications: for each tool
+        called, PostHog (EU hosting) receives, from the server, an event with no link to your account, your email
+        address or your IP address (tool name, client software, duration, result, parameter names), without consent,
+        based on our legitimate interest (§ 3, § 5, § 6). No data you enter is concerned; the audience measurement of
+        the browser (version 2026-12-11) remains subject to your consent.</li>
     <li><strong>Version 2026-12-11</strong> — audience measurement with PostHog (EU hosting), with your consent:
         new choice banner, "Manage my cookies" link, anonymous sessions with all texts masked, PostHog added as a
         processor (§ 5), transfers (§ 6), legal basis and retention period (§ 3), withdrawal of consent (§ 8),

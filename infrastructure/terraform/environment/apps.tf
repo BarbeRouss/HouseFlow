@@ -145,6 +145,15 @@ resource "azurerm_container_app" "api" {
         name  = "DEMO_MODE"
         value = tostring(var.demo_mode)
       }
+      # Événements MCP vers PostHog (#451) : la clé publique du projet (phc_...) n'est posée que par le plan de la prod
+      # (TF_VAR_posthog_project_token dans pipeline.yml). Vide ailleurs : pas de variable, l'API n'envoie rien.
+      dynamic "env" {
+        for_each = var.posthog_project_token != "" ? { ProjectToken = var.posthog_project_token } : {}
+        content {
+          name  = "PostHog__${env.key}"
+          value = env.value
+        }
+      }
       # Apex → www (#217) : l'API répond 308 vers le frontend aux requêtes adressées à l'apex.
       # Sans ces deux variables (tout sauf la prod), le middleware n'est pas enregistré.
       dynamic "env" {
