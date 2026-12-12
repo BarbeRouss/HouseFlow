@@ -390,18 +390,29 @@ endpoint `/domain/zone/{zone}/redirection`, que le provider `ovh/ovh` n'expose p
 de la CI ne doit jamais toucher) :
 
 1. Fusion de la PR de #217 : le middleware part en prod, inactif ; `apex_redirect` reste `false`.
-2. **Julien, à la main** dans l'espace client OVH (Domaines → houseflow.cloud → Redirection) : supprimer
-   la redirection web de l'apex, qui pose elle-même un A vers `213.186.33.5` et ne peut pas coexister
-   avec celui de Terraform. Dès lors `http://houseflow.cloud` est coupé jusqu'à l'étape 3.
-3. Une PR d'une ligne passe `apex_redirect = true` dans `instances/prod.tfvars` : le pipeline écrit
-   les enregistrements puis lie le hostname. Un retour arrière supprime des enregistrements DNS et
-   demande `[dns-allow-destroy]`.
+2. Une PR d'une ligne passe `apex_redirect = true` dans `instances/prod.tfvars`. Après le merge, relire
+   le `plan-prod` de `main` : il ne doit montrer que des ajouts (`A @`, `TXT asuid`, hostname apex,
+   `ApexRedirect__*`), aucune modification des enregistrements existants de l'apex (`MX`, SPF, `NS`).
+3. **Julien, à la main, juste avant `approve-prod`** dans l'espace client OVH (Domaines → houseflow.cloud →
+   Redirection) : supprimer la redirection web de l'apex, qui pose elle-même un A vers `213.186.33.5` et
+   ne peut pas coexister avec celui de Terraform. L'apex est coupé entre cette suppression et la fin de
+   l'apply : d'où le dernier moment. Si elle est oubliée, la création du `A @` échoue côté OVH (job `dns`
+   en échec, rien de détruit) : supprimer la redirection puis relancer le job.
+4. `approve-prod` : le pipeline écrit les enregistrements puis lie le hostname. Un retour arrière
+   (`apex_redirect = false`) supprime des enregistrements DNS et demande `[dns-allow-destroy]`.
 
 **Création/rotation des credentials API OVH :**
-1. Générer un token sur https://api.ovh.com/createToken/, avec 4 droits sur le chemin `/domain/zone/houseflow.cloud/*` : `GET`, `POST`, `PUT`, `DELETE`
+1. Générer un token sur https://api.ovh.com/createToken/ (token restreint, ANO-101), avec exactement ces règles d'accès :
+   - `GET /domain/zone/houseflow.cloud/record` et `GET /domain/zone/houseflow.cloud/record/*`
+   - `POST /domain/zone/houseflow.cloud/record`
+   - `PUT /domain/zone/houseflow.cloud/record/*`
+   - `DELETE /domain/zone/houseflow.cloud/record/*`
+   - `POST /domain/zone/houseflow.cloud/refresh`
+
+   Ce token n'a pas accès à `/redirection` : la redirection web de l'apex se supprime à la main (étape 3 ci-dessus).
 2. Valider le Consumer Key via l'URL de confirmation renvoyée (connexion + 2FA)
 3. Stocker `OVH_APPLICATION_SECRET` et `OVH_CONSUMER_KEY` en secrets GitHub du repo, `OVH_APPLICATION_KEY` en variable de repo
-4. Pour une rotation : générer un nouveau token avec le même scope, mettre à jour les 3 valeurs, révoquer l'ancien token dans l'espace client OVH
+4. Pour une rotation : générer un nouveau token avec les mêmes règles, mettre à jour les 3 valeurs, révoquer l'ancien token dans l'espace client OVH
 
 **Ancien domaine décommissionné :** la prod servait auparavant depuis `houseflow.rouss.be` / `api.houseflow.rouss.be` (sous-domaine de `rouss.be`, hors zone gérée par Terraform). Ces enregistrements DNS restent temporairement en place chez OVH, gérés manuellement, le temps de vérifier `houseflow.cloud` en conditions réelles — à supprimer manuellement une fois cette vérification faite.
 
