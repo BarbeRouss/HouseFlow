@@ -789,6 +789,11 @@ jobs:
             echo "mode=resume" >> "$GITHUB_OUTPUT"
             echo "$rg exists (state $state): takeover, ceiling not applicable."
             bash "$GITHUB_WORKSPACE/scripts/ci/preprod-owner.sh" claim "$GITHUB_RUN_ID"
+            # Same stale lock as below, on the state we are about to reuse: the `preprod` group guarantees
+            # that no other apply of this environment is running.
+            az storage blob lease break \
+              --account-name "$TFSTATE_ACCOUNT" --container-name tfstate \
+              --blob-name "environment-$PREPROD_NAME.tfstate" --lease-break-period 0 --auth-mode login >/dev/null 2>&1 || true
             exit 0
           fi
 
@@ -824,10 +829,18 @@ jobs:
 
           # No resource group: a remaining state would describe destroyed resources (destruction
           # by `az group delete`, which does not go through Terraform). Terraform would start from a wrong base.
+          # A state left locked by a cancelled `terraform apply` (lease still held) refuses the deletion
+          # (`LeaseIdMissing`): swallowed by `|| true`, it then made the next `terraform apply` fail on
+          # "state blob is already locked". The `preprod` group serializes the jobs that write these states
+          # (`queue: max`): nothing legitimate holds a lease at this point, so we break it before deleting.
           for root in environment dns custom-domains; do
+            blob="$root-$PREPROD_NAME.tfstate"
+            az storage blob lease break \
+              --account-name "$TFSTATE_ACCOUNT" --container-name tfstate \
+              --blob-name "$blob" --lease-break-period 0 --auth-mode login >/dev/null 2>&1 || true
             az storage blob delete \
               --account-name "$TFSTATE_ACCOUNT" --container-name tfstate \
-              --name "$root-$PREPROD_NAME.tfstate" --auth-mode login >/dev/null 2>&1 || true
+              --name "$blob" --auth-mode login >/dev/null 2>&1 || true
           done
 
       # Informative, never blocking: measures the regional quota and the availability of the PostgreSQL SKU of the
