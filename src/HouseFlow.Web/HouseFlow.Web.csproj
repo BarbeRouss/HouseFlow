@@ -56,14 +56,15 @@
     separate `npm run build:css` step. It is incremental: it re-runs only when the
     Tailwind entrypoint (also its config since Tailwind v4) or any markup it scans (see
     the `@source` directives in Styles/app.input.css) changed since the last output.
-    Requires Node/npm on PATH.
+    Requires Node/npm on PATH, unless -p:SkipTailwindCss=true (Docker image: app.css is built by the node `css` stage,
+    and the SDK image has no npm; the timestamp check below cannot be trusted there because layer cache keeps old mtimes).
   -->
   <ItemGroup>
     <TailwindInput Include="Styles/app.input.css;package.json;wwwroot/index.html" />
     <TailwindInput Include="**/*.razor;**/*.razor.cs;Api/**/*.cs;Components/**/*.cs;Features/**/*.cs;Localization/**/*.cs" Exclude="bin/**;obj/**" />
   </ItemGroup>
 
-  <Target Name="BuildTailwindCss" BeforeTargets="BeforeBuild"
+  <Target Name="BuildTailwindCss" BeforeTargets="BeforeBuild" Condition="'$(SkipTailwindCss)' != 'true'"
           Inputs="@(TailwindInput)" Outputs="wwwroot/css/app.css">
     <Message Importance="high" Text="Compiling Tailwind CSS (Styles/app.input.css -&gt; wwwroot/css/app.css)..." />
     <Exec Condition="!Exists('$(MSBuildProjectDirectory)/node_modules')"
