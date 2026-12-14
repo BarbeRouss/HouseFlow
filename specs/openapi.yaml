@@ -22,6 +22,28 @@ info:
       (`yyyy-MM-ddT00:00:00Z`). Les réponses l'envoient toujours sous cette forme
       (`format: date-time`) ; les requêtes acceptent `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z`
       (`format: date`) — seule la partie date est prise en compte, jamais un instant local.
+
+    ## Versionnement
+    Politique complète : `docs/architecture/adr-003-api-versioning.md` (ADR-003).
+    - **Une seule version vivante**, `/api/v1`. `info.version` suit SemVer : MAJOR = rupture du
+      contrat, MINOR = ajout compatible, PATCH = correction sans effet sur le contrat.
+    - **Rupture** : suppression ou renommage d'une route ou d'un champ, paramètre rendu
+      obligatoire, type changé, champ de requête obligatoire ajouté (liste `oasdiff breaking`),
+      plus une valeur d'enum ajoutée dans une réponse et un code d'erreur changé ou retiré.
+      Ajouter un champ de réponse ou une route ne casse rien : **les clients ignorent les champs
+      inconnus**.
+    - **Dépréciation** : on ajoute le nouveau, puis l'ancien passe en `deprecated: true` et ses
+      réponses portent l'en-tête `Sunset` (RFC 8594). Support minimum : 6 mois pour une route ou
+      un champ déprécié dans la même majeure, 12 mois pour une version majeure obsolète
+      (de l'annonce à l'arrêt). Un préfixe `/api/v2` n'est ouvert que si une rupture est
+      inévitable ; `/api/v1` reste alors servi en parallèle pendant le support.
+    - **Version annoncée** : toutes les réponses sous `/api/v1`, erreurs comprises, portent
+      l'en-tête `HouseFlow-Api-Version: <info.version>`.
+    - **Routes internes** : une opération marquée `x-internal: true` n'est pas accessible avec
+      `ApiKeyAuth` (session du navigateur, ou anonyme réservé à l'interface). Elle est hors
+      politique : elle peut changer sans montée de version. Toute autre opération est publique.
+      Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
+      `/mcp` (protocole MCP), `/health`.
   version: 1.0.0
   contact:
     name: HouseFlow Team
@@ -117,6 +139,7 @@ paths:
   /auth/register:
     post:
       operationId: register
+      x-internal: true
       summary: Inscription d'un nouvel utilisateur
       description: |
         Crée un compte utilisateur. **Aucune maison n'est créée** : la première maison est
@@ -178,6 +201,7 @@ paths:
   /auth/login:
     post:
       operationId: login
+      x-internal: true
       summary: Connexion
       description: |
         Authentifie un utilisateur et retourne un token JWT. L'email ne tient compte ni de la
@@ -217,6 +241,7 @@ paths:
   /auth/refresh:
     post:
       operationId: refreshToken
+      x-internal: true
       summary: Rafraîchir le token
       description: >-
         Échange le refresh token (cookie HttpOnly `refreshToken`) contre un nouveau
@@ -1139,6 +1164,7 @@ paths:
       - $ref: '#/components/parameters/invitationToken'
     get:
       operationId: getInvitationInfo
+      x-internal: true
       summary: Informations publiques d'une invitation (P04)
       description: |
         Accessible sans authentification. Avec un JWT, `isAlreadyMember` indique si l'appelant
@@ -1287,6 +1313,7 @@ paths:
   /users/api-keys:
     post:
       operationId: createApiKey
+      x-internal: true
       summary: Créer une clé API
       x-summary-en: Create an API key
       description: |
@@ -1316,6 +1343,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     get:
       operationId: listApiKeys
+      x-internal: true
       summary: Lister les clés API
       x-summary-en: List API keys
       description: |
@@ -1339,6 +1367,7 @@ paths:
   /users/api-keys/{id}:
     delete:
       operationId: revokeApiKey
+      x-internal: true
       summary: Révoquer une clé API
       x-summary-en: Revoke an API key
       description: |
@@ -1368,6 +1397,7 @@ paths:
   /oauth/session:
     post:
       operationId: createOAuthSession
+      x-internal: true
       summary: Ouvrir la session OAuth du navigateur
       description: |
         Pose le cookie HttpOnly `oauthSession` qui identifie l'utilisateur sur
@@ -1392,6 +1422,7 @@ paths:
   /oauth/clients:
     get:
       operationId: getOAuthClient
+      x-internal: true
       summary: Application cliente OAuth (écran de consentement)
       description: |
         Nom déclaré par le client, hôtes de ses redirect URIs (là où l'utilisateur sera
@@ -1447,6 +1478,7 @@ paths:
   /oauth/authorizations:
     get:
       operationId: listOAuthAuthorizations
+      x-internal: true
       summary: Applications connectées
       description: Consentements valides de l'utilisateur, les plus récents d'abord.
       tags: [OAuth]
@@ -1467,6 +1499,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     post:
       operationId: grantOAuthAuthorization
+      x-internal: true
       summary: Autoriser une application (consentement)
       description: |
         « Autoriser » sur l'écran de consentement. Enregistre les scopes cochés : ils
@@ -1513,6 +1546,7 @@ paths:
   /oauth/authorizations/{id}:
     delete:
       operationId: revokeOAuthAuthorization
+      x-internal: true
       summary: Révoquer une application connectée
       description: |
         Révoque le consentement et tous les tokens émis sous lui : l'access token en cours
@@ -1552,6 +1586,7 @@ paths:
   /users/me:
     get:
       operationId: getMyProfile
+      x-internal: true
       summary: Profil de l'utilisateur connecté
       description: |
         Retourne le profil de l'utilisateur authentifié, y compris l'état de son
@@ -1570,6 +1605,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     put:
       operationId: updateMyProfile
+      x-internal: true
       summary: Modifier son profil (droit de rectification)
       description: |
         RGPD Art. 16 — permet à l'utilisateur de rectifier ses données d'identité
@@ -1602,6 +1638,7 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
     delete:
       operationId: deleteMyAccount
+      x-internal: true
       summary: Supprimer son compte (droit à l'effacement)
       description: |
         RGPD Art. 17 — suppression définitive et immédiate du compte et de toutes les
@@ -1643,6 +1680,7 @@ paths:
   /users/me/export:
     get:
       operationId: exportMyData
+      x-internal: true
       summary: Exporter toutes ses données (droit d'accès et portabilité)
       description: |
         RGPD Art. 15 (accès) et Art. 20 (portabilité) — retourne une copie complète
@@ -1698,6 +1736,7 @@ paths:
   /users/me/consent:
     get:
       operationId: getConsentStatus
+      x-internal: true
       summary: Statut d'acceptation des CGU / de la politique de confidentialité
       description: |
         Renvoie la date et la version acceptées par l'utilisateur courant, la version
@@ -1716,6 +1755,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
     post:
       operationId: recordConsent
+      x-internal: true
       summary: Enregistrer l'acceptation des CGU et la prise de connaissance de la politique
       description: |
         Enregistre (avec date, IP et version) l'acceptation par un utilisateur existant des
@@ -1796,6 +1836,7 @@ paths:
   /admin/stats:
     get:
       operationId: getAdminStats
+      x-internal: true
       summary: Statistiques globales de la plateforme
       description: Compteurs globaux (utilisateurs, administrateurs, maisons, appareils, entretiens). Réservé aux administrateurs.
       tags: [Admin]
@@ -1816,6 +1857,7 @@ paths:
   /admin/users:
     get:
       operationId: listAdminUsers
+      x-internal: true
       summary: Lister les utilisateurs
       description: Liste paginée de tous les comptes, avec recherche par email / prénom / nom. Réservé aux administrateurs.
       tags: [Admin]
@@ -1858,6 +1900,7 @@ paths:
   /admin/users/{id}/admin:
     put:
       operationId: setUserAdmin
+      x-internal: true
       summary: Accorder ou retirer les droits administrateur
       description: |
         Promeut un utilisateur administrateur ou lui retire ce rôle.

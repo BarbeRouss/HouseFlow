@@ -35,8 +35,10 @@ COPY specs/openapi.yaml /specs/openapi.yaml
 COPY src/HouseFlow.Web/ HouseFlow.Web/
 COPY src/HouseFlow.WebHost/ HouseFlow.WebHost/
 COPY --from=css /web/wwwroot/css/app.css HouseFlow.Web/wwwroot/css/app.css
-RUN dotnet publish HouseFlow.Web/HouseFlow.Web.csproj -c Release -o /app/web
-RUN dotnet publish HouseFlow.WebHost/HouseFlow.WebHost.csproj -c Release -o /app/host
+# SkipTailwindCss: app.css comes from the `css` stage; the MSBuild target would otherwise re-run on the
+# mtime comparison (unreliable with the layer cache) and fail, the SDK image having no npm.
+RUN dotnet publish HouseFlow.Web/HouseFlow.Web.csproj -c Release -p:SkipTailwindCss=true -o /app/web
+RUN dotnet publish HouseFlow.WebHost/HouseFlow.WebHost.csproj -c Release -p:SkipTailwindCss=true -o /app/host
 
 FROM runtime
 COPY --from=build /app/host .
