@@ -1,0 +1,103 @@
+# ADR-003 — API versioning and breaking-change policy
+
+- **Status**: accepted (decisions validated by BarbeRouss on 2026-12-14; architect plan, issue #424).
+- **Context owner**: architect. Written by dev.
+- **Follow-ups**: #425 (CI contract check, version header), #426 (Home Assistant integration).
+
+## Context
+
+Until now the only client of the API was the Blazor frontend, deployed together with the API: a contract change could
+never reach a client that did not know it. External clients are coming (the Home Assistant integration, users' scripts
+with an API key, the MCP client). They are released on their own schedule, so an API change can now break them silently.
+`specs/openapi.yaml` is the source of truth of the contract (`info.version: 1.0.0`, every route under `/api/v1`), but no
+rule says when the version changes, what counts as a break, or how long an old behaviour is kept.
+
+## Decision
+
+### 1. What breaks the contract
+
+The `oasdiff breaking` list is taken as is: removing or renaming a route or a field, making a parameter required,
+changing a type, adding a required request field, and so on. Two additions of ours:
+
+- **a value added to an enum in a response** is a break (a client with an exhaustive `switch` fails on it);
+- **an error `code` changed or removed** is a break (clients react to `ErrorResponse.code`).
+
+Adding an optional field, an optional parameter or a route breaks nothing. **Clients MUST ignore unknown fields** in
+responses. A new enum value is the one addition clients cannot safely ignore, which is why it is classified as a break.
+The Blazor client, the Home Assistant integration and any script must be written that way.
+
+### 2. How to version
+
+- **One living version, `/api/v1`.** `info.version` in `specs/openapi.yaml` follows SemVer: **MAJOR** = a break,
+  **MINOR** = a compatible addition, **PATCH** = a fix with no effect on the contract. It stays `1.0.0` until the first
+  contract change after this ADR.
+- **A break goes through deprecation first**: add the new behaviour, mark the old one `deprecated: true` in the contract,
+  and send the `Sunset` header (RFC 8594, HTTP date) on the responses of the deprecated operation. The optional
+  `Deprecation` header (RFC 9745) may accompany it. The `Sunset` date respects the minimum durations below.
+- **A `/api/v2` prefix is opened only if a break is unavoidable.** `/api/v1` is then served in parallel for the
+  support duration. Two versions in parallel are expensive for one developer: add rather than break as long as possible.
+
+### 3. Support duration
+
+- **12 months** for an obsolete major version, from the announcement to the shutdown.
+- **6 months minimum** for a route or a field deprecated within the same major.
+
+Both values can be changed by a new ADR.
+
+### 4. Public and internal routes
+
+- **Public**: every operation reachable with an API key or with the connector's OAuth token, i.e. with `ApiKeyAuth` in
+  its `security` in the contract. Public operations are under the policy.
+- **Internal**: every other operation. It is marked `x-internal: true` **at the operation level** (not the path) in
+  `specs/openapi.yaml`. Internal operations are excluded from the CI check (#425) and may change without a version bump.
+- **Outside the contract and the policy**: `/connect/*` and `/.well-known/*` (OAuth 2.1, they follow the RFCs), `/mcp`
+  (versioned by the MCP protocol) and `/health`.
+
+The criterion is `ApiKeyAuth` in `security`, applied route by route; it is not a guess from the path. Some routes
+that look internal are therefore public (see below). Making one of them internal later means removing `ApiKeyAuth`
+from it, which is a break and goes through this policy.
+
+**Internal operations (21)**
+
+- Anonymous: `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /invitations/{token}` (invitation
+  preview in the browser).
+- Browser session only (`bearerAuth` alone): `POST|GET /users/api-keys`, `DELETE /users/api-keys/{id}`,
+  `POST /oauth/session`, `GET /oauth/clients`, `GET|POST /oauth/authorizations`, `DELETE /oauth/authorizations/{id}`,
+  `GET|PUT|DELETE /users/me`, `GET /users/me/export`, `GET|POST /users/me/consent`, `GET /admin/stats`,
+  `GET /admin/users`, `PUT /admin/users/{id}/admin`.
+
+**Public**: all the others (houses, devices, maintenance types and instances, dashboard, upcoming tasks, history,
+members, collaborators, `/users/settings`, authenticated invitations), **including** `POST /auth/logout`,
+`POST /auth/revoke`, `POST /houses/{houseId}/invitations`, `POST /invitations/{token}/accept|decline`,
+`DELETE /invitations/{invitationId}` and `POST /invitations/{invitationId}/resend`, which accept `ApiKeyAuth`.
+
+The source of truth of the list is the `x-internal: true` markers in `specs/openapi.yaml`; the list above is its state
+when this ADR was accepted. The classification rests on the contract: if the contract and the real authentication
+schemes diverge, the contract is wrong and is fixed (#425 may add a test that compares them).
+
+### 5. Compatibility contract with Home Assistant
+
+- **The API announces its version** in the response header **`HouseFlow-Api-Version: <info.version>`** (e.g. `1.0.0`),
+  without the `X-` prefix (RFC 6648). It is present on **every** response under `/api/v1`, errors included (401, 4xx,
+  5xx), so that the integration can read it even with an invalid key.
+- **No dedicated version route**: any call (e.g. `GET /api/v1/houses`) returns the header. A `/version` route would add
+  public surface for no need.
+- **The integration reads the header at installation and at every refresh**, and declares the major version it
+  supports. If the API major is newer than the supported one, or if the version is lower than the minimum the
+  integration requires, Home Assistant shows a **repair issue** with a clear message instead of a silent error.
+- **Every MAJOR bump of the API requires a release of the integration before the end of the support period.**
+- The header and the version constant (one single source of truth, aligned with `info.version`) are implemented in #425;
+  the integration side in #426. This ADR only fixes the principle and the name.
+
+## What this ADR leaves open
+
+- The implementation of the header (middleware, single source of the version value) and of the CI check (`oasdiff`
+  invocation, exact syntax to exclude `x-internal` operations): #425.
+- The integration's repair-issue wording and its minimum-version setting: #426.
+
+## Consequences
+
+- Any PR that changes `specs/openapi.yaml` must classify its change (break, addition, fix) and bump `info.version`
+  accordingly once the CI check exists (#425).
+- A new operation is public by default; it is marked `x-internal: true` only if it cannot be called with `ApiKeyAuth`.
+- No behaviour change in the API with this ADR: only documentation and contract markers.
