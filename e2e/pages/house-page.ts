@@ -13,8 +13,8 @@ export type DeviceCatalogId =
   | 'pressurePump'
   | 'other';
 
-/** « Dernier entretien » (R2): « Mois précis » (month + year), « Plus ancien » or « Je ne sais pas » (default). */
-export type LastMaintenanceInput = { year: number; month: number } | 'older' | 'unknown';
+/** « Dernier entretien » (R2): « Date précise » (yyyy-mm-dd) or « Je ne sais pas » (default). */
+export type LastMaintenanceInput = { date: string } | 'unknown';
 
 export type NewDevice = {
   type: DeviceCatalogId;
@@ -79,15 +79,12 @@ export class HousePage {
   }
 
   async setLastMaintenance(value: LastMaintenanceInput) {
-    const year = this.deviceModal.getByTestId('device-last-maintenance-year');
-    const month = this.deviceModal.getByTestId('device-last-maintenance-month');
-    if (value === 'older' || value === 'unknown') {
-      await this.deviceModal.getByTestId(`device-last-maintenance-${value}`).click();
+    if (value === 'unknown') {
+      await this.deviceModal.getByTestId('device-last-maintenance-unknown').click();
       return;
     }
-    await this.deviceModal.getByTestId('device-last-maintenance-month-choice').click();
-    await year.selectOption(String(value.year));
-    await month.selectOption(String(value.month));
+    await this.deviceModal.getByTestId('device-last-maintenance-date-choice').click();
+    await this.deviceModal.getByTestId('device-last-maintenance-date').fill(value.date);
   }
 
   /** C4 rows of P09, in display order. */

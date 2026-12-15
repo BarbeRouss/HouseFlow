@@ -21,28 +21,28 @@ public class InitialDueRulesTests
     }
 
     [Fact]
-    public void Month_IsFirstOfMonthPlusPeriod()
+    public void Date_IsTheExactDayPlusPeriod()
     {
-        // Chaudière, dernier = mars 2026, 12 mois → 1er mars 2027.
-        InitialDueRules.FirstDue(InitialDueRules.KindMonth, 2026, 3, 12, Today).Should().Be(new DateOnly(2027, 3, 1));
+        // Chaudière, dernier entretien le 14 mars 2026, 12 mois → 14 mars 2027.
+        InitialDueRules.FirstDue(InitialDueRules.KindDate, new DateOnly(2026, 3, 14), 12, Today).Should().Be(new DateOnly(2027, 3, 14));
+    }
+
+    [Fact]
+    public void Date_OldEnough_IsAlreadyOverdue()
+    {
+        InitialDueRules.FirstDue(InitialDueRules.KindDate, new DateOnly(2020, 1, 10), 12, Today).Should().Be(new DateOnly(2021, 1, 10));
     }
 
     [Fact]
     public void Unknown_IsCreationPlus30Days()
     {
-        InitialDueRules.FirstDue(InitialDueRules.KindUnknown, null, null, 12, Today).Should().Be(new DateOnly(2026, 10, 26));
+        InitialDueRules.FirstDue(InitialDueRules.KindUnknown, null, 12, Today).Should().Be(new DateOnly(2026, 10, 26));
     }
 
     [Fact]
-    public void Older_IsCreationDay()
+    public void DateNotEnteredYet_FallsBackToUnknown()
     {
-        InitialDueRules.FirstDue(InitialDueRules.KindOlder, null, null, 24, Today).Should().Be(Today);
-    }
-
-    [Fact]
-    public void IncompleteMonth_FallsBackToUnknown()
-    {
-        InitialDueRules.FirstDue(InitialDueRules.KindMonth, 2026, null, 12, Today).Should().Be(new DateOnly(2026, 10, 26));
+        InitialDueRules.FirstDue(InitialDueRules.KindDate, null, 12, Today).Should().Be(new DateOnly(2026, 10, 26));
     }
 
     [Fact]

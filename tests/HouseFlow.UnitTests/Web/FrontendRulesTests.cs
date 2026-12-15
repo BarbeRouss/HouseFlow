@@ -222,10 +222,9 @@ public class FrontendRulesTests
     public void FixedDate_YearGrid_FirstDue_MirrorsTheApiWithoutHistory()
     {
         var today = new DateOnly(2026, 6, 1); // + 30 days = July 1
-        InitialDueRules.FirstDueFixedDate("Unknown", null, null, "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
-        InitialDueRules.FirstDueFixedDate("Unknown", null, null, "Custom", 15, 1, today, anchorYear: 2026, customMonths: 18).Should().Be(new DateOnly(2027, 7, 15));
-        InitialDueRules.FirstDueFixedDate("Older", null, null, "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(today);
-        InitialDueRules.FirstDueFixedDate("Month", 2026, 3, "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
+        InitialDueRules.FirstDueFixedDate("Unknown", null, "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
+        InitialDueRules.FirstDueFixedDate("Unknown", null, "Custom", 15, 1, today, anchorYear: 2026, customMonths: 18).Should().Be(new DateOnly(2027, 7, 15));
+        InitialDueRules.FirstDueFixedDate("Date", new DateOnly(2026, 3, 14), "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
     }
 
     [Theory]
@@ -250,11 +249,12 @@ public class FrontendRulesTests
     public void FixedDate_FirstDue_MirrorsTheApiWithoutHistory()
     {
         var today = new DateOnly(2026, 6, 1); // + 30 days = July 1
-        InitialDueRules.FirstDueFixedDate("Older", null, null, "Monthly", 15, null, today).Should().Be(today);
-        InitialDueRules.FirstDueFixedDate("Unknown", null, null, "Monthly", 15, null, today).Should().Be(new DateOnly(2026, 7, 15));
-        InitialDueRules.FirstDueFixedDate("Unknown", null, null, "Monthly", 1, null, today).Should().Be(new DateOnly(2026, 7, 1));
-        InitialDueRules.FirstDueFixedDate("Unknown", null, null, "Annual", 1, 10, today).Should().Be(new DateOnly(2026, 10, 1));
-        InitialDueRules.FirstDueFixedDate("Month", 2026, 5, "Monthly", 1, null, today).Should().Be(new DateOnly(2026, 6, 1)); // May 1 covers May 1 → due Jun 1
+        // A date old enough leaves the next grid occurrence in the past: the type is overdue straight away.
+        InitialDueRules.FirstDueFixedDate("Date", new DateOnly(2020, 1, 10), "Annual", 1, 10, today).Should().Be(new DateOnly(2020, 10, 1));
+        InitialDueRules.FirstDueFixedDate("Unknown", null, "Monthly", 15, null, today).Should().Be(new DateOnly(2026, 7, 15));
+        InitialDueRules.FirstDueFixedDate("Unknown", null, "Monthly", 1, null, today).Should().Be(new DateOnly(2026, 7, 1));
+        InitialDueRules.FirstDueFixedDate("Unknown", null, "Annual", 1, 10, today).Should().Be(new DateOnly(2026, 10, 1));
+        InitialDueRules.FirstDueFixedDate("Date", new DateOnly(2026, 5, 10), "Monthly", 1, null, today).Should().Be(new DateOnly(2026, 6, 1)); // May 10 is nearest to May 1 (covered) → next grid day Jun 1
     }
 
     [Theory]

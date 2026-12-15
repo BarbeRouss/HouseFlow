@@ -43,17 +43,14 @@ export class SetupPage {
     return this.page.getByTestId(`setup-row-${id}`);
   }
 
-  /** « Mois précis » choice of the « Dernier entretien » picker (reveals the month and year lists). */
-  preciseMonthChoice(id: string): Locator {
-    return this.page.getByTestId(`setup-last-${id}-month-choice`);
+  /** « Date précise » choice of the « Dernier entretien » picker (reveals the date field, empty). */
+  preciseDateChoice(id: string): Locator {
+    return this.page.getByTestId(`setup-last-${id}-date-choice`);
   }
 
-  yearSelect(id: string): Locator {
-    return this.page.getByTestId(`setup-last-${id}-year`);
-  }
-
-  monthSelect(id: string): Locator {
-    return this.page.getByTestId(`setup-last-${id}-month`);
+  /** Date field of « Date précise » (native date input: fill with yyyy-mm-dd). */
+  lastDate(id: string): Locator {
+    return this.page.getByTestId(`setup-last-${id}-date`);
   }
 
   /** « Nom de l'entretien » of a checked card (prefilled from the catalogue, 100 max). */

@@ -45,15 +45,14 @@ test.describe('Registration and setup', () => {
     await expect(setup.frequency('gasBoiler')).toHaveValue('12');
     await expect(setup.createTasks).toContainText('Créer mes 2 entretiens');
 
-    // « Mois précis » without its month and year blocks the creation (« Choisissez le mois »).
+    // « Date précise » without its date blocks the creation (« Choisissez la date »).
     const lastYear = String(new Date().getFullYear() - 1);
-    await expect(setup.yearSelect('gasBoiler')).toHaveCount(0); // lists only appear for « Mois précis »
-    await setup.preciseMonthChoice('gasBoiler').click();
+    await expect(setup.lastDate('gasBoiler')).toHaveCount(0); // the field only appears for « Date précise »
+    await setup.preciseDateChoice('gasBoiler').click();
+    await expect(setup.lastDate('gasBoiler')).toHaveValue('');
     await expect(setup.createTasks).toBeDisabled();
-    await setup.yearSelect('gasBoiler').selectOption(lastYear);
-    await expect(setup.createTasks).toBeDisabled();
-    await expect(page.getByTestId('setup-last-gasBoiler-hint')).toBeVisible();
-    await setup.monthSelect('gasBoiler').selectOption('3');
+    await expect(page.getByTestId('setup-last-gasBoiler-hint')).toHaveText('Choisissez la date');
+    await setup.lastDate('gasBoiler').fill(`${lastYear}-03-14`);
     await expect(setup.createTasks).toBeEnabled();
 
     // Live preview: one line per selected device.

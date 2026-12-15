@@ -1,9 +1,9 @@
 @inherits AppComponentBase
 
-@* « Dernier entretien » two-step picker (P06, M2, M4 — R2 / #429).
-   Step 1: three choices in a radiogroup — « Je ne sais pas » (default), « Plus ancien », « Mois précis ».
-   Step 2: Month then Year lists, shown only for « Mois précis », both empty and required; the year
-   holds years only (current + 10 previous), future months are hidden for the current year.
+@* « Dernier entretien » picker (P06, M2, M4 — R2 / #429, #459).
+   Two choices in a radiogroup: « Je ne sais pas » (default) and « Date précise ». The second shows an empty
+   native date field (mobile friendly, keyboard accessible) capped to today; the error shows while the date is
+   missing, in the future or before 1900. Going back to « Je ne sais pas » forgets the date.
    Value never null: Unknown by default. *@
 <div class="@Class" data-testid="@TestId">
     @if (ShowLabel)
@@ -31,50 +31,34 @@
             </button>
         }
     </div>
-    @if (Current.IsMonth)
+    @if (Current.IsDate)
     {
-        <div class="mt-2 flex gap-2">
-            <select class="hf-input flex-1 min-w-0 @SelectClass"
-                    aria-label="@T("lastMaintenance.month")"
-                    aria-describedby="@(ShowMonthHint ? _hintId : null)"
-                    aria-invalid="@(ShowMonthHint ? "true" : null)"
-                    data-testid="@($"{TestId}-month")"
-                    disabled="@Disabled"
-                    value="@(Current.Month?.ToString() ?? "")"
-                    @onchange="OnMonthChanged">
-                <option value="">@T("lastMaintenance.month")</option>
-                @for (var m = 1; m <= MaxMonth(Current.Year); m++)
-                {
-                    <option value="@m">@MonthName(m)</option>
-                }
-            </select>
-            <select class="hf-input flex-1 min-w-0 @SelectClass"
-                    aria-label="@T("lastMaintenance.year")"
-                    data-testid="@($"{TestId}-year")"
-                    disabled="@Disabled"
-                    value="@(Current.Year?.ToString() ?? "")"
-                    @onchange="OnYearChanged">
-                <option value="">@T("lastMaintenance.year")</option>
-                @for (var y = Today.Year; y >= Today.Year - 10; y--)
-                {
-                    <option value="@y">@y</option>
-                }
-            </select>
-        </div>
+        <input type="date" lang="@Locale"
+               class="hf-input mt-2 min-h-11 w-full @InputClass"
+               aria-label="@T("lastMaintenance.date")"
+               aria-describedby="@(ShowError ? _hintId : null)"
+               aria-invalid="@(ShowError ? "true" : null)"
+               min="@LastMaintenanceChoice.MinDate.ToString("yyyy-MM-dd", Invariant)"
+               max="@Today.ToString("yyyy-MM-dd", Invariant)"
+               data-testid="@($"{TestId}-date")"
+               disabled="@Disabled"
+               value="@(Current.Date?.ToString("yyyy-MM-dd", Invariant) ?? "")"
+               @onchange="OnDateChanged" />
     }
-    @if (ShowMonthHint)
+    @if (ShowError)
     {
-        <p id="@_hintId" class="mt-1 text-xs text-late" data-testid="@($"{TestId}-hint")">@T(Current.Month is null ? "lastMaintenance.chooseMonth" : "lastMaintenance.chooseYear")</p>
+        <p id="@_hintId" class="mt-1 text-xs text-late" data-testid="@($"{TestId}-hint")">@T(Current.ErrorKey(Today)!)</p>
     }
 </div>
 
 @code {
-    // Display order: the three choices of step 1 (kind, i18n key, data-testid suffix).
+    private static readonly System.Globalization.CultureInfo Invariant = System.Globalization.CultureInfo.InvariantCulture;
+
+    // Display order: the choices (kind, i18n key, data-testid suffix).
     private static readonly (string Kind, string Key, string Suffix)[] Choices =
     [
         (LastMaintenance.KindUnknown, "lastMaintenance.unknown", "unknown"),
-        (LastMaintenance.KindOlder, "lastMaintenance.older", "older"),
-        (LastMaintenance.KindMonth, "lastMaintenance.precise", "month-choice"),
+        (LastMaintenance.KindDate, "lastMaintenance.precise", "date-choice"),
     ];
 
     /// <summary>Current choice; null is treated as « Je ne sais pas ».</summary>
@@ -85,14 +69,14 @@
     [Parameter] public bool ShowLabel { get; set; } = true;
     [Parameter] public string? Label { get; set; }
 
-    /// <summary>Shows « Choisissez le mois / l'année » under the lists while « Mois précis » is incomplete.</summary>
+    /// <summary>Shows « Choisissez la date » (and the future / before-1900 errors) under the field.</summary>
     [Parameter] public bool ShowHint { get; set; } = true;
 
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>Extra classes on both selects (Mois, Année) (P06: compact 44 px fields).</summary>
-    [Parameter] public string? SelectClass { get; set; }
+    /// <summary>Extra classes on the date field (P06: compact 44 px field).</summary>
+    [Parameter] public string? InputClass { get; set; }
     [Parameter] public string TestId { get; set; } = "last-maintenance";
 
     private readonly string _labelId = "lm-" + Guid.NewGuid().ToString("N")[..8];
@@ -100,24 +84,14 @@
 
     private LastMaintenanceChoice Current => Value ?? LastMaintenanceChoice.Unknown;
     private static DateOnly Today => ParisClock.Today;
-    private bool ShowMonthHint => ShowHint && !Current.IsComplete;
+    private bool ShowError => ShowHint && !Current.IsComplete(Today);
 
-    private readonly ElementReference[] _radios = new ElementReference[3];
+    private readonly ElementReference[] _radios = new ElementReference[2];
 
-    // Future months are hidden for the current year; all twelve while no year is chosen.
-    private static int MaxMonth(int? year) => year == Today.Year ? Today.Month : 12;
-
-    // Capitalised as in the mockups (« Octobre »): the French culture gives lower-case names.
-    private string MonthName(int month) =>
-        Capitalize(DateFormatter.Culture(Locale).DateTimeFormat.GetMonthName(month));
-
-    // Switching away from « Mois précis » forgets month and year (InMonth() starts empty).
-    private Task Choose(string kind) => Set(kind switch
-    {
-        LastMaintenance.KindOlder => LastMaintenanceChoice.Older,
-        LastMaintenance.KindMonth => Current.IsMonth ? Current : LastMaintenanceChoice.InMonth(),
-        _ => LastMaintenanceChoice.Unknown,
-    });
+    // Switching away from « Date précise » forgets the date; choosing it starts empty.
+    private Task Choose(string kind) => Set(kind == LastMaintenance.KindDate
+        ? (Current.IsDate ? Current : LastMaintenanceChoice.OnDate())
+        : LastMaintenanceChoice.Unknown);
 
     // Native radio-group keyboard behaviour: arrows move the selection (and the focus) with wrap-around.
     private async Task OnRadioKeyDown(KeyboardEventArgs e, int index)
@@ -134,19 +108,10 @@
         await _radios[next].FocusAsync();
     }
 
-    private Task OnYearChanged(ChangeEventArgs e)
-    {
-        int? year = int.TryParse(e.Value?.ToString(), out var y) ? y : null;
-        // Keep the month if still valid for the new year (future months are hidden this year).
-        var month = Current.Month is { } m && m <= MaxMonth(year) ? m : (int?)null;
-        return Set(LastMaintenanceChoice.InMonth(year, month));
-    }
-
-    private Task OnMonthChanged(ChangeEventArgs e)
-    {
-        int? month = int.TryParse(e.Value?.ToString(), out var m) ? m : null;
-        return Set(LastMaintenanceChoice.InMonth(Current.Year, month));
-    }
+    // An emptied or incomplete native field reports "": the date is then missing again.
+    private Task OnDateChanged(ChangeEventArgs e) =>
+        Set(LastMaintenanceChoice.OnDate(
+            DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", Invariant, System.Globalization.DateTimeStyles.None, out var d) ? d : null));
 
     private async Task Set(LastMaintenanceChoice next)
     {

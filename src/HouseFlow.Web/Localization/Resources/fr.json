@@ -616,13 +616,12 @@
   },
   "lastMaintenance": {
     "label": "Dernier entretien",
-    "month": "Mois",
-    "year": "Année",
-    "older": "Plus ancien",
     "unknown": "Je ne sais pas",
-    "precise": "Mois précis",
-    "chooseMonth": "Choisissez le mois",
-    "chooseYear": "Choisissez l'année"
+    "precise": "Date précise",
+    "date": "Date du dernier entretien",
+    "chooseDate": "Choisissez la date",
+    "dateFuture": "La date ne peut pas être dans le futur",
+    "dateTooOld": "La date ne peut pas être avant 1900"
   },
   "recordModal": {
     "title": "{type} · {device}",

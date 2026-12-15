@@ -114,8 +114,8 @@
     @if (AsksLastMaintenance)
     {
         <div>
-            <LastMaintenancePicker @bind-Value="_last" TestId="type-last" SelectClass="hf-input-compact rounded-[9px]" />
-            @if (_last.IsComplete && NextDueLabel() is { } nextDue)
+            <LastMaintenancePicker @bind-Value="_last" TestId="type-last" InputClass="hf-input-compact rounded-[9px]" />
+            @if (_last.IsComplete(ParisClock.Today) && NextDueLabel() is { } nextDue)
             {
                 <p class="hf-help" data-testid="type-next-due">@T("typeModal.nextDue", new { date = nextDue })</p>
             }
@@ -324,14 +324,14 @@
         if (Fixed)
         {
             if (AnchorError is not null) return null;
-            due = InitialDueRules.FirstDueFixedDate(_last.Kind, _last.Year, _last.Month, FixedPeriodicity,
+            due = InitialDueRules.FirstDueFixedDate(_last.Kind, _last.Date, FixedPeriodicity,
                 _anchorDay, NeedsMonth ? _anchorMonth : null, today,
                 NeedsYear ? _anchorYear : null, FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null);
         }
         else
         {
             if (FrequencyMonths is not { } months) return null;
-            due = InitialDueRules.FirstDue(_last.Kind, _last.Year, _last.Month, months, today);
+            due = InitialDueRules.FirstDue(_last.Kind, _last.Date, months, today);
         }
         return InitialDueRules.PreviewLabel(due, today, Locale, (k, a) => T(k, a));
     }
@@ -343,7 +343,7 @@
         !string.IsNullOrWhiteSpace(_name) && _name.Trim().Length <= 100
         && !MemoTooLong
         && (_none || _freq != Other || CustomMonths is >= 1 and <= 120)
-        && (!AsksLastMaintenance || _last.IsComplete)
+        && (!AsksLastMaintenance || _last.IsComplete(ParisClock.Today))
         && (IsEdit || !string.IsNullOrEmpty(DeviceId));
 
     protected override void OnParametersSet()

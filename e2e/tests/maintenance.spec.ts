@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import {
-  API_URL, createDevice, createHouse, createType, isoDaysAgo, logRecord, monthsAgo, openAs, registerUser, Session,
+  API_URL, createDevice, createHouse, createType, isoDaysAgo, isoDaysAhead, logRecord, monthsAgo, openAs, registerUser, Session,
 } from '../fixtures/maintenance-seed';
 
 /**
@@ -197,30 +197,28 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(save).toBeDisabled(); // « Autre » without n
     await modal.getByTestId('type-custom-count').fill('18');
 
-    // « Dernier entretien »: « Mois précis » opens empty Mois/Année lists and blocks the form until both are set.
-    const year = String(new Date().getFullYear() - 1);
-    await modal.getByTestId('type-last-month-choice').click();
-    await expect(modal.getByTestId('type-last-hint')).toHaveText('Choisissez le mois');
+    // « Dernier entretien »: « Date précise » opens an empty date field and blocks the form until it is set.
+    const lastDate = `${new Date().getFullYear() - 1}-03-14`;
+    await modal.getByTestId('type-last-date-choice').click();
+    await expect(modal.getByTestId('type-last-hint')).toHaveText('Choisissez la date');
     await expect(save).toBeDisabled();
-    await modal.getByTestId('type-last-year').selectOption(year);
-    await expect(modal.getByTestId('type-last-hint')).toHaveText('Choisissez le mois');
-    await expect(save).toBeDisabled();
-    await modal.getByTestId('type-last-month').selectOption('3');
+    await modal.getByTestId('type-last-date').fill(lastDate);
+    await expect(modal.getByTestId('type-last-hint')).toHaveCount(0);
     await expect(save).toBeEnabled();
 
     const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
     await save.click();
     const body = (await post).request().postDataJSON();
     expect(body).toMatchObject({ name: 'Contrôle pression', periodicity: 'Custom', customMonths: 18,
-      lastMaintenance: { kind: 'Month', year: Number(year), month: 3 } });
+      lastMaintenance: { kind: 'Date', date: lastDate } });
 
     await expect(modal).toBeHidden();
     await expect(row(page, 'Contrôle pression').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 18 mois');
-    // The approximate last maintenance is a record on the 1st of that month.
+    // The last maintenance is a record on the exact day.
     await expect(page.getByTestId('history-row').filter({ hasText: 'Contrôle pression' })).toHaveCount(1);
   });
 
-  test('M4 « Dernier entretien » in two steps: the lists only exist for « Mois précis », « Plus ancien » is due on the creation day', async ({ page, request }) => {
+  test('M4 « Dernier entretien »: « Je ne sais pas » by default, « Date précise » opens an empty date field, an old date is overdue', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
 
@@ -229,39 +227,49 @@ test.describe('Maintenance on the device page (P10)', () => {
     const save = modal.getByTestId('type-save');
     await modal.getByTestId('type-name').fill('Détartrage');
 
-    // Step 1: three choices, « Je ne sais pas » by default, no list.
+    // Two choices, « Je ne sais pas » by default, no date field, no « Plus ancien », no Mois/Année lists.
     await expect(modal.getByRole('radiogroup', { name: 'Dernier entretien' })).toBeVisible();
+    await expect(modal.getByRole('radiogroup', { name: 'Dernier entretien' }).getByRole('radio')).toHaveCount(2);
     await expect(modal.getByTestId('type-last-unknown')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-last-older')).toHaveAttribute('aria-checked', 'false');
-    await expect(modal.getByTestId('type-last-month-choice')).toHaveAttribute('aria-checked', 'false');
+    await expect(modal.getByTestId('type-last-date-choice')).toHaveAttribute('aria-checked', 'false');
+    await expect(modal.getByTestId('type-last-date')).toHaveCount(0);
+    await expect(modal.getByTestId('type-last-older')).toHaveCount(0);
     await expect(modal.getByTestId('type-last-month')).toHaveCount(0);
     await expect(modal.getByTestId('type-last-year')).toHaveCount(0);
 
-    // « Mois précis » opens the two lists empty; years only (no « Plus ancien » / « Je ne sais pas »).
-    await modal.getByTestId('type-last-month-choice').click();
-    await expect(modal.getByTestId('type-last-month')).toHaveValue('');
-    await expect(modal.getByTestId('type-last-year')).toHaveValue('');
-    await expect(modal.getByTestId('type-last-year').locator('option')).toHaveCount(12); // placeholder + 11 years
+    // « Date précise » opens the date field, empty (nothing pre-filled): saving is blocked.
+    await modal.getByTestId('type-last-date-choice').click();
+    await expect(modal.getByTestId('type-last-date-choice')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-last-date')).toHaveValue('');
+    await expect(modal.getByTestId('type-last-date')).toHaveAttribute('aria-label', 'Date du dernier entretien');
+    await expect(modal.getByTestId('type-last-hint')).toHaveText('Choisissez la date');
+    await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
     await expect(save).toBeDisabled();
-    await modal.getByTestId('type-last-year').selectOption(String(new Date().getFullYear() - 1));
-    await modal.getByTestId('type-last-month').selectOption('3');
+
+    // A future date is refused.
+    await modal.getByTestId('type-last-date').fill(isoDaysAhead(3));
+    await expect(modal.getByTestId('type-last-hint')).toHaveText('La date ne peut pas être dans le futur');
+    await expect(save).toBeDisabled();
+
+    // A valid date: « Prochain : … » shows, saving is enabled.
+    await modal.getByTestId('type-last-date').fill(isoDaysAgo(10));
+    await expect(modal.getByTestId('type-last-hint')).toHaveCount(0);
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochain');
     await expect(save).toBeEnabled();
 
-    // Back to another choice: lists hidden and the month/year forgotten.
+    // Back to « Je ne sais pas »: the field is hidden and the date forgotten.
     await modal.getByTestId('type-last-unknown').click();
-    await expect(modal.getByTestId('type-last-month')).toHaveCount(0);
+    await expect(modal.getByTestId('type-last-date')).toHaveCount(0);
     await expect(save).toBeEnabled();
-    await modal.getByTestId('type-last-month-choice').click();
-    await expect(modal.getByTestId('type-last-month')).toHaveValue('');
-    await expect(modal.getByTestId('type-last-year')).toHaveValue('');
+    await modal.getByTestId('type-last-date-choice').click();
+    await expect(modal.getByTestId('type-last-date')).toHaveValue('');
     await expect(save).toBeDisabled();
 
-    // « Plus ancien »: due from the creation day (status « due » that day, overdue from the next one).
-    await modal.getByTestId('type-last-older').click();
-    await expect(modal.getByTestId('type-last-month')).toHaveCount(0);
+    // An old date (yearly, last done two years ago): overdue by the usual rule.
+    await modal.getByTestId('type-last-date').fill(isoDaysAgo(730));
     await save.click();
     await expect(modal).toBeHidden();
-    await expect(row(page, 'Détartrage')).toHaveAttribute('data-status', 'due');
+    await expect(row(page, 'Détartrage')).toHaveAttribute('data-status', 'overdue');
   });
 
   test('M4 edit changes the frequency; M6 deletes the maintenance', async ({ page, request }) => {
@@ -275,7 +283,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     const modal = page.getByTestId('type-modal');
     await expect(modal.getByRole('heading', { name: "Modifier l'entretien" })).toBeVisible();
     await expect(modal.getByTestId('type-freq-6')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-last-year')).toHaveCount(0); // creation only
+    await expect(modal.getByTestId('type-last-unknown')).toHaveCount(0); // creation only
     await modal.getByTestId('type-freq-24').click();
     await modal.getByTestId('type-save').click();
     await expect(page.getByTestId('toast-changes-saved')).toBeVisible();
@@ -303,6 +311,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
     // Today in Paris, and the 1st of this month / of the next one (UTC midnights, as the API returns them).
     const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).split('-').map(Number);
+    const lastDone = `${y}-${String(m).padStart(2, '0')}-01`; // the 1st of this month: covers this month's occurrence
     const first = (offset: number) => new Date(Date.UTC(y, m - 1 + offset, 1));
     const iso = (date: Date) => date.toISOString().replace('.000Z', 'Z');
     const dueFromApi = async () => {
@@ -340,9 +349,8 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-freq-1').click();
     await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true'); // kept across 1 mois…1 an
     await expect(modal.getByTestId('type-anchor-month')).toHaveCount(0); // no month in monthly
-    await modal.getByTestId('type-last-month-choice').click();
-    await modal.getByTestId('type-last-year').selectOption(String(y));
-    await modal.getByTestId('type-last-month').selectOption(String(m));
+    await modal.getByTestId('type-last-date-choice').click();
+    await modal.getByTestId('type-last-date').fill(lastDone);
 
     // No day: the error shows under the field and nothing is sent.
     let posted = false;
@@ -359,7 +367,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({
       name: 'Relevé compteur', periodicity: 'Monthly', scheduleMode: 'FixedDate', anchorDay: 1,
-      lastMaintenance: { kind: 'Month', year: y, month: m },
+      lastMaintenance: { kind: 'Date', date: lastDone },
     });
     await expect(modal).toBeHidden();
 

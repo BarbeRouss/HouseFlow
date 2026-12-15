@@ -518,9 +518,8 @@ paths:
                 name: "Entretien annuel"
                 periodicity: "Annual"
                 lastMaintenance:
-                  kind: "Month"
-                  year: 2026
-                  month: 3
+                  kind: "Date"
+                  date: "2026-03-14"
       responses:
         '201':
           description: Appareil créé
@@ -2673,15 +2672,28 @@ components:
       type: object
       description: |
         Choix « Dernier entretien » à la création d'un appareil ou d'un type (R2) :
-        - `Month` (+ `year`, `month`) : un enregistrement est créé au 1er du mois choisi, avec la
-          note « Date approximative (mois) » ; l'échéance en découle. Mois futur refusé (400).
+        - `Date` (+ `date`) : un enregistrement est créé à la date exacte donnée, sans note ; l'échéance en
+          découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (fuseau Europe/Paris) :
+          une date future ou antérieure à 1900 est refusée (400). C'est le choix proposé par l'interface.
         - `Unknown` (« Je ne sais pas ») : aucun enregistrement, échéance = création + 30 jours.
-        - `Older` (« Plus ancien ») : aucun enregistrement, échéance = date de création.
+        - `Month` (+ `year`, `month`) : un enregistrement est créé au 1er du mois choisi, avec la
+          note « Date approximative (mois) » ; l'échéance en découle. Mois futur refusé (400). Conservé
+          pour les clients existants, non proposé par l'interface.
+        - `Older` : aucun enregistrement, échéance = date de création. Conservé pour les clients existants,
+          non proposé par l'interface.
+
+        `date` n'a d'effet que pour `Date` ; `year` et `month` que pour `Month` (ignorés pour les autres kinds).
+        Ajouter la valeur `Date` et le champ `date` à une requête est rétrocompatible (ADR-003).
       required: [kind]
       properties:
         kind:
           type: string
-          enum: [Unknown, Older, Month]
+          enum: [Unknown, Older, Month, Date]
+        date:
+          type: string
+          format: date
+          nullable: true
+          description: Jour calendaire `yyyy-MM-dd` du dernier entretien (kind `Date`, voir Conventions)
         year:
           type: integer
           minimum: 1900

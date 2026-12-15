@@ -3,47 +3,36 @@ namespace HouseFlow.Web.Rules;
 /// <summary>
 /// R2 at creation time: first due date of a new maintenance type from its « Dernier entretien »
 /// choice, as the backend computes it (P06 live preview). Kinds mirror the API
-/// <c>lastMaintenance.kind</c> values.
+/// <c>lastMaintenance.kind</c> values the UI offers (the API still accepts <c>Older</c> and <c>Month</c>).
 /// </summary>
 public static class InitialDueRules
 {
     public const string KindUnknown = "Unknown";
-    public const string KindOlder = "Older";
-    public const string KindMonth = "Month";
+    public const string KindDate = "Date";
 
     /// <summary>« Je ne sais pas »: due this many days after creation.</summary>
     public const int UnknownGraceDays = 30;
 
     /// <summary>
-    /// Month + year → a record on the 1st of that month, due one period later.
-    /// « Plus ancien » → due on the creation day. « Je ne sais pas » (or an incomplete month) →
-    /// creation day + 30 days.
+    /// « Date précise » → a record on that exact day, due one period later. « Je ne sais pas » (or a date not
+    /// entered yet) → creation day + 30 days.
     /// </summary>
-    public static DateOnly FirstDue(string? kind, int? year, int? month, int periodMonths, DateOnly today) =>
-        kind switch
-        {
-            KindMonth when year is { } y && month is >= 1 and <= 12 => new DateOnly(y, month.Value, 1).AddMonths(periodMonths),
-            KindOlder => today,
-            _ => today.AddDays(UnknownGraceDays),
-        };
+    public static DateOnly FirstDue(string? kind, DateOnly? lastDate, int periodMonths, DateOnly today) =>
+        kind == KindDate && lastDate is { } d ? d.AddMonths(periodMonths) : today.AddDays(UnknownGraceDays);
 
     /// <summary>
-    /// Same as <see cref="FirstDue"/> for an « À date fixe » type: a month + year record is followed by the next grid
-    /// occurrence (<see cref="PeriodicityRules.NextDue"/>), « Plus ancien » stays due today, and « Je ne sais pas » is
-    /// due on the first occurrence on or after today + 30 days.
+    /// Same as <see cref="FirstDue"/> for an « À date fixe » type: a record on the exact day is followed by the next
+    /// grid occurrence (<see cref="PeriodicityRules.NextDue"/>; overdue when the date is old enough), and « Je ne sais
+    /// pas » is due on the first occurrence on or after today + 30 days.
     /// </summary>
     public static DateOnly FirstDueFixedDate(
-        string? kind, int? year, int? month, string periodicity, int? anchorDay, int? anchorMonth, DateOnly today,
+        string? kind, DateOnly? lastDate, string periodicity, int? anchorDay, int? anchorMonth, DateOnly today,
         int? anchorYear = null, int? customMonths = null) =>
-        kind switch
-        {
-            KindMonth when year is { } y && month is >= 1 and <= 12 =>
-                PeriodicityRules.NextDue(new DateOnly(y, month.Value, 1), periodicity, customMonths, null,
-                    PeriodicityRules.FixedDate, anchorDay, anchorMonth, anchorYear),
-            KindOlder => today,
-            _ => PeriodicityRules.FirstOccurrenceOnOrAfter(
-                today.AddDays(UnknownGraceDays), periodicity, anchorDay, anchorMonth, anchorYear, customMonths),
-        };
+        kind == KindDate && lastDate is { } d
+            ? PeriodicityRules.NextDue(d, periodicity, customMonths, null,
+                PeriodicityRules.FixedDate, anchorDay, anchorMonth, anchorYear)
+            : PeriodicityRules.FirstOccurrenceOnOrAfter(
+                today.AddDays(UnknownGraceDays), periodicity, anchorDay, anchorMonth, anchorYear, customMonths);
 
     /// <summary>
     /// Preview wording (P06 schedule, M2/M4 « Prochain : … »): R4, like every due date —

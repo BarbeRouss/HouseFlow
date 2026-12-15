@@ -673,7 +673,7 @@ public class RbacPermissionTests
         var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
             new CreateDeviceRequestDto(maintenanceType: new DeviceMaintenanceTypeRequestDto(
                 customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Older, null, null),
+                lastMaintenance: new LastMaintenanceDto(null, LastMaintenanceKind.Older, null, null),
                 notes: null, name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
@@ -692,7 +692,7 @@ public class RbacPermissionTests
         var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
             new CreateDeviceRequestDto(maintenanceType: new DeviceMaintenanceTypeRequestDto(
                 customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Older, null, null),
+                lastMaintenance: new LastMaintenanceDto(null, LastMaintenanceKind.Older, null, null),
                 notes: null, name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();

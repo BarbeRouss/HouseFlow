@@ -330,14 +330,20 @@ public sealed class LastMaintenance
     public const string KindOlder = "Older";
     /// <summary>Month + year: a record on the 1st of that month, note « Date approximative (mois) ».</summary>
     public const string KindMonth = "Month";
+    /// <summary>« Date précise »: a record on the exact day, no note (the only choice besides Unknown the UI offers).</summary>
+    public const string KindDate = "Date";
 
     public string Kind { get; set; } = KindUnknown;
+    /// <summary>Calendar day <c>yyyy-MM-dd</c> (kind <c>Date</c>).</summary>
+    public string? Date { get; set; }
     public int? Year { get; set; }
     public int? Month { get; set; }
 
     public static LastMaintenance Unknown() => new() { Kind = KindUnknown };
     public static LastMaintenance Older() => new() { Kind = KindOlder };
     public static LastMaintenance InMonth(int year, int month) => new() { Kind = KindMonth, Year = year, Month = month };
+    public static LastMaintenance OnDate(DateOnly date) =>
+        new() { Kind = KindDate, Date = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) };
 }
 
 public sealed class CreateMaintenanceTypeRequest

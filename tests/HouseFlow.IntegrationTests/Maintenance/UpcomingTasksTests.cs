@@ -295,7 +295,7 @@ public class UpcomingTasksTests
     private static CreateMaintenanceTypeRequestDto TypeRequest(string name, Periodicity periodicity, LastMaintenanceDto? last, int? customMonths = null) =>
         new(name, periodicity, null, customMonths, last);
 
-    private static LastMaintenanceDto Month(int year, int month) => new(LastMaintenanceKind.Month, month, year);
+    private static LastMaintenanceDto Month(int year, int month) => new(null, LastMaintenanceKind.Month, month, year);
 
     [Fact]
     public async Task Dashboard_ReturnsEveryTaskToHandle_WithoutLimit_AndCounters()
@@ -393,6 +393,88 @@ public class UpcomingTasksTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
+    private static LastMaintenanceDto OnDate(DateTime day) => new(day, LastMaintenanceKind.Date, null, null);
+
+    [Fact]
+    public async Task CreateType_WithLastMaintenanceDate_CreatesTheRecordOnTheExactDay_WithoutNote()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+        var day = ParisClock.Today().AddMonths(-2).AddDays(-3);
+
+        var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
+            TypeRequest("Entretien annuel", Periodicity.Annual, OnDate(day)));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenance-history")).Content.ReadAsJsonAsync<MaintenanceHistoryResponseDto>();
+        var record = history!.Instances.Should().ContainSingle().Subject;
+        record.Date.Should().Be(day);
+        record.Notes.Should().BeNull("the exact date is not an approximation");
+
+        var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenance-types")).Content.ReadAsJsonAsync<MaintenanceTypeWithStatusDto[]>();
+        types!.Single().NextDueDate.Should().Be(day.AddMonths(12));
+    }
+
+    [Fact]
+    public async Task CreateType_WithLastMaintenanceDate_Today_IsAccepted()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+
+        var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
+            TypeRequest("Aujourd'hui", Periodicity.Annual, OnDate(ParisClock.Today())));
+
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+    }
+
+    [Fact]
+    public async Task CreateType_WithLastMaintenanceDateInTheFuture_Returns400()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+
+        var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
+            TypeRequest("Futur", Periodicity.Annual, OnDate(ParisClock.Today().AddDays(1))));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CreateType_WithLastMaintenanceDateBefore1900_Returns400()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+
+        var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
+            new { name = "Trop ancien", periodicity = "Annual", lastMaintenance = new { kind = "Date", date = "1899-12-31" } });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CreateType_WithLastMaintenanceDateKindButNoDate_Returns400()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+
+        var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
+            new { name = "Sans date", periodicity = "Annual", lastMaintenance = new { kind = "Date" } });
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task CreateType_LegacyKinds_StillWorkAlongsideDate()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+
+        // Older and Month stay accepted for existing API clients; a `date` sent with another kind is ignored.
+        var older = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
+            new { name = "Ancien", periodicity = "Annual", lastMaintenance = new { kind = "Older", date = "2025-03-14" } });
+        var month = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
+            TypeRequest("Mois", Periodicity.Annual, Month(2025, 3)));
+
+        older.StatusCode.Should().Be(HttpStatusCode.Created);
+        month.StatusCode.Should().Be(HttpStatusCode.Created);
+        var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenance-history")).Content.ReadAsJsonAsync<MaintenanceHistoryResponseDto>();
+        history!.Instances.Should().ContainSingle(i => i.Notes == "Date approximative (mois)", "only Month creates a record, with its note");
+    }
+
     [Fact]
     public async Task CreateType_Unknown_IsDueInThirtyDays_Older_IsDueToday()
     {
@@ -400,9 +482,9 @@ public class UpcomingTasksTests
         var today = ParisClock.Today();
 
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
-            TypeRequest("Inconnu", Periodicity.Annual, new LastMaintenanceDto(LastMaintenanceKind.Unknown, null, null)));
+            TypeRequest("Inconnu", Periodicity.Annual, new LastMaintenanceDto(null, LastMaintenanceKind.Unknown, null, null)));
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
-            TypeRequest("Ancien", Periodicity.Annual, new LastMaintenanceDto(LastMaintenanceKind.Older, null, null)));
+            TypeRequest("Ancien", Periodicity.Annual, new LastMaintenanceDto(null, LastMaintenanceKind.Older, null, null)));
 
         var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenance-types")).Content.ReadAsJsonAsync<MaintenanceTypeWithStatusDto[]>();
 
@@ -424,7 +506,7 @@ public class UpcomingTasksTests
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var type = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
-            TypeRequest("Ramonage", Periodicity.Annual, new LastMaintenanceDto(LastMaintenanceKind.Older, null, null))))
+            TypeRequest("Ramonage", Periodicity.Annual, new LastMaintenanceDto(null, LastMaintenanceKind.Older, null, null))))
             .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
         var older = await (await client.PostAsJsonAsync($"/api/v1/maintenance-types/{type!.Id}/instances",
             new LogMaintenanceRequestDto(date: new DateTime(2025, 1, 10, 0, 0, 0, DateTimeKind.Utc), cost: null, provider: null, notes: null)))

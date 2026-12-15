@@ -29,7 +29,7 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 2. **P06 : chaque équipement coché affiche 3 champs**, dans cet ordre :
    - **Nom de l'entretien** : pré-rempli depuis le catalogue, modifiable, requis, 100 caractères maximum. S'il est vidé, il reprend la valeur par défaut quand on quitte le champ.
    - **Fréquence** : liste 3 mois / 6 mois / 1 an / 2 ans, pré-remplie depuis le catalogue.
-   - **Dernier entretien** : choix en deux temps, règle R2. Trois choix visibles (`radiogroup`) : « Je ne sais pas » (défaut), « Plus ancien », « Mois précis ». Les listes Mois puis Année n'apparaissent que sous « Mois précis » (vides, requises). Compact : les trois choix sur une ligne, ou sur deux si la largeur manque, sans troncature.
+   - **Dernier entretien** : deux choix, règle R2 (`radiogroup`) : « Je ne sais pas » (défaut), « Date précise ». Le champ date (natif, `aria-label` « Date du dernier entretien », cible tactile 44 px) n'apparaît que sous « Date précise », vide ; enregistrer est bloqué tant qu'il est vide (« Choisissez la date »), futur (« La date ne peut pas être dans le futur ») ou avant 1900. Revenir à « Je ne sais pas » masque le champ et oublie la date. Compact : les deux choix sur une ligne, ou sur deux si la largeur manque, sans troncature ; le champ date s'affiche sous les choix.
 3. **P11 Compte : une seule colonne de 720 px, sans menu latéral.** Les ancres `#profil`, `#preferences`, etc. restent dans l'URL.
 4. **Icône de l'app : maison-calendrier dont une case prend la couleur du statut** (détails dans la section Assets).
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
@@ -243,7 +243,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   pour toutes les fréquences sauf « Aucune » (« Autre » dès que son intervalle est saisi en mois). En « À date fixe » : champs Jour du mois, À partir du mois de
   (sauf 1 mois) et, pour 2 ans et Autre, Année de départ (nombre de 2000 à 2100, par défaut l'année de la prochaine occurrence du jour et du mois, recalculée
   tant qu'elle n'est pas saisie) ; erreurs sous chaque champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
-- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background` (trois choix « Je ne sais pas » / « Plus ancien » / « Mois précis » ; Mois et Année seulement sous « Mois précis »). Même sélecteur dans M4.
+- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background` (deux choix « Je ne sais pas » / « Date précise » ; champ date seulement sous « Date précise »). Même sélecteur dans M4.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».
 
