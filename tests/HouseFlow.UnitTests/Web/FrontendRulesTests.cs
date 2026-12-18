@@ -227,15 +227,79 @@ public class FrontendRulesTests
         InitialDueRules.FirstDueFixedDate("Date", new DateOnly(2026, 3, 14), "Biennial", 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
     }
 
+    // « À date fixe » date picker (#463): date typed ↔ anchor (day, month, year).
     [Theory]
-    [InlineData(1, 10, 2026, 6, 15, 2026)]   // 1 October is still ahead this year
-    [InlineData(1, 3, 2026, 6, 15, 2027)]    // 1 March has passed: next year
-    [InlineData(15, 6, 2026, 6, 15, 2026)]   // today counts
-    [InlineData(14, 6, 2026, 6, 15, 2027)]
-    [InlineData(31, 2, 2026, 2, 10, 2026)]   // an absent day falls back on the last day of the month (28 February)
-    public void FixedDate_NextOccurrenceYear_IsTheDefaultOfTheYearField(int day, int month, int ty, int tm, int td, int expected)
+    [InlineData("Quarterly", 2026, 10, 1, 1, 10, null)]
+    [InlineData("Semestrial", 2027, 3, 31, 31, 3, null)]
+    [InlineData("Annual", 2026, 10, 1, 1, 10, null)]
+    [InlineData("Annual", 2027, 10, 1, 1, 10, null)]   // the year does not change the grid
+    [InlineData("Annual", 2028, 2, 29, 29, 2, null)]
+    [InlineData("Biennial", 2027, 10, 1, 1, 10, 2027)]  // the year sets the phase
+    [InlineData("Custom", 2026, 1, 15, 15, 1, 2026)]
+    public void FixedDate_ToAnchor_KeepsTheYearOnlyForTheYearGrids(
+        string periodicity, int y, int m, int d, int day, int month, int? year)
     {
-        PeriodicityRules.NextOccurrenceYear(day, month, new DateOnly(ty, tm, td)).Should().Be(expected);
+        PeriodicityRules.ToAnchor(new DateOnly(y, m, d), periodicity).Should().Be((day, month, year));
+    }
+
+    [Fact]
+    public void FixedDate_ToAnchor_GivesTheSameDueDateForEquivalentAnchors()
+    {
+        var done = new DateOnly(2026, 6, 15);
+        DateOnly Due(DateOnly picked, string periodicity)
+        {
+            var (day, month, year) = PeriodicityRules.ToAnchor(picked, periodicity);
+            return PeriodicityRules.NextDue(done, periodicity, null, null, "FixedDate", day, month, year);
+        }
+        Due(new DateOnly(2026, 10, 1), "Annual").Should().Be(Due(new DateOnly(2027, 10, 1), "Annual")).And.Be(new DateOnly(2027, 10, 1));
+        Due(new DateOnly(2026, 11, 1), "Quarterly").Should().Be(Due(new DateOnly(2031, 11, 1), "Quarterly"));
+        Due(new DateOnly(2027, 10, 1), "Biennial").Should().NotBe(Due(new DateOnly(2028, 10, 1), "Biennial"));
+    }
+
+    [Theory]
+    // 3 / 6 / 12 months: the next grid occurrence from today (the stored anchor has no year).
+    [InlineData("Annual", null, 1, 10, null, 2026, 6, 15, 2026, 10, 1)]
+    [InlineData("Annual", null, 1, 3, null, 2026, 6, 15, 2027, 3, 1)]
+    [InlineData("Annual", null, 15, 6, null, 2026, 6, 15, 2026, 6, 15)]                  // today counts
+    [InlineData("Quarterly", null, 1, 11, null, 2026, 6, 15, 2026, 8, 1)]
+    [InlineData("Semestrial", null, 10, 3, null, 2026, 6, 15, 2026, 9, 10)]
+    [InlineData("Quarterly", null, 31, 1, null, 2026, 2, 10, 2026, 4, 30)]               // 31st brought back to the month's end
+    [InlineData("Annual", null, 29, 2, null, 2026, 1, 10, 2026, 2, 28)]
+    // 2 ans / Autre: the stored first occurrence.
+    [InlineData("Biennial", null, 1, 10, 2027, 2026, 6, 15, 2027, 10, 1)]
+    [InlineData("Custom", 18, 15, 1, 2026, 2026, 6, 15, 2026, 1, 15)]
+    [InlineData("Biennial", null, 29, 2, 2027, 2026, 6, 15, 2027, 2, 28)]                // non-leap year
+    [InlineData("Biennial", null, 29, 2, 2028, 2026, 6, 15, 2028, 2, 29)]
+    public void FixedDate_ToDate_ReopensTheReferenceDate(
+        string periodicity, int? customMonths, int day, int month, int? year, int ty, int tm, int td, int ey, int em, int ed)
+    {
+        PeriodicityRules.ToDate(day, month, year, periodicity, new DateOnly(ty, tm, td), customMonths)
+            .Should().Be(new DateOnly(ey, em, ed));
+    }
+
+    [Fact]
+    public void FixedDate_ToDate_OfAQuarterlyGridIsTheSameGrid()
+    {
+        // Anchored in November, shown on its next occurrence (1 August): re-saving that date keeps the same occurrences.
+        var today = new DateOnly(2026, 6, 15);
+        var shown = PeriodicityRules.ToDate(1, 11, null, "Quarterly", today);
+        shown.Should().Be(new DateOnly(2026, 8, 1));
+        var (day, month, year) = PeriodicityRules.ToAnchor(shown, "Quarterly");
+        var done = new DateOnly(2026, 12, 20);
+        PeriodicityRules.NextDue(done, "Quarterly", null, null, "FixedDate", day, month, year)
+            .Should().Be(PeriodicityRules.NextDue(done, "Quarterly", null, null, "FixedDate", 1, 11));
+    }
+
+    [Theory]
+    [InlineData("Annual", 2026, 10, 1)]
+    [InlineData("Biennial", 2027, 10, 1)]
+    [InlineData("Custom", 2026, 1, 15)]
+    public void FixedDate_ToDate_RoundTripsToAnchor(string periodicity, int y, int m, int d)
+    {
+        var today = new DateOnly(2026, 6, 15);
+        var (day, month, year) = PeriodicityRules.ToAnchor(new DateOnly(y, m, d), periodicity);
+        var back = PeriodicityRules.ToDate(day, month, year, periodicity, today, periodicity == "Custom" ? 18 : null);
+        PeriodicityRules.ToAnchor(back, periodicity).Should().Be((day, month, year));
     }
 
     [Fact]

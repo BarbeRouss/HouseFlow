@@ -336,19 +336,21 @@ test.describe('Maintenance on the device page (P10)', () => {
     expect(freqBox!.y).toBeLessThan(modeBox!.y);
     await modal.getByTestId('type-mode-FixedDate').click();
     await expect(modal.getByTestId('type-anchor')).toBeVisible();
-    // « 2 ans » offers the mode too, with a year; « 1 an » takes none: the mode is kept, the year goes.
+    // « 2 ans » offers the mode too, and every frequency but 1 mois takes one date picker (no day / month / year fields).
     await modal.getByTestId('type-freq-24').click();
     await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-anchor-year')).toBeVisible();
+    await expect(modal.getByTestId('type-anchor-date')).toBeVisible();
+    await expect(modal.getByTestId('type-anchor-day')).toHaveCount(0);
     await modal.getByTestId('type-freq-12').click();
     await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-anchor-year')).toHaveCount(0);
+    await expect(modal.getByTestId('type-anchor-date')).toBeVisible();
     await modal.getByTestId('type-mode-AfterLastTime').click();
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
     await modal.getByTestId('type-mode-FixedDate').click();
     await modal.getByTestId('type-freq-1').click();
     await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true'); // kept across 1 mois…1 an
-    await expect(modal.getByTestId('type-anchor-month')).toHaveCount(0); // no month in monthly
+    await expect(modal.getByTestId('type-anchor-date')).toHaveCount(0); // the day of the month alone in monthly
+    await expect(modal.getByTestId('type-anchor-day')).toBeVisible();
     await modal.getByTestId('type-last-date-choice').click();
     await modal.getByTestId('type-last-date').fill(lastDone);
 
@@ -449,43 +451,37 @@ test.describe('Maintenance on the device page (P10)', () => {
     expect((await post).request().postDataJSON()).toMatchObject({ name: 'Filtre', periodicity: 'Monthly', scheduleMode: 'AfterLastTime', anchorDay: null });
   });
 
-  // « À date fixe » for 2 ans and Autre (#429): the first occurrence needs its year, which defaults to the next one on the calendar.
-  test('M4 « À date fixe » 2 ans: the year follows the day and month until edited, the grid is sent and reopens as saved', async ({ page, request }) => {
+  // « À date fixe » with the date picker (#463): one date for every frequency but 1 mois.
+  test('M4 « À date fixe » 2 ans: one date picker, the year sets the phase, the grid is sent and reopens as saved', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
-    const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).split('-').map(Number);
-    // Year of the next 1 October / 1 March (today included).
-    const nextYear = (month: number) => (month > m || (month === m && 1 >= d) ? y : y + 1);
 
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Contrôle du circuit');
     await modal.getByTestId('type-freq-24').click();
     await modal.getByTestId('type-mode-FixedDate').click();
-    // No year without a day: the error shows under the field on save, nothing is sent.
-    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('');
+    // Empty at first; no month nor year field; saving is refused until a date is chosen.
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('');
+    await expect(modal.getByTestId('type-anchor-date')).toHaveAttribute('aria-label', 'Date de la première échéance');
+    await expect(modal.getByTestId('type-anchor-date')).toHaveAttribute('min', '2000-01-01');
+    await expect(modal.getByTestId('type-anchor-month')).toHaveCount(0);
+    await expect(modal.getByTestId('type-anchor-year')).toHaveCount(0);
     let posted = false;
     page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/maintenance-types')) posted = true; });
     await modal.getByTestId('type-save').click();
-    await expect(modal.getByTestId('type-anchor-day-error')).toHaveText('Indiquez le jour du mois.');
-    await expect(modal.getByTestId('type-anchor-year-error')).toHaveText("Indiquez l'année de la première échéance.");
+    await expect(modal.getByTestId('type-anchor-date-error')).toHaveText('Choisissez la date');
     expect(posted).toBe(false);
 
-    // The default is the year of the next occurrence of the day and month; it follows them…
-    await modal.getByTestId('type-anchor-day').fill('1');
-    await modal.getByTestId('type-anchor-month').selectOption('10');
-    await expect(modal.getByTestId('type-anchor-year')).toHaveValue(String(nextYear(10)));
-    await modal.getByTestId('type-anchor-month').selectOption('3');
-    await expect(modal.getByTestId('type-anchor-year')).toHaveValue(String(nextYear(3)));
-    // …until the user types one himself.
-    await modal.getByTestId('type-anchor-year').fill('2031');
-    await modal.getByTestId('type-anchor-month').selectOption('11');
-    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2031');
-    await modal.getByTestId('type-anchor-year').fill('1999');
+    // Before 2000 the API would refuse the year: the picker says so.
+    await modal.getByTestId('type-anchor-date').fill('1999-10-01');
     await modal.getByTestId('type-save').click();
-    await expect(modal.getByTestId('type-anchor-year-error')).toHaveText("L'année doit être comprise entre 2000 et 2100.");
-    await modal.getByTestId('type-anchor-year').fill('2031');
-    await expect(modal.getByTestId('type-anchor-year-error')).toHaveCount(0);
+    await expect(modal.getByTestId('type-anchor-date-error')).toContainText('La date doit être comprise');
+    expect(posted).toBe(false);
+
+    // 2 ans: the year counts.
+    await modal.getByTestId('type-anchor-date').fill('2031-11-01');
+    await expect(modal.getByTestId('type-anchor-date-error')).toHaveCount(0);
     await expect(modal.getByTestId('type-next-due')).toContainText('Prochain');
 
     const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
@@ -498,20 +494,16 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(created.getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 2 ans, à partir du 1er novembre 2031');
     await expect(created.getByTestId('maintenance-row-fixed-badge')).toHaveText('À date fixe');
 
-    // Reopened as saved: frequency, mode, day, month and year.
+    // Reopened as saved: the date picker shows the stored reference date.
     await created.getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
     await expect(modal.getByTestId('type-freq-24')).toHaveAttribute('aria-checked', 'true');
     await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('1');
-    await expect(modal.getByTestId('type-anchor-month')).toHaveValue('11');
-    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2031');
-    // A day or a month changed on the existing type does not overwrite its stored year.
-    await modal.getByTestId('type-anchor-month').selectOption('12');
-    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2031');
-    // « 1 an » takes no year: it goes, the mode stays.
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2031-11-01');
+    // The frequency changes, the date stays: « 1 an » only keeps the day and the month (no year sent).
     await modal.getByTestId('type-freq-12').click();
-    await expect(modal.getByTestId('type-anchor-year')).toHaveCount(0);
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2031-11-01');
+    await modal.getByTestId('type-anchor-date').fill('2026-12-01');
     const put = page.waitForResponse(r => /\/maintenance-types\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({
@@ -519,6 +511,75 @@ test.describe('Maintenance on the device page (P10)', () => {
     });
     await expect(page.getByTestId('toast-changes-saved')).toBeVisible();
     await expect(created.getByTestId('maintenance-row-subtitle')).toHaveText('Chaque année le 1er décembre');
+  });
+
+  test('M4 « À date fixe » 1 an: the year of the picked date does not change the grid, and switching frequency keeps or drops the date', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Ramonage');
+    await modal.getByTestId('type-mode-FixedDate').click(); // 1 an (default)
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('');
+    await modal.getByTestId('type-anchor-date').fill('2026-10-01');
+    // 1 an → 6 mois → 2 ans: the date stays.
+    await modal.getByTestId('type-freq-6').click();
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2026-10-01');
+    await modal.getByTestId('type-freq-24').click();
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2026-10-01');
+    // → 1 mois: the day of the date is taken; back to another frequency: the date field is empty.
+    await modal.getByTestId('type-freq-1').click();
+    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('1');
+    await expect(modal.getByTestId('type-anchor-date')).toHaveCount(0);
+    await modal.getByTestId('type-freq-12').click();
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('');
+    await modal.getByTestId('type-anchor-date').fill('2027-10-01');
+
+    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    await modal.getByTestId('type-save').click();
+    expect((await post).request().postDataJSON()).toMatchObject({
+      name: 'Ramonage', periodicity: 'Annual', scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 10, anchorYear: null,
+    });
+    await expect(modal).toBeHidden();
+    const created = row(page, 'Ramonage');
+    await expect(created.getByTestId('maintenance-row-subtitle')).toHaveText('Chaque année le 1er octobre');
+
+    // Reopened: the next occurrence of the grid. Saving the name alone sends the stored anchor again.
+    await created.getByTestId('maintenance-row-menu').click();
+    await page.getByTestId('menu-edit-type').click();
+    const value = await modal.getByTestId('type-anchor-date').inputValue();
+    expect(value).toMatch(/^\d{4}-10-01$/);
+    await modal.getByTestId('type-name').fill('Ramonage du conduit');
+    const put = page.waitForResponse(r => /\/maintenance-types\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    await modal.getByTestId('type-save').click();
+    expect((await put).request().postDataJSON()).toMatchObject({ anchorDay: 1, anchorMonth: 10, anchorYear: null });
+  });
+
+  test('M4 « À date fixe » edit without touching the date keeps an anchor on the 31st', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Relevé trimestriel');
+    await modal.getByTestId('type-freq-3').click();
+    await modal.getByTestId('type-mode-FixedDate').click();
+    await modal.getByTestId('type-anchor-date').fill('2026-01-31');
+    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    await modal.getByTestId('type-save').click();
+    expect((await post).request().postDataJSON()).toMatchObject({ periodicity: 'Quarterly', anchorDay: 31, anchorMonth: 1, anchorYear: null });
+    await expect(modal).toBeHidden();
+
+    // The picker reopens on the next occurrence (the 30th in April, the 31st in July…): saving the name alone must not move the anchor.
+    const created = row(page, 'Relevé trimestriel');
+    await created.getByTestId('maintenance-row-menu').click();
+    await page.getByTestId('menu-edit-type').click();
+    await expect(modal.getByTestId('type-anchor-date')).not.toHaveValue('');
+    await modal.getByTestId('type-memo').fill('Compteur du garage');
+    const put = page.waitForResponse(r => /\/maintenance-types\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    await modal.getByTestId('type-save').click();
+    expect((await put).request().postDataJSON()).toMatchObject({ anchorDay: 31, anchorMonth: 1, anchorYear: null });
   });
 
   test('M4 « À date fixe » Autre: every n months from a first occurrence, and the frequency back to « Aucune » forgets the schedule', async ({ page, request }) => {
@@ -534,11 +595,8 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-custom-count').fill('18');
     await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
     await modal.getByTestId('type-mode-FixedDate').click();
-    await expect(modal.getByTestId('type-anchor-month')).toBeVisible();
-    await expect(modal.getByTestId('type-anchor-year')).toBeVisible();
-    await modal.getByTestId('type-anchor-day').fill('15');
-    await modal.getByTestId('type-anchor-month').selectOption('1');
-    await modal.getByTestId('type-anchor-year').fill('2026');
+    await expect(modal.getByTestId('type-anchor-date')).toBeVisible();
+    await modal.getByTestId('type-anchor-date').fill('2026-01-15');
 
     // Back to « Aucune »: no schedule, no anchor, no year; « Autre » again keeps nothing of it.
     await modal.getByTestId('type-freq-none').click();
@@ -550,9 +608,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
 
     await modal.getByTestId('type-mode-FixedDate').click();
-    await modal.getByTestId('type-anchor-day').fill('15');
-    await modal.getByTestId('type-anchor-month').selectOption('1');
-    await modal.getByTestId('type-anchor-year').fill('2026');
+    await modal.getByTestId('type-anchor-date').fill('2026-01-15');
     const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({
@@ -566,7 +622,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-name').fill('Piles');
     await modal.getByTestId('type-freq-24').click();
     await modal.getByTestId('type-mode-FixedDate').click();
-    await modal.getByTestId('type-anchor-day').fill('1');
+    await modal.getByTestId('type-anchor-date').fill('2027-10-01');
     await modal.getByTestId('type-freq-none').click();
     const postNone = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
@@ -575,7 +631,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     });
   });
 
-  test('M4 reopens an existing 2 ans / Autre « À date fixe » type with its frequency, anchor and year', async ({ page, request }) => {
+  test('M4 reopens an existing 2 ans / Autre « À date fixe » type with its frequency and reference date', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await createType(request, s, deviceId, {
       name: 'Circuit', periodicity: 'Biennial', scheduleMode: 'FixedDate', anchorDay: 10, anchorMonth: 3, anchorYear: 2028,
@@ -592,9 +648,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await page.getByTestId('menu-edit-type').click();
     await expect(modal.getByTestId('type-freq-24')).toHaveAttribute('aria-checked', 'true');
     await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('10');
-    await expect(modal.getByTestId('type-anchor-month')).toHaveValue('3');
-    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2028');
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2028-03-10');
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
 
@@ -603,9 +657,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-freq-other')).toHaveAttribute('aria-checked', 'true');
     await expect(modal.getByTestId('type-custom-count')).toHaveValue('18');
     await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('15');
-    await expect(modal.getByTestId('type-anchor-month')).toHaveValue('1');
-    await expect(modal.getByTestId('type-anchor-year')).toHaveValue('2026');
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2026-01-15');
   });
 
   // « Fréquence »: the seven choices stay on ONE line, readable, 44 px tall, from 320 px up, in French and in English.

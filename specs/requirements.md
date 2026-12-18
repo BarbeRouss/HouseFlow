@@ -108,16 +108,21 @@ Règles de « À date fixe » :
 
 - Périodicités : mensuelle, trimestrielle, semestrielle, annuelle, tous les 2 ans, personnalisée (« tous les n mois /
   ans »). Seule « Sans période » n'a pas de grille : la passer depuis « À date fixe » remet « Après la dernière fois »
-  et efface l'ancrage. Passer d'une fréquence à une autre en restant en « À date fixe » conserve le mode (le mois et
-  l'année de l'ancrage apparaissent ou disparaissent selon la fréquence ; l'année est oubliée quand la fréquence n'en
-  prend pas).
-- Ancrage : le **jour du mois** (1–31) ; plus le **mois de départ** pour toutes les fréquences sauf mensuel
-  (trimestriel ancré en janvier : janvier, avril, juillet, octobre) ; plus l'**année de la première échéance** (2000 à
-  2100) pour « 2 ans » et « Autre », où le mois seul ne dit pas quelle année tombe l'échéance (« tous les 2 ans à partir
-  de 2027 » n'est pas « à partir de 2028 »). Par défaut, l'année est celle de la prochaine occurrence du jour et du mois
-  choisis ; elle se recalcule quand le jour ou le mois change, tant que l'utilisateur ne l'a pas saisie lui-même. Les
-  occurrences sont « première échéance + k × période » : tous les 24 mois pour « 2 ans », tous les n mois pour « Autre »
-  (le jour et le mois sont obligatoires, même pour n = 12). Pas de mois en mensuel.
+  et efface l'ancrage. Passer d'une fréquence à une autre en restant en « À date fixe » conserve le mode (le jour du
+  mois seul en mensuel, une date pour toutes les autres fréquences : la date saisie est gardée quand elle reste
+  valable ; de mensuel vers les autres le champ date est vide, vers mensuel le jour de la date est repris).
+- Ancrage : **mensuel** : le **jour du mois** (1–31) seul. **Toutes les autres fréquences** (3 mois, 6 mois, 1 an,
+  2 ans, Autre) : une **date** choisie avec un sélecteur de date (champ natif, vide à l'ouverture, obligatoire :
+  « Choisissez la date »), de 2000-01-01 à aujourd'hui + 10 ans (le passé est autorisé ; borne du contrat API sur
+  l'année d'ancrage, 2000–2100). Cette date est l'échéance de référence. Pour 3 mois, 6 mois et 1 an seuls le jour et le
+  mois comptent (le 1er octobre 2026 ou 2027 donnent la même grille ; trimestriel ancré en janvier : janvier, avril,
+  juillet, octobre) ; pour « 2 ans » et « Autre » l'année compte aussi, car le mois seul ne dit pas quelle année tombe
+  l'échéance (« tous les 2 ans à partir de 2027 » n'est pas « à partir de 2028 »). L'API reçoit toujours le jour, le mois
+  et, pour 2 ans / Autre, l'année (`anchorDay`, `anchorMonth`, `anchorYear`) : le sélecteur est une présentation de
+  l'ancrage. À l'édition, le champ s'ouvre sur la prochaine occurrence de la grille (3 mois, 6 mois, 1 an) ou sur la
+  date de référence enregistrée (2 ans, Autre) ; tant que la date n'est pas modifiée, l'ancrage enregistré est renvoyé tel
+  quel (un ancrage au 31 n'est pas ramené au 30). Les occurrences sont « première échéance + k × période » : tous les 24
+  mois pour « 2 ans », tous les n mois pour « Autre » (le jour et le mois sont obligatoires, même pour n = 12).
 - Un entretien **couvre l'occurrence de la grille la plus proche de sa date** (la prochaine à égalité) ; l'échéance
   est l'occurrence suivante. Elle ne dépend que de la date du dernier entretien : modifier ou supprimer un
   enregistrement la recalcule. Mensuel au 1er : fait le 29/09 ou le 05/10 → échéance le 01/11. Annuel au
