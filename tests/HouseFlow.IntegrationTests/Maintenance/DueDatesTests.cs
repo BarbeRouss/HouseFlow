@@ -737,7 +737,7 @@ public class DueDatesTests
         var overdue = await (await client.PostAsJsonAsync($"/api/v1/devices/{device!.Id}/maintenances",
             TypeRequest("Bouches", 1, new DateOnly(2025, 1, 1)))).Content.ReadAsJsonAsync<MaintenanceDto>();
         await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances", TypeRequest("Filtre", 12, DueInTenDays(12)));
-        // « À renseigner »: listed on the device, counted nowhere (3 counted types below, not 4).
+        // « À renseigner »: no status, so outside the house totals (3, not 4) — but a defined type, so counted by the device.
         await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances", TypeRequest("Capteur", 12, null));
         var today = Today;
         await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances",
@@ -755,7 +755,7 @@ public class DueDatesTests
         vmc.OverdueCount.Should().Be(1, "was never sent before the redesign");
         vmc.PendingCount.Should().Be(1, "pending no longer includes overdue");
         vmc.UpToDateCount.Should().Be(1);
-        vmc.MaintenancesCount.Should().Be(3);
+        vmc.MaintenancesCount.Should().Be(4, "the device counts every defined type, « À renseigner » included (openapi)");
         // P09 C4 row: the most urgent maintenance (earliest due date) and its name.
         vmc.NextMaintenanceName.Should().Be("Bouches");
         vmc.NextDueDate.Should().Be(new DateOnly(2025, 2, 1));
