@@ -86,7 +86,7 @@ public static class HouseRoles
 public sealed class Capabilities
 {
     /// <summary>"C'est fait", log / edit a maintenance record (owner, RW, tenant).</summary>
-    public bool CanLogMaintenance { get; set; }
+    public bool CanLogInterventions { get; set; }
     /// <summary>Add / edit a device or a maintenance type (owner, RW).</summary>
     public bool CanEditDevices { get; set; }
     /// <summary>Delete a device, a maintenance type or a record (owner, RW).</summary>
@@ -125,14 +125,14 @@ public sealed class HouseSummary
     public string? CreatedAt { get; set; }
     /// <summary>Banner colour (<see cref="HouseColorKeys"/>).</summary>
     public string ColorKey { get; set; } = HouseColorKeys.Indigo;
-    /// <summary>Obsolete (R3: no percentage on screen). Use UpToDateCount / MaintenanceTypesCount.</summary>
+    /// <summary>Obsolete (R3: no percentage on screen). Use UpToDateCount / MaintenancesCount.</summary>
     public int Score { get; set; }
     public int DevicesCount { get; set; }
     /// <summary>Due within the 10 % window, overdue excluded.</summary>
     public int PendingCount { get; set; }
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
-    public int MaintenanceTypesCount { get; set; }
+    public int MaintenancesCount { get; set; }
     /// <summary><see cref="MaintenanceStatus"/>: overdue | pending | up_to_date | none.</summary>
     public string Status { get; set; } = MaintenanceStatus.None;
     public string? UserRole { get; set; }
@@ -170,7 +170,7 @@ public sealed class HouseDetail
     public int PendingCount { get; set; }
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
-    public int MaintenanceTypesCount { get; set; }
+    public int MaintenancesCount { get; set; }
     public string Status { get; set; } = MaintenanceStatus.None;
     public string? UserRole { get; set; }
     /// <summary>
@@ -211,7 +211,7 @@ public sealed class CreateDeviceRequest
     /// with its « Dernière intervention » choice (R2). Null for "Autre" (device without maintenance).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public CreateMaintenanceTypeRequest? MaintenanceType { get; set; }
+    public CreateMaintenanceRequest? Maintenance { get; set; }
 }
 
 public sealed class DeviceSummary
@@ -232,14 +232,14 @@ public sealed class DeviceSummary
     public int PendingCount { get; set; }
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
-    public int MaintenanceTypesCount { get; set; }
+    public int MaintenancesCount { get; set; }
     /// <summary>Next due date of the most urgent maintenance (C4 row); null without maintenance type.</summary>
     public string? NextDueDate { get; set; }
     /// <summary>Name of the most urgent maintenance (C4 subtitle when overdue / due).</summary>
     public string? NextMaintenanceName { get; set; }
 }
 
-public sealed class MaintenanceTypeWithStatus
+public sealed class MaintenanceWithStatus
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
@@ -255,7 +255,7 @@ public sealed class MaintenanceTypeWithStatus
     public string DeviceId { get; set; } = "";
     public string? CreatedAt { get; set; }
     public string Status { get; set; } = "up_to_date"; // up_to_date | pending | overdue | none (« Sans période »)
-    public string? LastMaintenanceDate { get; set; }
+    public string? LastInterventionDate { get; set; }
     /// <summary>R2 next due date; null only for a « Sans période » type (<see cref="Periodicities.None"/>).</summary>
     public string? NextDueDate { get; set; }
     /// <summary>Memo for the next occurrence (not the intervention notes); null = none.</summary>
@@ -279,10 +279,10 @@ public sealed class DeviceDetail
     public int PendingCount { get; set; }
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
-    public int MaintenanceTypesCount { get; set; }
+    public int MaintenancesCount { get; set; }
     public string? UserRole { get; set; }
     public Capabilities Capabilities { get; set; } = new();
-    public List<MaintenanceTypeWithStatus> MaintenanceTypes { get; set; } = new();
+    public List<MaintenanceWithStatus> Maintenances { get; set; } = new();
     /// <summary>0 when <see cref="Capabilities.CanViewCosts"/> is false.</summary>
     public decimal TotalSpent { get; set; }
     public int MaintenanceCount { get; set; }
@@ -322,7 +322,7 @@ public static class ScheduleModes
 }
 
 /// <summary>« Dernière intervention » choice at creation (R2).</summary>
-public sealed class LastMaintenance
+public sealed class LastIntervention
 {
     /// <summary>« Je ne sais pas »: no record, due 30 days after creation.</summary>
     public const string KindUnknown = "Unknown";
@@ -339,14 +339,14 @@ public sealed class LastMaintenance
     public int? Year { get; set; }
     public int? Month { get; set; }
 
-    public static LastMaintenance Unknown() => new() { Kind = KindUnknown };
-    public static LastMaintenance Older() => new() { Kind = KindOlder };
-    public static LastMaintenance InMonth(int year, int month) => new() { Kind = KindMonth, Year = year, Month = month };
-    public static LastMaintenance OnDate(DateOnly date) =>
+    public static LastIntervention Unknown() => new() { Kind = KindUnknown };
+    public static LastIntervention Older() => new() { Kind = KindOlder };
+    public static LastIntervention InMonth(int year, int month) => new() { Kind = KindMonth, Year = year, Month = month };
+    public static LastIntervention OnDate(DateOnly date) =>
         new() { Kind = KindDate, Date = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) };
 }
 
-public sealed class CreateMaintenanceTypeRequest
+public sealed class CreateMaintenanceRequest
 {
     public string Name { get; set; } = "";
     public string Periodicity { get; set; } = "Annual";
@@ -362,13 +362,13 @@ public sealed class CreateMaintenanceTypeRequest
     /// <summary>FixedDate with 2 ans / Autre: year (2000-2100) of the first occurrence of the grid.</summary>
     public int? AnchorYear { get; set; }
     /// <summary>Null = « Je ne sais pas ».</summary>
-    public LastMaintenance? LastMaintenance { get; set; }
+    public LastIntervention? LastIntervention { get; set; }
     /// <summary>Memo for the next occurrence (max 2000); null or blank = none.</summary>
     public string? Notes { get; set; }
 }
 
 /// <summary>Partial update (M4): null fields are kept. Changing the periodicity recalculates the due date.</summary>
-public sealed class UpdateMaintenanceTypeRequest
+public sealed class UpdateMaintenanceRequest
 {
     public string? Name { get; set; }
     public string? Periodicity { get; set; }
@@ -381,10 +381,10 @@ public sealed class UpdateMaintenanceTypeRequest
     /// <summary>Memo: null = unchanged, "" = cleared (JSON cannot tell an absent field from null), otherwise the new text.</summary>
     public string? Notes { get; set; }
     /// <summary>Leaving « Sans période » for a period with no record yet: the « Dernière intervention » choice (null = unchanged).</summary>
-    public LastMaintenance? LastMaintenance { get; set; }
+    public LastIntervention? LastIntervention { get; set; }
 }
 
-public sealed class MaintenanceTypeDto
+public sealed class MaintenanceDto
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
@@ -399,7 +399,7 @@ public sealed class MaintenanceTypeDto
     public string DeviceId { get; set; } = "";
 }
 
-public sealed class LogMaintenanceRequest
+public sealed class CreateInterventionRequest
 {
     public string Date { get; set; } = "";
     public decimal? Cost { get; set; }
@@ -411,7 +411,7 @@ public sealed class LogMaintenanceRequest
 /// M3 edit — replacement: Cost / Provider / Notes take the value sent (null clears them); a null Date
 /// is kept. Cost and provider are ignored server side for a caller who cannot see costs.
 /// </summary>
-public sealed class UpdateMaintenanceInstanceRequest
+public sealed class UpdateInterventionRequest
 {
     public string? Date { get; set; }
     public decimal? Cost { get; set; }
@@ -419,29 +419,29 @@ public sealed class UpdateMaintenanceInstanceRequest
     public string? Notes { get; set; }
 }
 
-public sealed class MaintenanceInstance
+public sealed class Intervention
 {
     public string Id { get; set; } = "";
     public string Date { get; set; } = "";
     public decimal? Cost { get; set; }
     public string? Provider { get; set; }
     public string? Notes { get; set; }
-    public string MaintenanceTypeId { get; set; } = "";
-    public string MaintenanceTypeName { get; set; } = "";
+    public string MaintenanceId { get; set; } = "";
+    public string MaintenanceName { get; set; } = "";
     public string? CreatedAt { get; set; }
 }
 
-public sealed class MaintenanceHistoryResponse
+public sealed class InterventionsResponse
 {
-    public List<MaintenanceInstance> Instances { get; set; } = new();
+    public List<Intervention> Interventions { get; set; } = new();
     public decimal TotalSpent { get; set; }
     public int Count { get; set; }
 }
 
-public sealed class UpcomingTask
+public sealed class DueDate
 {
-    public string MaintenanceTypeId { get; set; } = "";
-    public string MaintenanceTypeName { get; set; } = "";
+    public string MaintenanceId { get; set; } = "";
+    public string MaintenanceName { get; set; } = "";
     public string DeviceId { get; set; } = "";
     public string DeviceName { get; set; } = "";
     public string DeviceType { get; set; } = "";
@@ -451,7 +451,7 @@ public sealed class UpcomingTask
     public string Status { get; set; } = "pending";
     /// <summary>Never null since the redesign (R2).</summary>
     public string? NextDueDate { get; set; }
-    public string? LastMaintenanceDate { get; set; }
+    public string? LastInterventionDate { get; set; }
     public string Periodicity { get; set; } = "";
     public int? CustomDays { get; set; }
     public int? CustomMonths { get; set; }
@@ -461,7 +461,7 @@ public sealed class UpcomingTask
     public int? AnchorMonth { get; set; }
     public int? AnchorYear { get; set; }
     /// <summary>The current user may press "C'est fait" on it (R5).</summary>
-    public bool CanLogMaintenance { get; set; }
+    public bool CanLogInterventions { get; set; }
     /// <summary>The current user's R5 rights on the task's house (e.g. CanViewCosts for M3 from P07).</summary>
     public Capabilities? Capabilities { get; set; }
     /// <summary>Memo of the maintenance type for the next occurrence (not the intervention notes); null = none.</summary>
@@ -472,7 +472,7 @@ public sealed class UpcomingTask
 public sealed class Dashboard
 {
     /// <summary>All tasks to handle (overdue + due within the 10 % window), soonest first; no limit.</summary>
-    public List<UpcomingTask> Tasks { get; set; } = new();
+    public List<DueDate> Tasks { get; set; } = new();
     /// <summary>R3 « À traiter » (title and nav badge).</summary>
     public int ToHandleCount { get; set; }
     public int OverdueCount { get; set; }
@@ -481,7 +481,7 @@ public sealed class Dashboard
     /// <summary>All maintenance types: « {UpToDateCount}/{TotalCount} à jour ».</summary>
     public int TotalCount { get; set; }
     /// <summary>Soonest up-to-date task, for « Tout est à jour · Prochain : … » (null if none).</summary>
-    public UpcomingTask? NextTask { get; set; }
+    public DueDate? NextTask { get; set; }
 }
 
 // ---------- Members / Invitations ----------
@@ -494,7 +494,7 @@ public sealed class HouseMember
     public string Email { get; set; } = "";
     public string Role { get; set; } = "";
     /// <summary>Effective right (R5): always true for the owner and RW, false for RO; a tenant's own setting.</summary>
-    public bool CanLogMaintenance { get; set; }
+    public bool CanLogInterventions { get; set; }
     /// <summary>Effective right (R5): always true for the owner and collaborators; a tenant's own setting.</summary>
     public bool CanViewCosts { get; set; }
 
@@ -737,7 +737,7 @@ public sealed class AdminStats
     public int Admins { get; set; }
     public int Houses { get; set; }
     public int Devices { get; set; }
-    public int MaintenanceInstances { get; set; }
+    public int Interventions { get; set; }
 }
 
 public sealed class AdminUser

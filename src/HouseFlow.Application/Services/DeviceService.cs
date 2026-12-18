@@ -29,7 +29,7 @@ public class DeviceService : IDeviceService
         var rows = await (
             from d in _context.Devices
             where d.HouseId == houseId
-            from t in d.MaintenanceTypes.DefaultIfEmpty()
+            from t in d.Maintenances.DefaultIfEmpty()
             orderby d.Id
             select new
             {
@@ -40,7 +40,7 @@ public class DeviceService : IDeviceService
                 d.Model,
                 d.InstallDate,
                 d.CreatedAt,
-                MaintenanceTypesCount = d.MaintenanceTypes.Count,
+                MaintenancesCount = d.Maintenances.Count,
                 Periodicity = (Periodicity?)t.Periodicity,
                 TypeName = t.Name,
                 t.CustomDays,
@@ -51,7 +51,7 @@ public class DeviceService : IDeviceService
                 t.AnchorYear,
                 TypeCreatedAt = (DateTime?)t.CreatedAt,
                 t.BaselineDueDate,
-                LastMaintenanceDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date)
+                LastInterventionDate = t.Interventions.Max(i => (DateTime?)i.Date)
             }
         ).ToListAsync();
 
@@ -62,10 +62,10 @@ public class DeviceService : IDeviceService
                 var first = g.First();
                 var snapshots = g
                     .Where(r => r.Periodicity != null)
-                    .Select(r => new MaintenanceTypeSnapshot(
+                    .Select(r => new MaintenanceSnapshot(
                         Guid.Empty, r.TypeName ?? string.Empty, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
                         r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, Guid.Empty,
-                        r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastMaintenanceDate))
+                        r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastInterventionDate))
                     .ToList();
                 var summary = _calculator.Summarize(snapshots);
                 var next = _calculator.MostUrgent(snapshots);
@@ -82,7 +82,7 @@ public class DeviceService : IDeviceService
                     summary.Score,
                     summary.Status,
                     summary.Pending,
-                    first.MaintenanceTypesCount,
+                    first.MaintenancesCount,
                     summary.Overdue,
                     summary.UpToDate,
                     next?.NextDueDate,
@@ -113,10 +113,10 @@ public class DeviceService : IDeviceService
                 d.HouseId,
                 HouseName = d.House!.Name,
                 d.CreatedAt,
-                MaintenanceTypesCount = d.MaintenanceTypes.Count,
-                TotalSpent = d.MaintenanceTypes.SelectMany(mt => mt.MaintenanceInstances).Sum(i => (decimal?)i.Cost),
-                HasAnyCost = d.MaintenanceTypes.SelectMany(mt => mt.MaintenanceInstances).Any(i => i.Cost != null),
-                MaintenanceCount = d.MaintenanceTypes.SelectMany(mt => mt.MaintenanceInstances).Count()
+                MaintenancesCount = d.Maintenances.Count,
+                TotalSpent = d.Maintenances.SelectMany(mt => mt.Interventions).Sum(i => (decimal?)i.Cost),
+                HasAnyCost = d.Maintenances.SelectMany(mt => mt.Interventions).Any(i => i.Cost != null),
+                MaintenanceCount = d.Maintenances.SelectMany(mt => mt.Interventions).Count()
             })
             .FirstOrDefaultAsync();
 
@@ -130,7 +130,7 @@ public class DeviceService : IDeviceService
 
         // Flat projection: one row per maintenance type, only what the calculator needs.
         var typeRows = await (
-            from t in _context.MaintenanceTypes
+            from t in _context.Maintenances
             where t.DeviceId == deviceId
             orderby t.CreatedAt, t.Id
             select new
@@ -147,18 +147,18 @@ public class DeviceService : IDeviceService
                 t.CreatedAt,
                 t.BaselineDueDate,
                 t.Notes,
-                LastMaintenanceDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date)
+                LastInterventionDate = t.Interventions.Max(i => (DateTime?)i.Date)
             }
         ).ToListAsync();
 
         var snapshots = typeRows
-            .Select(r => new MaintenanceTypeSnapshot(r.Id, r.Name, r.Periodicity, r.CustomDays, r.CustomMonths,
+            .Select(r => new MaintenanceSnapshot(r.Id, r.Name, r.Periodicity, r.CustomDays, r.CustomMonths,
                 r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, deviceId,
-                r.CreatedAt, r.BaselineDueDate, r.LastMaintenanceDate, r.Notes))
+                r.CreatedAt, r.BaselineDueDate, r.LastInterventionDate, r.Notes))
             .ToList();
 
         var summary = _calculator.Summarize(snapshots);
-        var maintenanceTypes = snapshots.Select(s => _calculator.CalculateMaintenanceTypeWithStatus(s)).ToList();
+        var maintenances = snapshots.Select(s => _calculator.CalculateMaintenanceWithStatus(s)).ToList();
         // When no instance has a non-null cost, Postgres's SUM() has nothing to add and the Npgsql provider
         // COALESCEs it to the literal 0.0 (scale 1), whereas the in-memory LINQ Sum() this replaces yields a
         // scale-0 0m for the same case; System.Text.Json serializes those differently ("0.0" vs "0"). Use a
@@ -177,8 +177,8 @@ public class DeviceService : IDeviceService
             summary.Score,
             summary.Status,
             summary.Pending,
-            device.MaintenanceTypesCount,
-            maintenanceTypes,
+            device.MaintenancesCount,
+            maintenances,
             totalSpent,
             device.MaintenanceCount,
             summary.Overdue,
@@ -209,12 +209,12 @@ public class DeviceService : IDeviceService
 
         // Catalogue type (M2 / P06): its default maintenance type is created in the same SaveChanges,
         // so a failure on the type leaves no orphan device behind.
-        if (request.MaintenanceType is { } maintenanceType)
+        if (request.Maintenance is { } maintenance)
         {
-            var (type, record) = MaintenanceTypeFactory.Create(
-                device.Id, MaintenanceTypeFactory.FromDeviceRequest(maintenanceType), _calculator);
-            _context.MaintenanceTypes.Add(type);
-            if (record != null) _context.MaintenanceInstances.Add(record);
+            var (type, record) = MaintenanceFactory.Create(
+                device.Id, MaintenanceFactory.FromDeviceRequest(maintenance), _calculator);
+            _context.Maintenances.Add(type);
+            if (record != null) _context.Interventions.Add(record);
         }
 
         await _context.SaveChangesAsync();

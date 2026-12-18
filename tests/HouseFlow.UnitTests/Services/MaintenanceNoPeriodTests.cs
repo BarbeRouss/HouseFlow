@@ -22,12 +22,12 @@ public class MaintenanceNoPeriodTests
     // The services stamp CreatedAt / baselines with the system clock: their tests use the system clock too.
     private readonly MaintenanceCalculatorService _real = new();
 
-    private static readonly LastMaintenanceDto Older = new(null, LastMaintenanceKind.Older, null, null);
-    private static readonly LastMaintenanceDto Unknown = new(null, LastMaintenanceKind.Unknown, null, null);
+    private static readonly LastInterventionDto Older = new(null, LastInterventionKind.Older, null, null);
+    private static readonly LastInterventionDto Unknown = new(null, LastInterventionKind.Unknown, null, null);
 
     private static DateTime Date(int y, int m, int d) => new(y, m, d, 0, 0, 0, DateTimeKind.Utc);
 
-    private static MaintenanceTypeSnapshot Snapshot(
+    private static MaintenanceSnapshot Snapshot(
         Periodicity periodicity, DateTime? last = null, DateTime? baseline = null, string name = "Type") =>
         new(Guid.NewGuid(), name, periodicity, null, null, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(),
             Date(2026, 1, 1), baseline, last);
@@ -82,23 +82,23 @@ public class MaintenanceNoPeriodTests
     #region Calculator
 
     [Fact]
-    public void CalculateMaintenanceTypeWithStatus_None_HasNeutralStatusAndNoDueDate_ButKeepsTheLastRecord()
+    public void CalculateMaintenanceWithStatus_None_HasNeutralStatusAndNoDueDate_ButKeepsTheLastRecord()
     {
-        var result = _sut.CalculateMaintenanceTypeWithStatus(Snapshot(Periodicity.None, last: Date(2024, 1, 10)));
+        var result = _sut.CalculateMaintenanceWithStatus(Snapshot(Periodicity.None, last: Date(2024, 1, 10)));
 
         result.Status.Should().Be(MaintenanceStatuses.None);
         result.NextDueDate.Should().BeNull();
-        result.LastMaintenanceDate.Should().Be(Date(2024, 1, 10)); // however old: never « En retard »
+        result.LastInterventionDate.Should().Be(Date(2024, 1, 10)); // however old: never « En retard »
     }
 
     [Fact]
-    public void CalculateMaintenanceTypeWithStatus_None_WithoutRecord_IsNeutralToo()
+    public void CalculateMaintenanceWithStatus_None_WithoutRecord_IsNeutralToo()
     {
-        var result = _sut.CalculateMaintenanceTypeWithStatus(Snapshot(Periodicity.None));
+        var result = _sut.CalculateMaintenanceWithStatus(Snapshot(Periodicity.None));
 
         result.Status.Should().Be(MaintenanceStatuses.None);
         result.NextDueDate.Should().BeNull();
-        result.LastMaintenanceDate.Should().BeNull();
+        result.LastInterventionDate.Should().BeNull();
     }
 
     [Fact]
@@ -191,29 +191,29 @@ public class MaintenanceNoPeriodTests
         await _context.SaveChangesAsync();
     }
 
-    private async Task<MaintenanceTypeDto> CreateAsync(
+    private async Task<MaintenanceDto> CreateAsync(
         Periodicity periodicity, string name = "Piles", int? customMonths = null, ScheduleMode? mode = null,
-        int? anchorDay = null, int? anchorMonth = null, LastMaintenanceDto? last = null)
+        int? anchorDay = null, int? anchorMonth = null, LastInterventionDto? last = null)
     {
         if (_deviceId == Guid.Empty) await SeedDeviceAsync();
-        return await CreateService().CreateMaintenanceTypeAsync(_deviceId,
-            new CreateMaintenanceTypeRequestDto(name, periodicity, null, customMonths, last, mode, anchorDay, anchorMonth), _ownerId);
+        return await CreateService().CreateMaintenanceAsync(_deviceId,
+            new CreateMaintenanceRequestDto(name, periodicity, null, customMonths, last, mode, anchorDay, anchorMonth), _ownerId);
     }
 
-    private async Task<MaintenanceTypeDto?> UpdateAsync(
-        Guid typeId, Periodicity? periodicity, int? customMonths = null, ScheduleMode? mode = null,
-        int? anchorDay = null, int? anchorMonth = null, LastMaintenanceDto? last = null) =>
-        await CreateService().UpdateMaintenanceTypeAsync(typeId,
-            new UpdateMaintenanceTypeRequestDto(Name: null, Periodicity: periodicity, CustomDays: null, CustomMonths: customMonths,
-                ScheduleMode: mode, AnchorDay: anchorDay, AnchorMonth: anchorMonth, LastMaintenance: last), _ownerId);
+    private async Task<MaintenanceDto?> UpdateAsync(
+        Guid maintenanceId, Periodicity? periodicity, int? customMonths = null, ScheduleMode? mode = null,
+        int? anchorDay = null, int? anchorMonth = null, LastInterventionDto? last = null) =>
+        await CreateService().UpdateMaintenanceAsync(maintenanceId,
+            new UpdateMaintenanceRequestDto(Name: null, Periodicity: periodicity, CustomDays: null, CustomMonths: customMonths,
+                ScheduleMode: mode, AnchorDay: anchorDay, AnchorMonth: anchorMonth, LastIntervention: last), _ownerId);
 
-    private Task<MaintenanceType> StoredAsync(Guid typeId) => _context.MaintenanceTypes.AsNoTracking().SingleAsync(t => t.Id == typeId);
+    private Task<Maintenance> StoredAsync(Guid maintenanceId) => _context.Maintenances.AsNoTracking().SingleAsync(t => t.Id == maintenanceId);
 
-    private async Task<MaintenanceTypeWithStatusDto> ReadAsync(Guid typeId) =>
-        (await CreateService().GetDeviceMaintenanceTypesAsync(_deviceId, _ownerId)).Single(t => t.Id == typeId);
+    private async Task<MaintenanceWithStatusDto> ReadAsync(Guid maintenanceId) =>
+        (await CreateService().GetDeviceMaintenancesAsync(_deviceId, _ownerId)).Single(t => t.Id == maintenanceId);
 
-    private async Task LogAsync(Guid typeId, DateTime date) =>
-        await CreateService().LogMaintenanceAsync(typeId, new LogMaintenanceRequestDto(date: date, cost: null, provider: null, notes: null), _ownerId);
+    private async Task LogAsync(Guid maintenanceId, DateTime date) =>
+        await CreateService().CreateInterventionAsync(maintenanceId, new CreateInterventionRequestDto(date: date, cost: null, provider: null, notes: null), _ownerId);
 
     [Fact]
     public async Task Create_None_StoresNoBaseline_NoRecord_AndReadsBackWithoutDueDate()
@@ -224,12 +224,12 @@ public class MaintenanceNoPeriodTests
         created.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         var stored = await StoredAsync(created.Id);
         stored.BaselineDueDate.Should().BeNull();
-        (await _context.MaintenanceInstances.CountAsync()).Should().Be(0);
+        (await _context.Interventions.CountAsync()).Should().Be(0);
 
         var read = await ReadAsync(created.Id);
         read.Status.Should().Be(MaintenanceStatuses.None);
         read.NextDueDate.Should().BeNull();
-        read.LastMaintenanceDate.Should().BeNull();
+        read.LastInterventionDate.Should().BeNull();
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public class MaintenanceNoPeriodTests
         await FluentActions.Awaiting(() => CreateAsync(Periodicity.None, mode: ScheduleMode.FixedDate, anchorDay: 1)).Should().ThrowAsync<InvalidOperationException>();
         await FluentActions.Awaiting(() => CreateAsync(Periodicity.None, anchorDay: 1)).Should().ThrowAsync<InvalidOperationException>();
         await FluentActions.Awaiting(() => CreateAsync(Periodicity.None, last: Older)).Should().ThrowAsync<InvalidOperationException>();
-        (await _context.MaintenanceTypes.CountAsync()).Should().Be(0);
+        (await _context.Maintenances.CountAsync()).Should().Be(0);
     }
 
     [Fact]
@@ -251,14 +251,14 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task LogMaintenance_OnANoPeriodType_ShowsAsTheLastRecord_StillWithoutStatus()
+    public async Task CreateIntervention_OnANoPeriodType_ShowsAsTheLastRecord_StillWithoutStatus()
     {
         var created = await CreateAsync(Periodicity.None);
 
         await LogAsync(created.Id, Date(2026, 6, 1));
 
         var read = await ReadAsync(created.Id);
-        read.LastMaintenanceDate.Should().Be(Date(2026, 6, 1));
+        read.LastInterventionDate.Should().Be(Date(2026, 6, 1));
         read.Status.Should().Be(MaintenanceStatuses.None);
         read.NextDueDate.Should().BeNull();
     }
@@ -279,11 +279,11 @@ public class MaintenanceNoPeriodTests
         stored.CustomDays.Should().BeNull();
         stored.CustomMonths.Should().BeNull();
         stored.BaselineDueDate.Should().BeNull();
-        (await _context.MaintenanceInstances.CountAsync(i => i.MaintenanceTypeId == created.Id)).Should().Be(1);
+        (await _context.Interventions.CountAsync(i => i.MaintenanceId == created.Id)).Should().Be(1);
         var read = await ReadAsync(created.Id);
         read.Status.Should().Be(MaintenanceStatuses.None);
         read.NextDueDate.Should().BeNull();
-        read.LastMaintenanceDate.Should().Be(Date(2026, 5, 1));
+        read.LastInterventionDate.Should().Be(Date(2026, 5, 1));
     }
 
     [Fact]
@@ -316,13 +316,13 @@ public class MaintenanceNoPeriodTests
     {
         var created = await CreateAsync(Periodicity.None);
 
-        var renamed = await CreateService().UpdateMaintenanceTypeAsync(created.Id,
-            new UpdateMaintenanceTypeRequestDto(Name: "Piles de la télécommande", Periodicity: null, CustomDays: null), _ownerId);
+        var renamed = await CreateService().UpdateMaintenanceAsync(created.Id,
+            new UpdateMaintenanceRequestDto(Name: "Piles de la télécommande", Periodicity: null, CustomDays: null), _ownerId);
 
         renamed!.Periodicity.Should().Be(Periodicity.None);
         renamed.Name.Should().Be("Piles de la télécommande");
-        await FluentActions.Awaiting(() => CreateService().UpdateMaintenanceTypeAsync(created.Id,
-            new UpdateMaintenanceTypeRequestDto(Name: null, Periodicity: null, CustomDays: null, AnchorDay: 1), _ownerId))
+        await FluentActions.Awaiting(() => CreateService().UpdateMaintenanceAsync(created.Id,
+            new UpdateMaintenanceRequestDto(Name: null, Periodicity: null, CustomDays: null, AnchorDay: 1), _ownerId))
             .Should().ThrowAsync<InvalidOperationException>();
     }
 
@@ -357,7 +357,7 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task Update_NoneToPeriod_WithRecords_RefusesALastMaintenanceChoice()
+    public async Task Update_NoneToPeriod_WithRecords_RefusesALastInterventionChoice()
     {
         var created = await CreateAsync(Periodicity.None);
         await LogAsync(created.Id, Date(2026, 3, 10));
@@ -384,17 +384,17 @@ public class MaintenanceNoPeriodTests
     {
         var created = await CreateAsync(Periodicity.None);
 
-        await UpdateAsync(created.Id, Periodicity.Annual, last: new LastMaintenanceDto(null, LastMaintenanceKind.Month, 2, 2026));
+        await UpdateAsync(created.Id, Periodicity.Annual, last: new LastInterventionDto(null, LastInterventionKind.Month, 2, 2026));
 
-        var record = await _context.MaintenanceInstances.SingleAsync(i => i.MaintenanceTypeId == created.Id);
+        var record = await _context.Interventions.SingleAsync(i => i.MaintenanceId == created.Id);
         record.Date.Should().Be(Date(2026, 2, 1));
-        record.Notes.Should().Be(MaintenanceTypeFactoryNote);
+        record.Notes.Should().Be(MaintenanceFactoryNote);
         (await ReadAsync(created.Id)).NextDueDate.Should().Be(Date(2027, 2, 1));
     }
 
-    private const string MaintenanceTypeFactoryNote = "Date approximative (mois)";
+    private const string MaintenanceFactoryNote = "Date approximative (mois)";
 
-    private static LastMaintenanceDto OnDay(DateTime day) => new(day, LastMaintenanceKind.Date, null, null);
+    private static LastInterventionDto OnDay(DateTime day) => new(day, LastInterventionKind.Date, null, null);
 
     [Fact]
     public async Task Create_DateChoice_CreatesTheRecordOnTheExactDay_WithoutNote_AndNoBaseline()
@@ -403,7 +403,7 @@ public class MaintenanceNoPeriodTests
 
         var created = await CreateAsync(Periodicity.Annual, last: OnDay(day));
 
-        var record = await _context.MaintenanceInstances.SingleAsync(i => i.MaintenanceTypeId == created.Id);
+        var record = await _context.Interventions.SingleAsync(i => i.MaintenanceId == created.Id);
         record.Date.Should().Be(day);
         record.Notes.Should().BeNull();
         (await StoredAsync(created.Id)).BaselineDueDate.Should().BeNull();
@@ -435,7 +435,7 @@ public class MaintenanceNoPeriodTests
     {
         var created = await CreateAsync(Periodicity.Annual, last: OnDay(_real.Today));
 
-        (await _context.MaintenanceInstances.SingleAsync(i => i.MaintenanceTypeId == created.Id)).Date.Should().Be(_real.Today);
+        (await _context.Interventions.SingleAsync(i => i.MaintenanceId == created.Id)).Date.Should().Be(_real.Today);
     }
 
     [Fact]
@@ -443,7 +443,7 @@ public class MaintenanceNoPeriodTests
     {
         await FluentActions.Awaiting(() => CreateAsync(Periodicity.Annual, last: OnDay(_real.Today.AddDays(1))))
             .Should().ThrowAsync<InvalidOperationException>();
-        await FluentActions.Awaiting(() => CreateAsync(Periodicity.Annual, last: new LastMaintenanceDto(null, LastMaintenanceKind.Date, null, null)))
+        await FluentActions.Awaiting(() => CreateAsync(Periodicity.Annual, last: new LastInterventionDto(null, LastInterventionKind.Date, null, null)))
             .Should().ThrowAsync<InvalidOperationException>();
         await FluentActions.Awaiting(() => CreateAsync(Periodicity.Annual, last: OnDay(Date(1899, 12, 31))))
             .Should().ThrowAsync<InvalidOperationException>();
@@ -464,7 +464,7 @@ public class MaintenanceNoPeriodTests
 
         await UpdateAsync(created.Id, Periodicity.Annual, last: OnDay(day));
 
-        var record = await _context.MaintenanceInstances.SingleAsync(i => i.MaintenanceTypeId == created.Id);
+        var record = await _context.Interventions.SingleAsync(i => i.MaintenanceId == created.Id);
         record.Date.Should().Be(day);
         record.Notes.Should().BeNull();
     }
@@ -483,7 +483,7 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task Update_PeriodToPeriod_WithoutLastMaintenance_KeepsTheStoredBaseline()
+    public async Task Update_PeriodToPeriod_WithoutLastIntervention_KeepsTheStoredBaseline()
     {
         var created = await CreateAsync(Periodicity.Annual, last: Older);
         var before = (await StoredAsync(created.Id)).BaselineDueDate;
@@ -494,7 +494,7 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task Update_PeriodTypeWithRecords_RefusesALastMaintenanceChoice()
+    public async Task Update_PeriodTypeWithRecords_RefusesALastInterventionChoice()
     {
         var created = await CreateAsync(Periodicity.Annual);
         await LogAsync(created.Id, Date(2026, 3, 10));
@@ -504,7 +504,7 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task Update_PeriodTypeWithoutRecord_AcceptsALastMaintenanceChoice()
+    public async Task Update_PeriodTypeWithoutRecord_AcceptsALastInterventionChoice()
     {
         var created = await CreateAsync(Periodicity.Annual);
 
@@ -515,17 +515,17 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task UpcomingTasksAndDashboard_IgnoreNoPeriodTypes()
+    public async Task DueDatesAndDashboard_IgnoreNoPeriodTypes()
     {
         var annual = await CreateAsync(Periodicity.Annual, name: "Chaudière");
         await LogAsync(annual.Id, _real.Today.AddYears(-2));
         await CreateAsync(Periodicity.None, name: "Piles");
         var service = CreateService();
 
-        var upcoming = await service.GetUpcomingTasksAsync(_ownerId);
+        var upcoming = await service.GetDueDatesAsync(_ownerId);
         var dashboard = await service.GetDashboardAsync(_ownerId);
 
-        upcoming.Tasks.Select(t => t.MaintenanceTypeId).Should().Equal(annual.Id);
+        upcoming.DueDates.Select(t => t.MaintenanceId).Should().Equal(annual.Id);
         dashboard.TotalCount.Should().Be(1);
         dashboard.ToHandleCount.Should().Be(1);
     }
@@ -543,10 +543,10 @@ public class MaintenanceNoPeriodTests
         device!.Status.Should().Be(MaintenanceStatuses.None);
         device.UpToDateCount.Should().Be(0);
         device.OverdueCount.Should().Be(0);
-        device.MaintenanceTypes.Should().HaveCount(2).And.OnlyContain(t => t.Status == MaintenanceStatuses.None && t.NextDueDate == null);
+        device.Maintenances.Should().HaveCount(2).And.OnlyContain(t => t.Status == MaintenanceStatuses.None && t.NextDueDate == null);
         house!.Status.Should().Be(MaintenanceStatuses.None);
         house.UpToDateCount.Should().Be(0);
-        house.MaintenanceTypesCount.Should().Be(0);
+        house.MaintenancesCount.Should().Be(0);
         house.Devices.Single().NextDueDate.Should().BeNull();
         house.Devices.Single().Status.Should().Be(MaintenanceStatuses.None);
     }
@@ -564,7 +564,7 @@ public class MaintenanceNoPeriodTests
         device!.Status.Should().Be(MaintenanceStatuses.Overdue);
         device.OverdueCount.Should().Be(1);
         device.UpToDateCount.Should().Be(0);
-        device.MaintenanceTypesCount.Should().Be(2);
+        device.MaintenancesCount.Should().Be(2);
     }
 
     #endregion

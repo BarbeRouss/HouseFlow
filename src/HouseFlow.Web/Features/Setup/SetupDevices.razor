@@ -113,9 +113,9 @@
                                         }
                                     </select>
 
-                                    <span id="@lastId" class="mt-1 text-[13px] font-semibold text-muted-foreground">@T("lastMaintenance.label")</span>
+                                    <span id="@lastId" class="mt-1 text-[13px] font-semibold text-muted-foreground">@T("lastIntervention.label")</span>
                                     <div role="group" aria-labelledby="@lastId">
-                                        <LastMaintenancePicker Value="row.Choice" ValueChanged="c => row.Choice = c" ShowLabel="false" Disabled="_busy"
+                                        <LastInterventionPicker Value="row.Choice" ValueChanged="c => row.Choice = c" ShowLabel="false" Disabled="_busy"
                                                                InputClass="hf-input-compact rounded-[9px] disabled:opacity-100 disabled:text-muted-foreground"
                                                                TestId="@($"setup-last-{entry.Id}")" />
                                     </div>
@@ -204,7 +204,7 @@
         public required DeviceCatalog.Entry Entry { get; init; }
         public required string Name { get; set; }
         public required int Months { get; set; }
-        public LastMaintenanceChoice Choice { get; set; } = LastMaintenanceChoice.Unknown;
+        public LastInterventionChoice Choice { get; set; } = LastInterventionChoice.Unknown;
     }
 
     private sealed record PreviewItem(Row Row, DateOnly Due, string Label);
@@ -361,7 +361,7 @@
                 {
                     Name = T(row.Entry.LabelKey),
                     Type = row.Entry.Value,
-                    MaintenanceType = entry.MaintenanceRequest(_ => name, row.Choice.ToRequest()),
+                    Maintenance = entry.MaintenanceRequest(_ => name, row.Choice.ToRequest()),
                 });
                 _rows.Remove(row);
                 _createdSoFar++;

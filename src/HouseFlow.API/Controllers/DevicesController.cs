@@ -111,40 +111,40 @@ public class DevicesController : ControllerBase
     /// <summary>
     /// Liste des types d'entretien d'un appareil
     /// </summary>
-    [HttpGet("api/v1/devices/{deviceId}/maintenance-types")]
-    [ProducesResponseType(typeof(IEnumerable<MaintenanceTypeWithStatusDto>), StatusCodes.Status200OK)]
+    [HttpGet("api/v1/devices/{deviceId}/maintenances")]
+    [ProducesResponseType(typeof(IEnumerable<MaintenanceWithStatusDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetDeviceMaintenanceTypes(Guid deviceId)
+    public async Task<IActionResult> GetDeviceMaintenances(Guid deviceId)
     {
         var userId = GetUserId();
-        var types = await _maintenanceService.GetDeviceMaintenanceTypesAsync(deviceId, userId);
+        var types = await _maintenanceService.GetDeviceMaintenancesAsync(deviceId, userId);
         return Ok(types);
     }
 
     /// <summary>
     /// Créer un type d'entretien
     /// </summary>
-    [HttpPost("api/v1/devices/{deviceId}/maintenance-types")]
-    [ProducesResponseType(typeof(MaintenanceTypeDto), StatusCodes.Status201Created)]
+    [HttpPost("api/v1/devices/{deviceId}/maintenances")]
+    [ProducesResponseType(typeof(MaintenanceDto), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateMaintenanceType(Guid deviceId, [FromBody] CreateMaintenanceTypeRequestDto request)
+    public async Task<IActionResult> CreateMaintenance(Guid deviceId, [FromBody] CreateMaintenanceRequestDto request)
     {
         var userId = GetUserId();
-        var type = await _maintenanceService.CreateMaintenanceTypeAsync(deviceId, request, userId);
-        return CreatedAtAction(nameof(GetDeviceMaintenanceTypes), new { deviceId }, type);
+        var type = await _maintenanceService.CreateMaintenanceAsync(deviceId, request, userId);
+        return CreatedAtAction(nameof(GetDeviceMaintenances), new { deviceId }, type);
     }
 
     /// <summary>
     /// Historique des entretiens d'un appareil
     /// </summary>
-    [HttpGet("api/v1/devices/{deviceId}/maintenance-history")]
-    [ProducesResponseType(typeof(MaintenanceHistoryResponseDto), StatusCodes.Status200OK)]
+    [HttpGet("api/v1/devices/{deviceId}/interventions")]
+    [ProducesResponseType(typeof(InterventionsResponseDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetDeviceMaintenanceHistory(Guid deviceId)
+    public async Task<IActionResult> GetDeviceInterventions(Guid deviceId)
     {
         var userId = GetUserId();
-        var history = await _maintenanceService.GetDeviceMaintenanceHistoryAsync(deviceId, userId);
+        var history = await _maintenanceService.GetDeviceInterventionsAsync(deviceId, userId);
         return Ok(history);
     }
 }

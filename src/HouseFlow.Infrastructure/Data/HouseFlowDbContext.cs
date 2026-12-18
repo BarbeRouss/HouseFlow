@@ -24,8 +24,8 @@ public class HouseFlowDbContext : DbContext, IApplicationDbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<House> Houses => Set<House>();
     public DbSet<Device> Devices => Set<Device>();
-    public DbSet<MaintenanceType> MaintenanceTypes => Set<MaintenanceType>();
-    public DbSet<MaintenanceInstance> MaintenanceInstances => Set<MaintenanceInstance>();
+    public DbSet<Maintenance> Maintenances => Set<Maintenance>();
+    public DbSet<Intervention> Interventions => Set<Intervention>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<HouseMember> HouseMembers => Set<HouseMember>();
     public DbSet<Invitation> Invitations => Set<Invitation>();
@@ -126,31 +126,31 @@ public class HouseFlowDbContext : DbContext, IApplicationDbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // MaintenanceType configuration
-        modelBuilder.Entity<MaintenanceType>(entity =>
+        // Maintenance configuration
+        modelBuilder.Entity<Maintenance>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
             entity.Property(e => e.Notes).HasMaxLength(2000);
             entity.HasIndex(e => e.DeviceId);
             entity.HasOne(e => e.Device)
-                .WithMany(d => d.MaintenanceTypes)
+                .WithMany(d => d.Maintenances)
                 .HasForeignKey(e => e.DeviceId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
-        // MaintenanceInstance configuration
-        modelBuilder.Entity<MaintenanceInstance>(entity =>
+        // Intervention configuration
+        modelBuilder.Entity<Intervention>(entity =>
         {
             entity.HasKey(e => e.Id);
             entity.Property(e => e.Cost).HasColumnType("decimal(18,2)");
             entity.Property(e => e.Provider).HasMaxLength(200);
             entity.Property(e => e.Notes).HasMaxLength(2000);
-            entity.HasIndex(e => e.MaintenanceTypeId);
+            entity.HasIndex(e => e.MaintenanceId);
             entity.HasIndex(e => e.Date);
-            entity.HasOne(e => e.MaintenanceType)
-                .WithMany(mt => mt.MaintenanceInstances)
-                .HasForeignKey(e => e.MaintenanceTypeId)
+            entity.HasOne(e => e.Maintenance)
+                .WithMany(mt => mt.Interventions)
+                .HasForeignKey(e => e.MaintenanceId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

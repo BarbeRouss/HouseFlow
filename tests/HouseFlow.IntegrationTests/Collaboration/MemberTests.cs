@@ -179,12 +179,12 @@ public class MemberTests
     #region Update Member Permissions Tests
 
     [Fact]
-    public async Task UpdateMemberPermissions_TenantCanLogMaintenance_Toggles()
+    public async Task UpdateMemberPermissions_TenantCanLogInterventions_Toggles()
     {
         var (ownerClient, houseId) = await CreateAuthenticatedClientWithHouseAsync();
         var (_, memberId) = await AddMemberToHouseAsync(ownerClient, houseId, "Tenant");
 
-        // Disable canLogMaintenance
+        // Disable canLogInterventions
         var updateRequest = new UpdateMemberPermissionsRequestDto(false, null);
         var response = await ownerClient.PutAsJsonAsync($"/api/v1/members/{memberId}/permissions", updateRequest);
 
@@ -194,7 +194,7 @@ public class MemberTests
         var membersResponse = await ownerClient.GetAsync($"/api/v1/houses/{houseId}/members");
         var members = await membersResponse.Content.ReadAsJsonAsync<HouseMemberDto[]>();
         var tenant = members!.First(m => m.Role == "Tenant");
-        tenant.CanLogMaintenance.Should().BeFalse();
+        tenant.CanLogInterventions.Should().BeFalse();
     }
 
     #endregion

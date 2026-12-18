@@ -30,12 +30,30 @@ The Blazor client, the Home Assistant integration and any script must be written
 
 - **One living version, `/api/v1`.** `info.version` in `specs/openapi.yaml` follows SemVer: **MAJOR** = a break,
   **MINOR** = a compatible addition, **PATCH** = a fix with no effect on the contract. It stays `1.0.0` until the first
-  contract change after this ADR.
+  contract change after this ADR (see 2 bis for the pre-launch phase, which uses `0.y.z`).
 - **A break goes through deprecation first**: add the new behaviour, mark the old one `deprecated: true` in the contract,
   and send the `Sunset` header (RFC 8594, HTTP date) on the responses of the deprecated operation. The optional
   `Deprecation` header (RFC 9745) may accompany it. The `Sunset` date respects the minimum durations below.
 - **A `/api/v2` prefix is opened only if a break is unavoidable.** `/api/v1` is then served in parallel for the
   support duration. Two versions in parallel are expensive for one developer: add rather than break as long as possible.
+
+### 2 bis. Pre-launch phase (`0.y.z`) — amendment of #465
+
+The policy above protects clients that exist. As long as the API is **not publicly announced** (no Home Assistant
+integration released, no documented key for third parties), the only real client is the Blazor frontend, deployed with
+the API. Until then:
+
+- `info.version` is **`0.y.z`** (SemVer: in 0.x, any version may break). A break raises the **MINOR**; a compatible
+  addition or a fix raises the PATCH. There is **no deprecation period, no `Sunset` header and no `/api/v2`**: the old
+  route or field simply disappears. The `/api/v1` prefix does not change.
+- The contract was implicitly `0.1.0` until #465 (`1.0.0` was a default that was never announced). #465 renames the
+  maintenance vocabulary of the contract and of the MCP tools (`Maintenance`, `Intervention`, `DueDate`; see the
+  glossary of `specs/requirements.md`) and bumps the version to **`0.2.0`**.
+- **Opening to the public** is a decision of BarbeRouss. At that moment the version becomes **`1.0.0`**, the MCP tool
+  names become permanent, and sections 1 to 5 apply in full (deprecation, support durations, `/api/v2`).
+- The CI contract check (#425), if delivered, accepts in `0.y.z` a break accompanied by a MINOR bump.
+- Analytics event names (PostHog) keep their historical names, even if they contain an old term: renaming them would cut
+  the continuity of the series.
 
 ### 3. Support duration
 
@@ -66,7 +84,7 @@ from it, which is a break and goes through this policy.
   `GET|PUT|DELETE /users/me`, `GET /users/me/export`, `GET|POST /users/me/consent`, `GET /admin/stats`,
   `GET /admin/users`, `PUT /admin/users/{id}/admin`.
 
-**Public**: all the others (houses, devices, maintenance types and instances, dashboard, upcoming tasks, history,
+**Public**: all the others (houses, devices, maintenances and interventions, dashboard, due dates,
 members, collaborators, `/users/settings`, authenticated invitations), **including** `POST /auth/logout`,
 `POST /auth/revoke`, `POST /houses/{houseId}/invitations`, `POST /invitations/{token}/accept|decline`,
 `DELETE /invitations/{invitationId}` and `POST /invitations/{invitationId}/resend`, which accept `ApiKeyAuth`.

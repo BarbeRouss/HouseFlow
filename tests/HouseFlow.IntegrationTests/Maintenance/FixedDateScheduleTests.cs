@@ -31,7 +31,7 @@ public class FixedDateScheduleTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
 
         var houseId = await client.CreateHouseAsync();
-        var deviceRequest = new CreateDeviceRequestDto(maintenanceType: null, name: "Chaudière", type: "Chaudière Gaz",
+        var deviceRequest = new CreateDeviceRequestDto(maintenance: null, name: "Chaudière", type: "Chaudière Gaz",
             brand: null, model: null, installDate: null);
         var device = await (await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", deviceRequest))
             .Content.ReadAsJsonAsync<DeviceDto>();
@@ -39,7 +39,7 @@ public class FixedDateScheduleTests
     }
 
     private static object Body(string name, string periodicity, string? mode = null, int? anchorDay = null, int? anchorMonth = null,
-        int? customMonths = null, object? lastMaintenance = null, int? anchorYear = null, int? customDays = null) => new
+        int? customMonths = null, object? lastIntervention = null, int? anchorYear = null, int? customDays = null) => new
         {
             name,
             periodicity,
@@ -49,19 +49,19 @@ public class FixedDateScheduleTests
             anchorYear,
             customMonths,
             customDays,
-            lastMaintenance,
+            lastIntervention,
         };
 
     private static object Month(int year, int month) => new { kind = "Month", year, month };
 
     private static Task<HttpResponseMessage> CreateTypeAsync(HttpClient client, Guid deviceId, object body) =>
-        client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types", body);
+        client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", body);
 
-    private static async Task<MaintenanceTypeWithStatusDto> GetTypeAsync(HttpClient client, Guid deviceId, Guid typeId)
+    private static async Task<MaintenanceWithStatusDto> GetTypeAsync(HttpClient client, Guid deviceId, Guid maintenanceId)
     {
-        var types = await client.GetFromJsonAsync<List<MaintenanceTypeWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenance-types",
+        var types = await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances",
             JsonOptions);
-        return types!.Single(t => t.Id == typeId);
+        return types!.Single(t => t.Id == maintenanceId);
     }
 
     private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web)
@@ -79,7 +79,7 @@ public class FixedDateScheduleTests
         var response = await CreateTypeAsync(client, deviceId, Body("Annuel", "Annual"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var type = await response.Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+        var type = await response.Content.ReadAsJsonAsync<MaintenanceDto>();
         type!.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         type.AnchorDay.Should().BeNull();
         type.AnchorMonth.Should().BeNull();
@@ -93,7 +93,7 @@ public class FixedDateScheduleTests
         var response = await CreateTypeAsync(client, deviceId, Body("Relevé compteur", "Monthly", "FixedDate", anchorDay: 1));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var type = await response.Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+        var type = await response.Content.ReadAsJsonAsync<MaintenanceDto>();
         type!.ScheduleMode.Should().Be(ScheduleMode.FixedDate);
         type.AnchorDay.Should().Be(1);
         type.AnchorMonth.Should().BeNull();
@@ -105,7 +105,7 @@ public class FixedDateScheduleTests
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
 
         var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", "Annual", "FixedDate", 1, 10)))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var read = await GetTypeAsync(client, deviceId, created!.Id);
         read.ScheduleMode.Should().Be(ScheduleMode.FixedDate);
@@ -121,8 +121,8 @@ public class FixedDateScheduleTests
         // Every 2 years from 1 October 2027; the record of 1 March 2026 covers 1 October 2025 (151 days away,
         // against 579 for 2027) → the next due date is 1 October 2027.
         var created = await (await CreateTypeAsync(client, deviceId,
-                Body("Circuit", "Biennial", "FixedDate", 1, 10, anchorYear: 2027, lastMaintenance: Month(2026, 3))))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+                Body("Circuit", "Biennial", "FixedDate", 1, 10, anchorYear: 2027, lastIntervention: Month(2026, 3))))
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         created!.AnchorYear.Should().Be(2027);
         var read = await GetTypeAsync(client, deviceId, created.Id);
@@ -141,8 +141,8 @@ public class FixedDateScheduleTests
         // Every 18 months from 15 January 2026: occurrences 2026-01-15, 2027-07-15, 2029-01-15… The record of
         // 1 March 2026 covers 2026-01-15 → next due date 2027-07-15.
         var created = await (await CreateTypeAsync(client, deviceId,
-                Body("Filtre", "Custom", "FixedDate", 15, 1, customMonths: 18, anchorYear: 2026, lastMaintenance: Month(2026, 3))))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+                Body("Filtre", "Custom", "FixedDate", 15, 1, customMonths: 18, anchorYear: 2026, lastIntervention: Month(2026, 3))))
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var read = await GetTypeAsync(client, deviceId, created!.Id);
         read.CustomMonths.Should().Be(18);
@@ -186,7 +186,7 @@ public class FixedDateScheduleTests
             Body("Refusé", periodicity, mode, day, month, customMonths, anchorYear: year, customDays: customDays));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, scenario);
-        var types = await client.GetFromJsonAsync<List<MaintenanceTypeWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenance-types", JsonOptions);
+        var types = await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances", JsonOptions);
         types.Should().BeEmpty();
     }
 
@@ -214,26 +214,26 @@ public class FixedDateScheduleTests
         var recordMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-3);
         var expectedDue = recordMonth.AddMonths(1);
         var created = await (await CreateTypeAsync(client, deviceId,
-                Body("Relevé", "Monthly", "FixedDate", anchorDay: 1, lastMaintenance: Month(recordMonth.Year, recordMonth.Month))))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+                Body("Relevé", "Monthly", "FixedDate", anchorDay: 1, lastIntervention: Month(recordMonth.Year, recordMonth.Month))))
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var fromList = await GetTypeAsync(client, deviceId, created!.Id);
         var detail = await client.GetFromJsonAsync<DeviceDetailDto>($"/api/v1/devices/{deviceId}", JsonOptions);
         var devices = await client.GetFromJsonAsync<List<DeviceSummaryDto>>($"/api/v1/houses/{houseId}/devices", JsonOptions);
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
-        var upcoming = await client.GetFromJsonAsync<UpcomingTasksResponseDto>("/api/v1/upcoming-tasks", JsonOptions);
+        var upcoming = await client.GetFromJsonAsync<DueDatesResponseDto>("/api/v1/due-dates", JsonOptions);
 
         fromList.NextDueDate.Should().Be(expectedDue);
         fromList.Status.Should().Be("overdue");
-        detail!.MaintenanceTypes.Single().NextDueDate.Should().Be(expectedDue);
+        detail!.Maintenances.Single().NextDueDate.Should().Be(expectedDue);
         devices!.Single().NextDueDate.Should().Be(expectedDue);
         devices.Single().Status.Should().Be("overdue");
-        var task = dashboard!.Tasks.Single(t => t.MaintenanceTypeId == created.Id);
+        var task = dashboard!.Tasks.Single(t => t.MaintenanceId == created.Id);
         task.NextDueDate.Should().Be(expectedDue);
         task.Status.Should().Be("overdue");
         task.ScheduleMode.Should().Be("FixedDate");
         task.AnchorDay.Should().Be(1);
-        upcoming!.Tasks.Single(t => t.MaintenanceTypeId == created.Id).NextDueDate.Should().Be(expectedDue);
+        upcoming!.DueDates.Single(t => t.MaintenanceId == created.Id).NextDueDate.Should().Be(expectedDue);
     }
 
     [Fact]
@@ -241,11 +241,11 @@ public class FixedDateScheduleTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, Body("Relevé", "Monthly", "FixedDate", anchorDay: 1)))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
         var today = ParisClock.Today();
 
-        await client.PostAsJsonAsync($"/api/v1/maintenance-types/{created!.Id}/instances",
-            new LogMaintenanceRequestDto(date: today.AddDays(-1), cost: null, provider: null, notes: null));
+        await client.PostAsJsonAsync($"/api/v1/maintenances/{created!.Id}/interventions",
+            new CreateInterventionRequestDto(date: today.AddDays(-1), cost: null, provider: null, notes: null));
 
         var read = await GetTypeAsync(client, deviceId, created.Id);
         var firstOfThisMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
@@ -259,8 +259,8 @@ public class FixedDateScheduleTests
     public async Task AfterLastTime_TypesAreUnchanged()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var created = await (await CreateTypeAsync(client, deviceId, Body("Mensuel", "Monthly", lastMaintenance: Month(2026, 3))))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+        var created = await (await CreateTypeAsync(client, deviceId, Body("Mensuel", "Monthly", lastIntervention: Month(2026, 3))))
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var read = await GetTypeAsync(client, deviceId, created!.Id);
 
@@ -272,16 +272,16 @@ public class FixedDateScheduleTests
 
     #region Update
 
-    private static Task<HttpResponseMessage> UpdateTypeAsync(HttpClient client, Guid typeId, object body) =>
-        client.PutAsJsonAsync($"/api/v1/maintenance-types/{typeId}", body);
+    private static Task<HttpResponseMessage> UpdateTypeAsync(HttpClient client, Guid maintenanceId, object body) =>
+        client.PutAsJsonAsync($"/api/v1/maintenances/{maintenanceId}", body);
 
     [Fact]
     public async Task Update_SwitchesBetweenModes_AndRecomputesFromTheExistingHistory()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         // Record on 2026-03-01 (« mois » choice).
-        var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", "Annual", lastMaintenance: Month(2026, 3))))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+        var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", "Annual", lastIntervention: Month(2026, 3))))
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
         (await GetTypeAsync(client, deviceId, created!.Id)).NextDueDate.Should().Be(new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc));
 
         // → fixed date, every 1 October: March 1 2026 is closer to Oct 1 2025 (151 days) than to Oct 1 2026 (214 days) → it covers
@@ -307,7 +307,7 @@ public class FixedDateScheduleTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", "Annual", "FixedDate", 1, 10)))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var response = await UpdateTypeAsync(client, created!.Id, new { name = "Chaudière gaz" });
 
@@ -324,7 +324,7 @@ public class FixedDateScheduleTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", "Annual", "FixedDate", 1, 10)))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Fixed date + a periodicity that needs the year of its first occurrence (the stored annual grid has none).
         (await UpdateTypeAsync(client, created!.Id, new { periodicity = "Biennial" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
@@ -350,7 +350,7 @@ public class FixedDateScheduleTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, Body("Annuel", "Annual")))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         (await UpdateTypeAsync(client, created!.Id, new { anchorDay = 1, anchorMonth = 10 })).StatusCode
             .Should().Be(HttpStatusCode.BadRequest);
@@ -361,7 +361,7 @@ public class FixedDateScheduleTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, Body("Relevé", "Monthly", "FixedDate", anchorDay: 1)))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         (await UpdateTypeAsync(client, created!.Id, new { periodicity = "Annual" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await UpdateTypeAsync(client, created.Id, new { periodicity = "Annual", anchorMonth = 10 })).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -378,7 +378,7 @@ public class FixedDateScheduleTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", "Annual", "FixedDate", 1, 10)))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         (await UpdateTypeAsync(client, created!.Id, new { periodicity = "Biennial", anchorYear = 2027 })).StatusCode.Should().Be(HttpStatusCode.OK);
         var biennial = await GetTypeAsync(client, deviceId, created.Id);
@@ -403,7 +403,7 @@ public class FixedDateScheduleTests
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId,
                 Body("Circuit", "Biennial", "FixedDate", 1, 10, anchorYear: 2027)))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         (await UpdateTypeAsync(client, created!.Id, new { name = "Circuit frigorifique" })).StatusCode.Should().Be(HttpStatusCode.OK);
         (await GetTypeAsync(client, deviceId, created.Id)).AnchorYear.Should().Be(2027);
@@ -421,7 +421,7 @@ public class FixedDateScheduleTests
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId,
                 Body("Circuit", "Biennial", "FixedDate", 1, 10, anchorYear: 2027)))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // The interval is mandatory for Custom, and a fixed date refuses a legacy interval in days.
         (await UpdateTypeAsync(client, created!.Id, new { periodicity = "Custom" })).StatusCode.Should().Be(HttpStatusCode.BadRequest);

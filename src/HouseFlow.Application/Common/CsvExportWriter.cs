@@ -28,8 +28,8 @@ public static class CsvExportWriter
             AddEntry(archive, "profile.csv", BuildProfileCsv(export));
             AddEntry(archive, "houses.csv", BuildHousesCsv(export));
             AddEntry(archive, "devices.csv", BuildDevicesCsv(export));
-            AddEntry(archive, "maintenance_types.csv", BuildMaintenanceTypesCsv(export));
-            AddEntry(archive, "maintenance_instances.csv", BuildMaintenanceInstancesCsv(export));
+            AddEntry(archive, "maintenances.csv", BuildMaintenancesCsv(export));
+            AddEntry(archive, "interventions.csv", BuildInterventionsCsv(export));
             AddEntry(archive, "memberships.csv", BuildMembershipsCsv(export));
             AddEntry(archive, "invitations.csv", BuildInvitationsCsv(export));
             AddEntry(archive, "api_keys.csv", BuildApiKeysCsv(export));
@@ -91,15 +91,15 @@ public static class CsvExportWriter
         return sb.ToString();
     }
 
-    private static string BuildMaintenanceTypesCsv(UserDataExportDto e)
+    private static string BuildMaintenancesCsv(UserDataExportDto e)
     {
         var sb = new StringBuilder();
-        WriteRow(sb, "maintenanceTypeId", "deviceId", "deviceName", "houseId", "name", "periodicity", "customDays", "customMonths", "scheduleMode", "anchorDay", "anchorMonth", "anchorYear", "status", "notes");
+        WriteRow(sb, "maintenanceId", "deviceId", "deviceName", "houseId", "name", "periodicity", "customDays", "customMonths", "scheduleMode", "anchorDay", "anchorMonth", "anchorYear", "status", "notes");
         foreach (var h in e.Houses)
         {
             foreach (var d in h.Devices)
             {
-                foreach (var t in d.MaintenanceTypes)
+                foreach (var t in d.Maintenances)
                 {
                     WriteRow(sb, F(t.Id), F(d.Id), d.Name, F(h.Id), t.Name, t.Periodicity, F(t.CustomDays), F(t.CustomMonths), t.ScheduleMode, F(t.AnchorDay), F(t.AnchorMonth), F(t.AnchorYear), t.Status, t.Notes);
                 }
@@ -108,18 +108,18 @@ public static class CsvExportWriter
         return sb.ToString();
     }
 
-    private static string BuildMaintenanceInstancesCsv(UserDataExportDto e)
+    private static string BuildInterventionsCsv(UserDataExportDto e)
     {
         var sb = new StringBuilder();
-        WriteRow(sb, "maintenanceInstanceId", "maintenanceTypeId", "maintenanceTypeName", "deviceId", "houseId",
+        WriteRow(sb, "interventionId", "maintenanceId", "maintenanceName", "deviceId", "houseId",
             "date", "cost", "provider", "notes", "createdAt");
         foreach (var h in e.Houses)
         {
             foreach (var d in h.Devices)
             {
-                foreach (var t in d.MaintenanceTypes)
+                foreach (var t in d.Maintenances)
                 {
-                    foreach (var i in t.Instances)
+                    foreach (var i in t.Interventions)
                     {
                         WriteRow(sb, F(i.Id), F(t.Id), t.Name, F(d.Id), F(h.Id),
                             F(i.Date), F(i.Cost), i.Provider, i.Notes, F(i.CreatedAt));
@@ -133,10 +133,10 @@ public static class CsvExportWriter
     private static string BuildMembershipsCsv(UserDataExportDto e)
     {
         var sb = new StringBuilder();
-        WriteRow(sb, "houseId", "houseName", "role", "canLogMaintenance", "canViewCosts", "since");
+        WriteRow(sb, "houseId", "houseName", "role", "canLogInterventions", "canViewCosts", "since");
         foreach (var m in e.Memberships)
         {
-            WriteRow(sb, F(m.HouseId), m.HouseName, m.Role, F(m.CanLogMaintenance), F(m.CanViewCosts), F(m.Since));
+            WriteRow(sb, F(m.HouseId), m.HouseName, m.Role, F(m.CanLogInterventions), F(m.CanViewCosts), F(m.Since));
         }
         return sb.ToString();
     }
@@ -229,12 +229,12 @@ public static class CsvExportWriter
             "houseId, name, address, zipCode, city, country, createdAt");
         AppendDictionary(sb, "devices.csv", "Les appareils de ces maisons.",
             "deviceId, houseId, houseName, name, type, brand, model, installDate, createdAt");
-        AppendDictionary(sb, "maintenance_types.csv", "Les entretiens récurrents définis par appareil. « status » est calculé par HouseFlow (donnée dérivée, hors portabilité).",
-            "maintenanceTypeId, deviceId, deviceName, houseId, name, periodicity, customDays, customMonths, scheduleMode, anchorDay, anchorMonth, anchorYear, status, notes (mémo libre saisi par l'utilisateur)");
-        AppendDictionary(sb, "maintenance_instances.csv", "L'historique des interventions.",
-            "maintenanceInstanceId, maintenanceTypeId, maintenanceTypeName, deviceId, houseId, date, cost, provider, notes, createdAt");
+        AppendDictionary(sb, "maintenances.csv", "Les entretiens récurrents définis par appareil. « status » est calculé par HouseFlow (donnée dérivée, hors portabilité).",
+            "maintenanceId, deviceId, deviceName, houseId, name, periodicity, customDays, customMonths, scheduleMode, anchorDay, anchorMonth, anchorYear, status, notes (mémo libre saisi par l'utilisateur)");
+        AppendDictionary(sb, "interventions.csv", "L'historique des interventions.",
+            "interventionId, maintenanceId, maintenanceName, deviceId, houseId, date, cost, provider, notes, createdAt");
         AppendDictionary(sb, "memberships.csv", "Les maisons d'autres utilisateurs auxquelles vous avez accès. Les noms et emails des autres membres ne sont pas exportés (Art. 15(4)).",
-            "houseId, houseName, role, canLogMaintenance, canViewCosts, since");
+            "houseId, houseName, role, canLogInterventions, canViewCosts, since");
         AppendDictionary(sb, "invitations.csv", "Les invitations que vous avez émises (« sent ») ou acceptées (« received »). Les jetons d'invitation et l'identité des tiers ne sont pas exportés.",
             "invitationId, direction, houseName, role, status, createdAt, expiresAt, acceptedAt");
         AppendDictionary(sb, "api_keys.csv", "Vos clés API. L'empreinte de la clé n'est jamais exportée.",

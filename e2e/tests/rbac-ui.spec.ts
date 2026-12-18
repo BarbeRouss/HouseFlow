@@ -252,7 +252,7 @@ test.describe('Tenant rights (M5, owner only)', () => {
   test('Owner toggles a tenant’s logging and cost rights; the tenant’s pages follow', async ({ page, browser, request }) => {
     const owner = await registerUser(request, 'Owner', 'Rights');
     const deviceId = await createDevice(request, owner, owner.houseId, { name: 'Chaudière droits', type: 'Chaudière Gaz' });
-    const typeId = await createType(request, owner, deviceId, { name: 'Entretien annuel', lastMaintenance: monthsAgo(13) });
+    const typeId = await createType(request, owner, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(13) });
     await logRecord(request, owner, typeId, { date: isoDaysAgo(400), provider: 'Chauffage Martin', cost: 120 });
     const tenant = await inviteAndAccept(request, owner.token, owner.houseId, 'Tenant');
 

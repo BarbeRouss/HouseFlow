@@ -151,13 +151,13 @@ public class DemoDataSeeder
             UserId = UserId,
             HouseId = houseId,
             Role = HouseRole.Owner,
-            CanLogMaintenance = true,
+            CanLogInterventions = true,
             CanViewCosts = true,
             CreatedAt = now
         });
     }
 
-    private void AddDevice(int n, Guid houseId, string name, string type, string? brand, string? model, DateTime now, MaintenanceType maintenanceType)
+    private void AddDevice(int n, Guid houseId, string name, string type, string? brand, string? model, DateTime now, Maintenance maintenance)
     {
         var device = new Device
         {
@@ -169,19 +169,19 @@ public class DemoDataSeeder
             HouseId = houseId,
             CreatedAt = now
         };
-        maintenanceType.DeviceId = device.Id;
+        maintenance.DeviceId = device.Id;
         _context.Devices.Add(device);
-        _context.MaintenanceTypes.Add(maintenanceType);
+        _context.Maintenances.Add(maintenance);
     }
 
-    private MaintenanceType AddType(
+    private Maintenance AddType(
         int n, string name, Periodicity periodicity, DateTime now, string? notes, params Record[] records) =>
         AddType(n, name, periodicity, now, notes, baseline: null, records);
 
-    private MaintenanceType AddType(
+    private Maintenance AddType(
         int n, string name, Periodicity periodicity, DateTime now, string? notes, DateTime? baseline, params Record[] records)
     {
-        var type = new MaintenanceType
+        var type = new Maintenance
         {
             Id = Fixed(0x400, n),
             Name = name,
@@ -193,10 +193,10 @@ public class DemoDataSeeder
         for (var i = 0; i < records.Length; i++)
         {
             var record = records[i];
-            _context.MaintenanceInstances.Add(new MaintenanceInstance
+            _context.Interventions.Add(new Intervention
             {
                 Id = Fixed(0x500 + n, i + 1),
-                MaintenanceTypeId = type.Id,
+                MaintenanceId = type.Id,
                 Date = ParisClock.AsDate(record.Date),
                 Cost = record.Cost,
                 Provider = record.Provider,

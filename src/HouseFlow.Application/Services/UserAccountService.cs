@@ -184,8 +184,8 @@ public class UserAccountService : IUserAccountService
             .Include(h => h.Members)
             .Include(h => h.Invitations)
             .Include(h => h.Devices)
-                .ThenInclude(d => d.MaintenanceTypes)
-                    .ThenInclude(t => t.MaintenanceInstances)
+                .ThenInclude(d => d.Maintenances)
+                    .ThenInclude(t => t.Interventions)
             .ToListAsync(cancellationToken);
 
         foreach (var house in ownedHouses)
@@ -218,11 +218,11 @@ public class UserAccountService : IUserAccountService
             // relationnel, mais l'InMemory provider (tests unitaires) ne la simule pas.
             foreach (var device in house.Devices)
             {
-                foreach (var type in device.MaintenanceTypes)
+                foreach (var type in device.Maintenances)
                 {
-                    _context.MaintenanceInstances.RemoveRange(type.MaintenanceInstances);
+                    _context.Interventions.RemoveRange(type.Interventions);
                 }
-                _context.MaintenanceTypes.RemoveRange(device.MaintenanceTypes);
+                _context.Maintenances.RemoveRange(device.Maintenances);
             }
 
             _context.Devices.RemoveRange(house.Devices);
@@ -354,8 +354,8 @@ public class UserAccountService : IUserAccountService
             .AsNoTracking()
             .Where(h => h.UserId == userId)
             .Include(h => h.Devices)
-                .ThenInclude(d => d.MaintenanceTypes)
-                    .ThenInclude(t => t.MaintenanceInstances)
+                .ThenInclude(d => d.Maintenances)
+                    .ThenInclude(t => t.Interventions)
             .OrderBy(h => h.CreatedAt)
             .ToListAsync(cancellationToken);
 
@@ -411,7 +411,7 @@ public class UserAccountService : IUserAccountService
                 m.HouseId,
                 m.House?.Name ?? string.Empty,
                 m.Role.ToString(),
-                m.CanLogMaintenance,
+                m.CanLogInterventions,
                 m.CanViewCosts,
                 m.CreatedAt)).ToList(),
             InvitationsSent: invitationsSent.Select(i => new ExportInvitationSentDto(
@@ -504,17 +504,17 @@ public class UserAccountService : IUserAccountService
                 d.Model,
                 d.InstallDate,
                 d.CreatedAt,
-                d.MaintenanceTypes
+                d.Maintenances
                     .OrderBy(t => t.CreatedAt)
-                    .Select(t => new ExportMaintenanceTypeDto(
+                    .Select(t => new ExportMaintenanceDto(
                         t.Id,
                         t.Name,
                         t.Periodicity.ToString(),
                         t.CustomDays,
-                        _calculator.CalculateMaintenanceTypeWithStatus(MaintenanceTypeSnapshot.From(t)).Status,
-                        t.MaintenanceInstances
+                        _calculator.CalculateMaintenanceWithStatus(MaintenanceSnapshot.From(t)).Status,
+                        t.Interventions
                             .OrderBy(i => i.Date)
-                            .Select(i => new ExportMaintenanceInstanceDto(
+                            .Select(i => new ExportInterventionDto(
                                 i.Id, i.Date, i.Cost, i.Provider, i.Notes, i.CreatedAt))
                             .ToList(),
                         t.CustomMonths,

@@ -261,7 +261,7 @@ SQL
         (SELECT count(*) FROM \"Users\"),
         (SELECT count(*) FROM \"Users\" WHERE \"Email\" LIKE '%@pseudonymise.invalid'),
         (SELECT count(*) FROM \"Houses\"),
-        (SELECT count(*) FROM \"MaintenanceInstances\"))" 2>&1); then
+        (SELECT count(*) FROM \"Interventions\"))" 2>&1); then
     log "Imported: $summary."
   else
     log "Import summary unavailable: $summary"

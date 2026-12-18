@@ -82,12 +82,12 @@ public class ApiConsistencyTests
         var client = await RegisterAsync();
         var houseId = await client.CreateHouseAsync();
         var device = await (await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices",
-                new CreateDeviceRequestDto(maintenanceType: null, name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null)))
+                new CreateDeviceRequestDto(maintenance: null, name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
 
         // A custom periodicity without its interval is refused by the service (InvalidOperationException).
-        var response = await client.PostAsJsonAsync($"/api/v1/devices/{device!.Id}/maintenance-types",
-            new CreateMaintenanceTypeRequestDto("Sur mesure", Core.Entities.Periodicity.Custom, null));
+        var response = await client.PostAsJsonAsync($"/api/v1/devices/{device!.Id}/maintenances",
+            new CreateMaintenanceRequestDto("Sur mesure", Core.Entities.Periodicity.Custom, null));
 
         await ShouldBeProblemAsync(response, HttpStatusCode.BadRequest, ErrorCodes.ValidationFailed);
     }
@@ -160,7 +160,7 @@ public class ApiConsistencyTests
 
         var owner = members!.Single();
         owner.CanViewCosts.Should().BeTrue("the owner always sees costs (R5)");
-        owner.CanLogMaintenance.Should().BeTrue();
+        owner.CanLogInterventions.Should().BeTrue();
     }
 
     [Fact]

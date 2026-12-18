@@ -6,11 +6,11 @@ namespace HouseFlow.Application.Common;
 /// Everything <see cref="HouseFlow.Application.Interfaces.IMaintenanceCalculatorService"/> needs to compute a
 /// maintenance type's status, without the full entity graph. Read endpoints project this directly from SQL
 /// (periodicity, custom interval, fixed-date anchor, no-history baseline and MAX(date) of the instances) instead of loading every
-/// <see cref="MaintenanceInstance"/> just to keep the latest one — see issue #218. If the calculator ever needs
+/// <see cref="Intervention"/> just to keep the latest one — see issue #218. If the calculator ever needs
 /// more than the last instance, extend this record explicitly rather than passing entities again: that keeps the
 /// coupling between the calculator and its callers visible instead of silent.
 /// </summary>
-public sealed record MaintenanceTypeSnapshot(
+public sealed record MaintenanceSnapshot(
     Guid Id,
     string Name,
     Periodicity Periodicity,
@@ -23,7 +23,7 @@ public sealed record MaintenanceTypeSnapshot(
     Guid DeviceId,
     DateTime CreatedAt,
     DateTime? BaselineDueDate,
-    DateTime? LastMaintenanceDate,
+    DateTime? LastInterventionDate,
     // Memo for the next occurrence, not the intervention notes; carried through to the DTOs, unused by the calculator.
     string? Notes = null
 )
@@ -34,12 +34,12 @@ public sealed record MaintenanceTypeSnapshot(
     /// <summary>Period and fixed-date grid of this type, the input of every due-date computation.</summary>
     public MaintenanceSchedule Schedule => new(Periodicity, CustomDays, CustomMonths, ScheduleMode, AnchorDay, AnchorMonth, AnchorYear);
 
-    /// <summary>Snapshot of an entity whose <see cref="MaintenanceType.MaintenanceInstances"/> are loaded.</summary>
-    public static MaintenanceTypeSnapshot From(MaintenanceType type) => new(
+    /// <summary>Snapshot of an entity whose <see cref="Maintenance.Interventions"/> are loaded.</summary>
+    public static MaintenanceSnapshot From(Maintenance type) => new(
         type.Id, type.Name, type.Periodicity, type.CustomDays, type.CustomMonths, type.ScheduleMode, type.AnchorDay, type.AnchorMonth, type.AnchorYear,
         type.DeviceId, type.CreatedAt,
         type.BaselineDueDate,
-        type.MaintenanceInstances.Count == 0 ? null : type.MaintenanceInstances.Max(i => i.Date),
+        type.Interventions.Count == 0 ? null : type.Interventions.Max(i => i.Date),
         type.Notes);
 }
 

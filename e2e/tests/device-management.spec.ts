@@ -98,13 +98,13 @@ test.describe('User Flow 2: Device Management', () => {
     const houseId = await createHouse(request, s, 'Maison des Lilas');
     // Up to date: serviced this month → next due in about a year.
     const boiler = await createDevice(request, s, houseId, { name: 'Chaudière', type: 'Chaudière Gaz' });
-    await createType(request, s, boiler, { name: 'Entretien annuel', lastMaintenance: monthsAgo(0) });
+    await createType(request, s, boiler, { name: 'Entretien annuel', lastIntervention: monthsAgo(0) });
     // Due: « Je ne sais pas » → due 30 days after creation (À faire).
     const detector = await createDevice(request, s, houseId, { name: 'Détecteur', type: 'Détecteur de Fumée' });
-    await createType(request, s, detector, { name: 'Test', lastMaintenance: { kind: 'Unknown' } });
+    await createType(request, s, detector, { name: 'Test', lastIntervention: { kind: 'Unknown' } });
     // Overdue: swept two years ago, yearly.
     const stove = await createDevice(request, s, houseId, { name: 'Poêle', type: 'Poêle à Bois' });
-    await createType(request, s, stove, { name: 'Ramonage', lastMaintenance: monthsAgo(24) });
+    await createType(request, s, stove, { name: 'Ramonage', lastIntervention: monthsAgo(24) });
     await openAs(page, s, `/fr/houses/${houseId}`);
 
     const rows = houses.deviceRows();

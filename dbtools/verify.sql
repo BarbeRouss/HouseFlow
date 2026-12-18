@@ -66,13 +66,13 @@ checks (name, n) AS (
     WHERE "City" IS DISTINCT FROM NULL AND "City" <> 'Ville pseudonymisée'
     UNION ALL
     -- Toutes les instances, maisons préservées comprises : ces champs nomment un tiers.
-    SELECT 'MaintenanceInstances.Provider', count(*) FROM "MaintenanceInstances"
+    SELECT 'Interventions.Provider', count(*) FROM "Interventions"
     WHERE "Provider" IS DISTINCT FROM NULL AND "Provider" <> 'Prestataire pseudonymisé'
     UNION ALL
-    SELECT 'MaintenanceInstances.Notes', count(*) FROM "MaintenanceInstances"
+    SELECT 'Interventions.Notes', count(*) FROM "Interventions"
     WHERE "Notes" IS DISTINCT FROM NULL AND "Notes" <> 'Note pseudonymisée'
     UNION ALL
-    SELECT 'MaintenanceTypes.Notes', count(*) FROM "MaintenanceTypes"
+    SELECT 'Maintenances.Notes', count(*) FROM "Maintenances"
     WHERE "Notes" IS DISTINCT FROM NULL AND "Notes" <> 'Mémo pseudonymisé'
 )
 SELECT name, n FROM checks WHERE n > 0 ORDER BY name;

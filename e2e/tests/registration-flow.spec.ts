@@ -96,7 +96,7 @@ test.describe('Registration and setup', () => {
     const headers = { Authorization: `Bearer ${user.token}` };
     const devices = await (await request.get(`${API_URL}/api/v1/houses/${houseId}/devices`, { headers })).json();
     expect(devices).toHaveLength(1);
-    const types = await (await request.get(`${API_URL}/api/v1/devices/${devices[0].id}/maintenance-types`, { headers })).json();
+    const types = await (await request.get(`${API_URL}/api/v1/devices/${devices[0].id}/maintenances`, { headers })).json();
     expect(types).toHaveLength(1);
     expect(types[0].name).toBe('Révision du brûleur');
     expect(types[0].periodicity).toBe('Semestrial');

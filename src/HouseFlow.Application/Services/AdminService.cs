@@ -30,7 +30,7 @@ public class AdminService : IAdminService
             Admins: await _context.Users.CountAsync(u => u.IsAdmin),
             Houses: await _context.Houses.CountAsync(),
             Devices: await _context.Devices.CountAsync(),
-            MaintenanceInstances: await _context.MaintenanceInstances.CountAsync());
+            Interventions: await _context.Interventions.CountAsync());
     }
 
     public async Task<AdminUsersPageDto> GetUsersAsync(string? search, int page, int pageSize)

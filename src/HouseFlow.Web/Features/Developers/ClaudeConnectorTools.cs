@@ -1,7 +1,7 @@
 namespace HouseFlow.Web.Features.Developers;
 
 /// <summary>One MCP tool as documented on the public connector page.</summary>
-/// <param name="Name">The tool's permanent name (part of the directory listing), as in <c>[McpServerTool(Name = ...)]</c>.</param>
+/// <param name="Name">The tool's name (part of the directory listing; stable from the public opening of the API, not before: see ADR-003, pre-launch phase), as in <c>[McpServerTool(Name = ...)]</c>.</param>
 /// <param name="ReadOnly">True for a read tool (<c>houses:read</c>), false for a write tool (<c>houses:write</c>).</param>
 public sealed record DocumentedTool(string Name, bool ReadOnly)
 {
@@ -30,7 +30,7 @@ public static class ClaudeConnectorTools
         new("list_devices", ReadOnly: true),
         new("get_device", ReadOnly: true),
         new("list_interventions", ReadOnly: true),
-        new("list_upcoming_tasks", ReadOnly: true),
+        new("list_due_dates", ReadOnly: true),
         new("log_intervention", ReadOnly: false),
         new("update_intervention", ReadOnly: false),
         new("create_device", ReadOnly: false),

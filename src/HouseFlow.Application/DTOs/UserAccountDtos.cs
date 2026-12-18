@@ -82,7 +82,7 @@ public record ExportDeviceDto(
     string? Model,
     DateTime? InstallDate,
     DateTime CreatedAt,
-    IReadOnlyList<ExportMaintenanceTypeDto> MaintenanceTypes
+    IReadOnlyList<ExportMaintenanceDto> Maintenances
 );
 
 /// <summary>
@@ -90,13 +90,13 @@ public record ExportDeviceDto(
 /// calculée par HouseFlow : elle relève de l'Art. 15 (accès) mais pas de l'Art. 20
 /// (portabilité — WP242 exclut les données inférées).
 /// </summary>
-public record ExportMaintenanceTypeDto(
+public record ExportMaintenanceDto(
     Guid Id,
     string Name,
     string Periodicity,
     int? CustomDays,
     string Status,
-    IReadOnlyList<ExportMaintenanceInstanceDto> Instances,
+    IReadOnlyList<ExportInterventionDto> Interventions,
     int? CustomMonths = null,
     string ScheduleMode = "AfterLastTime",
     int? AnchorDay = null,
@@ -106,7 +106,7 @@ public record ExportMaintenanceTypeDto(
     string? Notes = null
 );
 
-public record ExportMaintenanceInstanceDto(
+public record ExportInterventionDto(
     Guid Id,
     DateTime Date,
     decimal? Cost,
@@ -123,7 +123,7 @@ public record ExportMembershipDto(
     Guid HouseId,
     string HouseName,
     string Role,
-    bool CanLogMaintenance,
+    bool CanLogInterventions,
     bool CanViewCosts,
     DateTime Since
 );
