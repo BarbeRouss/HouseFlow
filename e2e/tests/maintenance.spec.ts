@@ -276,11 +276,11 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-freq').selectOption('12');
     await expect(modal.getByTestId('type-mode')).toBeVisible();
 
-    // « À date fixe »: the date field and the phrase read back (« le 1er octobre, tous les 1 an »).
+    // « À date fixe »: the date field and the phrase read back (« le 1er octobre 2026, tous les 1 an »: the picked year is always carried, ADR-004).
     await modal.getByTestId('type-mode').selectOption('FixedDate');
     await expect(modal.getByTestId('type-fixed-summary')).toHaveText('');
     await modal.getByTestId('type-anchor-date').fill('2026-10-01');
-    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 1er octobre, tous les 1 an');
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 1er octobre 2026, tous les 1 an');
     await modal.getByTestId('type-freq').selectOption('1');
     await modal.getByTestId('type-anchor-day').fill('15');
     await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 15, tous les 1 mois');
@@ -609,14 +609,14 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-freq')).toHaveValue('24');
     await expect(modal.getByTestId('type-mode')).toHaveValue('FixedDate');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2031-11-01');
-    // The frequency changes, the date stays: « 1 an » only keeps the day and the month (no year sent).
+    // The frequency changes, the date stays. The year of the picked date is always sent; the backend drops it for « 1 an ».
     await modal.getByTestId('type-freq').selectOption('12');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2031-11-01');
     await modal.getByTestId('type-anchor-date').fill('2026-12-01');
     const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+(\?.*)?$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({
-      intervalMonths: 12, scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 12, anchorYear: null,
+      intervalMonths: 12, scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 12, anchorYear: 2026,
     });
     await expect(page.getByTestId('toast-changes-saved')).toBeVisible();
     await expect(created.getByTestId('maintenance-row-subtitle')).toHaveText('Chaque année le 1er décembre');
@@ -648,13 +648,13 @@ test.describe('Maintenance on the device page (P10)', () => {
     const post = page.waitForResponse(r => /\/devices\/[a-f0-9-]+\/maintenances(\?.*)?$/.test(r.url()) && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({
-      name: 'Ramonage', intervalMonths: 12, scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 10, anchorYear: null,
+      name: 'Ramonage', intervalMonths: 12, scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 10, anchorYear: 2027,
     });
     await expect(modal).toBeHidden();
     const created = row(page, 'Ramonage');
     await expect(created.getByTestId('maintenance-row-subtitle')).toHaveText('Chaque année le 1er octobre');
 
-    // Reopened: the next occurrence of the grid. Saving the name alone sends the stored anchor again.
+    // Reopened on the stored anchor (current year, the backend keeps none for 1 an). Saving the name alone sends the stored anchor again.
     await created.getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
     const value = await modal.getByTestId('type-anchor-date').inputValue();
@@ -677,10 +677,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-anchor-date').fill('2026-01-31');
     const post = page.waitForResponse(r => /\/devices\/[a-f0-9-]+\/maintenances(\?.*)?$/.test(r.url()) && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
-    expect((await post).request().postDataJSON()).toMatchObject({ intervalMonths: 3, anchorDay: 31, anchorMonth: 1, anchorYear: null });
+    expect((await post).request().postDataJSON()).toMatchObject({ intervalMonths: 3, anchorDay: 31, anchorMonth: 1, anchorYear: 2026 });
     await expect(modal).toBeHidden();
 
-    // The picker reopens on the next occurrence (the 30th in April, the 31st in July…): saving the name alone must not move the anchor.
+    // The picker reopens on the stored anchor (the year the backend dropped is the current one): saving the name alone must not move the anchor.
     const created = row(page, 'Relevé trimestriel');
     await created.getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
