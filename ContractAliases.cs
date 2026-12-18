@@ -18,3 +18,7 @@ global using LastInterventionKind = HouseFlow.Contracts.LastInterventionKind;
 // Embedded in CreateDeviceRequest.maintenance (the hand-written CreateMaintenanceRequestDto
 // stays the body of POST /devices/{id}/maintenances; both map onto the same service method).
 global using DeviceMaintenanceRequestDto = HouseFlow.Contracts.CreateMaintenanceRequest;
+global using MaintenancePreviewRequestDto = HouseFlow.Contracts.MaintenancePreviewRequest;
+global using MaintenancePreviewItemDto = HouseFlow.Contracts.MaintenancePreviewItem;
+// MaintenancePreviewResponse / MaintenancePreviewResult stay hand-written (DTOs/MaintenanceDtos.cs): the generated status enum
+// would serialise as « Up_to_date », not the contract's « up_to_date » (same as MaintenanceWithStatusDto.Status, a string).

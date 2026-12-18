@@ -4,7 +4,10 @@ using HouseFlow.Web.Rules;
 
 namespace HouseFlow.UnitTests.Web;
 
-/// <summary>Front-end R1 (status) and R4 (dates) rules, linked from src/HouseFlow.Web/Rules.</summary>
+/// <summary>
+/// Front-end wording and input rules (R1 status labels, R4 dates), linked from src/HouseFlow.Web/Rules. The due dates, the statuses and
+/// the grid are computed by the backend alone (ADR-004): their cases live in the backend tests.
+/// </summary>
 public class FrontendRulesTests
 {
     private static readonly DateOnly Today = new(2026, 9, 26);
@@ -33,20 +36,6 @@ public class FrontendRulesTests
     }
 
     [Theory]
-    [InlineData(-1, 12, DueStatus.Overdue)]
-    [InlineData(0, 12, DueStatus.Due)]
-    [InlineData(37, 12, DueStatus.Due)]   // 10 % d'un an = 37 j
-    [InlineData(38, 12, DueStatus.Ok)]
-    [InlineData(10, 3, DueStatus.Due)]    // 10 % d'un trimestre (92 j) = 10 j
-    [InlineData(11, 3, DueStatus.Ok)]
-    [InlineData(3, 1, DueStatus.Due)]     // 10 % d'un mois (30 j) = 3 j
-    [InlineData(4, 1, DueStatus.Ok)]
-    public void Compute_AppliesTenPercentOfPeriodWindow(int offsetDays, int months, DueStatus expected)
-    {
-        StatusRules.Compute(Today.AddDays(offsetDays), Today, months).Should().Be(expected);
-    }
-
-    [Theory]
     [InlineData("overdue", DueStatus.Overdue)]
     [InlineData("pending", DueStatus.Due)]
     [InlineData("up_to_date", DueStatus.Ok)]
@@ -59,13 +48,6 @@ public class FrontendRulesTests
     public void FromApi_UnknownStatus_ReturnsNull()
     {
         StatusRules.FromApi("whatever").Should().BeNull();
-    }
-
-    [Fact]
-    public void MostUrgent_ReturnsWorstStatus()
-    {
-        StatusRules.MostUrgent(new[] { DueStatus.Ok, DueStatus.Overdue, DueStatus.Due }).Should().Be(DueStatus.Overdue);
-        StatusRules.MostUrgent(Array.Empty<DueStatus>()).Should().BeNull();
     }
 
     [Theory]
@@ -181,184 +163,45 @@ public class FrontendRulesTests
         IntervalRules.IsPreset(intervalMonths).Should().Be(expected);
     }
 
+    // « À date fixe » date picker (#463): date typed ↔ anchor (day, month, year). The year is always sent; the backend keeps it
+    // only where it places the grid (MaintenanceSchedule.NormalizeAnchorYear), so the front end holds no rule about it.
     [Theory]
-    [InlineData(1, false)]
-    [InlineData(3, false)]
-    [InlineData(6, false)]
-    [InlineData(12, false)]
-    [InlineData(4, false)]
-    [InlineData(24, true)]
-    [InlineData(18, true)]
-    [InlineData(7, true)]
-    [InlineData(120, true)]
-    public void UsesAnchorYear_OnlyWhen12IsNotAMultipleOfTheInterval(int intervalMonths, bool expected)
+    [InlineData(2026, 10, 1)]
+    [InlineData(2027, 3, 31)]
+    [InlineData(2028, 2, 29)]
+    public void FixedDate_ToAnchor_IsTheDayMonthAndYearOfTheDate(int y, int m, int d)
     {
-        IntervalRules.UsesAnchorYear(intervalMonths).Should().Be(expected);
-    }
-
-    [Fact]
-    public void IntervalMonths_NextDue_MirrorsTheApi()
-    {
-        var done = new DateOnly(2026, 3, 1);
-        IntervalRules.NextDue(done, 12).Should().Be(new DateOnly(2027, 3, 1));
-        IntervalRules.NextDue(done, 6).Should().Be(new DateOnly(2026, 9, 1));
-        IntervalRules.NextDue(done, 18).Should().Be(new DateOnly(2027, 9, 1));
-    }
-
-    // « À date fixe » (#294): the same cases as MaintenanceFixedDateScheduleTests on the backend.
-    private static DateOnly Fixed(DateOnly done, int intervalMonths, int day, int? month = null) =>
-        IntervalRules.NextDue(done, intervalMonths, "FixedDate", day, month);
-
-    [Theory]
-    [InlineData(1, 1, null, 2026, 9, 29, 2026, 11, 1)]
-    [InlineData(1, 1, null, 2026, 10, 5, 2026, 11, 1)]
-    [InlineData(1, 1, null, 2026, 10, 3, 2026, 11, 1)]
-    [InlineData(1, 1, null, 2026, 12, 31, 2027, 2, 1)]
-    [InlineData(1, 15, null, 2026, 6, 30, 2026, 8, 15)]   // tie: the upcoming occurrence is covered
-    [InlineData(1, 15, null, 2026, 6, 29, 2026, 7, 15)]
-    [InlineData(12, 1, 10, 2026, 6, 15, 2027, 10, 1)]
-    [InlineData(12, 1, 10, 2026, 3, 15, 2026, 10, 1)]       // more than half a year early: covers last October
-    [InlineData(12, 1, 10, 2026, 11, 20, 2027, 10, 1)]
-    [InlineData(1, 31, null, 2027, 2, 20, 2027, 3, 31)]
-    [InlineData(1, 31, null, 2027, 3, 25, 2027, 4, 30)]
-    [InlineData(1, 31, null, 2028, 2, 20, 2028, 3, 31)]
-    [InlineData(12, 29, 2, 2027, 3, 10, 2028, 2, 29)]
-    [InlineData(12, 29, 2, 2028, 3, 10, 2029, 2, 28)]
-    [InlineData(3, 1, 11, 2026, 11, 20, 2027, 2, 1)]
-    [InlineData(3, 1, 11, 2026, 12, 20, 2027, 5, 1)]
-    [InlineData(3, 1, 11, 2026, 6, 15, 2026, 8, 1)]
-    [InlineData(6, 10, 3, 2026, 3, 12, 2026, 9, 10)]
-    [InlineData(6, 10, 3, 2026, 8, 1, 2027, 3, 10)]
-    public void FixedDate_NextDue_MirrorsTheApi(
-        int intervalMonths, int day, int? month, int y, int m, int d, int ey, int em, int ed)
-    {
-        Fixed(new DateOnly(y, m, d), intervalMonths, day, month).Should().Be(new DateOnly(ey, em, ed));
-    }
-
-    // 2 ans / Autre: same cases as YearGrid_NextDue_IsTheOccurrenceAfterTheOneCovered on the backend.
-    [Theory]
-    [InlineData(24, 1, 10, 2027, 2026, 3, 1, 2027, 10, 1)]
-    [InlineData(24, 1, 10, 2027, 2027, 9, 20, 2029, 10, 1)]
-    [InlineData(24, 1, 10, 2027, 2026, 12, 1, 2029, 10, 1)]
-    [InlineData(24, 1, 10, 2028, 2027, 9, 20, 2028, 10, 1)]
-    [InlineData(24, 1, 1, 2026, 2027, 1, 1, 2030, 1, 1)]
-    [InlineData(24, 10, 3, 2020, 2026, 6, 15, 2028, 3, 10)]
-    [InlineData(18, 15, 1, 2026, 2026, 2, 1, 2027, 7, 15)]
-    [InlineData(18, 15, 1, 2026, 2027, 7, 10, 2029, 1, 15)]
-    [InlineData(18, 15, 1, 2026, 2029, 1, 20, 2030, 7, 15)]
-    [InlineData(4, 31, 10, 2026, 2026, 11, 10, 2027, 2, 28)]
-    [InlineData(4, 31, 10, 2026, 2027, 3, 1, 2027, 6, 30)]
-    [InlineData(4, 31, 10, 2026, 2027, 12, 15, 2028, 2, 29)]
-    [InlineData(12, 1, 10, 2026, 2026, 6, 15, 2027, 10, 1)]
-    [InlineData(3, 1, 11, 2026, 2026, 12, 20, 2027, 5, 1)]
-    public void FixedDate_YearGrid_MirrorsTheApi(
-        int intervalMonths, int day, int month, int year, int y, int m, int d, int ey, int em, int ed)
-    {
-        IntervalRules.NextDue(new DateOnly(y, m, d), intervalMonths, "FixedDate", day, month, year)
-            .Should().Be(new DateOnly(ey, em, ed));
-    }
-
-    [Fact]
-    public void FixedDate_YearGrid_FirstDue_MirrorsTheApiWithoutHistory()
-    {
-        var today = new DateOnly(2026, 6, 1); // + 30 days = July 1
-        InitialDueRules.FirstDueFixedDate("Unknown", null, 24, 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
-        InitialDueRules.FirstDueFixedDate("Unknown", null, 18, 15, 1, today, anchorYear: 2026).Should().Be(new DateOnly(2027, 7, 15));
-        InitialDueRules.FirstDueFixedDate("Date", new DateOnly(2026, 3, 14), 24, 1, 10, today, anchorYear: 2027).Should().Be(new DateOnly(2027, 10, 1));
-    }
-
-    // « À date fixe » date picker (#463): date typed ↔ anchor (day, month, year).
-    [Theory]
-    [InlineData(3, 2026, 10, 1, 1, 10, null)]
-    [InlineData(6, 2027, 3, 31, 31, 3, null)]
-    [InlineData(12, 2026, 10, 1, 1, 10, null)]
-    [InlineData(12, 2027, 10, 1, 1, 10, null)]   // the year does not change the grid
-    [InlineData(12, 2028, 2, 29, 29, 2, null)]
-    [InlineData(24, 2027, 10, 1, 1, 10, 2027)]  // the year sets the phase
-    [InlineData(18, 2026, 1, 15, 15, 1, 2026)]
-    public void FixedDate_ToAnchor_KeepsTheYearOnlyForTheYearGrids(
-        int intervalMonths, int y, int m, int d, int day, int month, int? year)
-    {
-        IntervalRules.ToAnchor(new DateOnly(y, m, d), intervalMonths).Should().Be((day, month, year));
-    }
-
-    [Fact]
-    public void FixedDate_ToAnchor_GivesTheSameDueDateForEquivalentAnchors()
-    {
-        var done = new DateOnly(2026, 6, 15);
-        DateOnly Due(DateOnly picked, int intervalMonths)
-        {
-            var (day, month, year) = IntervalRules.ToAnchor(picked, intervalMonths);
-            return IntervalRules.NextDue(done, intervalMonths, "FixedDate", day, month, year);
-        }
-        Due(new DateOnly(2026, 10, 1), 12).Should().Be(Due(new DateOnly(2027, 10, 1), 12)).And.Be(new DateOnly(2027, 10, 1));
-        Due(new DateOnly(2026, 11, 1), 3).Should().Be(Due(new DateOnly(2031, 11, 1), 3));
-        Due(new DateOnly(2027, 10, 1), 24).Should().NotBe(Due(new DateOnly(2028, 10, 1), 24));
+        IntervalRules.ToAnchor(new DateOnly(y, m, d)).Should().Be((d, m, y));
     }
 
     [Theory]
-    // 3 / 6 / 12 months: the next grid occurrence from today (the stored anchor has no year).
-    [InlineData(12, 1, 10, null, 2026, 6, 15, 2026, 10, 1)]
-    [InlineData(12, 1, 3, null, 2026, 6, 15, 2027, 3, 1)]
-    [InlineData(12, 15, 6, null, 2026, 6, 15, 2026, 6, 15)]                  // today counts
-    [InlineData(3, 1, 11, null, 2026, 6, 15, 2026, 8, 1)]
-    [InlineData(6, 10, 3, null, 2026, 6, 15, 2026, 9, 10)]
-    [InlineData(3, 31, 1, null, 2026, 2, 10, 2026, 4, 30)]               // 31st brought back to the month's end
-    [InlineData(12, 29, 2, null, 2026, 1, 10, 2026, 2, 28)]
-    // 2 ans / Autre: the stored first occurrence.
-    [InlineData(24, 1, 10, 2027, 2026, 6, 15, 2027, 10, 1)]
-    [InlineData(18, 15, 1, 2026, 2026, 6, 15, 2026, 1, 15)]
-    [InlineData(24, 29, 2, 2027, 2026, 6, 15, 2027, 2, 28)]                // non-leap year
-    [InlineData(24, 29, 2, 2028, 2026, 6, 15, 2028, 2, 29)]
+    // The stored anchor, in the stored year, or in the current year when the API has none (3 / 6 / 12 months).
+    [InlineData(1, 10, null, 2026, 6, 15, 2026, 10, 1)]
+    [InlineData(1, 3, null, 2026, 6, 15, 2026, 3, 1)]
+    [InlineData(31, 1, null, 2026, 6, 15, 2026, 1, 31)]
+    [InlineData(31, 4, null, 2026, 6, 15, 2026, 4, 30)]          // 31st brought back to the month's end
+    [InlineData(29, 2, null, 2026, 6, 15, 2026, 2, 28)]
+    [InlineData(29, 2, null, 2028, 6, 15, 2028, 2, 29)]
+    [InlineData(1, 10, 2027, 2026, 6, 15, 2027, 10, 1)]          // 2 ans / Autre: the stored first occurrence
+    [InlineData(15, 1, 2026, 2026, 6, 15, 2026, 1, 15)]
+    [InlineData(29, 2, 2027, 2026, 6, 15, 2027, 2, 28)]          // non-leap year
+    [InlineData(29, 2, 2028, 2026, 6, 15, 2028, 2, 29)]
     public void FixedDate_ToDate_ReopensTheReferenceDate(
-        int intervalMonths, int day, int month, int? year, int ty, int tm, int td, int ey, int em, int ed)
+        int day, int month, int? year, int ty, int tm, int td, int ey, int em, int ed)
     {
-        IntervalRules.ToDate(day, month, year, intervalMonths, new DateOnly(ty, tm, td))
-            .Should().Be(new DateOnly(ey, em, ed));
-    }
-
-    [Fact]
-    public void FixedDate_ToDate_OfA3MonthGridIsTheSameGrid()
-    {
-        // Anchored in November, shown on its next occurrence (1 August): re-saving that date keeps the same occurrences.
-        var today = new DateOnly(2026, 6, 15);
-        var shown = IntervalRules.ToDate(1, 11, null, 3, today);
-        shown.Should().Be(new DateOnly(2026, 8, 1));
-        var (day, month, year) = IntervalRules.ToAnchor(shown, 3);
-        var done = new DateOnly(2026, 12, 20);
-        IntervalRules.NextDue(done, 3, "FixedDate", day, month, year)
-            .Should().Be(IntervalRules.NextDue(done, 3, "FixedDate", 1, 11));
+        IntervalRules.ToDate(day, month, year, new DateOnly(ty, tm, td)).Should().Be(new DateOnly(ey, em, ed));
     }
 
     [Theory]
-    [InlineData(12, 2026, 10, 1)]
-    [InlineData(24, 2027, 10, 1)]
-    [InlineData(18, 2026, 1, 15)]
-    public void FixedDate_ToDate_RoundTripsToAnchor(int intervalMonths, int y, int m, int d)
+    [InlineData(2026, 10, 1)]
+    [InlineData(2027, 10, 1)]
+    [InlineData(2026, 1, 15)]
+    public void FixedDate_ToDate_RoundTripsToAnchor(int y, int m, int d)
     {
         var today = new DateOnly(2026, 6, 15);
-        var (day, month, year) = IntervalRules.ToAnchor(new DateOnly(y, m, d), intervalMonths);
-        var back = IntervalRules.ToDate(day, month, year, intervalMonths, today);
-        IntervalRules.ToAnchor(back, intervalMonths).Should().Be((day, month, year));
-    }
-
-    [Fact]
-    public void FixedDate_AfterLastTime_KeepsThePeriodArithmetic()
-    {
-        IntervalRules.NextDue(new DateOnly(2026, 9, 29), 1, "AfterLastTime", null, null)
-            .Should().Be(new DateOnly(2026, 10, 29));
-    }
-
-    [Fact]
-    public void FixedDate_FirstDue_MirrorsTheApiWithoutHistory()
-    {
-        var today = new DateOnly(2026, 6, 1); // + 30 days = July 1
-        // A date old enough leaves the next grid occurrence in the past: the type is overdue straight away.
-        InitialDueRules.FirstDueFixedDate("Date", new DateOnly(2020, 1, 10), 12, 1, 10, today).Should().Be(new DateOnly(2020, 10, 1));
-        InitialDueRules.FirstDueFixedDate("Unknown", null, 1, 15, null, today).Should().Be(new DateOnly(2026, 7, 15));
-        InitialDueRules.FirstDueFixedDate("Unknown", null, 1, 1, null, today).Should().Be(new DateOnly(2026, 7, 1));
-        InitialDueRules.FirstDueFixedDate("Unknown", null, 12, 1, 10, today).Should().Be(new DateOnly(2026, 10, 1));
-        InitialDueRules.FirstDueFixedDate("Date", new DateOnly(2026, 5, 10), 1, 1, null, today).Should().Be(new DateOnly(2026, 6, 1)); // May 10 is nearest to May 1 (covered) → next grid day Jun 1
+        var (day, month, year) = IntervalRules.ToAnchor(new DateOnly(y, m, d));
+        var back = IntervalRules.ToDate(day, month, year, today);
+        IntervalRules.ToAnchor(back).Should().Be((day, month, year));
     }
 
     [Theory]
@@ -389,7 +232,6 @@ public class FrontendRulesTests
             .Should().Be("maintenance.fixedEveryFrom:period=maintenance.everyYears:count=2,day=1er,month=octobre,year=2027");
         IntervalRules.FixedDateLabel(18, 15, 1, "en", T, anchorYear: 2026)
             .Should().Be("maintenance.fixedEveryFrom:period=maintenance.everyMonths:count=18,day=15th,month=January,year=2026");
-        // A 12-month interval stored with a year is a plain « 1 an »: the year is not needed, so it is not said.
-        IntervalRules.FixedDateLabel(12, 1, 10, "fr", T, anchorYear: 2026).Should().Be("maintenance.fixedYearly:day=1er,month=octobre");
+        // The year is said when the API sends one (it keeps it only where it places the grid); no rule here decides it.
     }
 }

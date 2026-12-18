@@ -55,7 +55,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.4.0
+  version: 0.5.0
   contact:
     name: HouseFlow Team
 
@@ -712,6 +712,51 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
+  /maintenances/preview:
+    post:
+      operationId: previewMaintenances
+      summary: Aperçu de l'échéance d'entretiens (sans écriture)
+      x-summary-en: Preview the due date of maintenances (no write)
+      description: |
+        Calcule, sans rien lire ni écrire en base, l'échéance et le statut qu'auraient des entretiens
+        créés avec ces valeurs : c'est le calcul de `POST /devices/{deviceId}/maintenances` (mêmes règles,
+        même validation), appliqué à la date `today` de l'appelant. Le frontend n'embarque aucune règle
+        d'échéance : le formulaire d'entretien (M4) et la configuration des appareils (P06) appellent cette
+        opération pour leur aperçu « Prochaine échéance ». Un élément par entretien ; la réponse suit l'ordre
+        de la requête. Un entretien « Sans période » n'a pas d'aperçu : ne pas l'envoyer (`intervalMonths`
+        est obligatoire, 400 sinon).
+      tags: [Maintenances]
+      parameters:
+        - $ref: '#/components/parameters/today'
+      security:
+        - bearerAuth: []
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenancePreviewRequest'
+            example:
+              items:
+                - intervalMonths: 12
+                  lastIntervention:
+                    kind: "Date"
+                    date: "2026-03-14"
+      responses:
+        '200':
+          description: Échéance et statut de chaque élément, dans l'ordre de la requête
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenancePreviewResponse'
+        '400':
+          description: |
+            Données invalides (mêmes règles que la création : `intervalMonths` hors de 1 à 120, ancrage
+            incohérent avec `scheduleMode`, `lastIntervention` future…) ou aucun / plus de 50 éléments
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
   /maintenances/{maintenanceId}:
     parameters:
       - $ref: '#/components/parameters/maintenanceId'
@@ -827,7 +872,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Intervention'
+                $ref: '#/components/schemas/InterventionCreated'
         '400':
           description: Données invalides (date future…)
         '403':
@@ -2874,6 +2919,77 @@ components:
           type: string
           format: date-time
 
+    MaintenancePreviewRequest:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: "Un élément par entretien à prévisualiser (le formulaire d'entretien en envoie un, la configuration des appareils une ligne par entretien)."
+          items:
+            $ref: '#/components/schemas/MaintenancePreviewItem'
+
+    MaintenancePreviewItem:
+      type: object
+      description: |
+        Les champs de `CreateMaintenanceRequest` qui décident de l'échéance, avec la même validation
+        (`name` et `notes` n'y entrent pas). `lastIntervention` omis = `Unknown`.
+      required: [intervalMonths]
+      properties:
+        intervalMonths:
+          type: integer
+          minimum: 1
+          maximum: 120
+          description: "Nombre de mois calendaires entre deux échéances. Obligatoire : un entretien « Sans période » n'a pas d'échéance à prévisualiser."
+        lastIntervention:
+          allOf:
+            - $ref: '#/components/schemas/LastIntervention'
+          nullable: true
+        scheduleMode:
+          allOf:
+            - $ref: '#/components/schemas/ScheduleMode'
+          nullable: true
+        anchorDay:
+          type: integer
+          minimum: 1
+          maximum: 31
+          nullable: true
+        anchorMonth:
+          type: integer
+          minimum: 1
+          maximum: 12
+          nullable: true
+        anchorYear:
+          type: integer
+          minimum: 2000
+          maximum: 2100
+          nullable: true
+
+    MaintenancePreviewResponse:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          description: Même ordre et même nombre d'éléments que la requête.
+          items:
+            $ref: '#/components/schemas/MaintenancePreviewResult'
+
+    MaintenancePreviewResult:
+      type: object
+      required: [nextDueDate, status]
+      properties:
+        nextDueDate:
+          type: string
+          format: date
+          description: Échéance qu'aurait l'entretien créé aujourd'hui (jour calendaire `yyyy-MM-dd`, voir Conventions).
+        status:
+          type: string
+          enum: [up_to_date, pending, overdue]
+          description: Statut R1 de cette échéance à la date `today` de l'appelant (voir `MaintenanceStatus`).
+
     MaintenanceWithStatus:
       description: Type d'entretien avec son statut actuel
       allOf:
@@ -2986,6 +3102,20 @@ components:
         createdAt:
           type: string
           format: date-time
+
+    InterventionCreated:
+      description: Intervention enregistrée, avec la prochaine échéance de son entretien
+      allOf:
+        - $ref: '#/components/schemas/Intervention'
+        - type: object
+          properties:
+            maintenanceNextDueDate:
+              type: string
+              format: date
+              nullable: true
+              description: |
+                Prochaine échéance de l'entretien après cet enregistrement (R2, jour calendaire `yyyy-MM-dd`) ;
+                null pour un entretien « Sans période ». Affichée par « Prochain : … » après « C'est fait ».
 
     InterventionsResponse:
       type: object

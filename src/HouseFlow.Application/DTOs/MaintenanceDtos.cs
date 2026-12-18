@@ -114,6 +114,26 @@ public record InterventionDto(
     DateTime CreatedAt
 );
 
+/// <summary>Due date and R1 status (<c>overdue</c> | <c>pending</c> | <c>up_to_date</c>) a previewed maintenance would have.</summary>
+public record MaintenancePreviewResultDto(DateOnly NextDueDate, string Status);
+
+/// <summary>Answer of <c>POST /maintenances/preview</c>: one result per item, in the order of the request.</summary>
+public record MaintenancePreviewResponseDto(IEnumerable<MaintenancePreviewResultDto> Items);
+
+/// <summary>An intervention just recorded, with the next due date of its maintenance (« Prochain : … » toast).</summary>
+public record InterventionCreatedDto(
+    Guid Id,
+    DateOnly Date,
+    decimal? Cost,
+    string? Provider,
+    string? Notes,
+    Guid MaintenanceId,
+    string MaintenanceName,
+    DateTime CreatedAt,
+    /// <summary>Calendar day of the next due date (R2) after this record; null for a « Sans période » maintenance.</summary>
+    DateOnly? MaintenanceNextDueDate
+) : InterventionDto(Id, Date, Cost, Provider, Notes, MaintenanceId, MaintenanceName, CreatedAt);
+
 public record InterventionsResponseDto(
     IEnumerable<InterventionDto> Interventions,
     decimal TotalSpent,

@@ -55,7 +55,7 @@ public sealed record MaintenanceRowItem
     /// <summary>Provider and cost fields in M3.</summary>
     public bool CanViewCosts { get; init; } = true;
 
-    public DueStatus? DueStatus => StatusRules.ForMaintenance(IntervalMonths, Status, NextDueDate);
+    public DueStatus? DueStatus => StatusRules.ForMaintenance(IntervalMonths, Status);
 
     /// <summary>P07 row: rights from the task's <see cref="DueDate.Capabilities"/> (none → read-only).</summary>
     public static MaintenanceRowItem From(DueDate t) => new()
@@ -110,15 +110,4 @@ public sealed record MaintenanceRowItem
     /// </summary>
     public static List<MaintenanceRowItem> Sort(IEnumerable<MaintenanceRowItem> items) =>
         MaintenanceOrder.Sort(items, i => i.IntervalMonths, i => i.NextDueDate, i => i.LastInterventionDate, i => i.Name);
-
-    /// <summary>
-    /// R2 next due date once a record dated <paramref name="done"/> exists: counted from the latest
-    /// record (an older back-dated record does not move the due date).
-    /// </summary>
-    public DateOnly NextDueAfter(DateOnly done)
-    {
-        var last = DateFormatter.ParseDate(LastInterventionDate);
-        var from = last is { } l && l > done ? l : done;
-        return IntervalRules.NextDue(from, IntervalMonths, ScheduleMode, AnchorDay, AnchorMonth, AnchorYear);
-    }
 }

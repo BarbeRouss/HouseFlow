@@ -8,7 +8,7 @@ namespace HouseFlow.UnitTests.Services;
 
 /// <summary>
 /// « À date fixe » (issue #294): due dates on a calendar grid, whatever the real date of the last record.
-/// The same cases are replayed client-side in <c>FrontendRulesTests</c> (IntervalRules) — keep both in step.
+/// The front end holds no copy of these rules (ADR-004): it asks <c>POST /maintenances/preview</c> (see <c>MaintenancePreviewTests</c>).
 /// </summary>
 public class MaintenanceFixedDateScheduleTests
 {

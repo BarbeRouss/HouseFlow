@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace HouseFlow.Web.Rules;
 
-/// <summary>R1 maintenance status. Order matters: lower = more urgent.</summary>
+/// <summary>R1 maintenance status, as the API computes it. Order matters: lower = more urgent.</summary>
 public enum DueStatus
 {
     /// <summary>En retard: nextDueDate &lt; today.</summary>
@@ -16,38 +16,17 @@ public enum DueStatus
 }
 
 /// <summary>
-/// R1 status rules — the single front-end source for the "À faire" window (10 % of the period). "Today" is always the
-/// date of the user's own clock (<see cref="ClientDate"/>).
+/// R1 status as the API sends it (<c>overdue</c>, <c>pending</c>, <c>up_to_date</c>): the front end never computes a status or
+/// a due date (ADR-004), it only reads them and picks the label. The « À faire » window and « today » are the API's business.
 /// </summary>
 public static class StatusRules
 {
-    /// <summary>A maintenance is "À faire" when due within this share of its period (inclusive, min. 1 day).</summary>
-    public const double DueSoonWindowRatio = 0.10;
-
-    /// <summary>Window in days for a period of <paramref name="periodMonths"/> months, counted from <paramref name="due"/>.</summary>
-    public static int WindowDays(DateOnly due, int periodMonths) =>
-        Math.Max(1, (int)Math.Ceiling((due.AddMonths(periodMonths).DayNumber - due.DayNumber) * DueSoonWindowRatio));
-
-    /// <summary>Status of a due date for a maintenance repeating every <paramref name="periodMonths"/> months.</summary>
-    public static DueStatus Compute(DateOnly nextDueDate, DateOnly today, int periodMonths)
-    {
-        if (nextDueDate < today) return DueStatus.Overdue;
-        if (nextDueDate <= today.AddDays(WindowDays(nextDueDate, periodMonths))) return DueStatus.Due;
-        return DueStatus.Ok;
-    }
-
-    public static DueStatus Compute(DateOnly nextDueDate, int periodMonths) => Compute(nextDueDate, ClientDate.Today, periodMonths);
-
-    /// <summary>Status from an API date string; null when the date is missing or unreadable.</summary>
-    public static DueStatus? Compute(string? nextDueDate, int periodMonths) =>
-        DateFormatter.ParseDate(nextDueDate) is { } d ? Compute(d, periodMonths) : null;
-
     /// <summary>
-    /// Status of a maintenance row: the API one, else computed from the due date. Null for a « Sans période » maintenance
-    /// (no interval): it has no status, whatever the API or a stale date says.
+    /// Status of a maintenance row: the one the API sent. Null for a « Sans période » maintenance (no interval): it has no
+    /// status, whatever the API or a stale date says.
     /// </summary>
-    public static DueStatus? ForMaintenance(int? intervalMonths, string? apiStatus, string? nextDueDate) =>
-        intervalMonths is not { } months ? null : FromApi(apiStatus) ?? Compute(nextDueDate, months);
+    public static DueStatus? ForMaintenance(int? intervalMonths, string? apiStatus) =>
+        intervalMonths is null ? null : FromApi(apiStatus);
 
     /// <summary>Maps the API status strings (<c>overdue</c>, <c>pending</c>, <c>up_to_date</c>).</summary>
     public static DueStatus? FromApi(string? status) => status?.Trim().ToLowerInvariant() switch
@@ -57,15 +36,6 @@ public static class StatusRules
         "up_to_date" or "uptodate" or "ok" => DueStatus.Ok,
         _ => null,
     };
-
-    /// <summary>Status of a device or house = its most urgent maintenance (R1). Null if none.</summary>
-    public static DueStatus? MostUrgent(IEnumerable<DueStatus> statuses)
-    {
-        DueStatus? worst = null;
-        foreach (var s in statuses)
-            if (worst is null || s < worst) worst = s;
-        return worst;
-    }
 
     /// <summary>i18n key of the status label ("En retard", "À faire", "À jour").</summary>
     public static string LabelKey(DueStatus status) => status switch

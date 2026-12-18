@@ -25,6 +25,14 @@ public class MaintenanceController : ControllerBase
     }
 
     /// <summary>
+    /// Aperçu de l'échéance d'entretiens, sans écriture (M4, P06)
+    /// </summary>
+    [HttpPost("preview")]
+    [ProducesResponseType(typeof(MaintenancePreviewResponseDto), StatusCodes.Status200OK)]
+    public IActionResult PreviewMaintenances([FromBody] MaintenancePreviewRequestDto request) =>
+        Ok(_maintenanceService.PreviewMaintenances(request));
+
+    /// <summary>
     /// Modifier un type d'entretien
     /// </summary>
     [HttpPut("{maintenanceId}")]
@@ -63,7 +71,7 @@ public class MaintenanceController : ControllerBase
     }
 
     [HttpPost("{maintenanceId}/interventions")]
-    [ProducesResponseType(typeof(InterventionDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(InterventionCreatedDto), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateIntervention(Guid maintenanceId, [FromBody] CreateInterventionRequestDto request)
     {
         var userId = GetUserId();

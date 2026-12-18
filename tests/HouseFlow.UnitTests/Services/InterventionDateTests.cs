@@ -41,7 +41,7 @@ public class InterventionDateTests
         await _context.SaveChangesAsync();
     }
 
-    private Task<InterventionDto> LogAsync(DateOnly date) =>
+    private Task<InterventionCreatedDto> LogAsync(DateOnly date) =>
         Service().CreateInterventionAsync(_maintenanceId, new CreateInterventionRequestDto(cost: null, date: date, notes: null, provider: null), _ownerId);
 
     [Fact]

@@ -44,10 +44,36 @@ internal static class MaintenanceFactory
     }
 
     /// <summary>
+    /// Due date and status a type created with <paramref name="item"/> would have today, without storing anything
+    /// (<c>POST /maintenances/preview</c>). It goes through <see cref="Create"/> — same validation, same anchor-year
+    /// normalisation, same « Dernière intervention » rule — then through the calculator the read endpoints use, so
+    /// the preview and the creation cannot disagree. Throws <see cref="InvalidOperationException"/> (400) when the
+    /// creation would be refused.
+    /// </summary>
+    public static MaintenancePreviewResultDto Preview(MaintenancePreviewItemDto item, IMaintenanceCalculatorService calculator)
+    {
+        var request = new CreateMaintenanceRequestDto(
+            "Preview",
+            item.IntervalMonths,
+            item.LastIntervention,
+            item.ScheduleMode is { } mode ? Enum.Parse<ScheduleMode>(mode.ToString()) : null,
+            item.AnchorDay,
+            item.AnchorMonth,
+            item.AnchorYear);
+        var (type, record) = Create(Guid.Empty, request, calculator);
+
+        var snapshot = new MaintenanceSnapshot(
+            type.Id, type.Name, type.IntervalMonths, type.ScheduleMode, type.AnchorDay, type.AnchorMonth, type.AnchorYear,
+            type.DeviceId, type.CreatedAt, type.BaselineDueDate, record?.Date);
+        var due = calculator.CalculateNextDueDate(snapshot);
+        return new MaintenancePreviewResultDto(due, calculator.CalculateStatus(due, calculator.Today, snapshot.Schedule));
+    }
+
+    /// <summary>
     /// Applies the R2 « Dernière intervention » choice to a type that has no record: « Date précise » (exact day, no
     /// note) and the legacy « Mois précis » (1st of the month, approximate note) return the record to add (the type
     /// keeps no baseline); the legacy « Plus ancien » and « Je ne sais pas » store the baseline due date.
-    /// « Plus ancien » is due from the type's creation day, « Je ne sais pas » 30 days after <paramref name="now"/>.
+    /// « Plus ancien » is due from the type's creation day, « Je ne sais pas » 30 days after the caller's today.
     /// </summary>
     public static Intervention? ApplyLastIntervention(
         Maintenance type, LastInterventionDto? choice, IMaintenanceCalculatorService calculator, DateTime now)
@@ -81,7 +107,8 @@ internal static class MaintenanceFactory
                 return null;
 
             default:
-                type.BaselineDueDate = calculator.NoHistoryBaseline(DateOnly.FromDateTime(now), olderThanKnown: false);
+                // « Today » is the caller's day (#480), not the UTC day of the server: the preview and the creation agree.
+                type.BaselineDueDate = calculator.NoHistoryBaseline(calculator.Today, olderThanKnown: false);
                 return null;
         }
     }

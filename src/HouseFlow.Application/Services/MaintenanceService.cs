@@ -141,7 +141,7 @@ public class MaintenanceService : IMaintenanceService
         return true;
     }
 
-    public async Task<InterventionDto> CreateInterventionAsync(Guid maintenanceId, CreateInterventionRequestDto request, Guid userId)
+    public async Task<InterventionCreatedDto> CreateInterventionAsync(Guid maintenanceId, CreateInterventionRequestDto request, Guid userId)
     {
         var maintenance = await _context.Maintenances
             .Include(mt => mt.Device)
@@ -171,8 +171,26 @@ public class MaintenanceService : IMaintenanceService
         _context.Interventions.Add(instance);
         await _context.SaveChangesAsync();
 
-        return ToDto(instance, maintenance.Name, hideCosts: !canViewCosts);
+        // Next due date after this record, derived the way every read endpoint derives it (null without a period).
+        var snapshot = await _context.Maintenances
+            .AsNoTracking()
+            .Where(t => t.Id == maintenanceId)
+            .Select(t => new MaintenanceSnapshot(
+                t.Id, t.Name, t.IntervalMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear,
+                t.DeviceId, t.CreatedAt, t.BaselineDueDate,
+                t.Interventions.Max(i => (DateOnly?)i.Date),
+                t.Notes))
+            .FirstAsync();
+        var nextDue = snapshot.HasPeriod ? _calculator.CalculateNextDueDate(snapshot) : (DateOnly?)null;
+
+        var created = ToDto(instance, maintenance.Name, hideCosts: !canViewCosts);
+        return new InterventionCreatedDto(
+            created.Id, created.Date, created.Cost, created.Provider, created.Notes, created.MaintenanceId,
+            created.MaintenanceName, created.CreatedAt, nextDue);
     }
+
+    public MaintenancePreviewResponseDto PreviewMaintenances(MaintenancePreviewRequestDto request) =>
+        new(request.Items.Select(item => MaintenanceFactory.Preview(item, _calculator)).ToList());
 
     public async Task<InterventionsResponseDto> GetDeviceInterventionsAsync(Guid deviceId, Guid userId)
     {
