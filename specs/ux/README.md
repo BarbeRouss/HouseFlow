@@ -240,9 +240,10 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   segmenté `radiogroup` de 7 segments **sur une seule ligne** (1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre, Aucune ; EN 1 mo, 3 mo, 6 mo, 1 yr, 2 yrs, Other,
   None) : `flex`, sans retour à la ligne, segments `flex-auto` (largeur du texte plus une part de l'espace libre), 13/600, padding horizontal de 2 px, 44 px de haut,
   `whitespace-nowrap`, aucune troncature de 320 à 1280 px (mesuré en FR et en EN). La **Planification** (« Après la dernière fois » / « À date fixe ») est proposée
-  pour toutes les fréquences sauf « Aucune » (« Autre » dès que son intervalle est saisi en mois). En « À date fixe » : champs Jour du mois, À partir du mois de
-  (sauf 1 mois) et, pour 2 ans et Autre, Année de départ (nombre de 2000 à 2100, par défaut l'année de la prochaine occurrence du jour et du mois, recalculée
-  tant qu'elle n'est pas saisie) ; erreurs sous chaque champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
+  pour toutes les fréquences sauf « Aucune » (« Autre » dès que son intervalle est saisi en mois). En « À date fixe » : le champ Jour du mois seul pour 1 mois ; pour toutes les
+  autres fréquences un seul `<input type="date">` natif (`type-anchor-date`, `aria-label`, 44 px, vide à l'ouverture, de 2000-01-01 à +10 ans, « Choisissez la date » tant
+  qu'il est vide) qui remplace jour, mois et année (3 mois, 6 mois, 1 an : jour et mois comptent ; 2 ans, Autre : l'année compte aussi). À l'édition il s'ouvre sur la prochaine occurrence de la grille
+  (3 mois, 6 mois, 1 an) ou sur la date de référence enregistrée (2 ans, Autre) ; erreurs sous le champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
 - **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background` (deux choix « Je ne sais pas » / « Date précise » ; champ date seulement sous « Date précise »). Même sélecteur dans M4.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».

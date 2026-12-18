@@ -9,9 +9,9 @@
    « Dernier entretien » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
    mode lets the API recalculate the due date from the latest record.
    « Planification », under the frequency and for every frequency but « Aucune » (« Autre » once its interval is entered in months; a legacy
-   interval in days stays « Après la dernière fois »): « Après la dernière fois » (default) or « À date fixe » (day of the month, plus the month
-   beyond monthly, plus the year of the first occurrence for 2 ans and Autre — by default the next occurrence of the day and month, recomputed
-   until the user edits it). Input errors show under their field on save. *@
+   interval in days stays « Après la dernière fois »): « Après la dernière fois » (default) or « À date fixe » (#463): the day of the month
+   alone for 1 mois, one native date field for every other frequency (empty at first; 3 mois, 6 mois and 1 an only keep its day and month, 2 ans and
+   Autre also its year — see PeriodicityRules.ToAnchor). Input errors show under their field on save. *@
 <Modal Open="Open" OnClose="OnClose" TestId="type-modal"
        Title="@(IsEdit ? T("typeModal.editTitle") : T("typeModal.addTitle"))" Description="@(Item?.DeviceName ?? DeviceName)"
        Error="@_error" PrimaryLabel="@(IsEdit ? T("typeModal.save") : T("typeModal.add"))" PrimaryTestId="type-save"
@@ -73,6 +73,8 @@
     @if (Fixed)
     {
         <div class="flex flex-wrap items-start gap-3" data-testid="type-anchor">
+            @if (!NeedsDate)
+            {
             <div>
                 <label class="hf-label" for="@($"{_id}-day")">@T("typeModal.anchorDay")</label>
                 <input id="@($"{_id}-day")" type="number" inputmode="numeric" min="1" max="31" class="hf-input hf-input-compact w-24"
@@ -83,29 +85,23 @@
                     <p class="hf-field-error" role="alert" data-testid="type-anchor-day-error">@T(dayError)</p>
                 }
             </div>
-            @if (NeedsMonth)
-            {
-                <div>
-                    <label class="hf-label" for="@($"{_id}-month")">@T("typeModal.anchorMonth")</label>
-                    <select id="@($"{_id}-month")" class="hf-input hf-input-compact w-40" data-testid="type-anchor-month"
-                            @onchange="OnMonthChanged">
-                        @for (var m = 1; m <= 12; m++)
-                        {
-                            <option value="@m" selected="@(m == _anchorMonth)">@MonthName(m)</option>
-                        }
-                    </select>
-                </div>
             }
-            @if (NeedsYear)
+            @if (NeedsDate)
             {
-                <div>
-                    <label class="hf-label" for="@($"{_id}-year")">@T("typeModal.anchorYear")</label>
-                    <input id="@($"{_id}-year")" type="number" inputmode="numeric" min="2000" max="2100" class="hf-input hf-input-compact w-28"
-                           data-testid="type-anchor-year" aria-invalid="@(YearError is null ? "false" : "true")"
-                           value="@_anchorYear" @oninput="OnYearChanged" />
-                    @if (YearError is { } yearError)
+                <div class="min-w-0 flex-1 basis-48">
+                    <label class="hf-label" for="@($"{_id}-date")">@T("typeModal.anchorDate")</label>
+                    <input id="@($"{_id}-date")" type="date" lang="@Locale"
+                           class="hf-input hf-input-compact min-h-11 w-full"
+                           aria-label="@T("typeModal.anchorDate")"
+                           aria-invalid="@(DateError is null ? "false" : "true")"
+                           min="@PeriodicityRules.MinAnchorDate.ToString("yyyy-MM-dd", Invariant)"
+                           max="@PeriodicityRules.MaxAnchorDate(ParisClock.Today).ToString("yyyy-MM-dd", Invariant)"
+                           data-testid="type-anchor-date"
+                           value="@(_anchorDate?.ToString("yyyy-MM-dd", Invariant) ?? "")"
+                           @onchange="OnDateChanged" />
+                    @if (DateError is { } dateError)
                     {
-                        <p class="hf-field-error" role="alert" data-testid="type-anchor-year-error">@T(yearError)</p>
+                        <p class="hf-field-error" role="alert" data-testid="type-anchor-date-error">@T(dateError)</p>
                     }
                 </div>
             }
@@ -148,6 +144,7 @@
     private const string Other = "other";
     private const string NoPeriod = "none";
     private const int MemoMax = 2000;
+    private static readonly System.Globalization.CultureInfo Invariant = System.Globalization.CultureInfo.InvariantCulture;
 
     private static readonly (string Value, string Key)[] Choices =
     {
@@ -192,11 +189,18 @@
     private bool _busy;
     private bool _fixed;
     private int? _anchorDay;
-    private int _anchorMonth = 1;
-    private int? _anchorYear;
 
-    /// <summary>The year was typed by the user: the default (next occurrence of the day and month) is no longer recomputed.</summary>
-    private bool _yearTouched;
+    /// <summary>Reference date of the grid, for every « À date fixe » frequency but 1 mois (empty until chosen).</summary>
+    private DateOnly? _anchorDate;
+
+    /// <summary>
+    /// The date field was changed by the user. Until then an edited type keeps the anchor it was stored with: the date shown for it can
+    /// be brought back (a grid on the 31st shown on the 30th), and saving the name alone must not move the anchor.
+    /// </summary>
+    private bool _dateTouched;
+
+    /// <summary>The anchor stored on the edited type, with the periodicity it belongs to (null in creation).</summary>
+    private (string Key, int Day, int Month, int? Year)? _stored;
     private bool _showAnchorErrors;
     private string _notes = "";
 
@@ -214,13 +218,15 @@
 
     private void SelectFrequency(string value)
     {
+        var wasMonthly = !_none && _freq == "1";
         _none = value == NoPeriod;
         if (!_none) _freq = value;
         // « Aucune » has no schedule at all: no mode, no anchor.
-        if (_none) ClearFixed();
-        // The year only exists for the frequencies that take one (2 ans, Autre): forgotten otherwise, defaulted when it appears.
-        else if (!PeriodicityRules.UsesAnchorYear(FixedPeriodicity)) ForgetYear();
-        else SyncDefaultYear();
+        if (_none) { ClearFixed(); return; }
+        var monthly = _freq == "1";
+        // 1 mois → date picker: the date starts empty. Date picker → 1 mois: the day of the date is kept. Between the others the date stays.
+        if (monthly && !wasMonthly && _anchorDate is { } date) _anchorDay = date.Day;
+        if (!monthly && wasMonthly) _anchorDate = null;
     }
 
     /// <summary>
@@ -237,10 +243,8 @@
     /// <summary>Chosen period in months (null while « Autre » is incomplete).</summary>
     private int? FrequencyMonths => _freq == Other ? CustomMonths : int.Parse(_freq);
 
-    private bool NeedsMonth => Fixed && _freq != "1";
-
-    /// <summary>2 ans and Autre: the grid is placed by the year of its first occurrence, not by the month alone.</summary>
-    private bool NeedsYear => Fixed && PeriodicityRules.UsesAnchorYear(FixedPeriodicity);
+    /// <summary>« À date fixe » for every frequency but 1 mois (which asks the day alone): a date picker gives day, month and, for 2 ans and Autre, year.</summary>
+    private bool NeedsDate => Fixed && _freq != "1";
 
     private string FixedPeriodicity => _freq switch
     {
@@ -252,67 +256,80 @@
         _ => PeriodicityRules.Annual,
     };
 
-    /// <summary>Translation key of the anchor-day problem (empty, out of 1-31, or absent from the chosen month), else null.</summary>
+    /// <summary>Translation key of the anchor-day problem of a 1 mois grid (empty or outside 1-31), else null.</summary>
     private string? DayErrorKey
     {
         get
         {
-            if (!Fixed) return null;
+            if (!Fixed || NeedsDate) return null;
             if (_anchorDay is not { } day) return "typeModal.anchorDayRequired";
-            if (day is < 1 or > 31) return "typeModal.anchorDayRange";
-            // 29 February is accepted (brought back to the 28th in non-leap years), 30 and 31 February are not.
-            return NeedsMonth && day > DateTime.DaysInMonth(2024, _anchorMonth) ? "typeModal.anchorDayMonth" : null;
+            return day is < 1 or > 31 ? "typeModal.anchorDayRange" : null;
         }
     }
 
-    /// <summary>Translation key of the anchor-year problem (empty or outside 2000-2100), else null.</summary>
-    private string? YearErrorKey =>
-        !NeedsYear ? null
-        : _anchorYear is not { } year ? "typeModal.anchorYearRequired"
-        : year is < 2000 or > 2100 ? "typeModal.anchorYearRange"
-        : null;
+    /// <summary>Translation key of the reference-date problem (empty, or outside 2000 → today + 10 years), else null.</summary>
+    private string? DateErrorKey
+    {
+        get
+        {
+            if (!NeedsDate) return null;
+            if (_anchorDate is not { } date) return "typeModal.anchorDateRequired";
+            // A stored anchor that was not touched is the API's own: never refused here.
+            if (UsesStoredAnchor) return null;
+            return date < PeriodicityRules.MinAnchorDate || date > PeriodicityRules.MaxAnchorDate(ParisClock.Today)
+                ? "typeModal.anchorDateRange" : null;
+        }
+    }
 
-    private string? AnchorError => DayErrorKey ?? YearErrorKey;
+    private string? AnchorError => DayErrorKey ?? DateErrorKey;
 
     /// <summary>The errors are shown once a save was attempted (the button stays enabled so the messages can appear).</summary>
     private string? DayError => _showAnchorErrors ? DayErrorKey : null;
 
-    private string? YearError => _showAnchorErrors ? YearErrorKey : null;
+    private string? DateError => _showAnchorErrors ? DateErrorKey : null;
 
-    private string MonthName(int month) =>
-        DateFormatter.Capitalize(new DateOnly(2001, month, 1).ToString("MMMM", DateFormatter.Culture(Locale)), Locale);
+    /// <summary>Periodicity and interval the stored anchor of the edited type belongs to.</summary>
+    private string StoredKey => $"{FixedPeriodicity}:{(FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null)}";
+
+    /// <summary>Edited type, date field not changed, same frequency: the stored anchor is sent as it is.</summary>
+    private bool UsesStoredAnchor => !_dateTouched && _stored is { } stored && stored.Key == StoredKey;
+
+    /// <summary>The anchor the form stands for (day, month, year); the month and the year are null where the frequency takes none.</summary>
+    private (int? Day, int? Month, int? Year) Anchor
+    {
+        get
+        {
+            if (!Fixed) return (null, null, null);
+            if (!NeedsDate) return (_anchorDay, null, null);
+            if (UsesStoredAnchor && _stored is { } s)
+                return (s.Day, s.Month, PeriodicityRules.UsesAnchorYear(FixedPeriodicity) ? s.Year : null);
+            if (_anchorDate is not { } date) return (null, null, null);
+            var (day, month, year) = PeriodicityRules.ToAnchor(date, FixedPeriodicity);
+            return (day, month, year);
+        }
+    }
+
+    private void OnDateChanged(ChangeEventArgs e)
+    {
+        _anchorDate = DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", Invariant, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+        _dateTouched = true;
+    }
 
     private void SetFixed(bool on)
     {
         if (_fixed == on) return;
         _fixed = on;
         _showAnchorErrors = false;
-        SyncDefaultYear();
     }
 
     private void ClearFixed()
     {
         _fixed = false;
         _anchorDay = null;
-        _anchorMonth = 1;
-        ForgetYear();
+        _anchorDate = null;
+        _dateTouched = false;
+        _stored = null;
         _showAnchorErrors = false;
-    }
-
-    private void ForgetYear()
-    {
-        _anchorYear = null;
-        _yearTouched = false;
-    }
-
-    /// <summary>
-    /// Default of « Année »: the year of the next occurrence of the chosen day and month, so that the first due date is the next
-    /// one on the calendar. Recomputed whenever the day or the month changes, until the user types a year himself.
-    /// </summary>
-    private void SyncDefaultYear()
-    {
-        if (!NeedsYear || _yearTouched) return;
-        _anchorYear = _anchorDay is >= 1 and <= 31 ? PeriodicityRules.NextOccurrenceYear(_anchorDay.Value, _anchorMonth, ParisClock.Today) : null;
     }
 
     /// <summary>R2 first due date from « Dernier entretien » (« Prochain : mars 2027. »); null while the schedule is incomplete.</summary>
@@ -324,9 +341,9 @@
         if (Fixed)
         {
             if (AnchorError is not null) return null;
+            var (day, month, year) = Anchor;
             due = InitialDueRules.FirstDueFixedDate(_last.Kind, _last.Date, FixedPeriodicity,
-                _anchorDay, NeedsMonth ? _anchorMonth : null, today,
-                NeedsYear ? _anchorYear : null, FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null);
+                day, month, today, year, FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null);
         }
         else
         {
@@ -362,8 +379,9 @@
         _fixed = false;
         _none = false;
         _anchorDay = null;
-        _anchorMonth = 1;
-        ForgetYear();
+        _anchorDate = null;
+        _dateTouched = false;
+        _stored = null;
         _showAnchorErrors = false;
         _notes = Item?.Notes ?? "";
         if (Item is { } item)
@@ -380,9 +398,6 @@
             {
                 _fixed = true;
                 _anchorDay = item.AnchorDay;
-                _anchorMonth = item.AnchorMonth ?? 1;
-                _anchorYear = item.AnchorYear;
-                _yearTouched = item.AnchorYear is not null; // a stored year is never overwritten by the default
             }
             var months = PeriodicityRules.Months(item.Periodicity, item.CustomMonths);
             if (months is 1 or 3 or 6 or 12 or 24)
@@ -398,6 +413,13 @@
                     _customCount = _unitYears ? m / 12 : m;
                 }
             }
+            // The date field reopens on the reference date of the grid (every frequency but 1 mois, which has the day alone).
+            if (item.IsFixedDate && item.AnchorDay is { } day && _freq != "1")
+            {
+                var month = item.AnchorMonth ?? 1;
+                _stored = ($"{FixedPeriodicity}:{(FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null)}", day, month, item.AnchorYear);
+                _anchorDate = PeriodicityRules.ToDate(day, month, item.AnchorYear, FixedPeriodicity, ParisClock.Today, CustomMonths);
+            }
         }
         else
         {
@@ -408,35 +430,14 @@
 
     private string Mode => Fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime;
 
-    private void OnDayChanged(ChangeEventArgs e)
-    {
+    private void OnDayChanged(ChangeEventArgs e) =>
         _anchorDay = int.TryParse(e.Value?.ToString(), out var d) ? d : null;
-        SyncDefaultYear();
-    }
 
-    private void OnMonthChanged(ChangeEventArgs e)
-    {
-        _anchorMonth = int.TryParse(e.Value?.ToString(), out var m) ? m : 1;
-        SyncDefaultYear();
-    }
-
-    private void OnYearChanged(ChangeEventArgs e)
-    {
-        _anchorYear = int.TryParse(e.Value?.ToString(), out var y) ? y : null;
-        _yearTouched = true;
-    }
-
-    private void OnCustomCountChanged(ChangeEventArgs e)
-    {
+    private void OnCustomCountChanged(ChangeEventArgs e) =>
         _customCount = int.TryParse(e.Value?.ToString(), out var n) ? n : null;
-        SyncDefaultYear(); // the grid (and its year) appears once the interval is a valid number of months
-    }
 
-    private void OnUnitChanged(ChangeEventArgs e)
-    {
+    private void OnUnitChanged(ChangeEventArgs e) =>
         _unitYears = e.Value?.ToString() == "years";
-        SyncDefaultYear();
-    }
 
     private (string Periodicity, int? CustomMonths) Periodicity() => _none ? (PeriodicityRules.None, null) : _freq switch
     {
@@ -456,6 +457,7 @@
         _busy = true;
         _error = null;
         var (periodicity, customMonths) = Periodicity();
+        var (anchorDay, anchorMonth, anchorYear) = Anchor;
         try
         {
             if (Item is { } item)
@@ -467,9 +469,9 @@
                     CustomMonths = customMonths,
                     // Always sent: a switch back to « Après la dernière fois » must clear the anchor.
                     ScheduleMode = Mode,
-                    AnchorDay = Fixed ? _anchorDay : null,
-                    AnchorMonth = NeedsMonth ? _anchorMonth : null,
-                    AnchorYear = NeedsYear ? _anchorYear : null,
+                    AnchorDay = anchorDay,
+                    AnchorMonth = anchorMonth,
+                    AnchorYear = anchorYear,
                     // « » (not null) clears the memo: an absent or null field means « unchanged ».
                     Notes = _notes.Trim(),
                     // Only when a « Sans période » type with no record gets a period: the API refuses it otherwise.
@@ -484,9 +486,9 @@
                     Periodicity = periodicity,
                     CustomMonths = customMonths,
                     ScheduleMode = Mode,
-                    AnchorDay = Fixed ? _anchorDay : null,
-                    AnchorMonth = NeedsMonth ? _anchorMonth : null,
-                    AnchorYear = NeedsYear ? _anchorYear : null,
+                    AnchorDay = anchorDay,
+                    AnchorMonth = anchorMonth,
+                    AnchorYear = anchorYear,
                     LastMaintenance = _none ? null : _last.ToRequest(),
                     Notes = _notes.Trim().Length == 0 ? null : _notes.Trim(),
                 });

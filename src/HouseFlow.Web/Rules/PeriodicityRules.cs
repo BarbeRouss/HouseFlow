@@ -86,15 +86,30 @@ public static class PeriodicityRules
         DateOnly date, string? periodicity, int? anchorDay, int? anchorMonth, int? anchorYear = null, int? customMonths = null) =>
         GridMonths(periodicity, customMonths) is { } step ? OccurrenceAfter(date.AddDays(-1), step, anchorDay, anchorMonth, anchorYear) : date;
 
+    /// <summary>Earliest reference date of the « À date fixe » picker: the API takes an anchor year from 2000.</summary>
+    public static readonly DateOnly MinAnchorDate = new(2000, 1, 1);
+
+    /// <summary>Latest reference date of the picker: ten years ahead (the API takes an anchor year up to 2100).</summary>
+    public static DateOnly MaxAnchorDate(DateOnly today) => today.AddYears(10);
+
     /// <summary>
-    /// Year of the next occurrence of the day and month (today included): the default of the « Année » field of a
-    /// 2 ans / Autre fixed-date grid, so that the first due date is the next one on the calendar.
+    /// The « À date fixe » anchor (day, month, year) a reference date stands for, for a frequency picked with the date picker
+    /// (everything but 1 mois, which asks the day alone): 3 / 6 / 12 months only keep the day and the month (the year does not
+    /// change the grid); 2 ans and Autre also keep the year, which sets the phase (« every 2 years from 2027 »).
     /// </summary>
-    public static int NextOccurrenceYear(int day, int month, DateOnly today)
-    {
-        var thisYear = new DateOnly(today.Year, month, Math.Min(day, DateTime.DaysInMonth(today.Year, month)));
-        return thisYear >= today ? today.Year : today.Year + 1;
-    }
+    public static (int Day, int Month, int? Year) ToAnchor(DateOnly date, string? periodicity) =>
+        (date.Day, date.Month, UsesAnchorYear(periodicity) ? date.Year : null);
+
+    /// <summary>
+    /// The reference date shown when an existing type is edited. 3 / 6 / 12 months: the next grid occurrence from
+    /// <paramref name="today"/> (the stored anchor has no year). 2 ans / Autre: the stored first occurrence, its day brought back
+    /// to the last day of a shorter month (29 February of a non-leap year → 28 February).
+    /// </summary>
+    public static DateOnly ToDate(
+        int day, int month, int? year, string? periodicity, DateOnly today, int? customMonths = null) =>
+        UsesAnchorYear(periodicity) && year is { } y
+            ? new DateOnly(y, month, Math.Min(day, DateTime.DaysInMonth(y, month)))
+            : FirstOccurrenceOnOrAfter(today, periodicity, day, month, year, customMonths);
 
     // Occurrences sit on month indexes (year * 12 + month - 1) congruent to the anchor modulo the step. With an anchor
     // year the first occurrence itself is the reference (any step); without one the month alone places the grid, which
