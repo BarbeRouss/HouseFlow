@@ -44,10 +44,10 @@ public readonly record struct MaintenanceSchedule(
     /// <summary>
     /// The anchor year as it is stored by a « À date fixe » type: dropped (null) when <paramref name="intervalMonths"/> makes
     /// it useless (12 is a multiple of it), so a client that sends one anyway is tolerated. Any other mode keeps the value as
-    /// sent, for <see cref="Validate"/> to refuse it.
+    /// sent, for <see cref="Validate"/> to refuse it (so does an interval below 1: no modulo by zero here).
     /// </summary>
     public static int? NormalizeAnchorYear(int? intervalMonths, ScheduleMode mode, int? anchorYear) =>
-        mode == ScheduleMode.FixedDate && intervalMonths is { } n && !UsesAnchorYear(n) ? null : anchorYear;
+        mode == ScheduleMode.FixedDate && intervalMonths is >= 1 and var n && !UsesAnchorYear(n) ? null : anchorYear;
 
     /// <summary>R2: the next due date after a record made on <paramref name="lastDate"/>.</summary>
     public DateTime NextDue(DateTime lastDate)
