@@ -4,7 +4,8 @@ namespace HouseFlow.Web.Features.Shared;
 
 /// <summary>
 /// The device catalogue shared by P06 (setup) and M2 (add a device): single source of the types offered
-/// and of the default maintenance each one creates (spec P06 « CATALOGUE »).
+/// and of the maintenance each one suggests (spec P06 « CATALOGUE »). P06 creates it once the user ticks the
+/// device; M2 creates nothing — P10 proposes it on a device without maintenance.
 ///
 /// <see cref="Entry.Value"/> is what is stored in <c>Device.Type</c> (French label kept from the former
 /// catalogue so existing rows and the demo seed still resolve). Labels go through i18n
@@ -13,10 +14,10 @@ namespace HouseFlow.Web.Features.Shared;
 /// </summary>
 public static class DeviceCatalog
 {
-    /// <summary>A catalogue type and its default maintenance (name key + periodicity in months).</summary>
+    /// <summary>A catalogue type and its suggested maintenance (name key + periodicity in months).</summary>
     public sealed record Entry(string Id, string Value, string LabelKey, string TaskKey, int Months)
     {
-        /// <summary>API periodicity of the default maintenance (12 → Annual, 6 → Semestrial, 24 → Biennial).</summary>
+        /// <summary>API periodicity of the suggested maintenance (12 → Annual, 6 → Semestrial, 24 → Biennial).</summary>
         public string Periodicity => Months switch
         {
             12 => Periodicities.Annual,
@@ -27,7 +28,7 @@ public static class DeviceCatalog
             _ => Periodicities.Custom,
         };
 
-        /// <summary>Request creating the default maintenance, with the « Dernier entretien » choice (R2).</summary>
+        /// <summary>Request creating the suggested maintenance (P06), with the « Dernier entretien » choice (R2).</summary>
         public CreateMaintenanceTypeRequest MaintenanceRequest(Func<string, string> translate, LastMaintenance? last) => new()
         {
             Name = translate(TaskKey),
@@ -37,7 +38,7 @@ public static class DeviceCatalog
         };
     }
 
-    /// <summary>« Autre »: device created without maintenance (M2 only, not offered in P06).</summary>
+    /// <summary>« Autre »: no suggested maintenance (M2 only, not offered in P06).</summary>
     public const string OtherValue = "Autre";
     public const string OtherLabelKey = "catalog.types.other";
 

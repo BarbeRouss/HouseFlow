@@ -1,3 +1,4 @@
+@using HouseFlow.Web.Features.Shared
 @inherits AppComponentBase
 @inject ApiService Api
 
@@ -174,6 +175,9 @@
 
     /// <summary>Null = create; set = edit this type.</summary>
     [Parameter] public MaintenanceRowItem? Item { get; set; }
+
+    /// <summary>Create mode: the catalogue's suggested maintenance (P10 empty state) pre-fills name and frequency.</summary>
+    [Parameter] public DeviceCatalog.Entry? Suggestion { get; set; }
 
     /// <summary>After a successful save; the argument is true for a creation.</summary>
     [Parameter] public EventCallback<bool> OnSaved { get; set; }
@@ -419,6 +423,21 @@
                 var month = item.AnchorMonth ?? 1;
                 _stored = ($"{FixedPeriodicity}:{(FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null)}", day, month, item.AnchorYear);
                 _anchorDate = PeriodicityRules.ToDate(day, month, item.AnchorYear, FixedPeriodicity, ParisClock.Today, CustomMonths);
+            }
+        }
+        else if (Suggestion is { } suggestion)
+        {
+            // Pre-filled only: nothing is created before « Ajouter ». « Après la dernière fois » stays the schedule.
+            _name = T(suggestion.TaskKey);
+            if (suggestion.Months is 1 or 3 or 6 or 12 or 24)
+            {
+                _freq = suggestion.Months.ToString();
+            }
+            else
+            {
+                _freq = Other;
+                _unitYears = suggestion.Months % 12 == 0;
+                _customCount = _unitYears ? suggestion.Months / 12 : suggestion.Months;
             }
         }
         else

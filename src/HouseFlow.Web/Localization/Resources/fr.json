@@ -155,9 +155,7 @@
     "optional": "· facultatif",
     "submitAdd": "Ajouter l'appareil",
     "saveError": "Impossible d'enregistrer l'appareil. Réessayez.",
-    "addShort": "Ajouter",
-    "lastOf": "Dernier {task}",
-    "nextDue": "Prochain entretien : {date}."
+    "addShort": "Ajouter"
   },
   "maintenance": {
     "noPeriod": "Sans période",
@@ -696,6 +694,8 @@
     "maintenances": "Entretiens",
     "history": "Historique",
     "total": "Total : {amount}",
+    "suggestion": "Entretien suggéré",
+    "suggestionAddLabel": "Ajouter l'entretien suggéré : {name}",
     "noTypes": "Aucun entretien",
     "noHistory": "Aucun entretien enregistré pour l'instant.",
     "edit": "Modifier l'appareil",

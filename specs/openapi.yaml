@@ -496,8 +496,9 @@ paths:
       x-summary-en: Add a device
       description: |
         Ajoute un nouvel appareil à une maison (propriétaire ou collaborateur RW).
-        Avec `maintenanceType`, crée aussi son type d'entretien par défaut (catalogue M2/P06),
-        dans la même transaction, en appliquant le « dernier entretien » (R2).
+        Avec `maintenanceType` (P06 et clients API ; M2 ne l'envoie plus : la fiche P10 propose
+        l'entretien suggéré du catalogue), crée aussi son type d'entretien, dans la même
+        transaction, en appliquant le « dernier entretien » (R2).
       tags: [Devices]
       security:
         - bearerAuth: []

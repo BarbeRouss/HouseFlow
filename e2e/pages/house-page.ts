@@ -13,16 +13,12 @@ export type DeviceCatalogId =
   | 'pressurePump'
   | 'other';
 
-/** « Dernier entretien » (R2): « Date précise » (yyyy-mm-dd) or « Je ne sais pas » (default). */
-export type LastMaintenanceInput = { date: string } | 'unknown';
-
 export type NewDevice = {
   type: DeviceCatalogId;
   /** Default: the name pre-filled from the type label. */
   name?: string;
   brand?: string;
   model?: string;
-  lastMaintenance?: LastMaintenanceInput;
 };
 
 /**
@@ -72,19 +68,9 @@ export class HousePage {
     if (device.name !== undefined) await this.deviceModal.getByTestId('device-name').fill(device.name);
     if (device.brand) await this.deviceModal.getByTestId('device-brand').fill(device.brand);
     if (device.model) await this.deviceModal.getByTestId('device-model').fill(device.model);
-    if (device.lastMaintenance && device.type !== 'other') await this.setLastMaintenance(device.lastMaintenance);
     await this.deviceModal.getByTestId('device-modal-submit').click();
     await this.page.waitForURL(/\/fr\/devices\/[a-f0-9-]+$/, { timeout: 15000 });
     return this.page.url().split('/').pop()!;
-  }
-
-  async setLastMaintenance(value: LastMaintenanceInput) {
-    if (value === 'unknown') {
-      await this.deviceModal.getByTestId('device-last-maintenance-unknown').click();
-      return;
-    }
-    await this.deviceModal.getByTestId('device-last-maintenance-date-choice').click();
-    await this.deviceModal.getByTestId('device-last-maintenance-date').fill(value.date);
   }
 
   /** C4 rows of P09, in display order. */

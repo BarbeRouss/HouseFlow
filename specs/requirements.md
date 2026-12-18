@@ -51,9 +51,14 @@ identifie la maison partout où elle apparaît : cartes, page de la maison, invi
 
 ### Types d'appareils (catalogue)
 
-Chaque type du catalogue apporte son entretien par défaut et sa périodicité :
+Chaque type du catalogue propose un entretien suggéré et sa périodicité. Créer un appareil (M2) ne crée
+aucun entretien : la fiche de l'appareil (P10), tant qu'il n'a aucun entretien, propose l'entretien suggéré
+(nom et fréquence) avec un bouton « Ajouter » qui ouvre le formulaire d'entretien (M4) prérempli ; rien n'est
+créé avant son enregistrement. La suggestion n'est proposée qu'à ceux qui peuvent créer un entretien
+(propriétaire, collaborateur RW) et disparaît dès qu'un entretien existe. La configuration initiale (P06)
+crée, elle, l'entretien des équipements cochés :
 
-| Type | Entretien par défaut | Périodicité |
+| Type | Entretien suggéré | Périodicité |
 |------|---------------------|-------------|
 | Chaudière gaz | Entretien annuel | 1 an |
 | Détecteur de fumée | Test | 1 an |
@@ -64,7 +69,7 @@ Chaque type du catalogue apporte son entretien par défaut et sa périodicité :
 | Climatisation | Entretien | 1 an |
 | Alarme | Test de l'alarme | 1 an |
 | Pompe hydrophore | Filtres | 6 mois |
-| Autre | — (aucun entretien créé) | — |
+| Autre | — (aucune suggestion) | — |
 
 Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît.
 

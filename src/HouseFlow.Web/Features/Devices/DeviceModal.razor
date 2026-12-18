@@ -4,12 +4,10 @@
 
 @*
   M2 · Appareil — create (P09: « Ajouter un appareil » / « Ajouter », then the caller opens P10) or
-  edit (P10: « Modifier l'appareil » / « Enregistrer », no « Dernier entretien »). R5: owner + RW only
-  (the caller hides the entry point).
+  edit (P10: « Modifier l'appareil » / « Enregistrer »). R5: owner + RW only (the caller hides the entry point).
   Type (required): 4-column grid of type tiles (P06 catalogue + « Autre »), one radio group. Name (required): pre-filled with the type label
-  until the user edits it. Brand, model, installation date optional. « Dernier entretien »
-  (LastMaintenancePicker, R2) in creation only, hidden for « Autre ». A catalogue type also creates
-  its default maintenance (CreateDeviceRequest.maintenanceType); « Autre » creates none.
+  until the user edits it. Brand, model, installation date optional. Creating a device creates no maintenance:
+  P10 then suggests the catalogue's usual one (« Ajouter » opens M4, pre-filled).
 
     <DeviceModal Open="_add" HouseId="@house.Id" OnClose="…" OnSaved="id => Nav.NavigateTo(…/devices/{id})" />
     <DeviceModal Open="_edit" Device="device" OnClose="…" OnSaved="…" />
@@ -54,18 +52,6 @@
                    @bind="_installDate" />
         </div>
     </div>
-    @if (!IsEdit && _entry is { } entry)
-    {
-        @* « Dernier {entretien} » in a `background` inset, with the live R2 next due date. *@
-        <div class="flex flex-col rounded-xl bg-background p-3.5">
-            <LastMaintenancePicker @bind-Value="_last" TestId="device-last-maintenance" InputClass="hf-input-compact rounded-[9px]"
-                                   Label="@T("devices.lastOf", new { task = T(entry.TaskKey).ToLower(DateFormatter.Culture(Locale)) })" />
-            @if (_last.IsComplete(ParisClock.Today))
-            {
-                <p class="hf-help" data-testid="device-next-due">@T("devices.nextDue", new { date = NextDueLabel(entry) })</p>
-            }
-        </div>
-    }
 </Modal>
 
 @code {
@@ -86,21 +72,18 @@
     private bool IsEdit => Device is not null;
 
     private string? _type;
-    private DeviceCatalog.Entry? _entry;
     private string _name = "";
     private bool _nameEdited;
     private string _brand = "";
     private string _model = "";
     private DateOnly? _installDate;
-    private LastMaintenanceChoice _last = LastMaintenanceChoice.Unknown;
     private bool _busy;
     private string? _error;
     private bool _wasOpen;
 
     private bool IsValid =>
         !string.IsNullOrWhiteSpace(_type)
-        && !string.IsNullOrWhiteSpace(_name)
-        && (IsEdit || _entry is null || _last.IsComplete(ParisClock.Today));
+        && !string.IsNullOrWhiteSpace(_name);
 
     protected override void OnParametersSet()
     {
@@ -111,11 +94,9 @@
     private void Reset()
     {
         _error = null;
-        _last = LastMaintenanceChoice.Unknown;
         if (Device is { } d)
         {
             _type = d.Type;
-            _entry = DeviceCatalog.Find(d.Type);
             _name = d.Name;
             _nameEdited = true;
             _brand = d.Brand ?? "";
@@ -125,7 +106,6 @@
         else
         {
             _type = null;
-            _entry = null;
             _name = "";
             _nameEdited = false;
             _brand = "";
@@ -149,20 +129,10 @@
         </button>
     };
 
-    /// <summary>R2 first due date of the default maintenance from the « Dernier entretien » choice.</summary>
-    private string NextDueLabel(DeviceCatalog.Entry entry)
-    {
-        var today = ParisClock.Today;
-        var due = InitialDueRules.FirstDue(_last.Kind, _last.Date, entry.Months, today);
-        return InitialDueRules.PreviewLabel(due, today, Locale, (k, a) => T(k, a));
-    }
-
     private void SelectType(string value, string label)
     {
         _type = value;
-        _entry = DeviceCatalog.Find(value);
         if (!_nameEdited) _name = label;
-        if (_entry is null) _last = LastMaintenanceChoice.Unknown;
     }
 
     private void OnNameInput(ChangeEventArgs e)
@@ -197,7 +167,6 @@
             }
             else
             {
-                request.MaintenanceType = _entry?.MaintenanceRequest(k => T(k), _last.ToRequest());
                 var created = await Api.CreateDeviceAsync(HouseId!, request);
                 id = created.Id;
             }

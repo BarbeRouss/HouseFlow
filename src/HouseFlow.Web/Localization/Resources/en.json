@@ -155,9 +155,7 @@
     "optional": "· optional",
     "submitAdd": "Add the device",
     "saveError": "Couldn't save the device. Please try again.",
-    "addShort": "Add",
-    "lastOf": "Last {task}",
-    "nextDue": "Next maintenance: {date}."
+    "addShort": "Add"
   },
   "maintenance": {
     "noPeriod": "No period",
@@ -696,6 +694,8 @@
     "maintenances": "Tasks",
     "history": "History",
     "total": "Total: {amount}",
+    "suggestion": "Suggested maintenance",
+    "suggestionAddLabel": "Add the suggested maintenance: {name}",
     "noTypes": "No tasks",
     "noHistory": "No maintenance recorded yet.",
     "edit": "Edit device",
