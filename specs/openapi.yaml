@@ -55,7 +55,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.6.0
+  version: 0.6.1
   contact:
     name: HouseFlow Team
 
@@ -953,7 +953,9 @@ paths:
         - compteurs R3 : `toHandleCount` (= badge de navigation), `overdueCount`,
           `pendingCount`, `upToDateCount`, `totalCount` (« {à jour}/{total} à jour ») ;
         - `nextTask` : le prochain entretien à jour, celui dont l'échéance est la plus proche, pour l'état
-          « Tout est à jour · Prochain : … » ; null s'il n'y en a aucun.
+          « Tout est à jour · Prochain : … » ; null s'il n'y en a aucun ;
+        - `toFill` : les entretiens « À renseigner » (avec période, mode `AfterLastTime`, aucune intervention) : sans
+          échéance, hors de `tasks` et de tous les compteurs, triés par maison, appareil, nom.
       tags: [Maintenances]
       parameters:
         - $ref: '#/components/parameters/today'
@@ -3123,12 +3125,13 @@ components:
           type: string
         status:
           type: string
-          enum: [pending, overdue, up_to_date]
-          description: up_to_date seulement pour `Dashboard.nextTask`
+          enum: [pending, overdue, up_to_date, none]
+          description: up_to_date seulement pour `Dashboard.nextTask` ; none seulement dans `Dashboard.toFill`
         nextDueDate:
           type: string
           format: date
-          description: Jamais nulle (les entretiens sans échéance ne sont pas listés). Jour calendaire `yyyy-MM-dd` (voir Conventions)
+          nullable: true
+          description: Nulle seulement dans `Dashboard.toFill` (« À renseigner »), jamais ailleurs. Jour calendaire `yyyy-MM-dd` (voir Conventions)
         lastInterventionDate:
           type: string
           format: date
@@ -3208,6 +3211,13 @@ components:
             - $ref: '#/components/schemas/DueDate'
           nullable: true
           description: Prochain entretien à jour (celui dont l'échéance est la plus proche), null s'il n'y en a pas
+        toFill:
+          type: array
+          description: >-
+            Entretiens « À renseigner » (période, `AfterLastTime`, aucune intervention) : sans échéance (`nextDueDate`
+            nulle, `status` `none`), hors de tous les compteurs ; tri maison, appareil, nom
+          items:
+            $ref: '#/components/schemas/DueDate'
 
     # ==========================================================================
     # MEMBERS & INVITATIONS

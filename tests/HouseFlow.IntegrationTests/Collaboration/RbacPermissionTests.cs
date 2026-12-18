@@ -685,6 +685,39 @@ public class RbacPermissionTests
     }
 
     [Fact]
+    public async Task Dashboard_ToFill_FollowsRole_AndIsInvisibleToOtherUsers()
+    {
+        var ctx = await SetupFullHouseAsync();
+        var clients = new[] { (ctx.OwnerClient, true), (ctx.CollabRWClient, true), (ctx.CollabROClient, false), (ctx.TenantClient, true) };
+        // The house set-up may already hold tasks: the « À renseigner » one must not change the counters.
+        var totalsBefore = new List<int>();
+        foreach (var (client, _) in clients)
+            totalsBefore.Add((await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>())!.TotalCount);
+        var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
+            new CreateDeviceRequestDto(maintenance: new DeviceMaintenanceRequestDto(
+                intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                lastInterventionDate: null,
+                notes: null, name: "Ramonage"),
+                name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
+            .Content.ReadAsJsonAsync<DeviceDto>();
+
+        for (var i = 0; i < clients.Length; i++)
+        {
+            var (client, canLog) = clients[i];
+            var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
+            var row = dashboard!.ToFill.Single(t => t.DeviceId == device!.Id);
+            row.NextDueDate.Should().BeNull();
+            row.Status.Should().Be("none");
+            row.CanLogInterventions.Should().Be(canLog);
+            dashboard.Tasks.Should().NotContain(t => t.DeviceId == device.Id);
+            dashboard.TotalCount.Should().Be(totalsBefore[i]);
+        }
+
+        var (stranger, _) = await RegisterUserAsync("Eve", "Stranger");
+        (await (await stranger.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>())!.ToFill.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task Dashboard_TaskCapabilities_FollowRoleAndTenantCostRight()
     {
         var ctx = await SetupFullHouseAsync();

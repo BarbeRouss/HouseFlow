@@ -156,8 +156,8 @@ public record DueDateDto(
     string DeviceType,
     Guid HouseId,
     string HouseName,
-    string Status, // pending, overdue (up_to_date only for DashboardDto.NextTask)
-    DateOnly NextDueDate,
+    string Status, // pending, overdue (up_to_date only for DashboardDto.NextTask, none only in DashboardDto.ToFill)
+    DateOnly? NextDueDate, // null only in DashboardDto.ToFill (« À renseigner »)
     DateOnly? LastInterventionDate,
     int? IntervalMonths,
     string ScheduleMode,
@@ -185,5 +185,7 @@ public record DashboardDto(
     int PendingCount,
     int UpToDateCount,
     int TotalCount,
-    DueDateDto? NextTask
+    DueDateDto? NextTask,
+    // « À renseigner »: a period, no intervention. No due date, outside every counter; house, device, name order.
+    IEnumerable<DueDateDto> ToFill
 );

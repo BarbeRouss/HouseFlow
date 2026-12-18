@@ -443,9 +443,9 @@ public sealed class DueDate
     public string DeviceType { get; set; } = "";
     public string HouseId { get; set; } = "";
     public string HouseName { get; set; } = "";
-    /// <summary>pending | overdue (up_to_date only for <see cref="Dashboard.NextTask"/>).</summary>
+    /// <summary>pending | overdue (up_to_date only for <see cref="Dashboard.NextTask"/>, none only in <see cref="Dashboard.ToFill"/>).</summary>
     public string Status { get; set; } = "pending";
-    /// <summary>Never null since the redesign (R2).</summary>
+    /// <summary>Null only in <see cref="Dashboard.ToFill"/> (« À renseigner »: a period, no intervention yet).</summary>
     public string? NextDueDate { get; set; }
     public string? LastInterventionDate { get; set; }
     /// <summary>Calendar months between two due dates; null = « Sans période ».</summary>
@@ -477,6 +477,8 @@ public sealed class Dashboard
     public int TotalCount { get; set; }
     /// <summary>Soonest up-to-date task, for « Tout est à jour · Prochain : … » (null if none).</summary>
     public DueDate? NextTask { get; set; }
+    /// <summary>« À renseigner »: a period, no intervention yet. No due date, outside every counter; house, device, name order.</summary>
+    public List<DueDate> ToFill { get; set; } = new();
 }
 
 // ---------- Members / Invitations ----------

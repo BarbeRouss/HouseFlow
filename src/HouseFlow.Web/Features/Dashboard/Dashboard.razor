@@ -8,7 +8,8 @@
 @* P07 · Accueil — « qu'est-ce que je dois faire ? » and do it without leaving the page (specs/ux P07).
    Header « Bonjour {prénom} » / « {n} entretien(s) à traiter » / « dont {r} en retard » + score card
    (ring « x/y », « entretiens à jour », « sur {n} maisons », R3); every task to handle in C3 rows,
-   in two framed lists under « EN RETARD » / « DANS LES 30 JOURS »; « Mes maisons » as C4 cards
+   in two framed lists under « EN RETARD » / « DANS LES 30 JOURS »; « À renseigner (n) » (#481: a period, no
+   intervention yet, so no due date; hidden when empty) as a third list under them; « Mes maisons » as C4 cards
    (1 / 2 / 3 columns) + « Tout voir » → P08. n = 0 → « Tout est à jour · Prochain : … »;
    no house → the « Commencer » block only. *@
 <div class="hf-gutter mx-auto flex w-full max-w-app flex-col gap-[26px] pb-11 pt-7" data-testid="dashboard-page">
@@ -47,6 +48,19 @@
                         </div>
                     }
 
+                    @if (data.ToFill.Count > 0)
+                    {
+                        <section class="flex flex-col gap-2.5" aria-labelledby="dashboard-to-fill-title" data-testid="dashboard-to-fill">
+                            <h2 id="dashboard-to-fill-title" class="hf-section-label text-muted-foreground">@T("dashboard.groupToFill", new { count = data.ToFill.Count })</h2>
+                            <div class="hf-box">
+                                @foreach (var item in data.ToFill)
+                                {
+                                    <MaintenanceRow @key="item.TypeId" Item="item" Context="MaintenanceRowContext.Dashboard" />
+                                }
+                            </div>
+                        </section>
+                    }
+
                     <section class="flex flex-col gap-3.5" aria-labelledby="dashboard-houses-title">
                         <div class="flex items-baseline justify-between gap-3">
                             <h2 id="dashboard-houses-title" class="hf-h2 text-foreground">@T("dashboard.housesTitle")</h2>
@@ -73,7 +87,7 @@
 
     /// <summary>GET /dashboard (tasks + R3 counters) and GET /houses (C4 cards), loaded together.</summary>
     private sealed record HomeData(HouseFlow.Web.Api.Dashboard Dashboard, List<HouseSummary> Houses,
-        List<MaintenanceRowItem> Overdue, List<MaintenanceRowItem> DueSoon);
+        List<MaintenanceRowItem> Overdue, List<MaintenanceRowItem> DueSoon, List<MaintenanceRowItem> ToFill);
 
     private async Task<HomeData> LoadAsync()
     {
@@ -90,7 +104,9 @@
             .ToList();
         return new HomeData(dashboard, houses,
             items.Where(i => i.DueStatus == DueStatus.Overdue).ToList(),
-            items.Where(i => i.DueStatus != DueStatus.Overdue).ToList());
+            items.Where(i => i.DueStatus != DueStatus.Overdue).ToList(),
+            // « À renseigner »: already sorted (house, device, name) by the API; no due date, no rule here.
+            dashboard.ToFill.Select(t => MaintenanceRowItem.From(t)).ToList());
     }
 
     private async Task ReloadAsync()

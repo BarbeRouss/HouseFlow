@@ -1822,14 +1822,14 @@ namespace HouseFlow.Contracts
         public string? HouseName { get; }
 
         /// <summary>
-        /// up_to_date seulement pour `Dashboard.nextTask`
+        /// up_to_date seulement pour `Dashboard.nextTask` ; none seulement dans `Dashboard.toFill`
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DueDateStatus>))]
         public DueDateStatus? Status { get; }
 
         /// <summary>
-        /// Jamais nulle (les entretiens sans échéance ne sont pas listés). Jour calendaire `yyyy-MM-dd` (voir Conventions)
+        /// Nulle seulement dans `Dashboard.toFill` (« À renseigner »), jamais ailleurs. Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
         public System.DateOnly? NextDueDate { get; }
@@ -1942,7 +1942,7 @@ namespace HouseFlow.Contracts
     public partial class Dashboard
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public Dashboard(DueDate? @nextTask, int? @overdueCount, int? @pendingCount, System.Collections.Generic.IEnumerable<DueDate>? @tasks, int? @toHandleCount, int? @totalCount, int? @upToDateCount)
+        public Dashboard(DueDate? @nextTask, int? @overdueCount, int? @pendingCount, System.Collections.Generic.IEnumerable<DueDate>? @tasks, System.Collections.Generic.IEnumerable<DueDate>? @toFill, int? @toHandleCount, int? @totalCount, int? @upToDateCount)
         {
             this.Tasks = @tasks;
             this.ToHandleCount = @toHandleCount;
@@ -1951,6 +1951,7 @@ namespace HouseFlow.Contracts
             this.UpToDateCount = @upToDateCount;
             this.TotalCount = @totalCount;
             this.NextTask = @nextTask;
+            this.ToFill = @toFill;
         }
 
         /// <summary>
@@ -1985,6 +1986,12 @@ namespace HouseFlow.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextTask")]
         public DueDate? NextTask { get; }
+
+        /// <summary>
+        /// Entretiens « À renseigner » (période, `AfterLastTime`, aucune intervention) : sans échéance (`nextDueDate` nulle, `status` `none`), hors de tous les compteurs ; tri maison, appareil, nom
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("toFill")]
+        public System.Collections.Generic.IEnumerable<DueDate>? ToFill { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -3388,6 +3395,9 @@ namespace HouseFlow.Contracts
 
         [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
         Up_to_date = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"none")]
+        None = 3,
 
     }
 

@@ -75,7 +75,10 @@ test.describe('« À renseigner » — no guessed due date (#478)', () => {
 
     await openAs(page, s, '/fr/dashboard');
     await expect(page.getByTestId('dashboard-greeting')).toHaveText('Bonjour Maint');
-    await expect(page.getByTestId('maintenance-row')).toHaveCount(0);
+    // #481: the type is listed apart under « À renseigner (1) », and nowhere among the tasks to handle.
+    await expect(page.getByTestId('dashboard-tasks')).toHaveCount(0);
+    await expect(page.getByTestId('dashboard-to-fill').getByTestId('maintenance-row')).toHaveCount(1);
+    await expect(page.getByTestId('maintenance-row')).toHaveCount(1);
   });
 
   test('« To fill in » in English', async ({ page, request }) => {

@@ -231,7 +231,7 @@ public class DueDatesTests
         var soonTask = tasksList.Single(t => t.MaintenanceName == "Revision Annuelle");
         soonTask.Status.Should().Be("pending");
         soonTask.LastInterventionDate.Should().Be(DueInTenDays(12));
-        (soonTask.NextDueDate.DayNumber - Today.DayNumber).Should().BeInRange(9, 11);
+        (soonTask.NextDueDate!.Value.DayNumber - Today.DayNumber).Should().BeInRange(9, 11);
     }
 
     [Fact]

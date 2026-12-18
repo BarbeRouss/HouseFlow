@@ -359,7 +359,9 @@ namespace HouseFlow.API.Generated
         /// <br/>- compteurs R3 : `toHandleCount` (= badge de navigation), `overdueCount`,
         /// <br/>  `pendingCount`, `upToDateCount`, `totalCount` (« {à jour}/{total} à jour ») ;
         /// <br/>- `nextTask` : le prochain entretien à jour, celui dont l'échéance est la plus proche, pour l'état
-        /// <br/>  « Tout est à jour · Prochain : … » ; null s'il n'y en a aucun.
+        /// <br/>  « Tout est à jour · Prochain : … » ; null s'il n'y en a aucun ;
+        /// <br/>- `toFill` : les entretiens « À renseigner » (avec période, mode `AfterLastTime`, aucune intervention) : sans
+        /// <br/>  échéance, hors de `tasks` et de tous les compteurs, triés par maison, appareil, nom.
         /// </remarks>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
         /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
