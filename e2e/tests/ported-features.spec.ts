@@ -63,7 +63,7 @@ test.describe('Edit device', () => {
     await page.getByTestId('device-brand').fill('Bosch');
     await page.getByTestId('device-model').fill('GC7000');
     await Promise.all([
-      page.waitForResponse(r => /\/devices\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT'),
+      page.waitForResponse(r => /\/devices\/[a-f0-9-]+(\\?.*)?$/.test(r.url()) && r.request().method() === 'PUT'),
       page.getByRole('button', { name: /save|enregistrer/i }).last().click(),
     ]);
 
