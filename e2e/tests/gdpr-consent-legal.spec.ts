@@ -1,5 +1,7 @@
 import { test, expect, Page } from '@playwright/test';
 import { execFileSync } from 'child_process';
+import { readFileSync } from 'fs';
+import { resolve } from 'path';
 
 /**
  * RGPD — acceptation des CGU à l'inscription (issue #135) et pages légales (issue #134).
@@ -13,8 +15,17 @@ import { execFileSync } from 'child_process';
 const uniqueEmail = () => `gdpr-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@houseflow.test`;
 // Version de politique en vigueur (GdprPolicy.CurrentPolicyVersion / LegalConstants.PolicyVersion).
 // Codée en dur dans quatre attentes auparavant : chaque incrément de politique cassait la suite
-// alors que le produit était sain.
-const POLICY_VERSION = process.env.POLICY_VERSION || '2026-12-12';
+// alors que le produit était sain. Lue dans la constante du backend (POLICY_VERSION l'emporte si posée),
+// de sorte qu'aucune date ne soit recopiée ici.
+function readPolicyVersion(): string {
+  const source = readFileSync(
+    resolve(__dirname, '../../src/HouseFlow.Application/Common/GdprPolicy.cs'),
+    'utf-8');
+  const match = source.match(/CurrentPolicyVersion\s*=\s*"(\d{4}-\d{2}-\d{2})"/);
+  if (!match) throw new Error('GdprPolicy.CurrentPolicyVersion introuvable');
+  return match[1];
+}
+const POLICY_VERSION = process.env.POLICY_VERSION || readPolicyVersion();
 
 const PASSWORD = 'TestPassword123!';
 

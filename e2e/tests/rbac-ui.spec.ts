@@ -245,7 +245,7 @@ test.describe('RBAC UI Validation', () => {
 });
 
 // ====================================================================
-// M5: the owner sets a tenant's rights (« Enregistrer un entretien », « Voir les coûts »)
+// M5: the owner sets a tenant's rights (« Enregistrer une intervention », « Voir les coûts »)
 // ====================================================================
 
 test.describe('Tenant rights (M5, owner only)', () => {
