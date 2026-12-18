@@ -192,7 +192,7 @@
                     // suggestions), closes first — with its own handler. A disclosure button
                     // (aria-expanded, e.g. M4 « Planification ») is not a popup: Esc closes the modal.
                     const t = e.target && e.target.closest ? e.target : null;
-                    if (e.defaultPrevented || (t && (t.closest('[data-hf-menu]') || (t.getAttribute('role') === 'combobox' && t.getAttribute('aria-expanded') === 'true'))) return;
+                    if (e.defaultPrevented || (t && (t.closest('[data-hf-menu]') || (t.getAttribute('role') === 'combobox' && t.getAttribute('aria-expanded') === 'true')))) return;
                     // Document level: Esc works even when the focus fell out of the dialog
                     // (e.g. onto <body> when the focused button got disabled).
                     e.preventDefault();
