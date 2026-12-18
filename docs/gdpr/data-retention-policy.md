@@ -287,7 +287,7 @@ Il est en outre rappelé, conformément à l'**Art. 77(1)**, que toute personne 
 
 **Question.** Que devient une maison partagée lorsque son propriétaire supprime son compte ?
 
-**Analyse.** Une maison, ses équipements et son historique d'entretien constituent des données **partagées** : elles forment aussi l'historique des autres membres, qui les ont parfois alimentées. Les détruire reviendrait à effacer les données de tiers qui n'ont rien demandé — au-delà du droit du partant, qui porte sur **ses** données. À l'inverse, conserver une maison sans propriétaire produirait un enregistrement orphelin que plus personne ne pourrait administrer ni supprimer, en contradiction avec l'article 5(1)(e).
+**Analyse.** Une maison, ses équipements et son historique des interventions constituent des données **partagées** : elles forment aussi l'historique des autres membres, qui les ont parfois alimentées. Les détruire reviendrait à effacer les données de tiers qui n'ont rien demandé — au-delà du droit du partant, qui porte sur **ses** données. À l'inverse, conserver une maison sans propriétaire produirait un enregistrement orphelin que plus personne ne pourrait administrer ni supprimer, en contradiction avec l'article 5(1)(e).
 
 **Décision (2026-09-11).** À la suppression du compte propriétaire :
 
