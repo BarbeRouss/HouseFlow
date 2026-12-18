@@ -1,5 +1,4 @@
 using HouseFlow.Web.Api;
-using HouseFlow.Web.Rules;
 
 namespace HouseFlow.Web.Features.Shared;
 
@@ -29,12 +28,12 @@ public static class DemoData
         var namur = t("landing.demo.houseNamur");
         var tasks = new List<DueDate>
         {
-            Item(today, "demo-chimney", t("landing.demo.chimney"), "demo-stove", t("landing.demo.stove"), "Poêle à Bois",
-                spa, today.AddDays(-OverdueDays), t("landing.demo.chimneyMemo")),
-            Item(today, "demo-boiler", t("landing.demo.boilerService"), "demo-boiler-device", t("landing.demo.boiler"), "Chaudière Gaz",
-                namur, today.AddDays(DueInDays)),
-            Item(today, "demo-smoke", t("landing.demo.smokeTest"), "demo-smoke-device", t("landing.demo.smoke"), "Détecteur de Fumée",
-                namur, today.AddDays(SmokeTestInDays)),
+            Item("demo-chimney", t("landing.demo.chimney"), "demo-stove", t("landing.demo.stove"), "Poêle à Bois",
+                spa, today.AddDays(-OverdueDays), "overdue", t("landing.demo.chimneyMemo")),
+            Item("demo-boiler", t("landing.demo.boilerService"), "demo-boiler-device", t("landing.demo.boiler"), "Chaudière Gaz",
+                namur, today.AddDays(DueInDays), "pending"),
+            Item("demo-smoke", t("landing.demo.smokeTest"), "demo-smoke-device", t("landing.demo.smoke"), "Détecteur de Fumée",
+                namur, today.AddDays(SmokeTestInDays), "pending"),
         };
         return new Api.Dashboard
         {
@@ -47,8 +46,8 @@ public static class DemoData
         };
     }
 
-    private static DueDate Item(DateOnly today, string id, string name, string deviceId, string device, string deviceType,
-        string house, DateOnly due, string? memo = null) => new()
+    private static DueDate Item(string id, string name, string deviceId, string device, string deviceType,
+        string house, DateOnly due, string status, string? memo = null) => new()
     {
         MaintenanceId = id,
         MaintenanceName = name,
@@ -57,7 +56,7 @@ public static class DemoData
         DeviceType = deviceType,
         HouseId = "demo-house",
         HouseName = house,
-        Status = StatusRules.Compute(due, today, 12) == DueStatus.Overdue ? "overdue" : "pending",
+        Status = status, // written down: the public preview has no API, and the front end computes no status
         NextDueDate = due.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         IntervalMonths = 12,
         CanLogInterventions = true,

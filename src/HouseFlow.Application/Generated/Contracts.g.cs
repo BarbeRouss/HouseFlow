@@ -1418,6 +1418,154 @@ namespace HouseFlow.Contracts
 
     }
 
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MaintenancePreviewRequest
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public MaintenancePreviewRequest(System.Collections.Generic.IEnumerable<MaintenancePreviewItem> @items)
+        {
+            this.Items = @items;
+        }
+
+        /// <summary>
+        /// Un élément par entretien à prévisualiser (le formulaire d'entretien en envoie un, la configuration des appareils une ligne par entretien).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("items")]
+        [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.MinLength(1)]
+        [System.ComponentModel.DataAnnotations.MaxLength(50)]
+        public System.Collections.Generic.IEnumerable<MaintenancePreviewItem> Items { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    /// <summary>
+    /// Les champs de `CreateMaintenanceRequest` qui décident de l'échéance, avec la même validation
+    /// <br/>(`name` et `notes` n'y entrent pas). `lastIntervention` omis = `Unknown`.
+    /// <br/>
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MaintenancePreviewItem
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public MaintenancePreviewItem(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int @intervalMonths, LastIntervention? @lastIntervention, ScheduleMode? @scheduleMode)
+        {
+            this.IntervalMonths = @intervalMonths;
+            this.LastIntervention = @lastIntervention;
+            this.ScheduleMode = @scheduleMode;
+            this.AnchorDay = @anchorDay;
+            this.AnchorMonth = @anchorMonth;
+            this.AnchorYear = @anchorYear;
+        }
+
+        /// <summary>
+        /// Nombre de mois calendaires entre deux échéances. Obligatoire : un entretien « Sans période » n'a pas d'échéance à prévisualiser.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("intervalMonths")]
+        [System.ComponentModel.DataAnnotations.Range(1, 120)]
+        public int IntervalMonths { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("lastIntervention")]
+        public LastIntervention? LastIntervention { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("scheduleMode")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ScheduleMode>))]
+        public ScheduleMode? ScheduleMode { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("anchorDay")]
+        [System.ComponentModel.DataAnnotations.Range(1, 31)]
+        public int? AnchorDay { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
+        [System.ComponentModel.DataAnnotations.Range(1, 12)]
+        public int? AnchorMonth { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
+        [System.ComponentModel.DataAnnotations.Range(2000, 2100)]
+        public int? AnchorYear { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MaintenancePreviewResponse
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public MaintenancePreviewResponse(System.Collections.Generic.IEnumerable<MaintenancePreviewResult> @items)
+        {
+            this.Items = @items;
+        }
+
+        /// <summary>
+        /// Même ordre et même nombre d'éléments que la requête.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("items")]
+        [System.ComponentModel.DataAnnotations.Required]
+        public System.Collections.Generic.IEnumerable<MaintenancePreviewResult> Items { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class MaintenancePreviewResult
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public MaintenancePreviewResult(System.DateOnly @nextDueDate, MaintenancePreviewResultStatus @status)
+        {
+            this.NextDueDate = @nextDueDate;
+            this.Status = @status;
+        }
+
+        /// <summary>
+        /// Échéance qu'aurait l'entretien créé aujourd'hui (jour calendaire `yyyy-MM-dd`, voir Conventions).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        public System.DateOnly NextDueDate { get; }
+
+        /// <summary>
+        /// Statut R1 de cette échéance à la date `today` de l'appelant (voir `MaintenanceStatus`).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenancePreviewResultStatus>))]
+        public MaintenancePreviewResultStatus Status { get; }
+
+        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
+
+        [System.Text.Json.Serialization.JsonExtensionData]
+        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
+        {
+            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
+            set { _additionalProperties = value; }
+        }
+
+    }
+
     /// <summary>
     /// Type d'entretien avec son statut actuel
     /// </summary>
@@ -1616,6 +1764,29 @@ namespace HouseFlow.Contracts
             get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
             set { _additionalProperties = value; }
         }
+
+    }
+
+    /// <summary>
+    /// Intervention enregistrée, avec la prochaine échéance de son entretien
+    /// </summary>
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public partial class InterventionCreated : Intervention
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public InterventionCreated(decimal? @cost, System.DateTime? @createdAt, System.DateOnly? @date, System.Guid? @id, System.Guid? @maintenanceId, string? @maintenanceName, System.DateOnly? @maintenanceNextDueDate, string? @notes, string? @provider)
+            : base(cost, createdAt, date, id, maintenanceId, maintenanceName, notes, provider)
+        {
+            this.MaintenanceNextDueDate = @maintenanceNextDueDate;
+        }
+
+        /// <summary>
+        /// Prochaine échéance de l'entretien après cet enregistrement (R2, jour calendaire `yyyy-MM-dd`) ;
+        /// <br/>null pour un entretien « Sans période ». Affichée par « Prochain : … » après « C'est fait ».
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("maintenanceNextDueDate")]
+        public System.DateOnly? MaintenanceNextDueDate { get; }
 
     }
 
@@ -3225,6 +3396,21 @@ namespace HouseFlow.Contracts
 
         [System.Runtime.Serialization.EnumMember(Value = @"FixedDate")]
         FixedDate = 1,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum MaintenancePreviewResultStatus
+    {
+
+        [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
+        Up_to_date = 0,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"pending")]
+        Pending = 1,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
+        Overdue = 2,
 
     }
 

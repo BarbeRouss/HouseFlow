@@ -16,7 +16,7 @@ namespace HouseFlow.Application.Common;
 /// date (the upcoming one on a tie) and the due date is the occurrence after it: it never depends on how early or late
 /// the record was made, beyond which occurrence it falls closest to. The day is recomputed for each occurrence
 /// (<c>min(anchorDay, days in month)</c>), never chained with AddMonths, so an anchor on the 31st does not drift.
-/// Mirrored client-side by <c>HouseFlow.Web.Rules.IntervalRules</c> (same cases in both unit test suites).<br/>
+/// The only implementation of these rules (ADR-004): the front end asks <c>POST /maintenances/preview</c> instead of copying them.<br/>
 /// <b>IntervalMonths = null</b> (« Sans période »): no period, so no due date and no status — <see cref="NextDue"/>,
 /// <see cref="PeriodDaysAfter"/> and <see cref="NoHistoryDue"/> throw; callers check <see cref="HasPeriod"/> first.
 /// </remarks>

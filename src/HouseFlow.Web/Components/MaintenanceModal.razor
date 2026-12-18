@@ -98,9 +98,18 @@
         @{ var summary = FixedSummary(); }
         <p class="@(summary is null ? "sr-only" : "hf-help")" aria-live="polite" data-testid="type-fixed-summary">@summary</p>
     </div>
-    @if (ShowsFirstDue && NextDueLabel() is { } nextDue)
+    @* « Prochaine échéance »: computed by the API (POST /maintenances/preview), never here (ADR-004). The container is always there so the
+       polite live region announces the value when it changes; the previous value stays, dimmed, while the next one is loading; no value at all
+       when the call fails or the device is offline (the form stays usable). *@
+    @if (ShowsFirstDue)
     {
-        <p class="-mt-1 text-sm text-muted-foreground" data-testid="type-next-due">@T("typeModal.nextDue", new { date = nextDue })</p>
+        <div class="-mt-1 min-h-5" aria-live="polite" aria-busy="@(_preview!.Loading ? "true" : "false")" data-testid="type-next-due-region">
+            @if (NextDueLabel() is { } nextDue)
+            {
+                <p class="text-sm text-muted-foreground transition-opacity @(_preview.Loading ? "opacity-60" : "")" data-testid="type-next-due"
+                   data-loading="@(_preview.Loading ? "true" : "false")">@T("typeModal.nextDue", new { date = nextDue })</p>
+            }
+        </div>
     }
     <div>
         @if (!_memoOpen)
@@ -232,9 +241,25 @@
         _focusMemo = true;
     }
 
+    private DuePreview? _preview;
+
+    protected override void OnInitialized()
+    {
+        base.OnInitialized();
+        _preview = new DuePreview((items, ct) => Api.PreviewMaintenancesAsync(items, ct), () => InvokeAsync(StateHasChanged));
+    }
+
+    public override void Dispose()
+    {
+        _preview?.Dispose();
+        base.Dispose();
+    }
+
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
+        // Nothing changes while the form stands for the same request: only a change asks the API again (debounced).
+        _preview?.Update(PreviewItem() is { } request ? new[] { request } : null);
         if (!_focusMemo) return;
         _focusMemo = false;
         await _memoField.FocusAsync();
@@ -322,9 +347,9 @@
             if (!NeedsDate) return (_anchorDay, null, null);
             if (FrequencyMonths is not { } months) return (null, null, null);
             if (UsesStoredAnchor && _stored is { } s)
-                return (s.Day, s.Month, IntervalRules.UsesAnchorYear(months) ? s.Year : null);
+                return (s.Day, s.Month, s.Year);
             if (_anchorDate is not { } date) return (null, null, null);
-            var (day, month, year) = IntervalRules.ToAnchor(date, months);
+            var (day, month, year) = IntervalRules.ToAnchor(date);
             return (day, month, year);
         }
     }
@@ -352,27 +377,32 @@
         _showAnchorErrors = false;
     }
 
-    /// <summary>First due date of a type without « Dernière intervention » (« Je ne sais pas »: creation + 30 days, or the grid's first occurrence from there); null while the schedule is incomplete.</summary>
-    private string? NextDueLabel()
+    /// <summary>
+    /// What the form stands for as a preview request: a type without « Dernière intervention » (« Je ne sais pas »), which the API
+    /// starts at creation + 30 days or on the grid's first occurrence from there. Null while the schedule is incomplete or invalid, and
+    /// when no preview is shown.
+    /// </summary>
+    private MaintenancePreviewItem? PreviewItem()
     {
-        if (_none) return null;
-        var today = ClientDate.Today;
-        DateOnly due;
-        if (Fixed)
+        if (!Open || !ShowsFirstDue || FrequencyMonths is not { } months || months < 1 || months > IntervalRules.MaxMonths) return null;
+        if (Fixed && AnchorError is not null) return null;
+        var (day, month, year) = Anchor;
+        return new MaintenancePreviewItem
         {
-            if (AnchorError is not null) return null;
-            var (day, month, year) = Anchor;
-            if (FrequencyMonths is not { } fixedMonths) return null;
-            due = InitialDueRules.FirstDueFixedDate(InitialDueRules.KindUnknown, null, fixedMonths,
-                day, month, today, year);
-        }
-        else
-        {
-            if (FrequencyMonths is not { } months) return null;
-            due = InitialDueRules.FirstDue(InitialDueRules.KindUnknown, null, months, today);
-        }
-        return InitialDueRules.PreviewLabel(due, today, Locale, (k, a) => T(k, a));
+            IntervalMonths = months,
+            ScheduleMode = Mode,
+            AnchorDay = day,
+            AnchorMonth = month,
+            AnchorYear = year,
+            LastIntervention = LastIntervention.Unknown(),
+        };
     }
+
+    /// <summary>The API's due date, worded like every due date (R4); null while there is none.</summary>
+    private string? NextDueLabel() =>
+        ShowsFirstDue && _preview?.First is { } result && DateFormatter.ParseDate(result.NextDueDate) is { } due
+            ? DateFormatter.Relative(due, ClientDate.Today, Locale, (k, a) => T(k, a))
+            : null;
 
     /// <summary>Memo longer than the API limit (measured on the trimmed text, which is what is sent).</summary>
     private bool MemoTooLong => _notes.Trim().Length > MemoMax;
@@ -440,8 +470,8 @@
             {
                 var month = item.AnchorMonth ?? 1;
                 _stored = (FrequencyMonths, day, month, item.AnchorYear);
-                if (FrequencyMonths is { } storedMonths)
-                    _anchorDate = IntervalRules.ToDate(day, month, item.AnchorYear, storedMonths, ClientDate.Today);
+                if (FrequencyMonths is not null)
+                    _anchorDate = IntervalRules.ToDate(day, month, item.AnchorYear, ClientDate.Today);
             }
         }
         else if (Suggestion is { } suggestion)

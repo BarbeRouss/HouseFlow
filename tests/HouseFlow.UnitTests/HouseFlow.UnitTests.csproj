@@ -50,6 +50,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Localization/LocaleUrl.cs" Link="Web/Localization/LocaleUrl.cs" />
     <!-- « Dernière intervention » choice model (#429); needs the client LastIntervention contract. -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Components/LastInterventionChoice.cs" Link="Web/Components/LastInterventionChoice.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Components/DuePreview.cs" Link="Web/Components/DuePreview.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Api/Dtos.cs" Link="Web/Api/Dtos.cs" />
   </ItemGroup>
 

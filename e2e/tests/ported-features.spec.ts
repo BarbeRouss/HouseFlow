@@ -34,7 +34,7 @@ test.describe('Dashboard upcoming tasks', () => {
     await modal.getByTestId('type-name').fill('Nettoyage Tableau');
     await modal.getByTestId('type-freq').selectOption('12');
     await Promise.all([
-      page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST'),
+      page.waitForResponse(r => /\/devices\/[a-f0-9-]+\/maintenances(\?.*)?$/.test(r.url()) && r.request().method() === 'POST'),
       modal.getByTestId('type-save').click(),
     ]);
     await expect(modal).toBeHidden({ timeout: 10000 });
