@@ -82,7 +82,7 @@ export async function createType(
 export async function logRecord(
   request: APIRequestContext,
   s: Session,
-  typeId: string,
+  maintenanceId: string,
   record: { date: string; cost?: number; provider?: string; notes?: string },
 ): Promise<string> {
   const res = await request.post(`${API_URL}/api/v1/maintenances/${maintenanceId}/interventions`, {

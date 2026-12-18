@@ -26,7 +26,7 @@ public class McpServerTests
 
     private const string HouseNotFound = "House not found, or you have no access to it. Call list_houses to get valid ids.";
     private const string DeviceNotFound = "Device not found, or you have no access to it. Call list_devices to get valid ids.";
-    private const string MaintenanceNotFound = "Maintenance type not found, or you have no access to it. Call get_device to get valid ids.";
+    private const string MaintenanceNotFound = "Maintenance not found, or you have no access to it. Call get_device to get valid ids.";
     private const string InterventionNotFound = "Intervention not found, or you have no access to it. Call list_interventions to get valid ids.";
     private const string WriteScopeMessage = "This tool requires the 'houses:write' scope. Reconnect HouseFlow in your MCP client and grant write access.";
 
@@ -170,7 +170,7 @@ public class McpServerTests
             destructiveHint.ValueKind.Should().BeOneOf(JsonValueKind.True, JsonValueKind.False);
         }
         tools.Select(t => t.GetProperty("annotations").GetProperty("title").GetString()).Should().BeEquivalentTo(
-            "List houses", "Get house", "List devices", "Get device", "List interventions", "List upcoming tasks",
+            "List houses", "Get house", "List devices", "Get device", "List interventions", "List due dates",
             "Log an intervention", "Update an intervention", "Add a device", "Update a device");
         tools.Should().OnlyContain(t => !t.GetProperty("annotations").GetProperty("destructiveHint").GetBoolean());
         foreach (var tool in tools)
