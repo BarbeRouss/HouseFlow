@@ -59,6 +59,8 @@
     private MaintenanceRowItem? _typeItem;
     private string? _typeDeviceId;
     private string? _typeDeviceName;
+    private string? _typeDeviceType;
+    private bool _typeCanViewCosts = true;
     private DeviceCatalog.Entry? _typeSuggestion;
 
     private bool _deleteOpen;
@@ -232,12 +234,16 @@
     // ---------- M4 ----------
 
     /// <summary>P10 « Ajouter un entretien »; with a <paramref name="suggestion"/> (P10 empty state), M4 opens pre-filled from it.</summary>
-    public void OpenTypeCreate(string deviceId, string? deviceName = null, DeviceCatalog.Entry? suggestion = null)
+    public void OpenTypeCreate(string deviceId, string? deviceName = null, DeviceCatalog.Entry? suggestion = null,
+        string? deviceType = null, bool canViewCosts = true)
     {
         _typeItem = null;
         _typeSuggestion = suggestion;
         _typeDeviceId = deviceId;
         _typeDeviceName = deviceName;
+        // Kept for M3, which « …et encoder une intervention » opens for the type just created.
+        _typeDeviceType = deviceType;
+        _typeCanViewCosts = canViewCosts;
         _typeOpen = true;
         StateHasChanged();
     }
@@ -253,13 +259,38 @@
         StateHasChanged();
     }
 
-    private async Task OnTypeSaved(bool created)
+    private async Task OnTypeSaved(MaintenanceTypeModal.TypeSaved saved)
     {
         _typeOpen = false;
         await OnChanged.InvokeAsync();
-        if (!created)
+        if (!saved.Created)
             Toasts.Show(new ToastMessage(T("toast.changesSaved"), Array.Empty<ToastAction>(), TestId: "toast-changes-saved"));
+        // « Ajouter l'entretien et encoder une intervention »: M3 for the new type. Cancelling it leaves the type created.
+        else if (saved.LogIntervention && saved.Maintenance is { } type)
+            OpenRecordCreate(NewTypeRowItem(type, saved.Notes));
     }
+
+    /// <summary>The row M3 needs for a type that was just created (its creator can log, edit and delete it).</summary>
+    private MaintenanceRowItem NewTypeRowItem(MaintenanceTypeDto type, string? notes) => new()
+    {
+        TypeId = type.Id,
+        Name = type.Name,
+        DeviceId = type.DeviceId,
+        DeviceName = _typeDeviceName ?? "",
+        DeviceType = _typeDeviceType,
+        Periodicity = type.Periodicity,
+        CustomMonths = type.CustomMonths,
+        CustomDays = type.CustomDays,
+        ScheduleMode = type.ScheduleMode,
+        AnchorDay = type.AnchorDay,
+        AnchorMonth = type.AnchorMonth,
+        AnchorYear = type.AnchorYear,
+        Notes = notes,
+        CanLog = true,
+        CanEdit = true,
+        CanDelete = true,
+        CanViewCosts = _typeCanViewCosts,
+    };
 
     // ---------- M6 (type) ----------
 

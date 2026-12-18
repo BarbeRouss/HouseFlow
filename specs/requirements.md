@@ -148,9 +148,11 @@ Règles de « À date fixe » :
   l'ancrage au 29 février est accepté (28 février les années non bissextiles), le 30 février est refusé.
 - Jamais réalisé : « Je ne sais pas » → première occurrence à partir de la création + 30 jours ; « Date précise »
   (jour, mois, année) → un enregistrement à cette date exacte, sans note, puis règle générale (une date ancienne rend
-  l'entretien en retard par le calcul habituel). Le sélecteur « Dernière intervention » propose deux choix : « Je ne sais
+  l'entretien en retard par le calcul habituel). Le sélecteur « Dernière intervention » (configuration initiale P06) propose deux choix : « Je ne sais
   pas » (défaut) et « Date précise » ; le champ date n'apparaît, vide et obligatoire, que pour « Date précise » (ni futur,
-  ni avant 1900). L'API accepte encore `Month` et `Older` pour les clients existants, l'interface ne les propose plus.
+  ni avant 1900). Le formulaire d'entretien (M4) ne le propose plus : un entretien créé depuis M4 prend la règle « Je ne sais pas » (première échéance =
+  création + 30 jours ; en « À date fixe », première occurrence à partir de là), et le bouton « Ajouter l'entretien et encoder une intervention »
+  enregistre ensuite une vraie intervention (date, notes, coût, prestataire) qui remplace cette base. L'API accepte encore `Month` et `Older` pour les clients existants, l'interface ne les propose plus.
 - La fenêtre « À faire » vaut 10 % de l'écart entre l'échéance et l'occurrence suivante (73 à 74 jours pour « 2 ans »).
 - On peut changer de mode à tout moment ; l'échéance se recalcule d'après l'historique. Repasser en « Après la
   dernière fois » efface l'ancrage.

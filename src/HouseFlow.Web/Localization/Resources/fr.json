@@ -646,10 +646,9 @@
     "namePlaceholder": "ex. Contrôle pression",
     "frequency": "Fréquence",
     "schedule": "Planification",
-    "modeAfterLastTime": "Après la dernière fois",
-    "modeAfterLastTimeHelp": "La prochaine échéance tombe X mois après votre dernière intervention. Si vous la faites plus tôt ou plus tard, la suivante se décale.",
+    "scheduleLabel": "Planification :",
+    "modeAfterLastTime": "Après la dernière intervention",
     "modeFixedDate": "À date fixe",
-    "modeFixedDateHelp": "L'entretien revient toujours à la même date du calendrier (ex. le 1er de chaque mois), que vous l'ayez fait en avance ou en retard.",
     "anchorDay": "Jour du mois",
     "anchorDate": "Date de la première échéance",
     "anchorDateRequired": "Choisissez la date",
@@ -678,7 +677,11 @@
     "memo": "Mémo",
     "memoPlaceholder": "Ex. : acheter un nouveau filtre",
     "memoTooLong": "Le mémo ne peut pas dépasser {max} caractères.",
-    "optional": "· facultatif"
+    "optional": "· facultatif",
+    "fixedSummaryDate": "À date fixe : le {date}",
+    "fixedSummaryDay": "À date fixe : le {day} de chaque mois",
+    "addAndLog": "Ajouter l'entretien et encoder une intervention",
+    "addMemo": "Ajouter un mémo"
   },
   "confirmDelete": {
     "maintenanceType": "{count, plural, one {Son historique ({count} enregistrement) sera supprimé définitivement.} other {Son historique ({count} enregistrements) sera supprimé définitivement.}}",

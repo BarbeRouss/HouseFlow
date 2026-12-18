@@ -646,10 +646,9 @@
     "namePlaceholder": "e.g. Pressure check",
     "frequency": "Frequency",
     "schedule": "Scheduling",
-    "modeAfterLastTime": "After last time",
-    "modeAfterLastTimeHelp": "The next due date is X months after your last intervention. If you do it earlier or later, the following one shifts.",
+    "scheduleLabel": "Scheduling:",
+    "modeAfterLastTime": "After the last intervention",
     "modeFixedDate": "On a fixed date",
-    "modeFixedDateHelp": "The maintenance always comes back on the same calendar date (e.g. the 1st of every month), whether you did it early or late.",
     "anchorDay": "Day of the month",
     "anchorDate": "Date of the first due date",
     "anchorDateRequired": "Choose the date",
@@ -678,7 +677,11 @@
     "memo": "Memo",
     "memoPlaceholder": "E.g. buy a new filter",
     "memoTooLong": "The memo cannot exceed {max} characters.",
-    "optional": "· optional"
+    "optional": "· optional",
+    "fixedSummaryDate": "On a fixed date: {date}",
+    "fixedSummaryDay": "On a fixed date: day {day} of every month",
+    "addAndLog": "Add the task and log an intervention",
+    "addMemo": "Add a memo"
   },
   "confirmDelete": {
     "maintenanceType": "{count, plural, one {Its history ({count} record) will be permanently deleted.} other {Its history ({count} records) will be permanently deleted.}}",

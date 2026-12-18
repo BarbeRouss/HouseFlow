@@ -75,7 +75,7 @@
                             @if (caps.CanEditDevices && data.Types.Count > 0)
                             {
                                 <button type="button" class="hf-btn hf-btn-link gap-1.5 text-[15px]" data-testid="add-maintenance-type"
-                                        aria-label="@T("maintenance.add")" @onclick="() => OpenTypeCreate(device.Id, device.Name)">
+                                        aria-label="@T("maintenance.add")" @onclick="() => OpenTypeCreate(device)">
                                     <LucideIcon Name="plus" Size="18" aria-hidden="true" />
                                     @T("devicePage.add")
                                 </button>
@@ -99,7 +99,7 @@
                                             </div>
                                             <button type="button" class="hf-btn hf-btn-primary hf-btn-sm" data-testid="suggestion-add"
                                                     aria-label="@T("devicePage.suggestionAddLabel", new { name = T(suggestion.TaskKey) })"
-                                                    @onclick="() => OpenTypeCreate(device.Id, device.Name, suggestion)">
+                                                    @onclick="() => OpenTypeCreate(device, suggestion)">
                                                 @T("devicePage.add")
                                             </button>
                                         </div>
@@ -108,7 +108,7 @@
                                 @if (caps.CanEditDevices)
                                 {
                                     <button type="button" class="hf-btn @(suggestion is null ? "hf-btn-primary" : "hf-btn-outline") gap-[7px]" data-testid="add-maintenance-type"
-                                            @onclick="() => OpenTypeCreate(device.Id, device.Name)">
+                                            @onclick="() => OpenTypeCreate(device)">
                                         <LucideIcon Name="plus" Size="18" aria-hidden="true" />
                                         @T("maintenance.add")
                                     </button>
@@ -282,8 +282,8 @@
         }
     };
 
-    private void OpenTypeCreate(string deviceId, string deviceName, DeviceCatalog.Entry? suggestion = null) =>
-        _actions?.OpenTypeCreate(deviceId, deviceName, suggestion);
+    private void OpenTypeCreate(DeviceDetail device, DeviceCatalog.Entry? suggestion = null) =>
+        _actions?.OpenTypeCreate(device.Id, device.Name, suggestion, device.Type, device.Capabilities.CanViewCosts);
 
     /// <summary>« tous les ans » / « tous les 6 mois » (suggestion card).</summary>
     private string SuggestionFrequency(DeviceCatalog.Entry entry)

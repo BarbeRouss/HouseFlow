@@ -24,7 +24,7 @@ test.describe('Suggested maintenance on the device page (P10)', () => {
     await expect(modal).toBeVisible();
     await expect(modal.getByTestId('type-name')).toHaveValue('Entretien annuel');
     await expect(modal.getByTestId('type-freq-12')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-schedule-summary')).toContainText('Après la dernière intervention'); // folded line
 
     // Cancelling creates nothing: the suggestion is still there after a reload.
     await modal.getByRole('button', { name: /annuler/i }).click();

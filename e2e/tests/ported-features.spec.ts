@@ -27,7 +27,7 @@ test.describe('Dashboard upcoming tasks', () => {
     // Add a device to the house (M2 → lands on its page, P10).
     await new HousePage(page).addDevice({ type: 'other', name: 'VMC Dashboard' });
 
-    // Add a maintenance (M4) — « Je ne sais pas » ⇒ due in 30 days, inside the annual 10 % window ⇒ to handle.
+    // Add a maintenance (M4) — no « Dernière intervention » ⇒ due in 30 days, inside the annual 10 % window ⇒ to handle.
     await expect(page).toHaveURL(/\/fr\/devices\/[a-f0-9-]+$/);
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');

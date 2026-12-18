@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { createDevice, createHouse, createType, monthsAgo, openAs, registerUser, Session } from '../fixtures/maintenance-seed';
+import { createDevice, createHouse, createType, monthsAgo, openAs, openMemo, registerUser, Session } from '../fixtures/maintenance-seed';
 
 /**
  * #416 · Mémo d'un entretien: added in the M4 modal, shown on the device page (P10) and on the home page (P07),
@@ -32,7 +32,13 @@ test.describe('Maintenance memo (#416)', () => {
 
     // Add the memo in M4.
     let modal = await openEdit(page, 'Ramonage');
+    // The memo field (and its sensitive-data warning) sits behind « + Ajouter un mémo» until asked for (#470).
+    await expect(modal.getByTestId('type-memo')).toHaveCount(0);
+    await expect(modal).not.toContainText('N\'indiquez pas de données sensibles');
+    await modal.getByTestId('type-memo-add').click();
     const memo = modal.getByTestId('type-memo');
+    await expect(memo).toBeFocused();
+    await expect(modal.getByTestId('type-memo-add')).toHaveCount(0);
     await expect(memo).toHaveValue('');
     await expect(memo).toHaveAttribute('placeholder', 'Ex. : acheter un nouveau filtre');
     await expect(modal).toContainText('N\'indiquez pas de données sensibles');
@@ -92,6 +98,7 @@ test.describe('Maintenance memo (#416)', () => {
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
     const modal = await openEdit(page, 'Ramonage');
+    await openMemo(modal);
     await modal.getByTestId('type-memo').fill('a'.repeat(2001));
     await expect(modal.getByTestId('type-memo-error')).toContainText('2000');
     await expect(modal.getByTestId('type-save')).toBeDisabled();

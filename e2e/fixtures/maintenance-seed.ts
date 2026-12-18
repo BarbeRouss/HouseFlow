@@ -1,4 +1,4 @@
-import { APIRequestContext, Page, expect } from '@playwright/test';
+import { APIRequestContext, Locator, Page, expect } from '@playwright/test';
 import { addRefreshCookie, createHouseViaApi, registerViaApi } from './auth';
 
 /**
@@ -97,4 +97,22 @@ export async function logRecord(
 export async function openAs(page: Page, s: Session, path: string) {
   await addRefreshCookie(page.context(), s.refreshCookie);
   await page.goto(path);
+}
+
+/**
+ * M4 (#470): the « Planification » line is folded in creation and open in edition when the type has a fixed date.
+ * Opens it when it is not open yet (no-op otherwise), so a test can drive the two choices and the anchor fields.
+ */
+export async function openSchedule(modal: Locator) {
+  const toggle = modal.getByTestId('type-schedule-toggle');
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+}
+
+/** M4 (#470): the memo field sits behind « + Ajouter un mémo » unless the type already has one (no-op then). */
+export async function openMemo(modal: Locator) {
+  const add = modal.getByTestId('type-memo-add');
+  if (await add.count()) await add.click();
+  await expect(modal.getByTestId('type-memo')).toBeVisible();
 }

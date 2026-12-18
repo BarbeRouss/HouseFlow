@@ -94,27 +94,52 @@
                         {
                             <div class="flex sm:mr-auto">@FooterStart</div>
                         }
-                        <div class="flex gap-2.5 sm:ml-auto">
-                            <button type="button" class="hf-btn max-sm:flex-1 max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base hf-btn-outline sm:border-transparent sm:bg-transparent" data-modal-cancel disabled="@Busy" @onclick="RequestClose">
-                                @(CancelLabel ?? T("common.cancel"))
-                            </button>
-                            @if (PrimaryLabel is not null)
-                            {
+                        @if (SecondaryLabel is not null)
+                        {
+                            @* Two actions (M4 creation): full-width stack in reading order — primary, secondary (outline,
+                               may wrap on two lines), then « Annuler » as a text button. Only the primary is a submit button
+                               (Enter in a field runs it). *@
+                            <div class="flex w-full flex-col gap-2.5">
                                 <button type="@(SubmitOnEnter ? "submit" : "button")"
-                                        class="hf-btn max-sm:flex-[2] max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base sm:px-[18px] @(Destructive ? "hf-btn-danger" : "hf-btn-primary")"
+                                        class="hf-btn hf-btn-block whitespace-normal text-center @(Destructive ? "hf-btn-danger" : "hf-btn-primary")"
                                         disabled="@(SubmitDisabled || Busy)" data-testid="@PrimaryTestId"
                                         @onclick="OnPrimaryClick">
-                                    @if (Busy && BusyText is not null)
-                                    {
-                                        @BusyText
-                                    }
-                                    else
-                                    {
-                                        <BusyLabel Busy="Busy">@PrimaryLabel</BusyLabel>
-                                    }
+                                    <BusyLabel Busy="Busy">@PrimaryLabel</BusyLabel>
                                 </button>
-                            }
-                        </div>
+                                <button type="button" class="hf-btn hf-btn-block hf-btn-outline whitespace-normal text-center"
+                                        disabled="@(SubmitDisabled || Busy)" data-testid="@SecondaryTestId"
+                                        @onclick="OnSecondary">
+                                    @SecondaryLabel
+                                </button>
+                                <button type="button" class="hf-btn hf-btn-block hf-btn-muted" data-modal-cancel disabled="@Busy" @onclick="RequestClose">
+                                    @(CancelLabel ?? T("common.cancel"))
+                                </button>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="flex gap-2.5 sm:ml-auto">
+                                <button type="button" class="hf-btn max-sm:flex-1 max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base hf-btn-outline sm:border-transparent sm:bg-transparent" data-modal-cancel disabled="@Busy" @onclick="RequestClose">
+                                    @(CancelLabel ?? T("common.cancel"))
+                                </button>
+                                @if (PrimaryLabel is not null)
+                                {
+                                    <button type="@(SubmitOnEnter ? "submit" : "button")"
+                                            class="hf-btn max-sm:flex-[2] max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base sm:px-[18px] @(Destructive ? "hf-btn-danger" : "hf-btn-primary")"
+                                            disabled="@(SubmitDisabled || Busy)" data-testid="@PrimaryTestId"
+                                            @onclick="OnPrimaryClick">
+                                        @if (Busy && BusyText is not null)
+                                        {
+                                            @BusyText
+                                        }
+                                        else
+                                        {
+                                            <BusyLabel Busy="Busy">@PrimaryLabel</BusyLabel>
+                                        }
+                                    </button>
+                                }
+                            </div>
+                        }
                     </div>
                     }
                 </form>
@@ -148,6 +173,14 @@
     [Parameter] public string? PrimaryLabel { get; set; }
 
     [Parameter] public string? PrimaryTestId { get; set; }
+
+    /// <summary>
+    /// Second action next to the primary (M4 creation: « …et encoder une intervention »). Set: the footer stacks primary,
+    /// secondary and « Annuler » full width. Disabled with the primary (SubmitDisabled / Busy); never submitted by Enter.
+    /// </summary>
+    [Parameter] public string? SecondaryLabel { get; set; }
+    [Parameter] public string? SecondaryTestId { get; set; }
+    [Parameter] public EventCallback OnSecondary { get; set; }
     [Parameter] public string? CancelLabel { get; set; }
 
     /// <summary>Primary action (button or Enter).</summary>
