@@ -100,6 +100,8 @@ test.describe('Suggested maintenance on the device page (P10)', () => {
 
     const invitation = await createInvitationViaApi(request, owner.token, houseId, 'CollaboratorRO');
     const ro = await registerViaApi(request, { firstName: 'Read', lastName: 'Only', email: invitation.email }, invitation.token);
+    // The owner's rotated refresh cookie (set by the API, with its own path) would shadow the reader's: start clean.
+    await page.context().clearCookies();
     await openAs(page, { token: ro.token, refreshCookie: ro.refreshCookie, userId: ro.userId }, `/fr/devices/${empty}`);
     await expect(page.getByTestId('types-empty')).toBeVisible();
     await expect(page.getByTestId('maintenance-suggestion')).toHaveCount(0);
