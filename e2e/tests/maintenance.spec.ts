@@ -196,7 +196,12 @@ test.describe('Maintenance on the device page (P10)', () => {
 
     await modal.getByTestId('type-name').fill('Contrôle pression');
     await modal.getByTestId('type-freq').selectOption('other');
-    await expect(save).toBeDisabled(); // « Autre… » without n
+    // « Autre… » opens on a valid « 1 mois »: the schedule choice is there and the form can be saved at once.
+    await expect(modal.getByTestId('type-custom-count')).toHaveValue('1');
+    await expect(modal.getByTestId('type-mode')).toBeVisible();
+    await expect(save).toBeEnabled();
+    await modal.getByTestId('type-custom-count').fill('');
+    await expect(save).toBeDisabled(); // emptied n
     await modal.getByTestId('type-custom-count').fill('18');
     await expect(save).toBeEnabled();
     // « Dernière intervention » is not asked here any more (it stays in the first set-up).
@@ -663,8 +668,8 @@ test.describe('Maintenance on the device page (P10)', () => {
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Filtre à air');
     await modal.getByTestId('type-freq').selectOption('other');
-    // « Autre » needs its interval before a calendar grid makes sense.
-    await expect(modal.getByTestId('type-mode')).toHaveCount(0);
+    // « Autre » opens on « 1 mois »: the planification is offered at once.
+    await expect(modal.getByTestId('type-mode')).toBeVisible();
     await modal.getByTestId('type-custom-count').fill('18');
     await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
     await modal.getByTestId('type-mode').selectOption('FixedDate');
@@ -676,7 +681,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-mode')).toHaveCount(0);
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
     await modal.getByTestId('type-freq').selectOption('other');
-    await modal.getByTestId('type-custom-count').fill('18');
+    await expect(modal.getByTestId('type-custom-count')).toHaveValue('18'); // the interval is kept, the anchor is not
     await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
 

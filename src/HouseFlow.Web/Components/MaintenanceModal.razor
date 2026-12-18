@@ -246,6 +246,12 @@
         var wasMonthly = !_none && _freq == "1";
         _none = value == NoPeriod;
         if (!_none) _freq = value;
+        // « Autre » opens on a valid « 1 mois »: the schedule choice shows at once and the form can be saved untouched.
+        if (!_none && _freq == Other && _customCount is null)
+        {
+            _customCount = 1;
+            _unitYears = false;
+        }
         // « Aucune » has no schedule at all: no mode, no anchor.
         if (_none) { ClearFixed(); return; }
         var monthly = _freq == "1";

@@ -240,8 +240,8 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **M4 (variante B, #471) :** Nom → une **phrase à compléter** → « Prochaine échéance : … » (une ligne) → lien « + Ajouter un mémo ». La phrase est faite de deux
   `<select>` natifs stylés (accessibles, sélecteur natif sur mobile ; `aria-label` « Fréquence » et « Planification », 44 px de haut, retour à la ligne entre les deux à 320 px) :
   **« Tous les 1 an ▾ »** (`type-freq` : Tous les 1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre…, Sans période) et **« après la dernière intervention ▾ »**
-  (`type-mode` : après la dernière intervention / à date fixe), masqué pour « Sans période » (« Autre… » dès que son intervalle est saisi en mois). « Autre… » ouvre
-  « Tous les [n] [mois|ans] » sous la phrase. Pas de phrase d'aide. En « à date fixe » : le champ Jour du mois seul pour 1 mois ; pour toutes les
+  (`type-mode` : après la dernière intervention / à date fixe), masqué pour « Sans période ». « Autre… » ouvre
+  « Tous les [n] [mois|ans] » sous la phrase, **prérempli à 1 mois** : la planification est affichée aussitôt et les boutons sont actifs sans saisie (vider n les désactive). Pas de phrase d'aide. En « à date fixe » : le champ Jour du mois seul pour 1 mois ; pour toutes les
   autres fréquences un seul `<input type="date">` natif (`type-anchor-date`, `aria-label`, 44 px, vide à l'ouverture, de 2000-01-01 à +10 ans, « Choisissez la date » tant
   qu'il est vide) qui remplace jour, mois et année (3 mois, 6 mois, 1 an : jour et mois comptent ; 2 ans, Autre : l'année compte aussi), puis la phrase relue
   (`type-fixed-summary`, `aria-live="polite"`) : « le 1er octobre, tous les 1 an ». À l'édition il s'ouvre sur la prochaine occurrence de la grille
