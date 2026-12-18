@@ -1,3 +1,4 @@
+@using HouseFlow.Web.Features.Shared
 @inherits AppComponentBase
 @inject ApiService Api
 @inject ToastService Toasts
@@ -25,6 +26,7 @@
                         OnSaved="OnRecordSaved" OnDeleted="OnRecordDeleted" />
 
 <MaintenanceTypeModal Open="_typeOpen" OnClose="() => _typeOpen = false" Item="_typeItem" DeviceId="@_typeDeviceId" DeviceName="@_typeDeviceName"
+                      Suggestion="_typeSuggestion"
                       OnSaved="OnTypeSaved" />
 
 @if (_deleteItem is not null)
@@ -57,6 +59,7 @@
     private MaintenanceRowItem? _typeItem;
     private string? _typeDeviceId;
     private string? _typeDeviceName;
+    private DeviceCatalog.Entry? _typeSuggestion;
 
     private bool _deleteOpen;
     private MaintenanceRowItem? _deleteItem;
@@ -228,10 +231,11 @@
 
     // ---------- M4 ----------
 
-    /// <summary>P10 « Ajouter un entretien ».</summary>
-    public void OpenTypeCreate(string deviceId, string? deviceName = null)
+    /// <summary>P10 « Ajouter un entretien »; with a <paramref name="suggestion"/> (P10 empty state), M4 opens pre-filled from it.</summary>
+    public void OpenTypeCreate(string deviceId, string? deviceName = null, DeviceCatalog.Entry? suggestion = null)
     {
         _typeItem = null;
+        _typeSuggestion = suggestion;
         _typeDeviceId = deviceId;
         _typeDeviceName = deviceName;
         _typeOpen = true;
@@ -243,6 +247,7 @@
     {
         if (!item.CanEdit) return;
         _typeItem = item;
+        _typeSuggestion = null;
         _typeDeviceId = item.DeviceId;
         _typeOpen = true;
         StateHasChanged();

@@ -192,8 +192,9 @@ namespace HouseFlow.API.Generated
         /// </summary>
         /// <remarks>
         /// Ajoute un nouvel appareil à une maison (propriétaire ou collaborateur RW).
-        /// <br/>Avec `maintenanceType`, crée aussi son type d'entretien par défaut (catalogue M2/P06),
-        /// <br/>dans la même transaction, en appliquant le « dernier entretien » (R2).
+        /// <br/>Avec `maintenanceType` (P06 et clients API ; M2 ne l'envoie plus : la fiche P10 propose
+        /// <br/>l'entretien suggéré du catalogue), crée aussi son type d'entretien, dans la même
+        /// <br/>transaction, en appliquant le « dernier entretien » (R2).
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
         /// <returns>Appareil créé</returns>

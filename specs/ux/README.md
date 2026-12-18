@@ -35,6 +35,7 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
 6. **Sous 640 px, P07 masque le menu ⋯** des lignes d'entretien. « Fait à une autre date » reste accessible par l'action « Ajouter des détails » du toast. Sur P10, le menu ⋯ reste visible.
 7. **« C'est fait » garde toujours son libellé** : icône `check` + texte, y compris sur mobile.
+8. **M2 ne crée plus d'entretien** (#461) : plus de « Dernier entretien » ; P10 propose l'entretien suggéré (voir Pages et Popups).
 
 ---
 
@@ -243,7 +244,8 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   pour toutes les fréquences sauf « Aucune » (« Autre » dès que son intervalle est saisi en mois). En « À date fixe » : champs Jour du mois, À partir du mois de
   (sauf 1 mois) et, pour 2 ans et Autre, Année de départ (nombre de 2000 à 2100, par défaut l'année de la prochaine occurrence du jour et du mois, recalculée
   tant qu'elle n'est pas saisie) ; erreurs sous chaque champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
-- **M2 :** grille de 4 types (tuiles), avec « Dernier entretien » dans un encart `background` (deux choix « Je ne sais pas » / « Date précise » ; champ date seulement sous « Date précise »). Même sélecteur dans M4.
+- **M2 :** grille de 4 types (tuiles) ; **pas de « Dernier entretien »** : créer un appareil ne crée aucun entretien (#461). Le sélecteur « Dernier entretien » (deux choix « Je ne sais pas » / « Date précise » ; champ date seulement sous « Date précise ») est dans M4.
+- **P10, appareil sans entretien :** l'état vide affiche une carte « Entretien suggéré » (nom du catalogue, fréquence « tous les ans », bouton « Ajouter ») au-dessus du bouton « Ajouter un entretien » (alors secondaire). « Ajouter » ouvre M4 prérempli (nom, fréquence, « Après la dernière fois ») ; rien n'est créé avant son enregistrement. Pas de suggestion pour « Autre », pour un type hors catalogue, ni pour un lecteur ; elle disparaît dès qu'un entretien existe.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».
 
