@@ -17,7 +17,7 @@ async function seedDashboard(request: Parameters<typeof registerUser>[0]) {
   const s = await registerUser(request, 'Robust', 'User');
   const houseId = await createHouse(request, s, 'Maison robuste');
   const deviceId = await createDevice(request, s, houseId, { name: 'Chaudière', type: 'Chaudière Gaz' });
-  await createType(request, s, deviceId, { name: 'Entretien annuel', lastMaintenance: monthsAgo(14) });
+  await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(14) });
   return { s, houseId, deviceId };
 }
 
@@ -148,7 +148,7 @@ test.describe('Floating menu', () => {
   test('P10: the ⋯ menu of the only maintenance row is fully visible over the « Entretiens » list', async ({ page, request }) => {
     const { s, deviceId } = await seedDashboard(request);
     await openAs(page, s, `/fr/devices/${deviceId}`);
-    const list = page.getByTestId('maintenance-types');
+    const list = page.getByTestId('maintenances');
     await expect(list.getByTestId('maintenance-row')).toHaveCount(1, { timeout: 15000 });
     await list.getByTestId('maintenance-row-menu').click();
 

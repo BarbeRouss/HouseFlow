@@ -43,14 +43,14 @@ public class DemoDataSeederTests
         return context;
     }
 
-    private static async Task<List<MaintenanceTypeSnapshot>> SnapshotsAsync(HouseFlowDbContext context, Guid? houseId = null)
+    private static async Task<List<MaintenanceSnapshot>> SnapshotsAsync(HouseFlowDbContext context, Guid? houseId = null)
     {
-        var types = await context.MaintenanceTypes
-            .Include(t => t.MaintenanceInstances)
+        var types = await context.Maintenances
+            .Include(t => t.Interventions)
             .Include(t => t.Device)
             .Where(t => houseId == null || t.Device!.HouseId == houseId)
             .ToListAsync();
-        return types.Select(MaintenanceTypeSnapshot.From).ToList();
+        return types.Select(MaintenanceSnapshot.From).ToList();
     }
 
     [Fact]
@@ -68,11 +68,11 @@ public class DemoDataSeederTests
         (await context.Houses.Select(h => h.Name).ToListAsync()).Should().BeEquivalentTo("Maison de Namur", "Chalet de Spa");
         (await context.Houses.AnyAsync(h => h.Name == "Ma maison")).Should().BeFalse();
         var members = await context.HouseMembers.ToListAsync();
-        members.Should().HaveCount(2).And.OnlyContain(m => m.UserId == user.Id && m.Role == HouseRole.Owner && m.CanLogMaintenance);
+        members.Should().HaveCount(2).And.OnlyContain(m => m.UserId == user.Id && m.Role == HouseRole.Owner && m.CanLogInterventions);
 
         (await context.Devices.CountAsync()).Should().Be(9);
-        (await context.MaintenanceTypes.CountAsync()).Should().Be(9);
-        (await context.MaintenanceInstances.CountAsync()).Should().Be(12);
+        (await context.Maintenances.CountAsync()).Should().Be(9);
+        (await context.Interventions.CountAsync()).Should().Be(12);
         (await context.Devices.Where(d => d.House!.Name == "Maison de Namur").CountAsync()).Should().Be(4);
         (await context.Devices.Where(d => d.House!.Name == "Chalet de Spa").CountAsync()).Should().Be(5);
 
@@ -84,13 +84,13 @@ public class DemoDataSeederTests
         devices.Single(d => d.Name == "Détecteur de fumée").Brand.Should().BeNull();
 
         // Periodicities, memo.
-        var types = await context.MaintenanceTypes.ToListAsync();
+        var types = await context.Maintenances.ToListAsync();
         types.Single(t => t.Name == "Entretien annuel").Periodicity.Should().Be(Periodicity.Annual);
         types.Single(t => t.Name == "Nettoyage des bouches").Periodicity.Should().Be(Periodicity.Semestrial);
         types.Single(t => t.Name == "Contrôle du circuit").Periodicity.Should().Be(Periodicity.Biennial);
         types.Single(t => t.Name == "Groupe de sécurité").Periodicity.Should().Be(Periodicity.Biennial);
         // « À date fixe » every 2 years: the grid starts on the day of the last visit (5 months ago).
-        types.Single(t => t.Name == "Contrôle du circuit").Should().Match<MaintenanceType>(t =>
+        types.Single(t => t.Name == "Contrôle du circuit").Should().Match<Maintenance>(t =>
             t.ScheduleMode == ScheduleMode.FixedDate && t.AnchorYear != null && t.AnchorMonth != null && t.AnchorDay != null);
         types.Single(t => t.Name == "Groupe de sécurité").ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         types.Single(t => t.Name == "Remplacement de la batterie").Periodicity.Should().Be(Periodicity.None);
@@ -103,21 +103,21 @@ public class DemoDataSeederTests
     {
         await using var context = await SeededAsync(SeedA);
 
-        var records = await context.MaintenanceInstances
-            .Where(i => i.MaintenanceType!.Name == "Entretien annuel")
+        var records = await context.Interventions
+            .Where(i => i.Maintenance!.Name == "Entretien annuel")
             .OrderByDescending(i => i.Date)
             .ToListAsync();
 
         records.Should().HaveCount(3);
-        records[0].Should().Match<MaintenanceInstance>(r => r.Cost == 135m && r.Provider == "Chauffage Delvaux" && r.Notes == "Remplacement du joint de brûleur");
-        records[1].Should().Match<MaintenanceInstance>(r => r.Cost == 125m && r.Provider == "Chauffage Delvaux" && r.Notes == null);
-        records[2].Should().Match<MaintenanceInstance>(r => r.Cost == null && r.Provider == null && r.Notes == null);
+        records[0].Should().Match<Intervention>(r => r.Cost == 135m && r.Provider == "Chauffage Delvaux" && r.Notes == "Remplacement du joint de brûleur");
+        records[1].Should().Match<Intervention>(r => r.Cost == 125m && r.Provider == "Chauffage Delvaux" && r.Notes == null);
+        records[2].Should().Match<Intervention>(r => r.Cost == null && r.Provider == null && r.Notes == null);
         records[0].Date.Should().Be(new DateTime(2025, 6, 27, 0, 0, 0, DateTimeKind.Utc)); // D − 12 months + 12 days
         records[1].Date.Should().Be(records[0].Date.AddYears(-1));
         records[2].Date.Should().Be(records[0].Date.AddYears(-2));
 
         // Only the filter-cleaning type has no record at all.
-        var withoutRecord = await context.MaintenanceTypes.Where(t => !t.MaintenanceInstances.Any()).Select(t => t.Name).ToListAsync();
+        var withoutRecord = await context.Maintenances.Where(t => !t.Interventions.Any()).Select(t => t.Name).ToListAsync();
         withoutRecord.Should().Equal("Nettoyage des filtres");
     }
 
@@ -140,7 +140,7 @@ public class DemoDataSeederTests
 
         var statuses = all.Where(t => t.HasPeriod).ToDictionary(
             t => t.Name,
-            t => calculator.CalculateMaintenanceTypeWithStatus(t).Status);
+            t => calculator.CalculateMaintenanceWithStatus(t).Status);
         statuses.Should().Equal(new Dictionary<string, string>
         {
             ["Entretien annuel"] = MaintenanceStatuses.Pending,
@@ -157,7 +157,7 @@ public class DemoDataSeederTests
         var noPeriod = all.Single(t => !t.HasPeriod);
         noPeriod.Name.Should().Be("Remplacement de la batterie");
         calculator.Summarize([noPeriod]).Status.Should().Be(MaintenanceStatuses.None);
-        noPeriod.LastMaintenanceDate.Should().NotBeNull();
+        noPeriod.LastInterventionDate.Should().NotBeNull();
     }
 
     [Theory]
@@ -183,7 +183,7 @@ public class DemoDataSeederTests
         calculator.Summarize(all).Should().Be(new MaintenanceStatusSummary(8, 3, 3, 2, MaintenanceStatuses.Overdue, 38));
 
         // The no-history baseline is D + 30 whatever the seed day.
-        (await context.MaintenanceTypes.SingleAsync(t => t.Name == "Nettoyage des filtres")).BaselineDueDate
+        (await context.Maintenances.SingleAsync(t => t.Name == "Nettoyage des filtres")).BaselineDueDate
             .Should().Be(today.AddDays(30));
     }
 
@@ -206,8 +206,8 @@ public class DemoDataSeederTests
         (await context.Users.CountAsync()).Should().Be(1);
         (await context.Houses.CountAsync()).Should().Be(2);
         (await context.Devices.CountAsync()).Should().Be(9);
-        (await context.MaintenanceTypes.CountAsync()).Should().Be(9);
-        (await context.MaintenanceInstances.CountAsync()).Should().Be(12);
+        (await context.Maintenances.CountAsync()).Should().Be(9);
+        (await context.Interventions.CountAsync()).Should().Be(12);
     }
 
     [Fact]
@@ -260,13 +260,13 @@ public class DemoDataSeederTests
         rows.AddRange((await c.Houses.ToListAsync()).Select(h =>
             $"house|{h.Id}|{h.Name}|{h.ColorKey}|{h.UserId}|{h.CreatedAt:O}"));
         rows.AddRange((await c.HouseMembers.ToListAsync()).Select(m =>
-            $"member|{m.Id}|{m.UserId}|{m.HouseId}|{m.Role}|{m.CanLogMaintenance}|{m.CanViewCosts}"));
+            $"member|{m.Id}|{m.UserId}|{m.HouseId}|{m.Role}|{m.CanLogInterventions}|{m.CanViewCosts}"));
         rows.AddRange((await c.Devices.ToListAsync()).Select(d =>
             $"device|{d.Id}|{d.HouseId}|{d.Name}|{d.Type}|{d.Brand}|{d.Model}|{d.CreatedAt:O}"));
-        rows.AddRange((await c.MaintenanceTypes.ToListAsync()).Select(t =>
+        rows.AddRange((await c.Maintenances.ToListAsync()).Select(t =>
             $"type|{t.Id}|{t.DeviceId}|{t.Name}|{t.Periodicity}|{t.Notes}|{t.BaselineDueDate:O}|{t.CreatedAt:O}"));
-        rows.AddRange((await c.MaintenanceInstances.ToListAsync()).Select(i =>
-            $"record|{i.Id}|{i.MaintenanceTypeId}|{i.Date:O}|{i.Cost}|{i.Provider}|{i.Notes}|{i.CreatedAt:O}"));
+        rows.AddRange((await c.Interventions.ToListAsync()).Select(i =>
+            $"record|{i.Id}|{i.MaintenanceId}|{i.Date:O}|{i.Cost}|{i.Provider}|{i.Notes}|{i.CreatedAt:O}"));
         rows.Sort(StringComparer.Ordinal);
         return rows;
     }

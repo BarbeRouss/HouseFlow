@@ -203,7 +203,7 @@
     /// After a successful save. <paramref name="Maintenance"/> is the API's answer to a creation (null for an edit); with
     /// <paramref name="LogIntervention"/> the caller goes on with M3 for it; <paramref name="Notes"/> is the memo that was sent.
     /// </summary>
-    public sealed record TypeSaved(bool Created, MaintenanceTypeDto? Maintenance, string? Notes, bool LogIntervention);
+    public sealed record TypeSaved(bool Created, MaintenanceDto? Maintenance, string? Notes, bool LogIntervention);
 
     [Parameter] public EventCallback<TypeSaved> OnSaved { get; set; }
 
@@ -246,7 +246,7 @@
     /// « Sans période » type with no record that gets a period. An edited type with a history keeps what its records say.
     /// </summary>
     private bool ShowsNextDue =>
-        !_none && (!IsEdit || Item is { HasPeriod: false, LastMaintenanceDate: null });
+        !_none && (!IsEdit || Item is { HasPeriod: false, LastInterventionDate: null });
 
     private void SelectFrequency(string value)
     {
@@ -560,10 +560,10 @@
         var notes = _notes.Trim();
         try
         {
-            MaintenanceTypeDto? created = null;
+            MaintenanceDto? created = null;
             if (Item is { } item)
             {
-                await Api.UpdateMaintenanceTypeAsync(item.TypeId, new UpdateMaintenanceTypeRequest
+                await Api.UpdateMaintenanceAsync(item.TypeId, new UpdateMaintenanceRequest
                 {
                     Name = _name.Trim(),
                     Periodicity = periodicity,
@@ -580,7 +580,7 @@
             else
             {
                 // No « Dernière intervention »: the API starts the type at creation + 30 days.
-                created = await Api.CreateMaintenanceTypeAsync(DeviceId!, new CreateMaintenanceTypeRequest
+                created = await Api.CreateMaintenanceAsync(DeviceId!, new CreateMaintenanceRequest
                 {
                     Name = _name.Trim(),
                     Periodicity = periodicity,

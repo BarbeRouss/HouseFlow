@@ -193,10 +193,10 @@ public class HousesTests
         houseDetail.Devices.Should().NotBeNull();
         houseDetail.Score.Should().Be(100); // No devices = 100% score
         houseDetail.Status.Should().Be("none");
-        houseDetail.MaintenanceTypesCount.Should().Be(0);
+        houseDetail.MaintenancesCount.Should().Be(0);
         houseDetail.UserRole.Should().Be("Owner");
         houseDetail.Capabilities.Should().Be(new CapabilitiesDto(
-            CanLogMaintenance: true, CanEditDevices: true, CanDelete: true,
+            CanLogInterventions: true, CanEditDevices: true, CanDelete: true,
             CanManageHouse: true, CanManageMembers: true, CanInviteTenants: true, CanViewCosts: true));
     }
 

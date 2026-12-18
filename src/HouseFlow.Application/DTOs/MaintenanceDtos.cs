@@ -4,7 +4,7 @@ using HouseFlow.Core.Entities;
 
 namespace HouseFlow.Application.DTOs;
 
-public record CreateMaintenanceTypeRequestDto(
+public record CreateMaintenanceRequestDto(
     [Required(ErrorMessage = "Maintenance type name is required")]
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Name must be between 1 and 200 characters")]
     string Name,
@@ -20,7 +20,7 @@ public record CreateMaintenanceTypeRequestDto(
     int? CustomMonths = null,
 
     /// <summary>R2 « Dernière intervention » choice; null = Unknown.</summary>
-    LastMaintenanceDto? LastMaintenance = null,
+    LastInterventionDto? LastIntervention = null,
 
     /// <summary>« Après la dernière fois » (default) or « À date fixe »; null = AfterLastTime.</summary>
     [EnumDataType(typeof(ScheduleMode), ErrorMessage = "Invalid schedule mode")]
@@ -40,7 +40,7 @@ public record CreateMaintenanceTypeRequestDto(
     string? Notes = null
 );
 
-public record UpdateMaintenanceTypeRequestDto(
+public record UpdateMaintenanceRequestDto(
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Name must be between 1 and 200 characters")]
     string? Name,
 
@@ -73,10 +73,10 @@ public record UpdateMaintenanceTypeRequestDto(
     /// R2 « Dernière intervention » choice, only taken into account when the merged periodicity has a period and the
     /// type has no record yet (400 otherwise); null = not provided.
     /// </summary>
-    LastMaintenanceDto? LastMaintenance = null
+    LastInterventionDto? LastIntervention = null
 );
 
-public record MaintenanceTypeDto(
+public record MaintenanceDto(
     Guid Id,
     string Name,
     Periodicity Periodicity,
@@ -92,7 +92,7 @@ public record MaintenanceTypeDto(
     string? Notes = null
 );
 
-public record MaintenanceTypeWithStatusDto(
+public record MaintenanceWithStatusDto(
     Guid Id,
     string Name,
     Periodicity Periodicity,
@@ -105,32 +105,32 @@ public record MaintenanceTypeWithStatusDto(
     Guid DeviceId,
     DateTime CreatedAt,
     string Status, // up_to_date, pending, overdue (R1); none for a « Sans période » type
-    DateTime? LastMaintenanceDate,
+    DateTime? LastInterventionDate,
     DateTime? NextDueDate, // R2 — null only for a « Sans période » type (Periodicity.None)
     // Memo for the next occurrence, not the intervention notes.
     string? Notes = null
 );
 
-// LogMaintenanceRequestDto → generated as HouseFlow.Contracts.LogMaintenanceRequest (see ContractAliases.cs)
+// CreateInterventionRequestDto → generated as HouseFlow.Contracts.CreateInterventionRequest (see ContractAliases.cs)
 
-public record MaintenanceInstanceDto(
+public record InterventionDto(
     Guid Id,
     DateTime Date,
     decimal? Cost,
     string? Provider,
     string? Notes,
-    Guid MaintenanceTypeId,
-    string MaintenanceTypeName,
+    Guid MaintenanceId,
+    string MaintenanceName,
     DateTime CreatedAt
 );
 
-public record MaintenanceHistoryResponseDto(
-    IEnumerable<MaintenanceInstanceDto> Instances,
+public record InterventionsResponseDto(
+    IEnumerable<InterventionDto> Interventions,
     decimal TotalSpent,
     int Count
 );
 
-public record UpdateMaintenanceInstanceRequestDto(
+public record UpdateInterventionRequestDto(
     [NotInFuture(ErrorMessage = "Intervention date cannot be in the future")]
     DateTime? Date,
 
@@ -144,9 +144,9 @@ public record UpdateMaintenanceInstanceRequestDto(
     string? Notes
 );
 
-public record UpcomingTaskDto(
-    Guid MaintenanceTypeId,
-    string MaintenanceTypeName,
+public record DueDateDto(
+    Guid MaintenanceId,
+    string MaintenanceName,
     Guid DeviceId,
     string DeviceName,
     string DeviceType,
@@ -154,7 +154,7 @@ public record UpcomingTaskDto(
     string HouseName,
     string Status, // pending, overdue (up_to_date only for DashboardDto.NextTask)
     DateTime NextDueDate,
-    DateTime? LastMaintenanceDate,
+    DateTime? LastInterventionDate,
     string Periodicity,
     string ScheduleMode,
     int? AnchorDay,
@@ -162,26 +162,26 @@ public record UpcomingTaskDto(
     int? AnchorYear,
     int? CustomDays = null,
     int? CustomMonths = null,
-    bool CanLogMaintenance = false,
+    bool CanLogInterventions = false,
     // The caller's R5 rights on the task's house (e.g. CanViewCosts for M3 opened from P07).
     CapabilitiesDto? Capabilities = null,
     // Memo of the maintenance type for the next occurrence, not the intervention notes.
     string? Notes = null
 );
 
-public record UpcomingTasksResponseDto(
-    IEnumerable<UpcomingTaskDto> Tasks,
+public record DueDatesResponseDto(
+    IEnumerable<DueDateDto> DueDates,
     int OverdueCount,
     int PendingCount
 );
 
 /// <summary>Home page (P07): every task to handle + R3 counters + the next up-to-date task.</summary>
 public record DashboardDto(
-    IEnumerable<UpcomingTaskDto> Tasks,
+    IEnumerable<DueDateDto> Tasks,
     int ToHandleCount,
     int OverdueCount,
     int PendingCount,
     int UpToDateCount,
     int TotalCount,
-    UpcomingTaskDto? NextTask
+    DueDateDto? NextTask
 );

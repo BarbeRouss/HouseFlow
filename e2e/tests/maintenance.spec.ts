@@ -26,7 +26,7 @@ test.describe('Maintenance on the device page (P10)', () => {
   test("C'est fait records today: row up to date, history line, toast with its actions", async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     // Last done two years ago, yearly → overdue.
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastMaintenance: monthsAgo(24) });
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
     await openDevice(page, s, deviceId);
 
     const r = row(page, 'Entretien annuel');
@@ -53,14 +53,14 @@ test.describe('Maintenance on the device page (P10)', () => {
 
   test('Toast « Annuler » deletes the record just created', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastMaintenance: monthsAgo(24) });
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
     await openDevice(page, s, deviceId);
 
     const before = await page.getByTestId('history-row').count();
     await row(page, 'Entretien annuel').getByTestId('mark-done').click();
     await expect(page.getByTestId('history-row')).toHaveCount(before + 1);
 
-    const del = page.waitForResponse(r => r.url().includes('/maintenance-instances/') && r.request().method() === 'DELETE');
+    const del = page.waitForResponse(r => r.url().includes('/interventions/') && r.request().method() === 'DELETE');
     await page.getByTestId('toast-recorded').getByRole('button', { name: 'Annuler' }).click();
     expect((await del).status()).toBe(204);
     await expect(page.getByTestId('history-row')).toHaveCount(before);
@@ -69,7 +69,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
   test('« Ajouter des détails » opens M3 on the new record and saves the details', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastMaintenance: monthsAgo(24) });
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
     await openDevice(page, s, deviceId);
 
     await row(page, 'Entretien annuel').getByTestId('mark-done').click();
@@ -92,7 +92,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
   test('« Fait à une autre date… » (M3 create): date required and not in the future', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Ramonage', lastMaintenance: { kind: 'Unknown' } });
+    await createType(request, s, deviceId, { name: 'Ramonage', lastIntervention: { kind: 'Unknown' } });
     await openDevice(page, s, deviceId);
 
     await row(page, 'Ramonage').getByTestId('maintenance-row-menu').click();
@@ -116,7 +116,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('record-cost').fill('80');
     await modal.getByTestId('record-note').fill('RAS');
 
-    const post = page.waitForResponse(r => r.url().includes('/instances') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/interventions') && r.request().method() === 'POST');
     await save.click();
     expect((await post).status()).toBe(201);
     await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée : Ramonage');
@@ -156,7 +156,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     const modal = page.getByTestId('record-modal');
     await modal.getByTestId('record-provider').fill('');
     await modal.getByTestId('record-cost').fill('');
-    const put = page.waitForResponse(r => /\/maintenance-instances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/interventions\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('record-save').click();
     expect((await put).status()).toBe(200);
 
@@ -198,12 +198,12 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-custom-count').fill('18');
     await expect(save).toBeEnabled();
 
-    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await save.click();
     const body = (await post).request().postDataJSON();
     expect(body).toMatchObject({ name: 'Contrôle pression', periodicity: 'Custom', customMonths: 18 });
     // No « Dernière intervention » in M4 (#470): the API starts the maintenance at creation + 30 days.
-    expect(body.lastMaintenance ?? null).toBeNull();
+    expect(body.lastIntervention ?? null).toBeNull();
 
     await expect(modal).toBeHidden();
     await expect(row(page, 'Contrôle pression').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 18 mois');
@@ -278,9 +278,9 @@ test.describe('Maintenance on the device page (P10)', () => {
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Détartrage');
-    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
-    expect(((await post).request().postDataJSON()).lastMaintenance ?? null).toBeNull();
+    expect(((await post).request().postDataJSON()).lastIntervention ?? null).toBeNull();
 
     await expect(modal).toBeHidden();
     await expect(page.getByTestId('record-modal')).toHaveCount(0); // no intervention window
@@ -339,7 +339,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await openDevice(page, s, deviceId);
 
     let fail = true;
-    await page.route('**/api/v1/devices/*/maintenance-types', async route => {
+    await page.route('**/api/v1/devices/*/maintenances', async route => {
       if (route.request().method() !== 'POST') return route.continue();
       await new Promise(resolve => setTimeout(resolve, 800));
       return fail ? route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }) : route.continue();
@@ -409,7 +409,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     const first = (offset: number) => new Date(Date.UTC(y, m - 1 + offset, 1));
     const iso = (date: Date) => date.toISOString().replace('.000Z', 'Z');
     const dueFromApi = async () => {
-      const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenance-types`, {
+      const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
         headers: { Authorization: `Bearer ${s.token}` },
       });
       const type = (await res.json()).find((t: { name: string }) => t.name === 'Relevé compteur');
@@ -451,7 +451,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-schedule-toggle').click();
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
     let posted = false;
-    page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/maintenance-types')) posted = true; });
+    page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/maintenances')) posted = true; });
     await modal.getByTestId('type-save').click();
     await expect(modal.getByTestId('type-schedule-toggle')).toHaveAttribute('aria-expanded', 'true');
     await expect(modal.getByTestId('type-anchor-day-error')).toHaveText('Indiquez le jour du mois.');
@@ -463,7 +463,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-schedule-toggle').click();
     await expect(modal.getByTestId('type-schedule-summary')).toHaveText('Planification : À date fixe : le 1er de chaque mois');
 
-    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({
       name: 'Relevé compteur', periodicity: 'Monthly', scheduleMode: 'FixedDate', anchorDay: 1,
@@ -494,7 +494,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-anchor-day')).toHaveValue('1');
     await expect(modal.getByTestId('type-freq-1')).toHaveAttribute('aria-checked', 'true');
     await modal.getByTestId('type-mode-AfterLastTime').click();
-    const put = page.waitForResponse(r => /\/maintenance-types\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({ scheduleMode: 'AfterLastTime', anchorDay: null });
     await expect(page.getByTestId('toast-changes-saved')).toBeVisible();
@@ -546,7 +546,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-name').fill('Filtre');
     await modal.getByTestId('type-freq-1').click();
     await expect(modal.getByTestId('type-schedule-summary')).toContainText('Après la dernière intervention');
-    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({ name: 'Filtre', periodicity: 'Monthly', scheduleMode: 'AfterLastTime', anchorDay: null });
   });
@@ -569,7 +569,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-anchor-month')).toHaveCount(0);
     await expect(modal.getByTestId('type-anchor-year')).toHaveCount(0);
     let posted = false;
-    page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/maintenance-types')) posted = true; });
+    page.on('request', r => { if (r.method() === 'POST' && r.url().includes('/maintenances')) posted = true; });
     await modal.getByTestId('type-save').click();
     await expect(modal.getByTestId('type-anchor-date-error')).toHaveText('Choisissez la date');
     expect(posted).toBe(false);
@@ -585,7 +585,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-anchor-date-error')).toHaveCount(0);
     await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance');
 
-    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({
       name: 'Contrôle du circuit', periodicity: 'Biennial', scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 11, anchorYear: 2031,
@@ -605,7 +605,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-freq-12').click();
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2031-11-01');
     await modal.getByTestId('type-anchor-date').fill('2026-12-01');
-    const put = page.waitForResponse(r => /\/maintenance-types\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({
       periodicity: 'Annual', scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 12, anchorYear: null,
@@ -638,7 +638,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('');
     await modal.getByTestId('type-anchor-date').fill('2027-10-01');
 
-    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({
       name: 'Ramonage', periodicity: 'Annual', scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 10, anchorYear: null,
@@ -653,7 +653,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     const value = await modal.getByTestId('type-anchor-date').inputValue();
     expect(value).toMatch(/^\d{4}-10-01$/);
     await modal.getByTestId('type-name').fill('Ramonage du conduit');
-    const put = page.waitForResponse(r => /\/maintenance-types\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({ anchorDay: 1, anchorMonth: 10, anchorYear: null });
   });
@@ -669,7 +669,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await openSchedule(modal);
     await modal.getByTestId('type-mode-FixedDate').click();
     await modal.getByTestId('type-anchor-date').fill('2026-01-31');
-    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({ periodicity: 'Quarterly', anchorDay: 31, anchorMonth: 1, anchorYear: null });
     await expect(modal).toBeHidden();
@@ -681,7 +681,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-anchor-date')).not.toHaveValue('');
     await openMemo(modal);
     await modal.getByTestId('type-memo').fill('Compteur du garage');
-    const put = page.waitForResponse(r => /\/maintenance-types\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({ anchorDay: 31, anchorMonth: 1, anchorYear: null });
   });
@@ -716,7 +716,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
     await modal.getByTestId('type-mode-FixedDate').click();
     await modal.getByTestId('type-anchor-date').fill('2026-01-15');
-    const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({
       name: 'Filtre à air', periodicity: 'Custom', customMonths: 18, scheduleMode: 'FixedDate', anchorDay: 15, anchorMonth: 1, anchorYear: 2026,
@@ -732,7 +732,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-mode-FixedDate').click();
     await modal.getByTestId('type-anchor-date').fill('2027-10-01');
     await modal.getByTestId('type-freq-none').click();
-    const postNone = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
+    const postNone = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await postNone).request().postDataJSON()).toMatchObject({
       periodicity: 'None', scheduleMode: 'AfterLastTime', anchorDay: null, anchorMonth: null, anchorYear: null,
@@ -809,7 +809,7 @@ test.describe('Maintenance on the device page (P10)', () => {
   test('Mobile: status under the subtitle, 44 px button, toast with « Ajouter des détails »', async ({ page, request }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastMaintenance: monthsAgo(24) });
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
     await openDevice(page, s, deviceId);
 
     const r = row(page, 'Entretien annuel');

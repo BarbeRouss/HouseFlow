@@ -155,7 +155,7 @@ public class AdminTests
         stats.Admins.Should().BeLessThanOrEqualTo(stats.Users);
         stats.Houses.Should().BeGreaterThanOrEqualTo(1);
         stats.Devices.Should().BeGreaterThanOrEqualTo(0);
-        stats.MaintenanceInstances.Should().BeGreaterThanOrEqualTo(0);
+        stats.Interventions.Should().BeGreaterThanOrEqualTo(0);
     }
 
     [Fact]

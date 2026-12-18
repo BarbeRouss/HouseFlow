@@ -15,14 +15,14 @@ public sealed record HouseWithRoleRow(
 /// <summary>A user's resolved access to a house: role (null = no access) and whether they are allowed to
 /// see cost data. Fetched in a single query by <see cref="IHouseMemberService.GetAccessInfoAsync"/> instead
 /// of the role and the cost-visibility flag each running their own round trip.</summary>
-public sealed record HouseAccessInfo(HouseRole? Role, bool CanViewCosts, bool CanLogMaintenance = false);
+public sealed record HouseAccessInfo(HouseRole? Role, bool CanViewCosts, bool CanLogInterventions = false);
 
 public interface IHouseMemberService
 {
     // Member management
     Task<IEnumerable<HouseMemberDto>> GetHouseMembersAsync(Guid houseId, Guid userId);
     Task<HouseMemberDto?> UpdateMemberRoleAsync(Guid memberId, HouseRole newRole, Guid userId);
-    Task<bool> UpdateMemberPermissionsAsync(Guid memberId, bool? canLogMaintenance, bool? canViewCosts, Guid userId);
+    Task<bool> UpdateMemberPermissionsAsync(Guid memberId, bool? canLogInterventions, bool? canViewCosts, Guid userId);
     Task<bool> RemoveMemberAsync(Guid memberId, Guid userId);
 
     // Collaborator overview (all houses for an owner)
@@ -48,7 +48,7 @@ public interface IHouseMemberService
 
     /// <summary>Throws (404 unknown house / 403) unless the caller holds one of <paramref name="allowedRoles"/>; returns that role.</summary>
     Task<HouseRole> EnsureAccessAsync(Guid houseId, Guid userId, params HouseRole[] allowedRoles);
-    Task<bool> CanLogMaintenanceAsync(Guid houseId, Guid userId);
+    Task<bool> CanLogInterventionsAsync(Guid houseId, Guid userId);
     Task<bool> ShouldHideCostsAsync(Guid houseId, Guid userId);
 
     /// <summary>

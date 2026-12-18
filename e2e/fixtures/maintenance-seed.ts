@@ -10,13 +10,13 @@ export const API_URL = process.env.API_URL || `http://localhost:${process.env.AP
 
 export type Session = { token: string; refreshCookie: string; userId: string };
 
-export type LastMaintenance =
+export type LastIntervention =
   | { kind: 'Unknown' }
   | { kind: 'Older' }
   | { kind: 'Month'; year: number; month: number };
 
 /** « Dernière intervention » n months ago (month precision): the API records it on the 1st of that month. */
-export function monthsAgo(n: number): LastMaintenance {
+export function monthsAgo(n: number): LastIntervention {
   const d = new Date();
   d.setDate(1);
   d.setMonth(d.getMonth() - n);
@@ -67,13 +67,13 @@ export async function createType(
   s: Session,
   deviceId: string,
   type: {
-    name: string; periodicity?: string; customMonths?: number; lastMaintenance?: LastMaintenance; notes?: string;
+    name: string; periodicity?: string; customMonths?: number; lastIntervention?: LastIntervention; notes?: string;
     scheduleMode?: 'AfterLastTime' | 'FixedDate'; anchorDay?: number; anchorMonth?: number; anchorYear?: number;
   },
 ): Promise<string> {
-  const res = await request.post(`${API_URL}/api/v1/devices/${deviceId}/maintenance-types`, {
+  const res = await request.post(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
     headers: auth(s.token),
-    data: { periodicity: 'Annual', lastMaintenance: { kind: 'Unknown' }, ...type },
+    data: { periodicity: 'Annual', lastIntervention: { kind: 'Unknown' }, ...type },
   });
   expect(res.ok(), `create maintenance type: HTTP ${res.status()}`).toBeTruthy();
   return (await res.json()).id;
@@ -82,10 +82,10 @@ export async function createType(
 export async function logRecord(
   request: APIRequestContext,
   s: Session,
-  typeId: string,
+  maintenanceId: string,
   record: { date: string; cost?: number; provider?: string; notes?: string },
 ): Promise<string> {
-  const res = await request.post(`${API_URL}/api/v1/maintenance-types/${typeId}/instances`, {
+  const res = await request.post(`${API_URL}/api/v1/maintenances/${maintenanceId}/interventions`, {
     headers: auth(s.token),
     data: { ...record, date: `${record.date}T00:00:00.000Z` },
   });

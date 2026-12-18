@@ -18,7 +18,7 @@
             @if (Summary.NextTask is { } next)
             {
                 <p class="mt-2.5 text-base text-muted-foreground" data-testid="dashboard-subtitle">
-                    @T("dashboard.nextTask", new { name = next.MaintenanceTypeName, date = RelativeDate(next.NextDueDate) })
+                    @T("dashboard.nextTask", new { name = next.MaintenanceName, date = RelativeDate(next.NextDueDate) })
                 </p>
             }
         }

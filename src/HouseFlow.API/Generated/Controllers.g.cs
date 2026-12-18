@@ -192,7 +192,7 @@ namespace HouseFlow.API.Generated
         /// </summary>
         /// <remarks>
         /// Ajoute un nouvel appareil à une maison (propriétaire ou collaborateur RW).
-        /// <br/>Avec `maintenanceType` (P06 et clients API ; M2 ne l'envoie plus : la fiche P10 propose
+        /// <br/>Avec `maintenance` (P06 et clients API ; M2 ne l'envoie plus : la fiche P10 propose
         /// <br/>l'entretien suggéré du catalogue), crée aussi son type d'entretien, dans la même
         /// <br/>transaction, en appliquant la « dernière intervention » (R2).
         /// </remarks>
@@ -238,7 +238,7 @@ namespace HouseFlow.API.Generated
 
     [System.CodeDom.Compiler.GeneratedCode("NSwag", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     [Microsoft.AspNetCore.Mvc.Route("api/v1")]
-    public abstract class MaintenanceTypesControllerBase : Microsoft.AspNetCore.Mvc.ControllerBase
+    public abstract class MaintenancesControllerBase : Microsoft.AspNetCore.Mvc.ControllerBase
     {
         /// <summary>
         /// Liste des types d'entretien
@@ -248,20 +248,20 @@ namespace HouseFlow.API.Generated
         /// </remarks>
         /// <param name="deviceId">ID de l'appareil (UUID)</param>
         /// <returns>Liste des types d'entretien</returns>
-        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/maintenance-types", Name = "getMaintenanceTypes")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IEnumerable<MaintenanceTypeWithStatus>>> GetMaintenanceTypes([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/maintenances", Name = "getMaintenances")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IEnumerable<MaintenanceWithStatus>>> GetMaintenances([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Ajouter un type d'entretien
         /// </summary>
         /// <remarks>
         /// Définit un nouveau type d'entretien récurrent pour un appareil (propriétaire ou
-        /// <br/>collaborateur RW). `lastMaintenance` applique la règle R2 (voir `LastMaintenance`).
+        /// <br/>collaborateur RW). `lastIntervention` applique la règle R2 (voir `LastIntervention`).
         /// </remarks>
         /// <param name="deviceId">ID de l'appareil (UUID)</param>
         /// <returns>Type d'entretien créé</returns>
-        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/maintenance-types", Name = "createMaintenanceType")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MaintenanceType>> CreateMaintenanceType([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateMaintenanceTypeRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/maintenances", Name = "createMaintenance")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Maintenance>> CreateMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier un type d'entretien
@@ -276,15 +276,15 @@ namespace HouseFlow.API.Generated
         /// <br/>
         /// <br/>Passer à `None` (« Sans période ») remet `scheduleMode` à `AfterLastTime` et efface `customDays`,
         /// <br/>`customMonths`, `anchorDay`, `anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de `None` à une
-        /// <br/>période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastMaintenance`
+        /// <br/>période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastIntervention`
         /// <br/>(même schéma qu'à la création) applique la règle « jamais réalisé » — omis, l'échéance est dans
-        /// <br/>30 jours à partir de ce passage (« Je ne sais pas »). `lastMaintenance` n'est accepté que pour un type
+        /// <br/>30 jours à partir de ce passage (« Je ne sais pas »). `lastIntervention` n'est accepté que pour un type
         /// <br/>avec période et sans aucun enregistrement (400 sinon).
         /// </remarks>
-        /// <param name="typeId">ID du type d'entretien (UUID)</param>
+        /// <param name="maintenanceId">ID du type d'entretien (UUID)</param>
         /// <returns>Type modifié</returns>
-        [Microsoft.AspNetCore.Mvc.HttpPut, Microsoft.AspNetCore.Mvc.Route("maintenance-types/{typeId}", Name = "updateMaintenanceType")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MaintenanceType>> UpdateMaintenanceType([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateMaintenanceTypeRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid typeId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpPut, Microsoft.AspNetCore.Mvc.Route("maintenances/{maintenanceId}", Name = "updateMaintenance")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Maintenance>> UpdateMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Supprimer un type d'entretien
@@ -292,10 +292,10 @@ namespace HouseFlow.API.Generated
         /// <remarks>
         /// Supprime un type et son historique (cascade).
         /// </remarks>
-        /// <param name="typeId">ID du type d'entretien (UUID)</param>
+        /// <param name="maintenanceId">ID du type d'entretien (UUID)</param>
         /// <returns>Type supprimé</returns>
-        [Microsoft.AspNetCore.Mvc.HttpDelete, Microsoft.AspNetCore.Mvc.Route("maintenance-types/{typeId}", Name = "deleteMaintenanceType")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> DeleteMaintenanceType([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid typeId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpDelete, Microsoft.AspNetCore.Mvc.Route("maintenances/{maintenanceId}", Name = "deleteMaintenance")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> DeleteMaintenance([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Accueil (P07) — entretiens à traiter et compteurs
@@ -323,14 +323,14 @@ namespace HouseFlow.API.Generated
         /// </remarks>
         /// <param name="limit">Nombre maximum de tâches à retourner</param>
         /// <returns>Liste des tâches à venir</returns>
-        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("upcoming-tasks", Name = "getUpcomingTasks")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<UpcomingTasksResponse>> GetUpcomingTasks([Microsoft.AspNetCore.Mvc.FromQuery] int? limit = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("due-dates", Name = "getDueDates")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<DueDatesResponse>> GetDueDates([Microsoft.AspNetCore.Mvc.FromQuery] int? limit = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NSwag", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     [Microsoft.AspNetCore.Mvc.Route("api/v1")]
-    public abstract class MaintenanceInstancesControllerBase : Microsoft.AspNetCore.Mvc.ControllerBase
+    public abstract class InterventionsControllerBase : Microsoft.AspNetCore.Mvc.ControllerBase
     {
         /// <summary>
         /// Enregistrer une intervention
@@ -341,10 +341,10 @@ namespace HouseFlow.API.Generated
         /// <br/>date de réalisation + périodicité). La date ne peut pas être postérieure à la date du
         /// <br/>jour à Europe/Paris.
         /// </remarks>
-        /// <param name="typeId">ID du type d'entretien (UUID)</param>
+        /// <param name="maintenanceId">ID du type d'entretien (UUID)</param>
         /// <returns>Entretien loggé</returns>
-        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("maintenance-types/{typeId}/instances", Name = "logMaintenance")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MaintenanceInstance>> LogMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] LogMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid typeId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("maintenances/{maintenanceId}/interventions", Name = "createIntervention")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Intervention>> CreateIntervention([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateInterventionRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier une intervention
@@ -353,10 +353,10 @@ namespace HouseFlow.API.Generated
         /// Modification (M3) : propriétaire, collaborateur RW ou
         /// <br/>locataire (R5). L'échéance du type est recalculée (R2).
         /// </remarks>
-        /// <param name="instanceId">ID de l'enregistrement d'entretien (UUID)</param>
+        /// <param name="interventionId">ID de l'enregistrement d'entretien (UUID)</param>
         /// <returns>Enregistrement modifié</returns>
-        [Microsoft.AspNetCore.Mvc.HttpPut, Microsoft.AspNetCore.Mvc.Route("maintenance-instances/{instanceId}", Name = "updateMaintenanceInstance")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MaintenanceInstance>> UpdateMaintenanceInstance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateMaintenanceInstanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid instanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpPut, Microsoft.AspNetCore.Mvc.Route("interventions/{interventionId}", Name = "updateIntervention")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Intervention>> UpdateIntervention([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateInterventionRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid interventionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Supprimer une intervention
@@ -366,10 +366,10 @@ namespace HouseFlow.API.Generated
         /// <br/>enregistrement recalcule l'échéance depuis le précédent, ou applique la règle « sans
         /// <br/>historique » s'il n'y en a plus (R2). Sert à « Annuler » dans le toast C5.
         /// </remarks>
-        /// <param name="instanceId">ID de l'enregistrement d'entretien (UUID)</param>
+        /// <param name="interventionId">ID de l'enregistrement d'entretien (UUID)</param>
         /// <returns>Enregistrement supprimé</returns>
-        [Microsoft.AspNetCore.Mvc.HttpDelete, Microsoft.AspNetCore.Mvc.Route("maintenance-instances/{instanceId}", Name = "deleteMaintenanceInstance")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> DeleteMaintenanceInstance([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid instanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpDelete, Microsoft.AspNetCore.Mvc.Route("interventions/{interventionId}", Name = "deleteIntervention")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> DeleteIntervention([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid interventionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Historique des interventions
@@ -380,8 +380,8 @@ namespace HouseFlow.API.Generated
         /// </remarks>
         /// <param name="deviceId">ID de l'appareil (UUID)</param>
         /// <returns>Historique des entretiens</returns>
-        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/maintenance-history", Name = "getMaintenanceHistory")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MaintenanceHistoryResponse>> GetMaintenanceHistory([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/interventions", Name = "getDeviceInterventions")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<InterventionsResponse>> GetDeviceInterventions([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 
@@ -728,7 +728,7 @@ namespace HouseFlow.API.Generated
         /// <br/>  `Content-Disposition: attachment; filename="houseflow-data-export-{yyyy-MM-dd}.json"`
         /// <br/>  (`{yyyy-MM-dd}` : la date du jour à Europe/Paris, R1).
         /// <br/>- `format=csv` : une archive ZIP contenant un fichier CSV (UTF-8, séparateur `,`)
-        /// <br/>  par catégorie (profile, houses, devices, maintenance_types, maintenance_instances,
+        /// <br/>  par catégorie (profile, houses, devices, maintenances, interventions,
         /// <br/>  memberships, invitations, api_keys, sessions, audit_logs),
         /// <br/>  `Content-Disposition: attachment; filename="houseflow-data-export-{yyyy-MM-dd}.zip"`.
         /// <br/>Les secrets techniques (hash du mot de passe, valeurs des tokens, hash des clés API)

@@ -24,9 +24,9 @@ public interface IMaintenanceCalculatorService
     /// <summary>
     /// R2 next due date of a type with a period: from the last record when there is one, else the stored
     /// no-history baseline, else (legacy rows) creation date + 30 days. Throws for a « Sans période » type
-    /// (<see cref="MaintenanceTypeSnapshot.HasPeriod"/> is false): it has no due date.
+    /// (<see cref="MaintenanceSnapshot.HasPeriod"/> is false): it has no due date.
     /// </summary>
-    DateTime CalculateNextDueDate(MaintenanceTypeSnapshot snapshot);
+    DateTime CalculateNextDueDate(MaintenanceSnapshot snapshot);
 
     /// <summary>R1 status of a due date: overdue / pending / up_to_date. The "pending" window is 10 % of the type's period.</summary>
     string CalculateStatus(DateTime nextDueDate, DateTime today, MaintenanceSchedule schedule);
@@ -38,13 +38,13 @@ public interface IMaintenanceCalculatorService
     /// Counts and most urgent status of a set of types (device, house, dashboard). « Sans période » types are
     /// ignored: a set made only of them has no status (<c>none</c>).
     /// </summary>
-    MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceTypeSnapshot> maintenanceTypes);
+    MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceSnapshot> maintenances);
 
     /// <summary>Maintenance type with its R1 status and R2 dates.</summary>
-    MaintenanceTypeWithStatusDto CalculateMaintenanceTypeWithStatus(MaintenanceTypeSnapshot snapshot);
+    MaintenanceWithStatusDto CalculateMaintenanceWithStatus(MaintenanceSnapshot snapshot);
 
     /// <summary>The most urgent type of a set (earliest next due date), or null when no type of the set has a period.</summary>
-    MaintenanceTypeWithStatusDto? MostUrgent(IEnumerable<MaintenanceTypeSnapshot> maintenanceTypes);
+    MaintenanceWithStatusDto? MostUrgent(IEnumerable<MaintenanceSnapshot> maintenances);
 
     /// <summary>Baseline due date stored at creation for a type without history (R2).</summary>
     DateTime NoHistoryBaseline(DateTime createdAtUtc, bool olderThanKnown);

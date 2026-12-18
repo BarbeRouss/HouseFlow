@@ -61,7 +61,7 @@ test.describe('Maintenance without period (#420)', () => {
 
   test('listed after the maintenances with a due date, recorded ones first, and editable back to a period', async ({ page, request }) => {
     const { s, deviceId } = await seed(request);
-    await createType(request, s, deviceId, { name: 'Test annuel', periodicity: 'Annual', lastMaintenance: monthsAgo(11) });
+    await createType(request, s, deviceId, { name: 'Test annuel', periodicity: 'Annual', lastIntervention: monthsAgo(11) });
     await createType(request, s, deviceId, { name: 'Zéro mémoire', periodicity: 'None' });
     await createType(request, s, deviceId, { name: 'Ampoule', periodicity: 'None' });
     await openAs(page, s, `/fr/devices/${deviceId}`);

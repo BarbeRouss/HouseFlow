@@ -35,7 +35,7 @@
     else
     {
         @* No status: no maintenance at all, or only « Sans période » ones (nothing due, nothing overdue). *@
-        <span class="whitespace-nowrap text-[13px] text-muted-foreground max-sm:hidden">@T(Device.MaintenanceTypesCount > 0 ? "devices.noPeriod" : "devices.noMaintenance")</span>
+        <span class="whitespace-nowrap text-[13px] text-muted-foreground max-sm:hidden">@T(Device.MaintenancesCount > 0 ? "devices.noPeriod" : "devices.noMaintenance")</span>
     }
     @if (ShowChevron)
     {

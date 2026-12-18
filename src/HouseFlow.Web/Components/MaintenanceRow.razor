@@ -153,7 +153,7 @@
     private string DueText => Item.HasPeriod ? DueLabel(Item.NextDueDate) : LastDoneText;
 
     /// <summary>« Sans période »: « Dernier : 8 oct. 2026 » / « Jamais enregistré » — never a due date, a delay or « en retard ».</summary>
-    private string LastDoneText => DateFormatter.ParseDate(Item.LastMaintenanceDate) is { } last
+    private string LastDoneText => DateFormatter.ParseDate(Item.LastInterventionDate) is { } last
         ? T("maintenance.lastDone", new { date = DateFormatter.Absolute(last, Locale) })
         : T("maintenance.neverRecorded");
     private string StatusAttr => Item.DueStatus?.ToString().ToLowerInvariant() ?? "none";

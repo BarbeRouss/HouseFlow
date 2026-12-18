@@ -577,9 +577,9 @@ namespace HouseFlow.Contracts
     public partial class Capabilities
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public Capabilities(bool @canDelete, bool @canEditDevices, bool @canInviteTenants, bool @canLogMaintenance, bool @canManageHouse, bool @canManageMembers, bool @canViewCosts)
+        public Capabilities(bool @canDelete, bool @canEditDevices, bool @canInviteTenants, bool @canLogInterventions, bool @canManageHouse, bool @canManageMembers, bool @canViewCosts)
         {
-            this.CanLogMaintenance = @canLogMaintenance;
+            this.CanLogInterventions = @canLogInterventions;
             this.CanEditDevices = @canEditDevices;
             this.CanDelete = @canDelete;
             this.CanManageHouse = @canManageHouse;
@@ -591,8 +591,8 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// « C'est fait », enregistrer / modifier un enregistrement (propriétaire, RW, locataire)
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("canLogMaintenance")]
-        public bool CanLogMaintenance { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("canLogInterventions")]
+        public bool CanLogInterventions { get; }
 
         /// <summary>
         /// Ajouter / modifier un appareil ou un type d'entretien (propriétaire, RW)
@@ -648,7 +648,7 @@ namespace HouseFlow.Contracts
     public partial class HouseSummary : House
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseSummary(string? @address, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenanceTypesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @upToDateCount, string? @userRole, string? @zipCode)
+        public HouseSummary(string? @address, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @upToDateCount, string? @userRole, string? @zipCode)
             : base(address, city, colorKey, createdAt, id, name, zipCode)
         {
             this.Score = @score;
@@ -656,7 +656,7 @@ namespace HouseFlow.Contracts
             this.PendingCount = @pendingCount;
             this.OverdueCount = @overdueCount;
             this.UpToDateCount = @upToDateCount;
-            this.MaintenanceTypesCount = @maintenanceTypesCount;
+            this.MaintenancesCount = @maintenancesCount;
             this.Status = @status;
             this.UserRole = @userRole;
             this.DeviceTypes = @deviceTypes;
@@ -689,7 +689,7 @@ namespace HouseFlow.Contracts
         public int? OverdueCount { get; }
 
         /// <summary>
-        /// Nombre d'entretiens à jour (« {upToDateCount}/{maintenanceTypesCount} à jour »)
+        /// Nombre d'entretiens à jour (« {upToDateCount}/{maintenancesCount} à jour »)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("upToDateCount")]
         public int? UpToDateCount { get; }
@@ -697,8 +697,8 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// Nombre total de types d'entretien avec période de la maison (les entretiens « Sans période » n'y sont pas comptés)
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypesCount")]
-        public int? MaintenanceTypesCount { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("maintenancesCount")]
+        public int? MaintenancesCount { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceStatus>))]
@@ -775,8 +775,8 @@ namespace HouseFlow.Contracts
     public partial class HouseDetail : HouseSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenanceTypesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @upToDateCount, string? @userRole, string? @zipCode)
-            : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenanceTypesCount, membersCount, name, overdueCount, pendingCount, score, status, upToDateCount, userRole, zipCode)
+        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @upToDateCount, string? @userRole, string? @zipCode)
+            : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenancesCount, membersCount, name, overdueCount, pendingCount, score, status, upToDateCount, userRole, zipCode)
         {
             this.Devices = @devices;
             this.Capabilities = @capabilities;
@@ -794,14 +794,14 @@ namespace HouseFlow.Contracts
     public partial class CreateDeviceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateDeviceRequest(string? @brand, System.DateTime? @installDate, CreateMaintenanceTypeRequest? @maintenanceType, string? @model, string @name, string @type)
+        public CreateDeviceRequest(string? @brand, System.DateTime? @installDate, CreateMaintenanceRequest? @maintenance, string? @model, string @name, string @type)
         {
             this.Name = @name;
             this.Type = @type;
             this.Brand = @brand;
             this.Model = @model;
             this.InstallDate = @installDate;
-            this.MaintenanceType = @maintenanceType;
+            this.Maintenance = @maintenance;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("name")]
@@ -836,8 +836,8 @@ namespace HouseFlow.Contracts
         /// <br/>« Entretien annuel », 12 mois). Omis pour « Autre » : l'appareil est créé sans entretien.
         /// <br/>
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceType")]
-        public CreateMaintenanceTypeRequest? MaintenanceType { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("maintenance")]
+        public CreateMaintenanceRequest? Maintenance { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -963,7 +963,7 @@ namespace HouseFlow.Contracts
     public partial class DeviceSummary : Device
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateTime? @installDate, int? @maintenanceTypesCount, string? @model, string? @name, System.DateTime? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, string? @type, int? @upToDateCount)
+        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateTime? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateTime? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, string? @type, int? @upToDateCount)
             : base(brand, createdAt, houseId, id, installDate, model, name, type)
         {
             this.Score = @score;
@@ -971,7 +971,7 @@ namespace HouseFlow.Contracts
             this.PendingCount = @pendingCount;
             this.OverdueCount = @overdueCount;
             this.UpToDateCount = @upToDateCount;
-            this.MaintenanceTypesCount = @maintenanceTypesCount;
+            this.MaintenancesCount = @maintenancesCount;
             this.NextDueDate = @nextDueDate;
             this.NextMaintenanceName = @nextMaintenanceName;
         }
@@ -1000,7 +1000,7 @@ namespace HouseFlow.Contracts
         public int? OverdueCount { get; }
 
         /// <summary>
-        /// Nombre d'entretiens à jour (« {upToDateCount}/{maintenanceTypesCount} à jour »)
+        /// Nombre d'entretiens à jour (« {upToDateCount}/{maintenancesCount} à jour »)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("upToDateCount")]
         public int? UpToDateCount { get; }
@@ -1011,8 +1011,8 @@ namespace HouseFlow.Contracts
         /// <br/>« {upToDateCount}/… à jour » est donc leur somme).
         /// <br/>
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypesCount")]
-        public int? MaintenanceTypesCount { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("maintenancesCount")]
+        public int? MaintenancesCount { get; }
 
         /// <summary>
         /// Jour calendaire, minuit UTC. Échéance de l'entretien le plus urgent (ligne C4 de P09, R4) ; null sans type d'entretien
@@ -1035,15 +1035,15 @@ namespace HouseFlow.Contracts
     public partial class DeviceDetail : DeviceSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateTime? @installDate, int? @maintenanceCount, System.Collections.Generic.IEnumerable<MaintenanceTypeWithStatus>? @maintenanceTypes, int? @maintenanceTypesCount, string? @model, string? @name, System.DateTime? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
-            : base(brand, createdAt, houseId, id, installDate, maintenanceTypesCount, model, name, nextDueDate, nextMaintenanceName, overdueCount, pendingCount, score, status, type, upToDateCount)
+        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateTime? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateTime? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
+            : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, overdueCount, pendingCount, score, status, type, upToDateCount)
         {
             this.HouseName = @houseName;
             this.UserRole = @userRole;
             this.Capabilities = @capabilities;
-            this.MaintenanceTypes = @maintenanceTypes;
+            this.Maintenances = @maintenances;
             this.TotalSpent = @totalSpent;
-            this.MaintenanceCount = @maintenanceCount;
+            this.InterventionCount = @interventionCount;
         }
 
         /// <summary>
@@ -1059,8 +1059,8 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("capabilities")]
         public Capabilities? Capabilities { get; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypes")]
-        public System.Collections.Generic.IEnumerable<MaintenanceTypeWithStatus>? MaintenanceTypes { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("maintenances")]
+        public System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? Maintenances { get; }
 
         /// <summary>
         /// Total dépensé en entretiens (0 si `capabilities.canViewCosts` est faux)
@@ -1071,22 +1071,22 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// Nombre total d'entretiens loggés
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceCount")]
-        public int? MaintenanceCount { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("interventionCount")]
+        public int? InterventionCount { get; }
 
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class CreateMaintenanceTypeRequest
+    public partial class CreateMaintenanceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string @name, string? @notes, Periodicity @periodicity, ScheduleMode? @scheduleMode)
+        public CreateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @customDays, int? @customMonths, LastIntervention? @lastIntervention, string @name, string? @notes, Periodicity @periodicity, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.Periodicity = @periodicity;
             this.CustomDays = @customDays;
             this.CustomMonths = @customMonths;
-            this.LastMaintenance = @lastMaintenance;
+            this.LastIntervention = @lastIntervention;
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
@@ -1121,8 +1121,8 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// Dernière intervention connue (R2). Omis = `Unknown`.
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("lastMaintenance")]
-        public LastMaintenance? LastMaintenance { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("lastIntervention")]
+        public LastIntervention? LastIntervention { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("scheduleMode")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ScheduleMode>))]
@@ -1189,10 +1189,10 @@ namespace HouseFlow.Contracts
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class LastMaintenance
+    public partial class LastIntervention
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public LastMaintenance(System.DateTime? @date, LastMaintenanceKind @kind, int? @month, int? @year)
+        public LastIntervention(System.DateTime? @date, LastInterventionKind @kind, int? @month, int? @year)
         {
             this.Kind = @kind;
             this.Date = @date;
@@ -1202,8 +1202,8 @@ namespace HouseFlow.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("kind")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<LastMaintenanceKind>))]
-        public LastMaintenanceKind Kind { get; }
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<LastInterventionKind>))]
+        public LastInterventionKind Kind { get; }
 
         /// <summary>
         /// Jour calendaire `yyyy-MM-dd` de la dernière intervention (kind `Date`, voir Conventions)
@@ -1237,10 +1237,10 @@ namespace HouseFlow.Contracts
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class UpdateMaintenanceTypeRequest
+    public partial class UpdateMaintenanceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateMaintenanceTypeRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @customDays, int? @customMonths, LastMaintenance? @lastMaintenance, string? @name, string? @notes, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
+        public UpdateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @customDays, int? @customMonths, LastIntervention? @lastIntervention, string? @name, string? @notes, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.Periodicity = @periodicity;
@@ -1251,7 +1251,7 @@ namespace HouseFlow.Contracts
             this.AnchorMonth = @anchorMonth;
             this.AnchorYear = @anchorYear;
             this.Notes = @notes;
-            this.LastMaintenance = @lastMaintenance;
+            this.LastIntervention = @lastIntervention;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("name")]
@@ -1310,12 +1310,12 @@ namespace HouseFlow.Contracts
 
         /// <summary>
         /// Dernière intervention connue (R2), pour un type **avec période et sans aucun enregistrement** : fixe
-        /// <br/>l'échéance de départ (voir `LastMaintenance`). Omis = inchangé. Refusé (400) si le type a déjà
+        /// <br/>l'échéance de départ (voir `LastIntervention`). Omis = inchangé. Refusé (400) si le type a déjà
         /// <br/>des enregistrements ou si la période obtenue est `None`.
         /// <br/>
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("lastMaintenance")]
-        public LastMaintenance? LastMaintenance { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("lastIntervention")]
+        public LastIntervention? LastIntervention { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -1370,8 +1370,8 @@ namespace HouseFlow.Contracts
     /// <br/>- Custom : `customMonths` mois, ou `customDays` jours (historique)
     /// <br/>- None : « Sans période » — aucune échéance ni statut (suivi de la dernière intervention).
     /// <br/>  `scheduleMode` vaut `AfterLastTime` ; `customDays`, `customMonths`, `anchorDay`, `anchorMonth`, `anchorYear`,
-    /// <br/>  `FixedDate` et `lastMaintenance` sont refusés (400). Ignoré par le statut des appareils et des maisons,
-    /// <br/>  par `/dashboard` et `/upcoming-tasks`.
+    /// <br/>  `FixedDate` et `lastIntervention` sont refusés (400). Ignoré par le statut des appareils et des maisons,
+    /// <br/>  par `/dashboard` et `/due-dates`.
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -1402,10 +1402,10 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class MaintenanceType
+    public partial class Maintenance
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceType(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, string? @name, string? @notes, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode)
+        public Maintenance(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, string? @name, string? @notes, Periodicity? @periodicity, MaintenanceScheduleMode? @scheduleMode)
         {
             this.Id = @id;
             this.Name = @name;
@@ -1441,8 +1441,8 @@ namespace HouseFlow.Contracts
         /// Voir `ScheduleMode`. Toujours renseigné en lecture.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("scheduleMode")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceTypeScheduleMode>))]
-        public MaintenanceTypeScheduleMode? ScheduleMode { get; }
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceScheduleMode>))]
+        public MaintenanceScheduleMode? ScheduleMode { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("anchorDay")]
         public int? AnchorDay { get; }
@@ -1484,14 +1484,14 @@ namespace HouseFlow.Contracts
     /// Type d'entretien avec son statut actuel
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class MaintenanceTypeWithStatus : MaintenanceType
+    public partial class MaintenanceWithStatus : Maintenance
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceTypeWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, System.DateTime? @lastMaintenanceDate, string? @name, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, MaintenanceTypeScheduleMode? @scheduleMode, MaintenanceTypeWithStatusStatus? @status)
+        public MaintenanceWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, System.DateTime? @lastInterventionDate, string? @name, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, MaintenanceScheduleMode? @scheduleMode, MaintenanceWithStatusStatus? @status)
             : base(anchorDay, anchorMonth, anchorYear, createdAt, customDays, customMonths, deviceId, id, name, notes, periodicity, scheduleMode)
         {
             this.Status = @status;
-            this.LastMaintenanceDate = @lastMaintenanceDate;
+            this.LastInterventionDate = @lastInterventionDate;
             this.NextDueDate = @nextDueDate;
         }
 
@@ -1499,14 +1499,14 @@ namespace HouseFlow.Contracts
         /// `none` pour un type `Sans période` (`periodicity = None`) : ni échéance ni statut
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceTypeWithStatusStatus>))]
-        public MaintenanceTypeWithStatusStatus? Status { get; }
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceWithStatusStatus>))]
+        public MaintenanceWithStatusStatus? Status { get; }
 
         /// <summary>
         /// Date de la dernière intervention (null sans historique). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("lastMaintenanceDate")]
-        public System.DateTime? LastMaintenanceDate { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("lastInterventionDate")]
+        public System.DateTime? LastInterventionDate { get; }
 
         /// <summary>
         /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernière intervention + périodicité ; sans
@@ -1526,10 +1526,10 @@ namespace HouseFlow.Contracts
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class LogMaintenanceRequest
+    public partial class CreateInterventionRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public LogMaintenanceRequest(decimal? @cost, System.DateTime @date, string? @notes, string? @provider)
+        public CreateInterventionRequest(decimal? @cost, System.DateTime @date, string? @notes, string? @provider)
         {
             this.Date = @date;
             this.Cost = @cost;
@@ -1585,10 +1585,10 @@ namespace HouseFlow.Contracts
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class UpdateMaintenanceInstanceRequest
+    public partial class UpdateInterventionRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateMaintenanceInstanceRequest(decimal? @cost, System.DateTime? @date, string? @notes, string? @provider)
+        public UpdateInterventionRequest(decimal? @cost, System.DateTime? @date, string? @notes, string? @provider)
         {
             this.Date = @date;
             this.Cost = @cost;
@@ -1627,18 +1627,18 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class MaintenanceInstance
+    public partial class Intervention
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceInstance(decimal? @cost, System.DateTime? @createdAt, System.DateTime? @date, System.Guid? @id, System.Guid? @maintenanceTypeId, string? @maintenanceTypeName, string? @notes, string? @provider)
+        public Intervention(decimal? @cost, System.DateTime? @createdAt, System.DateTime? @date, System.Guid? @id, System.Guid? @maintenanceId, string? @maintenanceName, string? @notes, string? @provider)
         {
             this.Id = @id;
             this.Date = @date;
             this.Cost = @cost;
             this.Provider = @provider;
             this.Notes = @notes;
-            this.MaintenanceTypeId = @maintenanceTypeId;
-            this.MaintenanceTypeName = @maintenanceTypeName;
+            this.MaintenanceId = @maintenanceId;
+            this.MaintenanceName = @maintenanceName;
             this.CreatedAt = @createdAt;
         }
 
@@ -1660,14 +1660,14 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("notes")]
         public string? Notes { get; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypeId")]
-        public System.Guid? MaintenanceTypeId { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("maintenanceId")]
+        public System.Guid? MaintenanceId { get; }
 
         /// <summary>
         /// Nom du type (pour affichage dans historique)
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypeName")]
-        public string? MaintenanceTypeName { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("maintenanceName")]
+        public string? MaintenanceName { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
         public System.DateTime? CreatedAt { get; }
@@ -1684,18 +1684,18 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class MaintenanceHistoryResponse
+    public partial class InterventionsResponse
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceHistoryResponse(int? @count, System.Collections.Generic.IEnumerable<MaintenanceInstance>? @instances, decimal? @totalSpent)
+        public InterventionsResponse(int? @count, System.Collections.Generic.IEnumerable<Intervention>? @interventions, decimal? @totalSpent)
         {
-            this.Instances = @instances;
+            this.Interventions = @interventions;
             this.TotalSpent = @totalSpent;
             this.Count = @count;
         }
 
-        [System.Text.Json.Serialization.JsonPropertyName("instances")]
-        public System.Collections.Generic.IEnumerable<MaintenanceInstance>? Instances { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("interventions")]
+        public System.Collections.Generic.IEnumerable<Intervention>? Interventions { get; }
 
         /// <summary>
         /// Total des coûts
@@ -1721,13 +1721,13 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class UpcomingTask
+    public partial class DueDate
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpcomingTask(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogMaintenance, Capabilities? @capabilities, int? @customDays, int? @customMonths, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, System.DateTime? @lastMaintenanceDate, System.Guid? @maintenanceTypeId, string? @maintenanceTypeName, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, UpcomingTaskScheduleMode? @scheduleMode, UpcomingTaskStatus? @status)
+        public DueDate(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogInterventions, Capabilities? @capabilities, int? @customDays, int? @customMonths, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, System.DateTime? @lastInterventionDate, System.Guid? @maintenanceId, string? @maintenanceName, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, DueDateScheduleMode? @scheduleMode, DueDateStatus? @status)
         {
-            this.MaintenanceTypeId = @maintenanceTypeId;
-            this.MaintenanceTypeName = @maintenanceTypeName;
+            this.MaintenanceId = @maintenanceId;
+            this.MaintenanceName = @maintenanceName;
             this.DeviceId = @deviceId;
             this.DeviceName = @deviceName;
             this.DeviceType = @deviceType;
@@ -1735,7 +1735,7 @@ namespace HouseFlow.Contracts
             this.HouseName = @houseName;
             this.Status = @status;
             this.NextDueDate = @nextDueDate;
-            this.LastMaintenanceDate = @lastMaintenanceDate;
+            this.LastInterventionDate = @lastInterventionDate;
             this.Periodicity = @periodicity;
             this.CustomDays = @customDays;
             this.CustomMonths = @customMonths;
@@ -1744,15 +1744,15 @@ namespace HouseFlow.Contracts
             this.AnchorMonth = @anchorMonth;
             this.AnchorYear = @anchorYear;
             this.Notes = @notes;
-            this.CanLogMaintenance = @canLogMaintenance;
+            this.CanLogInterventions = @canLogInterventions;
             this.Capabilities = @capabilities;
         }
 
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypeId")]
-        public System.Guid? MaintenanceTypeId { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("maintenanceId")]
+        public System.Guid? MaintenanceId { get; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceTypeName")]
-        public string? MaintenanceTypeName { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("maintenanceName")]
+        public string? MaintenanceName { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("deviceId")]
         public System.Guid? DeviceId { get; }
@@ -1773,8 +1773,8 @@ namespace HouseFlow.Contracts
         /// up_to_date seulement pour `Dashboard.nextTask`
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<UpcomingTaskStatus>))]
-        public UpcomingTaskStatus? Status { get; }
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DueDateStatus>))]
+        public DueDateStatus? Status { get; }
 
         /// <summary>
         /// Jamais nulle (R2). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
@@ -1785,8 +1785,8 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("lastMaintenanceDate")]
-        public System.DateTime? LastMaintenanceDate { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("lastInterventionDate")]
+        public System.DateTime? LastInterventionDate { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("periodicity")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Periodicity>))]
@@ -1802,8 +1802,8 @@ namespace HouseFlow.Contracts
         /// Voir `ScheduleMode`
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("scheduleMode")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<UpcomingTaskScheduleMode>))]
-        public UpcomingTaskScheduleMode? ScheduleMode { get; }
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DueDateScheduleMode>))]
+        public DueDateScheduleMode? ScheduleMode { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("anchorDay")]
         public int? AnchorDay { get; }
@@ -1827,8 +1827,8 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// L'appelant peut faire « C'est fait » sur cet entretien (R5)
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("canLogMaintenance")]
-        public bool? CanLogMaintenance { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("canLogInterventions")]
+        public bool? CanLogInterventions { get; }
 
         /// <summary>
         /// Droits de l'appelant sur la maison de l'entretien (R5) — ex. `canViewCosts` pour afficher
@@ -1850,18 +1850,18 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class UpcomingTasksResponse
+    public partial class DueDatesResponse
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpcomingTasksResponse(int? @overdueCount, int? @pendingCount, System.Collections.Generic.IEnumerable<UpcomingTask>? @tasks)
+        public DueDatesResponse(System.Collections.Generic.IEnumerable<DueDate>? @dueDates, int? @overdueCount, int? @pendingCount)
         {
-            this.Tasks = @tasks;
+            this.DueDates = @dueDates;
             this.OverdueCount = @overdueCount;
             this.PendingCount = @pendingCount;
         }
 
-        [System.Text.Json.Serialization.JsonPropertyName("tasks")]
-        public System.Collections.Generic.IEnumerable<UpcomingTask>? Tasks { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("dueDates")]
+        public System.Collections.Generic.IEnumerable<DueDate>? DueDates { get; }
 
         /// <summary>
         /// Nombre de tâches en retard
@@ -1893,7 +1893,7 @@ namespace HouseFlow.Contracts
     public partial class Dashboard
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public Dashboard(UpcomingTask? @nextTask, int? @overdueCount, int? @pendingCount, System.Collections.Generic.IEnumerable<UpcomingTask>? @tasks, int? @toHandleCount, int? @totalCount, int? @upToDateCount)
+        public Dashboard(DueDate? @nextTask, int? @overdueCount, int? @pendingCount, System.Collections.Generic.IEnumerable<DueDate>? @tasks, int? @toHandleCount, int? @totalCount, int? @upToDateCount)
         {
             this.Tasks = @tasks;
             this.ToHandleCount = @toHandleCount;
@@ -1908,7 +1908,7 @@ namespace HouseFlow.Contracts
         /// Tous les entretiens à traiter (retard + fenêtre « à faire »), échéance croissante
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("tasks")]
-        public System.Collections.Generic.IEnumerable<UpcomingTask>? Tasks { get; }
+        public System.Collections.Generic.IEnumerable<DueDate>? Tasks { get; }
 
         /// <summary>
         /// À traiter = en retard + à faire (titre de l'accueil et badge de navigation)
@@ -1935,7 +1935,7 @@ namespace HouseFlow.Contracts
         /// Prochain entretien à jour (celui dont l'échéance est la plus proche), null s'il n'y en a pas
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextTask")]
-        public UpcomingTask? NextTask { get; }
+        public DueDate? NextTask { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -1952,7 +1952,7 @@ namespace HouseFlow.Contracts
     public partial class HouseMember
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseMember(bool? @canLogMaintenance, bool? @canViewCosts, System.DateTime? @createdAt, string? @email, string? @firstName, System.Guid? @id, string? @lastName, HouseRole? @role, System.Guid? @userId)
+        public HouseMember(bool? @canLogInterventions, bool? @canViewCosts, System.DateTime? @createdAt, string? @email, string? @firstName, System.Guid? @id, string? @lastName, HouseRole? @role, System.Guid? @userId)
         {
             this.Id = @id;
             this.UserId = @userId;
@@ -1960,7 +1960,7 @@ namespace HouseFlow.Contracts
             this.LastName = @lastName;
             this.Email = @email;
             this.Role = @role;
-            this.CanLogMaintenance = @canLogMaintenance;
+            this.CanLogInterventions = @canLogInterventions;
             this.CanViewCosts = @canViewCosts;
             this.CreatedAt = @createdAt;
         }
@@ -1992,8 +1992,8 @@ namespace HouseFlow.Contracts
         /// <br/>toujours faux pour un collaborateur RO ; pour un locataire, le réglage du propriétaire.
         /// <br/>
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("canLogMaintenance")]
-        public bool? CanLogMaintenance { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("canLogInterventions")]
+        public bool? CanLogInterventions { get; }
 
         /// <summary>
         /// Droit effectif (R5) : toujours vrai pour le propriétaire et les collaborateurs ; pour un
@@ -2051,14 +2051,14 @@ namespace HouseFlow.Contracts
     public partial class UpdateMemberPermissionsRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateMemberPermissionsRequest(bool? @canLogMaintenance, bool? @canViewCosts)
+        public UpdateMemberPermissionsRequest(bool? @canLogInterventions, bool? @canViewCosts)
         {
-            this.CanLogMaintenance = @canLogMaintenance;
+            this.CanLogInterventions = @canLogInterventions;
             this.CanViewCosts = @canViewCosts;
         }
 
-        [System.Text.Json.Serialization.JsonPropertyName("canLogMaintenance")]
-        public bool? CanLogMaintenance { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("canLogInterventions")]
+        public bool? CanLogInterventions { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("canViewCosts")]
         public bool? CanViewCosts { get; }
@@ -2981,13 +2981,13 @@ namespace HouseFlow.Contracts
         public object? Consent { get; }
 
         /// <summary>
-        /// Maisons possédées, avec devices → maintenanceTypes → maintenanceInstances imbriqués
+        /// Maisons possédées, avec devices → maintenances → interventions imbriqués
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("houses")]
         public System.Collections.Generic.IEnumerable<object>? Houses { get; }
 
         /// <summary>
-        /// Maisons partagées avec l'utilisateur (houseName, role, canLogMaintenance, canViewCosts, since)
+        /// Maisons partagées avec l'utilisateur (houseName, role, canLogInterventions, canViewCosts, since)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("memberships")]
         public System.Collections.Generic.IEnumerable<object>? Memberships { get; }
@@ -3082,13 +3082,13 @@ namespace HouseFlow.Contracts
     public partial class AdminStats
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public AdminStats(int? @admins, int? @devices, int? @houses, int? @maintenanceInstances, int? @users)
+        public AdminStats(int? @admins, int? @devices, int? @houses, int? @interventions, int? @users)
         {
             this.Users = @users;
             this.Admins = @admins;
             this.Houses = @houses;
             this.Devices = @devices;
-            this.MaintenanceInstances = @maintenanceInstances;
+            this.Interventions = @interventions;
         }
 
         /// <summary>
@@ -3112,8 +3112,8 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// Nombre d'entretiens loggés
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("maintenanceInstances")]
-        public int? MaintenanceInstances { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("interventions")]
+        public int? Interventions { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -3268,7 +3268,7 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public enum LastMaintenanceKind
+    public enum LastInterventionKind
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"Unknown")]
@@ -3286,7 +3286,7 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public enum MaintenanceTypeScheduleMode
+    public enum MaintenanceScheduleMode
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"AfterLastTime")]
@@ -3298,7 +3298,7 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public enum MaintenanceTypeWithStatusStatus
+    public enum MaintenanceWithStatusStatus
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
@@ -3316,7 +3316,7 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public enum UpcomingTaskScheduleMode
+    public enum DueDateScheduleMode
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"AfterLastTime")]
@@ -3328,7 +3328,7 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public enum UpcomingTaskStatus
+    public enum DueDateStatus
     {
 
         [System.Runtime.Serialization.EnumMember(Value = @"pending")]

@@ -74,7 +74,7 @@ public class UserAccountServiceTests
         HouseId = houseId,
         UserId = userId,
         Role = role,
-        CanLogMaintenance = true,
+        CanLogInterventions = true,
         CanViewCosts = role != HouseRole.Tenant,
         CreatedAt = createdAt ?? DateTime.UtcNow.AddDays(-10)
     };
@@ -205,14 +205,14 @@ public class UserAccountServiceTests
         context.SetAuditContext(user.Id, user.Email, "203.0.113.7", "Mozilla/5.0");
 
         var device = new Device { Id = Guid.NewGuid(), Name = "Chaudière", Type = "boiler", HouseId = house.Id, CreatedAt = DateTime.UtcNow };
-        var type = new MaintenanceType { Id = Guid.NewGuid(), Name = "Révision", Periodicity = Periodicity.Annual, DeviceId = device.Id, CreatedAt = DateTime.UtcNow };
-        var instance = new MaintenanceInstance { Id = Guid.NewGuid(), Date = DateTime.UtcNow.AddDays(-5), Cost = 120m, Provider = "Plombier", MaintenanceTypeId = type.Id, CreatedAt = DateTime.UtcNow };
+        var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", Periodicity = Periodicity.Annual, DeviceId = device.Id, CreatedAt = DateTime.UtcNow };
+        var instance = new Intervention { Id = Guid.NewGuid(), Date = DateTime.UtcNow.AddDays(-5), Cost = 120m, Provider = "Plombier", MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow };
 
         context.Users.Add(user);
         context.Houses.Add(house);
         context.Devices.Add(device);
-        context.MaintenanceTypes.Add(type);
-        context.MaintenanceInstances.Add(instance);
+        context.Maintenances.Add(type);
+        context.Interventions.Add(instance);
         context.HouseMembers.Add(NewMember(house.Id, user.Id, HouseRole.Owner));
         context.RefreshTokens.Add(new RefreshToken { Id = Guid.NewGuid(), UserId = user.Id, Token = "secret-token", ExpiresAt = DateTime.UtcNow.AddDays(7), CreatedAt = DateTime.UtcNow, CreatedByIp = "203.0.113.7" });
         context.ApiKeys.Add(new ApiKey { Id = Guid.NewGuid(), UserId = user.Id, Name = "CI", Prefix = "hf_abc", KeyHash = "hashed", CreatedAt = DateTime.UtcNow });
@@ -239,8 +239,8 @@ public class UserAccountServiceTests
         (await context.Users.CountAsync()).Should().Be(0);
         (await context.Houses.CountAsync()).Should().Be(0);
         (await context.Devices.CountAsync()).Should().Be(0);
-        (await context.MaintenanceTypes.CountAsync()).Should().Be(0);
-        (await context.MaintenanceInstances.CountAsync()).Should().Be(0);
+        (await context.Maintenances.CountAsync()).Should().Be(0);
+        (await context.Interventions.CountAsync()).Should().Be(0);
         (await context.HouseMembers.CountAsync()).Should().Be(0);
         (await context.RefreshTokens.CountAsync()).Should().Be(0);
         (await context.ApiKeys.CountAsync()).Should().Be(0);
@@ -427,14 +427,14 @@ public class UserAccountServiceTests
         var house = NewHouse(user.Id, "Ma maison");
         var sharedHouse = NewHouse(otherOwner.Id, "Maison partagée");
         var device = new Device { Id = Guid.NewGuid(), Name = "Chaudière", Type = "boiler", Brand = "Vaillant", Model = "X1", InstallDate = DateTime.UtcNow.AddYears(-2), HouseId = house.Id, CreatedAt = DateTime.UtcNow.AddDays(-19) };
-        var type = new MaintenanceType { Id = Guid.NewGuid(), Name = "Révision", Periodicity = Periodicity.Custom, CustomDays = 180, DeviceId = device.Id, CreatedAt = DateTime.UtcNow.AddDays(-18) };
-        var instance = new MaintenanceInstance { Id = Guid.NewGuid(), Date = DateTime.UtcNow.AddDays(-10), Cost = 99.90m, Provider = "Plombier Durand", Notes = "RAS", MaintenanceTypeId = type.Id, CreatedAt = DateTime.UtcNow.AddDays(-10) };
+        var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", Periodicity = Periodicity.Custom, CustomDays = 180, DeviceId = device.Id, CreatedAt = DateTime.UtcNow.AddDays(-18) };
+        var instance = new Intervention { Id = Guid.NewGuid(), Date = DateTime.UtcNow.AddDays(-10), Cost = 99.90m, Provider = "Plombier Durand", Notes = "RAS", MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow.AddDays(-10) };
 
         context.Users.AddRange(user, otherOwner);
         context.Houses.AddRange(house, sharedHouse);
         context.Devices.Add(device);
-        context.MaintenanceTypes.Add(type);
-        context.MaintenanceInstances.Add(instance);
+        context.Maintenances.Add(type);
+        context.Interventions.Add(instance);
         context.HouseMembers.AddRange(
             NewMember(house.Id, user.Id, HouseRole.Owner),
             NewMember(sharedHouse.Id, otherOwner.Id, HouseRole.Owner),
@@ -458,11 +458,11 @@ public class UserAccountServiceTests
         exportedHouse.Name.Should().Be("Ma maison");
         var exportedDevice = exportedHouse.Devices.Should().ContainSingle().Subject;
         exportedDevice.Brand.Should().Be("Vaillant");
-        var exportedType = exportedDevice.MaintenanceTypes.Should().ContainSingle().Subject;
+        var exportedType = exportedDevice.Maintenances.Should().ContainSingle().Subject;
         exportedType.Periodicity.Should().Be("Custom");
         exportedType.CustomDays.Should().Be(180);
         exportedType.Status.Should().NotBeNullOrEmpty();
-        exportedType.Instances.Should().ContainSingle().Which.Cost.Should().Be(99.90m);
+        exportedType.Interventions.Should().ContainSingle().Which.Cost.Should().Be(99.90m);
 
         export.Memberships.Should().ContainSingle().Which.HouseName.Should().Be("Maison partagée");
         export.InvitationsSent.Should().ContainSingle().Which.HouseName.Should().Be("Ma maison");
@@ -604,7 +604,7 @@ public class UserAccountServiceTests
 
         using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
         archive.Entries.Select(e => e.FullName).Should().BeEquivalentTo(
-            "profile.csv", "houses.csv", "devices.csv", "maintenance_types.csv", "maintenance_instances.csv",
+            "profile.csv", "houses.csv", "devices.csv", "maintenances.csv", "interventions.csv",
             "memberships.csv", "invitations.csv", "api_keys.csv", "sessions.csv", "connected_applications.csv", "audit_logs.csv", "README.txt");
     }
 
@@ -613,9 +613,9 @@ public class UserAccountServiceTests
     {
         // Une note saisie par un collaborateur ne doit pas pouvoir s'exécuter dans le tableur du
         // propriétaire qui ouvre son export (OWASP CSV injection).
-        var instance = new HouseFlow.Application.DTOs.ExportMaintenanceInstanceDto(
+        var instance = new HouseFlow.Application.DTOs.ExportInterventionDto(
             Guid.NewGuid(), DateTime.UtcNow, 10m, "=cmd|'/c calc'!A1", "+HYPERLINK(\"http://evil\")", DateTime.UtcNow);
-        var type = new HouseFlow.Application.DTOs.ExportMaintenanceTypeDto(Guid.NewGuid(), "Entretien", "Annual", null, "pending", [instance]);
+        var type = new HouseFlow.Application.DTOs.ExportMaintenanceDto(Guid.NewGuid(), "Entretien", "Annual", null, "pending", [instance]);
         var device = new HouseFlow.Application.DTOs.ExportDeviceDto(Guid.NewGuid(), "-Chaudière", "GasBoiler", null, null, null, DateTime.UtcNow, [type]);
         var house = new HouseFlow.Application.DTOs.ExportHouseDto(Guid.NewGuid(), "@Maison", null, null, null, null, DateTime.UtcNow, [device]);
 
@@ -641,7 +641,7 @@ public class UserAccountServiceTests
         using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(CsvExportWriter.CreateZipArchive(export)));
         string Read(string name) { using var r = new StreamReader(archive.GetEntry(name)!.Open()); return r.ReadToEnd(); }
 
-        var instances = Read("maintenance_instances.csv");
+        var instances = Read("interventions.csv");
         instances.Should().Contain("'=cmd|'/c calc'!A1").And.NotContain(",=cmd");
         instances.Should().Contain("'+HYPERLINK");
         Read("devices.csv").Should().Contain("'-Chaudière");

@@ -79,13 +79,13 @@ WHERE "Id" NOT IN (SELECT "Id" FROM pseudo_preserved_houses);
 -- deux champs-là, en revanche, nomment couramment un TIERS (un artisan, un prestataire) qui
 -- n'a rien choisi. Les préserver ferait sortir en clair la donnée personnelle de ce tiers vers
 -- un environnement jetable, ce qu'aucune décision du mainteneur ne peut couvrir.
-UPDATE "MaintenanceInstances" mi SET
+UPDATE "Interventions" mi SET
     "Provider" = CASE WHEN mi."Provider" IS NULL THEN NULL ELSE 'Prestataire pseudonymisé' END,
     "Notes"    = CASE WHEN mi."Notes" IS NULL THEN NULL ELSE 'Note pseudonymisée' END
 WHERE mi."Provider" IS NOT NULL OR mi."Notes" IS NOT NULL;
 
 -- Mémo d'un entretien (#416) : même nature que la note d'une intervention (texte libre qui peut
 -- nommer un tiers, « demander à M. Durand »), donc même traitement, pour toutes les maisons.
-UPDATE "MaintenanceTypes" mt SET
+UPDATE "Maintenances" mt SET
     "Notes" = 'Mémo pseudonymisé'
 WHERE mt."Notes" IS NOT NULL;

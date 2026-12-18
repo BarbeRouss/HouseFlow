@@ -72,23 +72,23 @@ public class RbacPermissionTests
         // 2. Create a device
         var deviceResponse = await ownerClient.PostAsJsonAsync(
             $"/api/v1/houses/{houseId}/devices",
-            new CreateDeviceRequestDto(maintenanceType: null, name: "Chaudière Test", type: "Chaudière Gaz", brand: "Viessmann", model: "Vitodens 200", installDate: DateTime.UtcNow.AddYears(-2)));
+            new CreateDeviceRequestDto(maintenance: null, name: "Chaudière Test", type: "Chaudière Gaz", brand: "Viessmann", model: "Vitodens 200", installDate: DateTime.UtcNow.AddYears(-2)));
         deviceResponse.StatusCode.Should().Be(HttpStatusCode.Created);
         var device = await deviceResponse.Content.ReadAsJsonAsync<DeviceDto>();
 
         // 3. Create a maintenance type
         var mtResponse = await ownerClient.PostAsJsonAsync(
-            $"/api/v1/devices/{device!.Id}/maintenance-types",
-            new CreateMaintenanceTypeRequestDto("Entretien annuel", Periodicity.Annual, null));
+            $"/api/v1/devices/{device!.Id}/maintenances",
+            new CreateMaintenanceRequestDto("Entretien annuel", Periodicity.Annual, null));
         mtResponse.StatusCode.Should().Be(HttpStatusCode.Created);
-        var maintenanceType = await mtResponse.Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+        var maintenance = await mtResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // 4. Log a maintenance instance (with cost data)
         var logResponse = await ownerClient.PostAsJsonAsync(
-            $"/api/v1/maintenance-types/{maintenanceType!.Id}/instances",
-            new LogMaintenanceRequestDto(date: DateTime.UtcNow.AddMonths(-1), cost: 150.00m, provider: "TechniGaz", notes: "Entretien annuel effectué"));
+            $"/api/v1/maintenances/{maintenance!.Id}/interventions",
+            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddMonths(-1), cost: 150.00m, provider: "TechniGaz", notes: "Entretien annuel effectué"));
         logResponse.StatusCode.Should().Be(HttpStatusCode.Created);
-        var maintenanceInstance = await logResponse.Content.ReadAsJsonAsync<MaintenanceInstanceDto>();
+        var intervention = await logResponse.Content.ReadAsJsonAsync<InterventionDto>();
 
         // 5. Invite all roles
         var collabRWClient = await InviteAndAcceptAsync(ownerClient, houseId, "CollaboratorRW");
@@ -99,8 +99,8 @@ public class RbacPermissionTests
         {
             HouseId = houseId,
             DeviceId = device.Id,
-            MaintenanceTypeId = maintenanceType.Id,
-            MaintenanceInstanceId = maintenanceInstance!.Id,
+            MaintenanceId = maintenance.Id,
+            InterventionId = intervention!.Id,
             OwnerClient = ownerClient,
             CollabRWClient = collabRWClient,
             CollabROClient = collabROClient,
@@ -112,8 +112,8 @@ public class RbacPermissionTests
     {
         public Guid HouseId { get; init; }
         public Guid DeviceId { get; init; }
-        public Guid MaintenanceTypeId { get; init; }
-        public Guid MaintenanceInstanceId { get; init; }
+        public Guid MaintenanceId { get; init; }
+        public Guid InterventionId { get; init; }
         public required HttpClient OwnerClient { get; init; }
         public required HttpClient CollabRWClient { get; init; }
         public required HttpClient CollabROClient { get; init; }
@@ -274,7 +274,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.OwnerClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/devices",
-            new CreateDeviceRequestDto(maintenanceType: null, name: "Nouveau Device Owner", type: "Alarme", brand: null, model: null, installDate: null));
+            new CreateDeviceRequestDto(maintenance: null, name: "Nouveau Device Owner", type: "Alarme", brand: null, model: null, installDate: null));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -284,7 +284,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabRWClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/devices",
-            new CreateDeviceRequestDto(maintenanceType: null, name: "Nouveau Device CollabRW", type: "Alarme", brand: null, model: null, installDate: null));
+            new CreateDeviceRequestDto(maintenance: null, name: "Nouveau Device CollabRW", type: "Alarme", brand: null, model: null, installDate: null));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -294,7 +294,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabROClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/devices",
-            new CreateDeviceRequestDto(maintenanceType: null, name: "Tentative RO", type: "Alarme", brand: null, model: null, installDate: null));
+            new CreateDeviceRequestDto(maintenance: null, name: "Tentative RO", type: "Alarme", brand: null, model: null, installDate: null));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -304,7 +304,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.TenantClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/devices",
-            new CreateDeviceRequestDto(maintenanceType: null, name: "Tentative Tenant", type: "Alarme", brand: null, model: null, installDate: null));
+            new CreateDeviceRequestDto(maintenance: null, name: "Tentative Tenant", type: "Alarme", brand: null, model: null, installDate: null));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -333,62 +333,62 @@ public class RbacPermissionTests
     #region Maintenance Type (Owner + CollaboratorRW can create; RO and Tenant cannot)
 
     [Fact]
-    public async Task MaintenanceType_Owner_CanCreate()
+    public async Task Maintenance_Owner_CanCreate()
     {
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.OwnerClient.PostAsJsonAsync(
-            $"/api/v1/devices/{ctx.DeviceId}/maintenance-types",
-            new CreateMaintenanceTypeRequestDto("Ramonage Owner", Periodicity.Annual, null));
+            $"/api/v1/devices/{ctx.DeviceId}/maintenances",
+            new CreateMaintenanceRequestDto("Ramonage Owner", Periodicity.Annual, null));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
-    public async Task MaintenanceType_CollaboratorRW_CanCreate()
+    public async Task Maintenance_CollaboratorRW_CanCreate()
     {
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabRWClient.PostAsJsonAsync(
-            $"/api/v1/devices/{ctx.DeviceId}/maintenance-types",
-            new CreateMaintenanceTypeRequestDto("Ramonage CollabRW", Periodicity.Annual, null));
+            $"/api/v1/devices/{ctx.DeviceId}/maintenances",
+            new CreateMaintenanceRequestDto("Ramonage CollabRW", Periodicity.Annual, null));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
-    public async Task MaintenanceType_CollaboratorRO_CannotCreate()
+    public async Task Maintenance_CollaboratorRO_CannotCreate()
     {
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabROClient.PostAsJsonAsync(
-            $"/api/v1/devices/{ctx.DeviceId}/maintenance-types",
-            new CreateMaintenanceTypeRequestDto("Tentative RO", Periodicity.Annual, null));
+            $"/api/v1/devices/{ctx.DeviceId}/maintenances",
+            new CreateMaintenanceRequestDto("Tentative RO", Periodicity.Annual, null));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task MaintenanceType_Tenant_CannotCreate()
+    public async Task Maintenance_Tenant_CannotCreate()
     {
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.TenantClient.PostAsJsonAsync(
-            $"/api/v1/devices/{ctx.DeviceId}/maintenance-types",
-            new CreateMaintenanceTypeRequestDto("Tentative Tenant", Periodicity.Annual, null));
+            $"/api/v1/devices/{ctx.DeviceId}/maintenances",
+            new CreateMaintenanceRequestDto("Tentative Tenant", Periodicity.Annual, null));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task MaintenanceType_UpdateAndDelete_OnlyEditors()
+    public async Task Maintenance_UpdateAndDelete_OnlyEditors()
     {
         var ctx = await SetupFullHouseAsync();
-        var update = new UpdateMaintenanceTypeRequestDto("Renamed", null, null);
+        var update = new UpdateMaintenanceRequestDto("Renamed", null, null);
 
         foreach (var (client, role) in new[] { (ctx.CollabROClient, "CollaboratorRO"), (ctx.TenantClient, "Tenant") })
         {
-            (await client.PutAsJsonAsync($"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}", update))
+            (await client.PutAsJsonAsync($"/api/v1/maintenances/{ctx.MaintenanceId}", update))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{role} cannot edit a maintenance type (R5)");
-            (await client.DeleteAsync($"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}"))
+            (await client.DeleteAsync($"/api/v1/maintenances/{ctx.MaintenanceId}"))
                 .StatusCode.Should().Be(HttpStatusCode.Forbidden, $"{role} cannot delete a maintenance type (R5)");
         }
 
-        (await ctx.CollabRWClient.PutAsJsonAsync($"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}", update))
+        (await ctx.CollabRWClient.PutAsJsonAsync($"/api/v1/maintenances/{ctx.MaintenanceId}", update))
             .StatusCode.Should().Be(HttpStatusCode.OK);
-        (await ctx.CollabRWClient.DeleteAsync($"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}"))
+        (await ctx.CollabRWClient.DeleteAsync($"/api/v1/maintenances/{ctx.MaintenanceId}"))
             .StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
@@ -398,55 +398,55 @@ public class RbacPermissionTests
     // MAINTENANCE LOG ACCESS
     // ========================================================================
 
-    #region Log Maintenance (Owner + CollabRW always; Tenant only if canLogMaintenance; RO never)
+    #region Log Maintenance (Owner + CollabRW always; Tenant only if canLogInterventions; RO never)
 
     [Fact]
-    public async Task LogMaintenance_Owner_CanLog()
+    public async Task CreateIntervention_Owner_CanLog()
     {
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.OwnerClient.PostAsJsonAsync(
-            $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}/instances",
-            new LogMaintenanceRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By Owner"));
+            $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
+            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By Owner"));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
-    public async Task LogMaintenance_CollaboratorRW_CanLog()
+    public async Task CreateIntervention_CollaboratorRW_CanLog()
     {
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabRWClient.PostAsJsonAsync(
-            $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}/instances",
-            new LogMaintenanceRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By CollabRW"));
+            $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
+            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By CollabRW"));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
-    public async Task LogMaintenance_CollaboratorRO_CannotLog()
+    public async Task CreateIntervention_CollaboratorRO_CannotLog()
     {
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabROClient.PostAsJsonAsync(
-            $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}/instances",
-            new LogMaintenanceRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By CollabRO"));
+            $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
+            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By CollabRO"));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task LogMaintenance_Tenant_CanLogByDefault()
+    public async Task CreateIntervention_Tenant_CanLogByDefault()
     {
         var ctx = await SetupFullHouseAsync();
-        // Tenant has canLogMaintenance=true by default
+        // Tenant has canLogInterventions=true by default
         var response = await ctx.TenantClient.PostAsJsonAsync(
-            $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}/instances",
-            new LogMaintenanceRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By Tenant"));
+            $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
+            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By Tenant"));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
-    public async Task LogMaintenance_Tenant_CannotLogWhenDisabled()
+    public async Task CreateIntervention_Tenant_CannotLogWhenDisabled()
     {
         var ctx = await SetupFullHouseAsync();
 
-        // Owner disables canLogMaintenance for tenant
+        // Owner disables canLogInterventions for tenant
         var membersResponse = await ctx.OwnerClient.GetAsync($"/api/v1/houses/{ctx.HouseId}/members");
         var members = await membersResponse.Content.ReadAsJsonAsync<HouseMemberDto[]>();
         var tenant = members!.First(m => m.Role == "Tenant");
@@ -457,8 +457,8 @@ public class RbacPermissionTests
 
         // Tenant tries to log — should fail
         var response = await ctx.TenantClient.PostAsJsonAsync(
-            $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}/instances",
-            new LogMaintenanceRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "Blocked Tenant"));
+            $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
+            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "Blocked Tenant"));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -477,7 +477,7 @@ public class RbacPermissionTests
             (ctx.CollabROClient, "CollaboratorRO"),
             (ctx.TenantClient, "Tenant") })
         {
-            var response = await client.GetAsync($"/api/v1/devices/{ctx.DeviceId}/maintenance-history");
+            var response = await client.GetAsync($"/api/v1/devices/{ctx.DeviceId}/interventions");
             response.StatusCode.Should().Be(HttpStatusCode.OK, $"{role} should be able to view maintenance history");
         }
     }
@@ -492,11 +492,11 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
 
         var edit = await ctx.TenantClient.PutAsJsonAsync(
-            $"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}",
-            new UpdateMaintenanceInstanceRequestDto(null, null, null, "Edited by tenant"));
+            $"/api/v1/interventions/{ctx.InterventionId}",
+            new UpdateInterventionRequestDto(null, null, null, "Edited by tenant"));
         edit.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var delete = await ctx.TenantClient.DeleteAsync($"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}");
+        var delete = await ctx.TenantClient.DeleteAsync($"/api/v1/interventions/{ctx.InterventionId}");
         delete.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -507,16 +507,16 @@ public class RbacPermissionTests
 
         // The tenant (no canViewCosts by default) never sees cost / provider: sending null must not clear them.
         var edit = await ctx.TenantClient.PutAsJsonAsync(
-            $"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}",
-            new UpdateMaintenanceInstanceRequestDto(null, null, null, "Edited by tenant"));
+            $"/api/v1/interventions/{ctx.InterventionId}",
+            new UpdateInterventionRequestDto(null, null, null, "Edited by tenant"));
         edit.StatusCode.Should().Be(HttpStatusCode.OK);
-        var returned = await edit.Content.ReadAsJsonAsync<MaintenanceInstanceDto>();
+        var returned = await edit.Content.ReadAsJsonAsync<InterventionDto>();
         returned!.Cost.Should().BeNull("the response must not leak costs to the tenant");
         returned.Provider.Should().BeNull();
 
-        var history = await (await ctx.OwnerClient.GetAsync($"/api/v1/devices/{ctx.DeviceId}/maintenance-history"))
-            .Content.ReadAsJsonAsync<MaintenanceHistoryResponseDto>();
-        var stored = history!.Instances.Single(i => i.Id == ctx.MaintenanceInstanceId);
+        var history = await (await ctx.OwnerClient.GetAsync($"/api/v1/devices/{ctx.DeviceId}/interventions"))
+            .Content.ReadAsJsonAsync<InterventionsResponseDto>();
+        var stored = history!.Interventions.Single(i => i.Id == ctx.InterventionId);
         stored.Cost.Should().Be(150.00m);
         stored.Provider.Should().Be("TechniGaz");
         stored.Notes.Should().Be("Edited by tenant");
@@ -530,16 +530,16 @@ public class RbacPermissionTests
         // Same rule as the edit: the tenant has no say on costs — sent anyway, they are neither
         // stored nor echoed back.
         var log = await ctx.TenantClient.PostAsJsonAsync(
-            $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}/instances",
-            new LogMaintenanceRequestDto(date: DateTime.UtcNow.Date, cost: 500m, provider: "TenantProv", notes: "Par le locataire"));
+            $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
+            new CreateInterventionRequestDto(date: DateTime.UtcNow.Date, cost: 500m, provider: "TenantProv", notes: "Par le locataire"));
         log.StatusCode.Should().Be(HttpStatusCode.Created);
-        var returned = await log.Content.ReadAsJsonAsync<MaintenanceInstanceDto>();
+        var returned = await log.Content.ReadAsJsonAsync<InterventionDto>();
         returned!.Cost.Should().BeNull();
         returned.Provider.Should().BeNull();
 
-        var history = await (await ctx.OwnerClient.GetAsync($"/api/v1/devices/{ctx.DeviceId}/maintenance-history"))
-            .Content.ReadAsJsonAsync<MaintenanceHistoryResponseDto>();
-        var stored = history!.Instances.Single(i => i.Id == returned.Id);
+        var history = await (await ctx.OwnerClient.GetAsync($"/api/v1/devices/{ctx.DeviceId}/interventions"))
+            .Content.ReadAsJsonAsync<InterventionsResponseDto>();
+        var stored = history!.Interventions.Single(i => i.Id == returned.Id);
         stored.Cost.Should().BeNull();
         stored.Provider.Should().BeNull();
         stored.Notes.Should().Be("Par le locataire");
@@ -553,14 +553,14 @@ public class RbacPermissionTests
         // Conventions: a calendar day always travels as yyyy-MM-ddT00:00:00Z — reads did, the
         // create / edit responses echoed an unspecified-kind value without the Z.
         var log = await ctx.OwnerClient.PostAsJsonAsync(
-            $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}/instances",
+            $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
             new { date = "2026-01-15" });
         log.StatusCode.Should().Be(HttpStatusCode.Created);
         var created = System.Text.Json.JsonDocument.Parse(await log.Content.ReadAsStringAsync()).RootElement;
         created.GetProperty("date").GetString().Should().Be("2026-01-15T00:00:00Z");
 
         var edit = await ctx.OwnerClient.PutAsJsonAsync(
-            $"/api/v1/maintenance-instances/{created.GetProperty("id").GetString()}",
+            $"/api/v1/interventions/{created.GetProperty("id").GetString()}",
             new { date = "2026-01-10" });
         edit.StatusCode.Should().Be(HttpStatusCode.OK);
         System.Text.Json.JsonDocument.Parse(await edit.Content.ReadAsStringAsync()).RootElement
@@ -579,9 +579,9 @@ public class RbacPermissionTests
         byRole["Owner"].CanViewCosts.Should().BeTrue();
         byRole["CollaboratorRW"].CanViewCosts.Should().BeTrue();
         byRole["CollaboratorRO"].CanViewCosts.Should().BeTrue();
-        byRole["CollaboratorRO"].CanLogMaintenance.Should().BeFalse("a read-only collaborator cannot log (R5)");
+        byRole["CollaboratorRO"].CanLogInterventions.Should().BeFalse("a read-only collaborator cannot log (R5)");
         byRole["Tenant"].CanViewCosts.Should().BeFalse("the tenant's own setting, off by default");
-        byRole["Tenant"].CanLogMaintenance.Should().BeTrue();
+        byRole["Tenant"].CanLogInterventions.Should().BeTrue();
     }
 
     [Fact]
@@ -590,11 +590,11 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
 
         var edit = await ctx.CollabROClient.PutAsJsonAsync(
-            $"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}",
-            new UpdateMaintenanceInstanceRequestDto(null, null, null, "Edited by RO"));
+            $"/api/v1/interventions/{ctx.InterventionId}",
+            new UpdateInterventionRequestDto(null, null, null, "Edited by RO"));
         edit.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
-        var delete = await ctx.CollabROClient.DeleteAsync($"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}");
+        var delete = await ctx.CollabROClient.DeleteAsync($"/api/v1/interventions/{ctx.InterventionId}");
         delete.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -603,7 +603,7 @@ public class RbacPermissionTests
     {
         var ctx = await SetupFullHouseAsync();
 
-        var delete = await ctx.CollabRWClient.DeleteAsync($"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}");
+        var delete = await ctx.CollabRWClient.DeleteAsync($"/api/v1/interventions/{ctx.InterventionId}");
         delete.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }
 
@@ -617,8 +617,8 @@ public class RbacPermissionTests
             new UpdateMemberPermissionsRequestDto(false, null))).StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         var edit = await ctx.TenantClient.PutAsJsonAsync(
-            $"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}",
-            new UpdateMaintenanceInstanceRequestDto(null, null, null, "Edited without the right"));
+            $"/api/v1/interventions/{ctx.InterventionId}",
+            new UpdateInterventionRequestDto(null, null, null, "Edited without the right"));
 
         edit.StatusCode.Should().Be(HttpStatusCode.Forbidden, "editing a record follows the same right as logging one");
     }
@@ -629,9 +629,9 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var (stranger, _) = await RegisterUserAsync("Stranger", "Danger");
 
-        (await stranger.PutAsJsonAsync($"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}",
-            new UpdateMaintenanceInstanceRequestDto(null, null, null, "Hijack"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
-        (await stranger.DeleteAsync($"/api/v1/maintenance-instances/{ctx.MaintenanceInstanceId}"))
+        (await stranger.PutAsJsonAsync($"/api/v1/interventions/{ctx.InterventionId}",
+            new UpdateInterventionRequestDto(null, null, null, "Hijack"))).StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await stranger.DeleteAsync($"/api/v1/interventions/{ctx.InterventionId}"))
             .StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -666,14 +666,14 @@ public class RbacPermissionTests
     }
 
     [Fact]
-    public async Task Dashboard_TaskCanLogMaintenance_FollowsRole()
+    public async Task Dashboard_TaskCanLogInterventions_FollowsRole()
     {
         var ctx = await SetupFullHouseAsync();
         // Make the task due so it is listed: « Plus ancien » type created now is due today.
         var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
-            new CreateDeviceRequestDto(maintenanceType: new DeviceMaintenanceTypeRequestDto(
+            new CreateDeviceRequestDto(maintenance: new DeviceMaintenanceRequestDto(
                 customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastMaintenance: new LastMaintenanceDto(null, LastMaintenanceKind.Older, null, null),
+                lastIntervention: new LastInterventionDto(null, LastInterventionKind.Older, null, null),
                 notes: null, name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
@@ -681,7 +681,7 @@ public class RbacPermissionTests
         foreach (var (client, canLog) in new[] { (ctx.OwnerClient, true), (ctx.CollabRWClient, true), (ctx.CollabROClient, false), (ctx.TenantClient, true) })
         {
             var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
-            dashboard!.Tasks.Should().Contain(t => t.DeviceId == device!.Id && t.CanLogMaintenance == canLog);
+            dashboard!.Tasks.Should().Contain(t => t.DeviceId == device!.Id && t.CanLogInterventions == canLog);
         }
     }
 
@@ -690,9 +690,9 @@ public class RbacPermissionTests
     {
         var ctx = await SetupFullHouseAsync();
         var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
-            new CreateDeviceRequestDto(maintenanceType: new DeviceMaintenanceTypeRequestDto(
+            new CreateDeviceRequestDto(maintenance: new DeviceMaintenanceRequestDto(
                 customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastMaintenance: new LastMaintenanceDto(null, LastMaintenanceKind.Older, null, null),
+                lastIntervention: new LastInterventionDto(null, LastInterventionKind.Older, null, null),
                 notes: null, name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
@@ -930,8 +930,8 @@ public class RbacPermissionTests
     public async Task MaintenanceMemo_OwnerAndRwCanWrite_ReadOnlyAndTenantCannot_EveryRoleReadsIt()
     {
         var ctx = await SetupFullHouseAsync();
-        var url = $"/api/v1/maintenance-types/{ctx.MaintenanceTypeId}";
-        UpdateMaintenanceTypeRequestDto Memo(string notes) => new(Name: null, Periodicity: null, CustomDays: null, Notes: notes);
+        var url = $"/api/v1/maintenances/{ctx.MaintenanceId}";
+        UpdateMaintenanceRequestDto Memo(string notes) => new(Name: null, Periodicity: null, CustomDays: null, Notes: notes);
 
         (await ctx.OwnerClient.PutAsJsonAsync(url, Memo("Acheter un filtre"))).StatusCode.Should().Be(HttpStatusCode.OK);
         (await ctx.CollabRWClient.PutAsJsonAsync(url, Memo("Acheter deux filtres"))).StatusCode.Should().Be(HttpStatusCode.OK);
@@ -943,7 +943,7 @@ public class RbacPermissionTests
         foreach (var client in new[] { ctx.OwnerClient, ctx.CollabRWClient, ctx.CollabROClient, ctx.TenantClient })
         {
             var detail = await (await client.GetAsync($"/api/v1/devices/{ctx.DeviceId}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
-            detail!.MaintenanceTypes.Single(t => t.Id == ctx.MaintenanceTypeId).Notes.Should().Be("Acheter deux filtres");
+            detail!.Maintenances.Single(t => t.Id == ctx.MaintenanceId).Notes.Should().Be("Acheter deux filtres");
 
             var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
             dashboard!.NextTask.Should().NotBeNull();

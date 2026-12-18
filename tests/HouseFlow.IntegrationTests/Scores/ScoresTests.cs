@@ -40,24 +40,24 @@ public class ScoresTests
 
     private async Task<Guid> CreateDeviceAsync(HttpClient client, Guid houseId, string name = "Test Device")
     {
-        var request = new CreateDeviceRequestDto(maintenanceType: null, name: name, type: "Chaudiere Gaz", brand: "Viessmann", model: "Vitodens", installDate: null);
+        var request = new CreateDeviceRequestDto(maintenance: null, name: name, type: "Chaudiere Gaz", brand: "Viessmann", model: "Vitodens", installDate: null);
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
         var device = await response.Content.ReadAsJsonAsync<DeviceDto>();
         return device!.Id;
     }
 
-    private async Task<Guid> CreateMaintenanceTypeAsync(HttpClient client, Guid deviceId, Periodicity periodicity = Periodicity.Annual)
+    private async Task<Guid> CreateMaintenanceAsync(HttpClient client, Guid deviceId, Periodicity periodicity = Periodicity.Annual)
     {
-        var request = new CreateMaintenanceTypeRequestDto($"Entretien {Guid.NewGuid().ToString("N")[..8]}", periodicity, null);
-        var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types", request);
-        var type = await response.Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+        var request = new CreateMaintenanceRequestDto($"Entretien {Guid.NewGuid().ToString("N")[..8]}", periodicity, null);
+        var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", request);
+        var type = await response.Content.ReadAsJsonAsync<MaintenanceDto>();
         return type!.Id;
     }
 
-    private async Task LogMaintenanceAsync(HttpClient client, Guid maintenanceTypeId, DateTime date)
+    private async Task CreateInterventionAsync(HttpClient client, Guid maintenanceId, DateTime date)
     {
-        var request = new LogMaintenanceRequestDto(date: date, cost: 100m, provider: null, notes: null);
-        await client.PostAsJsonAsync($"/api/v1/maintenance-types/{maintenanceTypeId}/instances", request);
+        var request = new CreateInterventionRequestDto(date: date, cost: 100m, provider: null, notes: null);
+        await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", request);
     }
 
     #region House Score Tests
@@ -73,12 +73,12 @@ public class ScoresTests
         var device2Id = await CreateDeviceAsync(client, houseId, "Device 2");
 
         // Device 1: 1 maintenance type, up to date (100%)
-        var type1Id = await CreateMaintenanceTypeAsync(client, device1Id, Periodicity.Annual);
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow); // logged today = up_to_date
+        var type1Id = await CreateMaintenanceAsync(client, device1Id, Periodicity.Annual);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow); // logged today = up_to_date
 
         // Device 2: 1 maintenance type, overdue (0%)
-        var type2Id = await CreateMaintenanceTypeAsync(client, device2Id, Periodicity.Monthly);
-        await LogMaintenanceAsync(client, type2Id, DateTime.UtcNow.AddDays(-60)); // 60 days ago with monthly = overdue
+        var type2Id = await CreateMaintenanceAsync(client, device2Id, Periodicity.Monthly);
+        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60)); // 60 days ago with monthly = overdue
 
         // Act
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");
@@ -128,12 +128,12 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 2 maintenance types, both up to date
-        var type1Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Semestrial);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Semestrial);
 
         // Log maintenance today for both
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow);
-        await LogMaintenanceAsync(client, type2Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow);
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
@@ -153,14 +153,14 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 2 maintenance types
-        var type1Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Monthly);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
 
         // Type 1: up to date (logged today)
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
 
         // Type 2: overdue (logged 60 days ago with monthly periodicity)
-        await LogMaintenanceAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
+        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
@@ -180,14 +180,14 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 2 maintenance types
-        var type1Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Monthly);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
 
         // Type 1: up to date (logged today)
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
 
         // Type 2: pending (logged 25 days ago with monthly periodicity - due in ~5 days)
-        await LogMaintenanceAsync(client, type2Id, DateTime.UtcNow.AddDays(-28));
+        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-28));
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
@@ -200,7 +200,7 @@ public class ScoresTests
     }
 
     [Fact]
-    public async Task DeviceScore_NoMaintenanceTypes_Returns100()
+    public async Task DeviceScore_NoMaintenances_Returns100()
     {
         // Arrange
         var (client, houseId) = await CreateAuthenticatedClientWithHouseAsync();
@@ -216,7 +216,7 @@ public class ScoresTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         device!.Score.Should().Be(100);
         device.Status.Should().Be("none"); // no maintenance type: neither up to date nor due
-        device.MaintenanceTypesCount.Should().Be(0);
+        device.MaintenancesCount.Should().Be(0);
     }
 
     #endregion
@@ -237,13 +237,13 @@ public class ScoresTests
 
         // House 1: 1 device with 1 type, up to date (100%)
         var device1Id = await CreateDeviceAsync(client, houseId1);
-        var type1Id = await CreateMaintenanceTypeAsync(client, device1Id, Periodicity.Annual);
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow);
+        var type1Id = await CreateMaintenanceAsync(client, device1Id, Periodicity.Annual);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
 
         // House 2: 1 device with 1 type, overdue (0%)
         var device2Id = await CreateDeviceAsync(client, houseId2);
-        var type2Id = await CreateMaintenanceTypeAsync(client, device2Id, Periodicity.Monthly);
-        await LogMaintenanceAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
+        var type2Id = await CreateMaintenanceAsync(client, device2Id, Periodicity.Monthly);
+        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
 
         // Act
         var response = await client.GetAsync("/api/v1/houses");
@@ -297,15 +297,15 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 3 maintenance types
-        var type1Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Monthly);
-        var type3Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Annual);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
+        var type3Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
 
         // Type 1: up to date
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
 
         // Type 2: pending (due in ~3 days)
-        await LogMaintenanceAsync(client, type2Id, DateTime.UtcNow.AddDays(-28));
+        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-28));
 
         // Type 3: never maintained = pending
 
@@ -327,18 +327,18 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 3 maintenance types
-        var type1Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Monthly);
-        var type3Id = await CreateMaintenanceTypeAsync(client, deviceId, Periodicity.Monthly);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
+        var type3Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
 
         // Type 1: up to date
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
 
         // Type 2: overdue (60 days ago for monthly)
-        await LogMaintenanceAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
+        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
 
         // Type 3: overdue (45 days ago for monthly)
-        await LogMaintenanceAsync(client, type3Id, DateTime.UtcNow.AddDays(-45));
+        await CreateInterventionAsync(client, type3Id, DateTime.UtcNow.AddDays(-45));
 
         // Act - Check house level for overdue count
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");
@@ -360,12 +360,12 @@ public class ScoresTests
         var device2Id = await CreateDeviceAsync(client, houseId, "Device 2");
 
         // Device 1: 1 pending type
-        var type1Id = await CreateMaintenanceTypeAsync(client, device1Id, Periodicity.Monthly);
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow.AddDays(-28)); // pending
+        var type1Id = await CreateMaintenanceAsync(client, device1Id, Periodicity.Monthly);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow.AddDays(-28)); // pending
 
         // Device 2: 2 pending types (never maintained = pending)
-        await CreateMaintenanceTypeAsync(client, device2Id, Periodicity.Annual);
-        await CreateMaintenanceTypeAsync(client, device2Id, Periodicity.Biennial);
+        await CreateMaintenanceAsync(client, device2Id, Periodicity.Annual);
+        await CreateMaintenanceAsync(client, device2Id, Periodicity.Biennial);
 
         // Act
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");
@@ -388,14 +388,14 @@ public class ScoresTests
         var device2Id = await CreateDeviceAsync(client, houseId, "Device 2");
 
         // Device 1: 1 overdue type
-        var type1Id = await CreateMaintenanceTypeAsync(client, device1Id, Periodicity.Monthly);
-        await LogMaintenanceAsync(client, type1Id, DateTime.UtcNow.AddDays(-60)); // overdue
+        var type1Id = await CreateMaintenanceAsync(client, device1Id, Periodicity.Monthly);
+        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow.AddDays(-60)); // overdue
 
         // Device 2: 2 overdue types
-        var type2Id = await CreateMaintenanceTypeAsync(client, device2Id, Periodicity.Monthly);
-        var type3Id = await CreateMaintenanceTypeAsync(client, device2Id, Periodicity.Monthly);
-        await LogMaintenanceAsync(client, type2Id, DateTime.UtcNow.AddDays(-45)); // overdue
-        await LogMaintenanceAsync(client, type3Id, DateTime.UtcNow.AddDays(-50)); // overdue
+        var type2Id = await CreateMaintenanceAsync(client, device2Id, Periodicity.Monthly);
+        var type3Id = await CreateMaintenanceAsync(client, device2Id, Periodicity.Monthly);
+        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-45)); // overdue
+        await CreateInterventionAsync(client, type3Id, DateTime.UtcNow.AddDays(-50)); // overdue
 
         // Act
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");

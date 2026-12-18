@@ -1,17 +1,21 @@
 # House Flow - Cahier des Charges
 
-## Glossaire (vocabulaire de l'interface, FR / EN)
+## Glossaire (vocabulaire de l'interface, du code et de l'API)
 
-| Notion | FR | EN | Exemple |
-|---|---|---|---|
-| La tâche récurrente (le type) | **entretien** | **maintenance** | « Ajouter un entretien », « Nom de l'entretien », « Entretiens » (fiche appareil) |
-| Une réalisation enregistrée | **intervention** | **intervention** | « Dernière intervention », « Historique des interventions », « Intervention enregistrée » |
-| La date à laquelle l'entretien doit être refait | **échéance** | **due date** | « Prochaine échéance : 12 oct. 2027 » |
+Référence pour tout nouveau code, outil MCP ou texte : un terme veut dire la même chose partout (#462 pour les libellés,
+#465 pour le code, la base et le contrat d'API).
+
+| Notion | FR | EN | Code, base et API | Exemple |
+|---|---|---|---|---|
+| La tâche récurrente attachée à un appareil | **entretien** | **maintenance** | `Maintenance` (table `Maintenances`) ; routes `/devices/{deviceId}/maintenances`, `/maintenances/{maintenanceId}` ; champ `maintenanceId` | « Ajouter un entretien », « Nom de l'entretien », « Entretiens » (fiche appareil) |
+| Une réalisation enregistrée d'un entretien | **intervention** | **intervention** | `Intervention` (table `Interventions`) ; routes `/maintenances/{maintenanceId}/interventions`, `/interventions/{interventionId}`, `/devices/{deviceId}/interventions` ; champs `lastIntervention`, `lastInterventionDate`, `canLogInterventions` ; outils MCP `list_interventions`, `log_intervention`, `update_intervention` | « Dernière intervention », « Historique des interventions », « Intervention enregistrée » |
+| La date à laquelle l'entretien doit être refait | **échéance** | **due date** | `DueDate` ; route `/due-dates` (réponse `dueDates`) ; champ `nextDueDate` ; outil MCP `list_due_dates` | « Prochaine échéance : 12 oct. 2027 » |
 
 Règle : on ne dit plus « dernier entretien » ni « prochain entretien » ; « intervention » ne désigne que ce qui a été fait
-(jamais ce qui est à venir). Seuls les textes suivent ce vocabulaire : routes, champs et schémas de l'API (`maintenance-instances`,
-`lastMaintenance`…), clés i18n et `data-testid` gardent leurs noms. Les pages légales sont hors glossaire tant que leur version
-de politique n'est pas relevée.
+(jamais ce qui est à venir). Les anciens termes techniques (`MaintenanceType`, `MaintenanceInstance`, `maintenance-types`,
+`maintenance-instances`, `upcoming-tasks`, `list_upcoming_tasks`) n'existent plus que dans les migrations historiques. Les clés
+i18n et les `data-testid` gardent leurs noms. Les pages légales sont hors glossaire tant que leur version de politique n'est
+pas relevée.
 
 ## Vision
 
@@ -51,8 +55,8 @@ de politique n'est pas relevée.
 User
  └── House (nom, adresse, couleur)
       └── Device (nom, type, marque, modèle, date installation)
-           └── MaintenanceType (nom, périodicité, mode de planification, ancrage)
-                └── MaintenanceInstance (date, coût, prestataire, notes, statut)
+           └── Maintenance (nom, périodicité, mode de planification, ancrage)
+                └── Intervention (date, coût, prestataire, notes, statut)
 ```
 
 ### Couleur de maison
@@ -237,14 +241,14 @@ locataire — et seulement un locataire ; tout le reste de la gestion des membre
 collaborateur, changer un rôle, retirer un membre) reste réservé au propriétaire.
 
 **Locataire configurable** : par défaut, un locataire peut logger un entretien. Le propriétaire
-peut l'en priver (`canLogMaintenance`).
+peut l'en priver (`canLogInterventions`).
 
 ### Modèle de données
 
 ```
 User
  └── House (propriétaire = User.Id)
-      ├── HouseMember (userId, houseId, role, canLogMaintenance)
+      ├── HouseMember (userId, houseId, role, canLogInterventions)
       │    role: Owner | CollaboratorRW | CollaboratorRO | Tenant
       └── Invitation (houseId, email, role, token, expiresAt, createdByUserId, status)
            status: Pending | Accepted | Expired | Revoked | Declined
@@ -252,7 +256,7 @@ User
 
 - `HouseMember` : table de jointure entre User et House, avec le rôle
 - Le propriétaire a toujours un enregistrement HouseMember avec role=Owner
-- `canLogMaintenance` : booléen, uniquement pertinent pour les locataires (permet de restreindre)
+- `canLogInterventions` : booléen, uniquement pertinent pour les locataires (permet de restreindre)
 - `Invitation` : contient un token unique (UUID) utilisé dans le lien d'invitation
 
 ### Interface

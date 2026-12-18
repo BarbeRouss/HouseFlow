@@ -136,7 +136,7 @@
     [Parameter] public MaintenanceRowItem? Item { get; set; }
 
     /// <summary>Null = create; set = edit this record.</summary>
-    [Parameter] public MaintenanceInstance? Record { get; set; }
+    [Parameter] public Intervention? Record { get; set; }
 
     /// <summary>Provider suggestions (providers already entered).</summary>
     [Parameter] public IReadOnlyList<string>? Providers { get; set; }
@@ -145,9 +145,9 @@
     [Parameter] public EventCallback<RecordSaved> OnSaved { get; set; }
 
     /// <summary>After « Supprimer »: the deleted record (for the « Annuler » undo).</summary>
-    [Parameter] public EventCallback<MaintenanceInstance> OnDeleted { get; set; }
+    [Parameter] public EventCallback<Intervention> OnDeleted { get; set; }
 
-    public sealed record RecordSaved(MaintenanceInstance Record, bool IsNew);
+    public sealed record RecordSaved(Intervention Record, bool IsNew);
 
     private readonly string _id = "rec-" + Guid.NewGuid().ToString("N")[..8];
     private bool _wasOpen;
@@ -295,12 +295,12 @@
         var note = _note.Trim();
         try
         {
-            MaintenanceInstance saved;
+            Intervention saved;
             if (Record is { } r)
             {
                 // Replacement: an emptied field is cleared (provider / cost are ignored server side
                 // for a caller who cannot see costs — the fields are hidden for them).
-                saved = await Api.UpdateMaintenanceInstanceAsync(r.Id, new UpdateMaintenanceInstanceRequest
+                saved = await Api.UpdateInterventionAsync(r.Id, new UpdateInterventionRequest
                 {
                     Date = ToApiDate(_date!.Value),
                     Cost = cost,
@@ -310,7 +310,7 @@
             }
             else
             {
-                saved = await Api.LogMaintenanceAsync(Item!.TypeId, new LogMaintenanceRequest
+                saved = await Api.CreateInterventionAsync(Item!.TypeId, new CreateInterventionRequest
                 {
                     Date = ToApiDate(_date!.Value),
                     Cost = cost,
@@ -338,7 +338,7 @@
         _error = null;
         try
         {
-            await Api.DeleteMaintenanceInstanceAsync(r.Id);
+            await Api.DeleteInterventionAsync(r.Id);
             _busy = _deleting = false;
             await OnDeleted.InvokeAsync(r);
         }

@@ -25,7 +25,7 @@
                         Providers="@(Providers ?? _loadedProviders)"
                         OnSaved="OnRecordSaved" OnDeleted="OnRecordDeleted" />
 
-<MaintenanceTypeModal Open="_typeOpen" OnClose="() => _typeOpen = false" Item="_typeItem" DeviceId="@_typeDeviceId" DeviceName="@_typeDeviceName"
+<MaintenanceModal Open="_typeOpen" OnClose="() => _typeOpen = false" Item="_typeItem" DeviceId="@_typeDeviceId" DeviceName="@_typeDeviceName"
                       Suggestion="_typeSuggestion"
                       OnSaved="OnTypeSaved" />
 
@@ -33,7 +33,7 @@
 {
     <ConfirmDialog Open="_deleteOpen" OnClose="() => _deleteOpen = false" TestId="type-delete-dialog"
                    Title="@T("confirm.deleteTitle", new { name = _deleteItem.Name })"
-                   Message="@(_deleteCount == 0 ? T("confirmDelete.maintenanceTypeEmpty") : T("confirmDelete.maintenanceType", new { count = _deleteCount }))"
+                   Message="@(_deleteCount == 0 ? T("confirmDelete.maintenanceEmpty") : T("confirmDelete.maintenance", new { count = _deleteCount }))"
                    OnConfirm="DeleteTypeAsync" Error="@_deleteError" />
 }
 
@@ -52,7 +52,7 @@
 
     private bool _recordOpen;
     private MaintenanceRowItem? _recordItem;
-    private MaintenanceInstance? _record;
+    private Intervention? _record;
     private IReadOnlyList<string>? _loadedProviders;
 
     private bool _typeOpen;
@@ -79,10 +79,10 @@
         if (!item.CanLog || !_busy.Add(item.TypeId)) return;
         StateHasChanged();
         var today = ParisClock.Today;
-        MaintenanceInstance record;
+        Intervention record;
         try
         {
-            record = await Api.LogMaintenanceAsync(item.TypeId, new LogMaintenanceRequest
+            record = await Api.CreateInterventionAsync(item.TypeId, new CreateInterventionRequest
             {
                 Date = MaintenanceRecordModal.ToApiDate(today),
             });
@@ -125,13 +125,13 @@
     public void OpenRecordCreate(MaintenanceRowItem item) => OpenRecord(item, null);
 
     /// <summary>Toast « Ajouter des détails » or a P10 history row: M3 in edit mode.</summary>
-    public Task OpenRecordEdit(MaintenanceRowItem item, MaintenanceInstance record)
+    public Task OpenRecordEdit(MaintenanceRowItem item, Intervention record)
     {
         OpenRecord(item, record);
         return Task.CompletedTask;
     }
 
-    private void OpenRecord(MaintenanceRowItem item, MaintenanceInstance? record)
+    private void OpenRecord(MaintenanceRowItem item, Intervention? record)
     {
         if (!item.CanLog) return;
         _recordItem = item;
@@ -145,8 +145,8 @@
     {
         try
         {
-            var history = await Api.GetMaintenanceHistoryAsync(deviceId);
-            _loadedProviders = DistinctProviders(history.Instances);
+            var history = await Api.GetDeviceInterventionsAsync(deviceId);
+            _loadedProviders = DistinctProviders(history.Interventions);
             StateHasChanged();
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
@@ -157,7 +157,7 @@
     }
 
     /// <summary>Distinct non-empty providers, most recent first.</summary>
-    public static IReadOnlyList<string> DistinctProviders(IEnumerable<MaintenanceInstance> records) =>
+    public static IReadOnlyList<string> DistinctProviders(IEnumerable<Intervention> records) =>
         records.OrderByDescending(r => DateFormatter.ParseDate(r.Date) ?? DateOnly.MinValue)
             .Select(r => r.Provider?.Trim())
             .Where(p => !string.IsNullOrEmpty(p))
@@ -183,7 +183,7 @@
         }
     }
 
-    private async Task OnRecordDeleted(MaintenanceInstance deleted)
+    private async Task OnRecordDeleted(Intervention deleted)
     {
         var item = _recordItem!;
         _recordOpen = false;
@@ -194,11 +194,11 @@
     }
 
     /// <summary>C5 « Annuler » after « C'est fait »: deletes the record just created.</summary>
-    private async Task UndoRecordAsync(MaintenanceInstance record)
+    private async Task UndoRecordAsync(Intervention record)
     {
         try
         {
-            await Api.DeleteMaintenanceInstanceAsync(record.Id);
+            await Api.DeleteInterventionAsync(record.Id);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -210,11 +210,11 @@
     }
 
     /// <summary>« Enregistrement supprimé · Annuler »: re-creates the deleted record.</summary>
-    private async Task RestoreRecordAsync(MaintenanceRowItem item, MaintenanceInstance deleted)
+    private async Task RestoreRecordAsync(MaintenanceRowItem item, Intervention deleted)
     {
         try
         {
-            await Api.LogMaintenanceAsync(item.TypeId, new LogMaintenanceRequest
+            await Api.CreateInterventionAsync(item.TypeId, new CreateInterventionRequest
             {
                 Date = deleted.Date,
                 Cost = deleted.Cost,
@@ -259,7 +259,7 @@
         StateHasChanged();
     }
 
-    private async Task OnTypeSaved(MaintenanceTypeModal.TypeSaved saved)
+    private async Task OnTypeSaved(MaintenanceModal.TypeSaved saved)
     {
         _typeOpen = false;
         await OnChanged.InvokeAsync();
@@ -271,7 +271,7 @@
     }
 
     /// <summary>The row M3 needs for a type that was just created (its creator can log, edit and delete it).</summary>
-    private MaintenanceRowItem NewTypeRowItem(MaintenanceTypeDto type, string? notes) => new()
+    private MaintenanceRowItem NewTypeRowItem(MaintenanceDto type, string? notes) => new()
     {
         TypeId = type.Id,
         Name = type.Name,
@@ -311,7 +311,7 @@
         _deleteError = null;
         try
         {
-            await Api.DeleteMaintenanceTypeAsync(item.TypeId);
+            await Api.DeleteMaintenanceAsync(item.TypeId);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {

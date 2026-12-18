@@ -1,6 +1,6 @@
 namespace HouseFlow.Core.Entities;
 
-public class MaintenanceType
+public class Maintenance
 {
     public Guid Id { get; set; }
     public required string Name { get; set; }
@@ -44,7 +44,7 @@ public class MaintenanceType
     /// <summary>
     /// Free-text memo (max 2000 characters) for the next occurrence of this maintenance — « penser à acheter un
     /// nouveau filtre ». Owned by the type and never cleared when a record is logged; not the intervention
-    /// notes (<see cref="MaintenanceInstance.Notes"/>), which document a past occurrence. Null = no memo.
+    /// notes (<see cref="Intervention.Notes"/>), which document a past occurrence. Null = no memo.
     /// </summary>
     public string? Notes { get; set; }
     public DateTime CreatedAt { get; set; }
@@ -53,7 +53,7 @@ public class MaintenanceType
     // Navigation properties
     public Guid DeviceId { get; set; }
     public Device? Device { get; set; }
-    public ICollection<MaintenanceInstance> MaintenanceInstances { get; set; } = new List<MaintenanceInstance>();
+    public ICollection<Intervention> Interventions { get; set; } = new List<Intervention>();
 }
 
 public enum Periodicity

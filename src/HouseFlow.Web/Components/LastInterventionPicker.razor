@@ -8,11 +8,11 @@
 <div class="@Class" data-testid="@TestId">
     @if (ShowLabel)
     {
-        <span class="hf-label" id="@_labelId">@(Label ?? T("lastMaintenance.label"))</span>
+        <span class="hf-label" id="@_labelId">@(Label ?? T("lastIntervention.label"))</span>
     }
     <div role="radiogroup"
          aria-labelledby="@(ShowLabel ? _labelId : null)"
-         aria-label="@(ShowLabel ? null : (Label ?? T("lastMaintenance.label")))"
+         aria-label="@(ShowLabel ? null : (Label ?? T("lastIntervention.label")))"
          class="hf-segmented flex w-full flex-wrap">
         @for (var i = 0; i < Choices.Length; i++)
         {
@@ -35,10 +35,10 @@
     {
         <input type="date" lang="@Locale"
                class="hf-input mt-2 min-h-11 w-full @InputClass"
-               aria-label="@T("lastMaintenance.date")"
+               aria-label="@T("lastIntervention.date")"
                aria-describedby="@(ShowError ? _hintId : null)"
                aria-invalid="@(ShowError ? "true" : null)"
-               min="@LastMaintenanceChoice.MinDate.ToString("yyyy-MM-dd", Invariant)"
+               min="@LastInterventionChoice.MinDate.ToString("yyyy-MM-dd", Invariant)"
                max="@Today.ToString("yyyy-MM-dd", Invariant)"
                data-testid="@($"{TestId}-date")"
                disabled="@Disabled"
@@ -57,13 +57,13 @@
     // Display order: the choices (kind, i18n key, data-testid suffix).
     private static readonly (string Kind, string Key, string Suffix)[] Choices =
     [
-        (LastMaintenance.KindUnknown, "lastMaintenance.unknown", "unknown"),
-        (LastMaintenance.KindDate, "lastMaintenance.precise", "date-choice"),
+        (LastIntervention.KindUnknown, "lastIntervention.unknown", "unknown"),
+        (LastIntervention.KindDate, "lastIntervention.precise", "date-choice"),
     ];
 
     /// <summary>Current choice; null is treated as « Je ne sais pas ».</summary>
-    [Parameter] public LastMaintenanceChoice? Value { get; set; }
-    [Parameter] public EventCallback<LastMaintenanceChoice> ValueChanged { get; set; }
+    [Parameter] public LastInterventionChoice? Value { get; set; }
+    [Parameter] public EventCallback<LastInterventionChoice> ValueChanged { get; set; }
 
     /// <summary>Shows the « Dernière intervention » label above the choices (off in P06 rows).</summary>
     [Parameter] public bool ShowLabel { get; set; } = true;
@@ -82,16 +82,16 @@
     private readonly string _labelId = "lm-" + Guid.NewGuid().ToString("N")[..8];
     private string _hintId => _labelId + "-hint";
 
-    private LastMaintenanceChoice Current => Value ?? LastMaintenanceChoice.Unknown;
+    private LastInterventionChoice Current => Value ?? LastInterventionChoice.Unknown;
     private static DateOnly Today => ParisClock.Today;
     private bool ShowError => ShowHint && !Current.IsComplete(Today);
 
     private readonly ElementReference[] _radios = new ElementReference[2];
 
     // Switching away from « Date précise » forgets the date; choosing it starts empty.
-    private Task Choose(string kind) => Set(kind == LastMaintenance.KindDate
-        ? (Current.IsDate ? Current : LastMaintenanceChoice.OnDate())
-        : LastMaintenanceChoice.Unknown);
+    private Task Choose(string kind) => Set(kind == LastIntervention.KindDate
+        ? (Current.IsDate ? Current : LastInterventionChoice.OnDate())
+        : LastInterventionChoice.Unknown);
 
     // Native radio-group keyboard behaviour: arrows move the selection (and the focus) with wrap-around.
     private async Task OnRadioKeyDown(KeyboardEventArgs e, int index)
@@ -110,10 +110,10 @@
 
     // An emptied or incomplete native field reports "": the date is then missing again.
     private Task OnDateChanged(ChangeEventArgs e) =>
-        Set(LastMaintenanceChoice.OnDate(
+        Set(LastInterventionChoice.OnDate(
             DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", Invariant, System.Globalization.DateTimeStyles.None, out var d) ? d : null));
 
-    private async Task Set(LastMaintenanceChoice next)
+    private async Task Set(LastInterventionChoice next)
     {
         Value = next;
         await ValueChanged.InvokeAsync(next);

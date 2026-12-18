@@ -33,7 +33,7 @@ public class PseudonymizationTests
         "AuditLogs.OldValues", "AuditLogs.NewValues", "AuditLogs.AdditionalData",
         "Invitations.Token", "Invitations.Email",
         "Houses.Name", "Houses.Address", "Houses.ZipCode", "Houses.City",
-        "MaintenanceInstances.Provider", "MaintenanceInstances.Notes", "MaintenanceTypes.Notes",
+        "Interventions.Provider", "Interventions.Notes", "Maintenances.Notes",
         // OAuth (OpenIddict): every row is deleted — tokens, consents and registered clients.
         "OpenIddictApplications.Id", "OpenIddictApplications.ApplicationType", "OpenIddictApplications.ClientId",
         "OpenIddictApplications.ClientSecret", "OpenIddictApplications.ClientType", "OpenIddictApplications.ConcurrencyToken",
@@ -62,7 +62,7 @@ public class PseudonymizationTests
         "Houses.Country",
         "Houses.ColorKey", // one of 6 palette keys, assigned in rotation — says nothing about the person
         "Devices.Name", "Devices.Type", "Devices.Brand", "Devices.Model",
-        "MaintenanceTypes.Name",
+        "Maintenances.Name",
         // OAuth scope definitions (unused: HouseFlow registers its scopes in code) — not about anyone.
         "OpenIddictScopes.Id", "OpenIddictScopes.ConcurrencyToken", "OpenIddictScopes.Description",
         "OpenIddictScopes.Descriptions", "OpenIddictScopes.DisplayName", "OpenIddictScopes.DisplayNames",
@@ -110,7 +110,7 @@ public class PseudonymizationTests
         violations.Should().BeEquivalentTo(
         [
             "ApiKeys", "AuditLogs", "Houses.Address", "Houses.City", "Houses.Name", "Houses.ZipCode",
-            "Invitations.Email", "Invitations.Token", "MaintenanceInstances.Notes", "MaintenanceInstances.Provider", "MaintenanceTypes.Notes",
+            "Invitations.Email", "Invitations.Token", "Interventions.Notes", "Interventions.Provider", "Maintenances.Notes",
             "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictTokens",
             "RefreshTokens", "Users.Email", "Users.FirstName", "Users.LastName", "Users.PasswordHash",
         ], "a check that cannot fail proves nothing");
@@ -161,8 +161,8 @@ public class PseudonymizationTests
 
         var maintenance = await SingleRowAsync(connection,
             """
-            SELECT mi."Provider", mi."Notes" FROM "MaintenanceInstances" mi
-            JOIN "MaintenanceTypes" mt ON mt."Id" = mi."MaintenanceTypeId"
+            SELECT mi."Provider", mi."Notes" FROM "Interventions" mi
+            JOIN "Maintenances" mt ON mt."Id" = mi."MaintenanceId"
             JOIN "Devices" d ON d."Id" = mt."DeviceId"
             WHERE d."HouseId" = @id
             """, MaintainerHouseId);
@@ -175,7 +175,7 @@ public class PseudonymizationTests
         // The memo of a maintenance type (#416) is free text of the same kind: pseudonymized too, preserved house included.
         (await SingleRowAsync(connection,
             """
-            SELECT mt."Notes" FROM "MaintenanceTypes" mt
+            SELECT mt."Notes" FROM "Maintenances" mt
             JOIN "Devices" d ON d."Id" = mt."DeviceId"
             WHERE d."HouseId" = @id
             """, MaintainerHouseId)).Should().Equal("Mémo pseudonymisé");
@@ -258,12 +258,12 @@ public class PseudonymizationTests
                  })
         {
             var device = new Device { Id = Guid.NewGuid(), HouseId = houseId, Name = "Chaudière", Type = "Heating", CreatedAt = now };
-            var type = new MaintenanceType { Id = Guid.NewGuid(), DeviceId = device.Id, Name = "Entretien annuel", Periodicity = Periodicity.Annual, CreatedAt = now, Notes = "Demander à M. Durand de passer" };
+            var type = new HouseFlow.Core.Entities.Maintenance { Id = Guid.NewGuid(), DeviceId = device.Id, Name = "Entretien annuel", Periodicity = Periodicity.Annual, CreatedAt = now, Notes = "Demander à M. Durand de passer" };
             context.Devices.Add(device);
-            context.MaintenanceTypes.Add(type);
-            context.MaintenanceInstances.Add(new MaintenanceInstance
+            context.Maintenances.Add(type);
+            context.Interventions.Add(new Intervention
             {
-                Id = Guid.NewGuid(), MaintenanceTypeId = type.Id, Date = now, Provider = provider, Notes = notes, CreatedAt = now,
+                Id = Guid.NewGuid(), MaintenanceId = type.Id, Date = now, Provider = provider, Notes = notes, CreatedAt = now,
             });
         }
 

@@ -8,7 +8,7 @@ import { addRefreshCookie, registerViaApi } from '../fixtures/auth';
  * « Connecter Claude » block.
  */
 const TOOLS = [
-  'list_houses', 'get_house', 'list_devices', 'get_device', 'list_interventions', 'list_upcoming_tasks',
+  'list_houses', 'get_house', 'list_devices', 'get_device', 'list_interventions', 'list_due_dates',
   'log_intervention', 'update_intervention', 'create_device', 'update_device',
 ];
 

@@ -399,7 +399,7 @@
       "list_devices": "lists the devices of a house with their maintenance status.",
       "get_device": "gives the details of one device: its maintenance types and their next due dates.",
       "list_interventions": "gives the history of the interventions carried out on a device, with the total spent.",
-      "list_upcoming_tasks": "lists the upcoming due dates across all your houses, overdue ones first.",
+      "list_due_dates": "lists the upcoming due dates across all your houses, overdue ones first.",
       "log_intervention": "records an intervention that was carried out (date, cost, provider, notes).",
       "update_intervention": "corrects an intervention already recorded (date, cost, provider or notes).",
       "create_device": "adds a device to a house.",
@@ -612,7 +612,7 @@
     "more": "+{count}",
     "moreLabel": "and {count} {count, plural, one {other member} other {other members}}"
   },
-  "lastMaintenance": {
+  "lastIntervention": {
     "label": "Last intervention",
     "unknown": "I don't know",
     "precise": "Exact date",
@@ -684,11 +684,11 @@
     "addMemo": "Add a memo"
   },
   "confirmDelete": {
-    "maintenanceType": "{count, plural, one {Its history ({count} record) will be permanently deleted.} other {Its history ({count} records) will be permanently deleted.}}",
+    "maintenance": "{count, plural, one {Its history ({count} record) will be permanently deleted.} other {Its history ({count} records) will be permanently deleted.}}",
     "device": "{count, plural, one {Its task} other {Its {count} tasks}} and {records, plural, one {its history record} other {its {records} history records}} will be deleted. This cannot be undone.",
     "deviceNoHistory": "{count, plural, one {Its task will be deleted.} other {Its {count} tasks will be deleted.}} This cannot be undone.",
     "deviceEmpty": "This device will be deleted. This cannot be undone.",
-    "maintenanceTypeEmpty": "This task will be permanently deleted.",
+    "maintenanceEmpty": "This task will be permanently deleted.",
     "error": "Deletion failed. Please try again."
   },
   "devicePage": {
@@ -777,7 +777,7 @@
     "roleLabel": "Role",
     "roleOf": "Role of {name}",
     "permissionsOf": "Rights of {name}",
-    "canLogMaintenance": "Log an intervention",
+    "canLogInterventions": "Log an intervention",
     "canViewCosts": "See costs",
     "createInvitation": "Invite",
     "invitationCreated": "Invitation created for {email}",

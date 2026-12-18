@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace HouseFlow.API.Controllers;
 
 [ApiController]
-[Route("api/v1/maintenance-types")]
+[Route("api/v1/maintenances")]
 [Authorize]
 public class MaintenanceController : ControllerBase
 {
@@ -27,13 +27,13 @@ public class MaintenanceController : ControllerBase
     /// <summary>
     /// Modifier un type d'entretien
     /// </summary>
-    [HttpPut("{typeId}")]
-    [ProducesResponseType(typeof(MaintenanceTypeDto), StatusCodes.Status200OK)]
+    [HttpPut("{maintenanceId}")]
+    [ProducesResponseType(typeof(MaintenanceDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateMaintenanceType(Guid typeId, [FromBody] UpdateMaintenanceTypeRequestDto request)
+    public async Task<IActionResult> UpdateMaintenance(Guid maintenanceId, [FromBody] UpdateMaintenanceRequestDto request)
     {
         var userId = GetUserId();
-        var type = await _maintenanceService.UpdateMaintenanceTypeAsync(typeId, request, userId);
+        var type = await _maintenanceService.UpdateMaintenanceAsync(maintenanceId, request, userId);
 
         if (type == null)
         {
@@ -46,13 +46,13 @@ public class MaintenanceController : ControllerBase
     /// <summary>
     /// Supprimer un type d'entretien
     /// </summary>
-    [HttpDelete("{typeId}")]
+    [HttpDelete("{maintenanceId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteMaintenanceType(Guid typeId)
+    public async Task<IActionResult> DeleteMaintenance(Guid maintenanceId)
     {
         var userId = GetUserId();
-        var deleted = await _maintenanceService.DeleteMaintenanceTypeAsync(typeId, userId);
+        var deleted = await _maintenanceService.DeleteMaintenanceAsync(maintenanceId, userId);
 
         if (!deleted)
         {
@@ -62,24 +62,24 @@ public class MaintenanceController : ControllerBase
         return NoContent();
     }
 
-    [HttpPost("{typeId}/instances")]
-    [ProducesResponseType(typeof(MaintenanceInstanceDto), StatusCodes.Status201Created)]
-    public async Task<IActionResult> LogMaintenance(Guid typeId, [FromBody] LogMaintenanceRequestDto request)
+    [HttpPost("{maintenanceId}/interventions")]
+    [ProducesResponseType(typeof(InterventionDto), StatusCodes.Status201Created)]
+    public async Task<IActionResult> CreateIntervention(Guid maintenanceId, [FromBody] CreateInterventionRequestDto request)
     {
         var userId = GetUserId();
-        var instance = await _maintenanceService.LogMaintenanceAsync(typeId, request, userId);
-        return CreatedAtAction(nameof(LogMaintenance), new { typeId }, instance);
+        var instance = await _maintenanceService.CreateInterventionAsync(maintenanceId, request, userId);
+        return CreatedAtAction(nameof(CreateIntervention), new { maintenanceId }, instance);
     }
 }
 
 [ApiController]
-[Route("api/v1/upcoming-tasks")]
+[Route("api/v1/due-dates")]
 [Authorize]
-public class UpcomingTasksController : ControllerBase
+public class DueDatesController : ControllerBase
 {
     private readonly IMaintenanceService _maintenanceService;
 
-    public UpcomingTasksController(IMaintenanceService maintenanceService)
+    public DueDatesController(IMaintenanceService maintenanceService)
     {
         _maintenanceService = maintenanceService;
     }
@@ -94,11 +94,11 @@ public class UpcomingTasksController : ControllerBase
     /// Liste des tâches d'entretien à venir (pending et overdue)
     /// </summary>
     [HttpGet]
-    [ProducesResponseType(typeof(UpcomingTasksResponseDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetUpcomingTasks([FromQuery] int? limit = null)
+    [ProducesResponseType(typeof(DueDatesResponseDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDueDates([FromQuery] int? limit = null)
     {
         var userId = GetUserId();
-        var result = await _maintenanceService.GetUpcomingTasksAsync(userId, limit);
+        var result = await _maintenanceService.GetDueDatesAsync(userId, limit);
         return Ok(result);
     }
 }
@@ -127,13 +127,13 @@ public class DashboardController : ControllerBase
 }
 
 [ApiController]
-[Route("api/v1/maintenance-instances")]
+[Route("api/v1/interventions")]
 [Authorize]
-public class MaintenanceInstancesController : ControllerBase
+public class InterventionsController : ControllerBase
 {
     private readonly IMaintenanceService _maintenanceService;
 
-    public MaintenanceInstancesController(IMaintenanceService maintenanceService)
+    public InterventionsController(IMaintenanceService maintenanceService)
     {
         _maintenanceService = maintenanceService;
     }
@@ -147,13 +147,13 @@ public class MaintenanceInstancesController : ControllerBase
     /// <summary>
     /// Modifier une instance d'entretien
     /// </summary>
-    [HttpPut("{instanceId}")]
-    [ProducesResponseType(typeof(MaintenanceInstanceDto), StatusCodes.Status200OK)]
+    [HttpPut("{interventionId}")]
+    [ProducesResponseType(typeof(InterventionDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateMaintenanceInstance(Guid instanceId, [FromBody] UpdateMaintenanceInstanceRequestDto request)
+    public async Task<IActionResult> UpdateIntervention(Guid interventionId, [FromBody] UpdateInterventionRequestDto request)
     {
         var userId = GetUserId();
-        var instance = await _maintenanceService.UpdateMaintenanceInstanceAsync(instanceId, request, userId);
+        var instance = await _maintenanceService.UpdateInterventionAsync(interventionId, request, userId);
 
         if (instance == null)
         {
@@ -166,13 +166,13 @@ public class MaintenanceInstancesController : ControllerBase
     /// <summary>
     /// Supprimer une instance d'entretien
     /// </summary>
-    [HttpDelete("{instanceId}")]
+    [HttpDelete("{interventionId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteMaintenanceInstance(Guid instanceId)
+    public async Task<IActionResult> DeleteIntervention(Guid interventionId)
     {
         var userId = GetUserId();
-        var deleted = await _maintenanceService.DeleteMaintenanceInstanceAsync(instanceId, userId);
+        var deleted = await _maintenanceService.DeleteInterventionAsync(interventionId, userId);
 
         if (!deleted)
         {

@@ -26,7 +26,7 @@ public record DeviceSummaryDto(
     int Score,
     string Status, // overdue, pending, up_to_date, none
     int PendingCount, // due within the 10 % window, overdue excluded
-    int MaintenanceTypesCount,
+    int MaintenancesCount,
     int OverdueCount = 0,
     int UpToDateCount = 0,
     // Most urgent maintenance (earliest next due date) — P09 C4 row: relative date + its name as subtitle
@@ -47,8 +47,8 @@ public record DeviceDetailDto(
     int Score,
     string Status,
     int PendingCount,
-    int MaintenanceTypesCount,
-    IEnumerable<MaintenanceTypeWithStatusDto> MaintenanceTypes,
+    int MaintenancesCount,
+    IEnumerable<MaintenanceWithStatusDto> Maintenances,
     decimal TotalSpent,
     int MaintenanceCount,
     int OverdueCount,

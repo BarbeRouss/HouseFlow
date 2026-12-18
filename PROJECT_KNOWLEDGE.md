@@ -1,6 +1,6 @@
 # HouseFlow - Project Knowledge Base
 
-**Last Updated**: 2026-12-18 (#470 : M4 variante A « l'essentiel d'abord » — planification et mémo repliés, plus de « Dernière intervention », deux boutons en création, sans changement d'API) — previously 2026-12-18 (#462 : vocabulaire entretien / intervention / échéance sur tous les textes visibles) — previously 2026-12-18 (#461 : créer un appareil (M2) ne crée plus d'entretien — P10 propose l'entretien suggéré du catalogue, M4 prérempli) — previously 2026-12-18 (#463 : « À date fixe » — un sélecteur de date au lieu de jour / mois / année, sans changement d'API) — previously 2026-12-15 (#459 : « Dernière intervention » = « Je ne sais pas » ou « Date précise », nouveau `kind` `Date` de l'API) — previously 2026-12-14 (#424 : politique de versionnement de l'API — ADR-003, `x-internal: true` sur 21 opérations de `specs/openapi.yaml`) — previously 2026-12-12 (#450 : journaux de l'API exportés vers PostHog Logs en OTLP, prod seulement, filtrés — `LoggingSetup`, `SensitivePropertyScrubber`, ADR-002) — previously 2026-12-12 (#449 : PostHog conserve les paramètres `utm_*` — `cleanUrl` en liste blanche) — previously 2026-12-12 (#451 : mesure d'usage du serveur MCP — événements `$mcp_tool_call` anonymes vers PostHog EU, filtre `McpUsageAnalytics`, `IProductEventSink`, prod seulement) — previously 2026-12-11 (#440 : bascule de l'apex en HTTPS, `apex_redirect = true` en prod) — previously 2026-12-11 (#429 : sélecteur « Dernière intervention » en deux temps — `LastMaintenancePicker`, `LastMaintenanceChoice.InMonth()` vide ; puis, dans la même PR, Fréquence sur une ligne et « À date fixe » pour 2 ans et Autre — `MaintenanceType.AnchorYear`, migration `AddMaintenanceTypeAnchorYear`) — previously 2026-12-11 (#439 : mesure d'audience PostHog EU avec consentement — `AnalyticsService`, `CookieBanner`, `PostHogKey` dans la config runtime, production seulement, ADR-001) — previously 2026-12-11 (#428 : formulaire d'entretien — Fréquence en grille 2 colonnes puis Planification, `MaintenanceTypeModal`) — previously 2026-12-11 (#434 : retrait du nettoyage `LEGACY(#411)` de l'ancienne pile `recette`) — previously 2026-12-11 (#430 : sélecteur de langue FR / EN sur P01–P03, `LocaleUrl`) — previously 2026-12-11 (#435 : jeu de données statique du compte démo — `DemoDataSeeder`, sans migration) — previously 2026-12-08 (#420 : entretien « Sans période » — `Periodicity.None`, sans migration) — previously 2026-12-05 (#416 : mémo d'un entretien — `MaintenanceType.Notes`, migration `AddMaintenanceTypeNotes`) — previously 2026-12-05 (#381 : deux cookies `refreshToken` — le refresh les essaie tous) — previously 2026-12-05 (#413 : texte technique des workflows GitHub et de leurs scripts en anglais) — previously 2026-12-05 (#411 : renommage de l'environnement permanent du homelab en `staging`, `staging.houseflow.cloud`) — previously 2026-12-04 (#411 : staging permanent sur le homelab — `staging.yml`, `staging.houseflow.cloud`, déployée à chaque push sur `main`) — previously 2026-12-04 (#396 : serveur MCP public de documentation de l'API `/mcp-docs`, anonyme et en lecture seule, même source que la page `/developers/api`) — previously 2026-12-04 (#402 : kit de soumission à l'annuaire Claude `docs/connectors/claude-directory.md`, mesures prod des endpoints OAuth) — previously 2026-12-04 (#399 : page publique de documentation de l'API `/{locale}/developers/api`, générée au build depuis `specs/openapi.yaml` par `tools/HouseFlow.ApiDocs`) — previously 2026-12-04 (#350 : preprod Azure à la demande depuis `main` dans `pipeline.yml` — `preprod-approval` en parallèle de `prod-approval`) — previously 2026-12-04 (#401 : page publique `/{locale}/developers/claude` du connecteur Claude ; #400 : outils MCP — titres, erreurs « introuvable » par type, message de scope actionnable, validation des arguments avant le binding) — previously 2026-12-04 (#398 : contrat OpenAPI des clés API + test anti-dérive) — previously 2026-11-25 (#384 : bastion SSH arrêté par défaut, démarré à la demande par `bastion.yml`, arrêt automatique ≤ 1 h) — previously 2026-11-25 (#389 : `GET /oauth/clients?clientId=` — `client_id` URL en requête, plus en chemin) — previously 2026-11-25 (#386 : P11 « Applications connectées » — bloc « Connecter Claude » : URL du serveur MCP = `AppConfig.ApiBaseUrl` + `/mcp` (`McpServerUrl`, sans appel réseau ; garde-fou E2E contre `/.well-known/oauth-protected-resource`), « Copier » via `hf.tryCopyToClipboard` (renvoie `false` si refus), composant `ConnectClaudeBlock`) — previously 2026-11-23 (#378 : EF Core 11.0.0, Npgsql EF 11.0.0, OpenIddict.EntityFrameworkCore 7.9.0, composant client Aspire retiré, DbContext enregistré une seule fois) — previously 2026-11-19 (#377 : socle .NET 11 — `net11.0`, SDK/images 11.0, paquets ASP.NET Core / Extensions / Serilog en 11.0.0, EF Core et Npgsql restent en 10) — previously 2026-11-13 (#306 : outils MCP d'écriture `update_intervention`, `create_device`, `update_device`, politique de confidentialité en 2026-11-13 ; #361 : restes de previews Azure par PR retirés des commentaires et de la doc ; #217 : redirection de l'apex `houseflow.cloud` vers `www` en HTTPS — `ApexRedirectMiddleware`, hostname de la Container App de l'API, `apex_redirect` ; #157 : page Collaborateurs P14 en lecture seule ; #353 : retrait de la preview Azure par PR — `pr-preview.yml`, `reaper.yml`, `destroy-environment.sh`, `pr.tfvars` ; previews = homelab, prod = Azure, preprod à venir #350) ; 2026-11-12 (#333 : `OAuth__Issuer` / `OAuth__Resources__0` fixés par Terraform sur l'API de prod seulement ; #294 : entretien « À date fixe » — `MaintenanceType.ScheduleMode` / `AnchorDay` / `AnchorMonth`, migration `AddMaintenanceFixedDateSchedule` ; #352 : workflow `preview.yml` — build arm64 hébergé vers GHCR, déploiement sur le runner de la LXC, garde-fou des jobs auto-hébergés, reaper ; #351 : pile docker compose des previews de PR sur le homelab, `preview.sh`, `HttpEdge` configurable ; #274 : revue RGPD annuelle ouverte par `gdpr-annual-review.yml` ; #230 : ressources partagées nommées d'après leur souscription — `rg-houseflow-shared-{prod,ephemeral}`, `id-houseflow-cert-{prod,ephemeral}` ; #292 : fenêtre « à faire » = 10 % de la période (R1) ; `claude-issue.yml` workflow and `claude` label routine removed — decision of 2026-11-05) — previously 2026-10-09 (OAuth 2.1 authorization server embedded with OpenIddict for MCP clients, #304 — DCR, code + PKCE S256, rotating refresh tokens, RFC 8707 audience, `oauthSession` cookie, consent screen `/oauth/consent`, « Applications connectées », migration `AddOpenIddict`, kill-switch and pseudonymized dumps cover OAuth tokens) — previously 2026-09-30 (backend fixes from the PR #287 validation: trusted Container Apps ingress — real client IP, `Secure` cookie, HSTS, prod affected too; refresh rate-limit policy + 429 ProblemDetails; logout revokes the token family; `xmin` rotation concurrency; canonical lower-case emails + migrations `AddRefreshTokenConcurrencyToken`, `NormalizeEmailCase`; ProblemDetails `code` on every 4xx) — previously 2026-09-29 (final visual design `specs/ux` applied — single UX source of truth, `docs/design/spec-refonte-v2.html` removed; new light/dark tokens, self-hosted fonts, « Système » theme, app icon + favicon by global status, PWA manifest, `HouseCard` / `DeviceTile` / `Breadcrumb` / `AppIconService`, `HouseRow` / `HouseSelector` / `StatusDot` removed, P06 name + frequency per device, P11 single column, M1 colour picker; house colour `House.colorKey` — 6-key palette, rotation per owner, `nextColorKey`, migration `AddHouseColorKey`; banner data `deviceTypes`, `membersCount`, `InvitationInfo.houseDeviceTypes`) — previously 2026-09-28 (RW collaborator can invite a tenant again — `capabilities.canInviteTenants`, M5 restricted mode; legal texts FR/EN rewritten for the invitee email and the tenant's edit right, policy version 2026-09-28; register points 11-12 closed) — previously 2026-09-27 (refonte UX complète, frontend + API — P01–P15, M1–M7, C1–C8, onboarding `/setup/house` → `/setup/devices`, nouvelles layouts / composants partagés / `Rules/`, R1 Europe/Paris, R2 échéance jamais nulle, `GET /dashboard`, R5 + `capabilities`, ProblemDetails `code`, invitations avec e-mail / refus / renvoi, inscription sans maison automatique — voir *Frontend Architecture* et Recent Changes ; migration Tailwind CSS v3 → v4 : configuration CSS-first dans `Styles/app.input.css`, CLI `@tailwindcss/cli` ; `LastLoginAt` écrit aussi au rafraîchissement de session — un utilisateur en « Se souvenir de moi » n'est plus qualifié inactif ; relecture juridique des pages légales : identification BCE/TVA, base légale de la preuve d'acceptation, destinataires — politique en version 2026-09-26 ; modes opératoires RGPD : test de restauration de sauvegarde et exercice de simulation de violation ; méthode d'établissement de la date du DPA Microsoft — RGPD #132–#139 : droits des personnes, rétention, consentement, registre des traitements ; #253 : spike `claude --cloud` depuis GitHub Actions — pas faisable, le dialogue d'une session automatisée passera par la PR ; #252 : `queue: max` sur le groupe de concurrence `ovh-dns-zone` — file d'attente réelle au lieu d'annulation ; #238 : DNS d'un environnement en racines à part, `dns` et `custom-domains`, pour que le verrou `ovh-dns-zone` ne couvre que les écritures OVH ; #198 : stratégie de retry EF Core alignée entre production et local ; #199 : dump nocturne pseudonymisé de la prod, restauré à la création de chaque environnement de PR) — previously 2026-10-09 (MCP write tool `log_intervention`, scope `houses:write`, #306) — previously 2026-10-09 (MCP server `/mcp` — Streamable HTTP, OAuth-protected, 6 read-only tools, RFC 9728 metadata, #305) — previously 2026-10-09 (OAuth 2.1 authorization server embedded with OpenIddict for MCP clients, #304 — DCR, code + PKCE S256, rotating refresh tokens, RFC 8707 audience, `oauthSession` cookie, consent screen `/oauth/consent`, « Applications connectées », migration `AddOpenIddict`, kill-switch and pseudonymized dumps cover OAuth tokens) — previously 2026-09-30 (backend fixes from the PR #287 validation: trusted Container Apps ingress — real client IP, `Secure` cookie, HSTS, prod affected too; refresh rate-limit policy + 429 ProblemDetails; logout revokes the token family; `xmin` rotation concurrency; canonical lower-case emails + migrations `AddRefreshTokenConcurrencyToken`, `NormalizeEmailCase`; ProblemDetails `code` on every 4xx) — previously 2026-09-29 (final visual design `specs/ux` applied — single UX source of truth, `docs/design/spec-refonte-v2.html` removed; new light/dark tokens, self-hosted fonts, « Système » theme, app icon + favicon by global status, PWA manifest, `HouseCard` / `DeviceTile` / `Breadcrumb` / `AppIconService`, `HouseRow` / `HouseSelector` / `StatusDot` removed, P06 name + frequency per device, P11 single column, M1 colour picker; house colour `House.colorKey` — 6-key palette, rotation per owner, `nextColorKey`, migration `AddHouseColorKey`; banner data `deviceTypes`, `membersCount`, `InvitationInfo.houseDeviceTypes`) — previously 2026-09-28 (RW collaborator can invite a tenant again — `capabilities.canInviteTenants`, M5 restricted mode; legal texts FR/EN rewritten for the invitee email and the tenant's edit right, policy version 2026-09-28; register points 11-12 closed) — previously 2026-09-27 (refonte UX complète, frontend + API — P01–P15, M1–M7, C1–C8, onboarding `/setup/house` → `/setup/devices`, nouvelles layouts / composants partagés / `Rules/`, R1 Europe/Paris, R2 échéance jamais nulle, `GET /dashboard`, R5 + `capabilities`, ProblemDetails `code`, invitations avec e-mail / refus / renvoi, inscription sans maison automatique — voir *Frontend Architecture* et Recent Changes ; migration Tailwind CSS v3 → v4 : configuration CSS-first dans `Styles/app.input.css`, CLI `@tailwindcss/cli` ; `LastLoginAt` écrit aussi au rafraîchissement de session — un utilisateur en « Se souvenir de moi » n'est plus qualifié inactif ; relecture juridique des pages légales : identification BCE/TVA, base légale de la preuve d'acceptation, destinataires — politique en version 2026-09-26 ; modes opératoires RGPD : test de restauration de sauvegarde et exercice de simulation de violation ; méthode d'établissement de la date du DPA Microsoft — RGPD #132–#139 : droits des personnes, rétention, consentement, registre des traitements ; #253 : spike `claude --cloud` depuis GitHub Actions — pas faisable, le dialogue d'une session automatisée passera par la PR ; #252 : `queue: max` sur le groupe de concurrence `ovh-dns-zone` — file d'attente réelle au lieu d'annulation ; #238 : DNS d'un environnement en racines à part, `dns` et `custom-domains`, pour que le verrou `ovh-dns-zone` ne couvre que les écritures OVH ; #198 : stratégie de retry EF Core alignée entre production et local ; #199 : dump nocturne pseudonymisé de la prod, restauré à la création de chaque environnement de PR)
+**Last Updated**: 2026-12-18 (#470 : M4 variante A « l'essentiel d'abord » — planification et mémo repliés, plus de « Dernière intervention », deux boutons en création, sans changement d'API) — previously 2026-12-18 (#465 : langage commun jusqu'au code, à la base et à l'API — `Maintenance` / `Intervention` / `DueDate`, contrat OpenAPI en 0.2.0, migration `RenameMaintenanceVocabulary`) — previously 2026-12-18 (#462 : vocabulaire entretien / intervention / échéance sur tous les textes visibles) — previously 2026-12-18 (#461 : créer un appareil (M2) ne crée plus d'entretien — P10 propose l'entretien suggéré du catalogue, M4 prérempli) — previously 2026-12-18 (#463 : « À date fixe » — un sélecteur de date au lieu de jour / mois / année, sans changement d'API) — previously 2026-12-15 (#459 : « Dernière intervention » = « Je ne sais pas » ou « Date précise », nouveau `kind` `Date` de l'API) — previously 2026-12-14 (#424 : politique de versionnement de l'API — ADR-003, `x-internal: true` sur 21 opérations de `specs/openapi.yaml`) — previously 2026-12-12 (#450 : journaux de l'API exportés vers PostHog Logs en OTLP, prod seulement, filtrés — `LoggingSetup`, `SensitivePropertyScrubber`, ADR-002) — previously 2026-12-12 (#449 : PostHog conserve les paramètres `utm_*` — `cleanUrl` en liste blanche) — previously 2026-12-12 (#451 : mesure d'usage du serveur MCP — événements `$mcp_tool_call` anonymes vers PostHog EU, filtre `McpUsageAnalytics`, `IProductEventSink`, prod seulement) — previously 2026-12-11 (#440 : bascule de l'apex en HTTPS, `apex_redirect = true` en prod) — previously 2026-12-11 (#429 : sélecteur « Dernière intervention » en deux temps — `LastInterventionPicker`, `LastInterventionChoice.InMonth()` vide ; puis, dans la même PR, Fréquence sur une ligne et « À date fixe » pour 2 ans et Autre — `Maintenance.AnchorYear`, migration `AddMaintenanceAnchorYear`) — previously 2026-12-11 (#439 : mesure d'audience PostHog EU avec consentement — `AnalyticsService`, `CookieBanner`, `PostHogKey` dans la config runtime, production seulement, ADR-001) — previously 2026-12-11 (#428 : formulaire d'entretien — Fréquence en grille 2 colonnes puis Planification, `MaintenanceModal`) — previously 2026-12-11 (#434 : retrait du nettoyage `LEGACY(#411)` de l'ancienne pile `recette`) — previously 2026-12-11 (#430 : sélecteur de langue FR / EN sur P01–P03, `LocaleUrl`) — previously 2026-12-11 (#435 : jeu de données statique du compte démo — `DemoDataSeeder`, sans migration) — previously 2026-12-08 (#420 : entretien « Sans période » — `Periodicity.None`, sans migration) — previously 2026-12-05 (#416 : mémo d'un entretien — `Maintenance.Notes`, migration `AddMaintenanceNotes`) — previously 2026-12-05 (#381 : deux cookies `refreshToken` — le refresh les essaie tous) — previously 2026-12-05 (#413 : texte technique des workflows GitHub et de leurs scripts en anglais) — previously 2026-12-05 (#411 : renommage de l'environnement permanent du homelab en `staging`, `staging.houseflow.cloud`) — previously 2026-12-04 (#411 : staging permanent sur le homelab — `staging.yml`, `staging.houseflow.cloud`, déployée à chaque push sur `main`) — previously 2026-12-04 (#396 : serveur MCP public de documentation de l'API `/mcp-docs`, anonyme et en lecture seule, même source que la page `/developers/api`) — previously 2026-12-04 (#402 : kit de soumission à l'annuaire Claude `docs/connectors/claude-directory.md`, mesures prod des endpoints OAuth) — previously 2026-12-04 (#399 : page publique de documentation de l'API `/{locale}/developers/api`, générée au build depuis `specs/openapi.yaml` par `tools/HouseFlow.ApiDocs`) — previously 2026-12-04 (#350 : preprod Azure à la demande depuis `main` dans `pipeline.yml` — `preprod-approval` en parallèle de `prod-approval`) — previously 2026-12-04 (#401 : page publique `/{locale}/developers/claude` du connecteur Claude ; #400 : outils MCP — titres, erreurs « introuvable » par type, message de scope actionnable, validation des arguments avant le binding) — previously 2026-12-04 (#398 : contrat OpenAPI des clés API + test anti-dérive) — previously 2026-11-25 (#384 : bastion SSH arrêté par défaut, démarré à la demande par `bastion.yml`, arrêt automatique ≤ 1 h) — previously 2026-11-25 (#389 : `GET /oauth/clients?clientId=` — `client_id` URL en requête, plus en chemin) — previously 2026-11-25 (#386 : P11 « Applications connectées » — bloc « Connecter Claude » : URL du serveur MCP = `AppConfig.ApiBaseUrl` + `/mcp` (`McpServerUrl`, sans appel réseau ; garde-fou E2E contre `/.well-known/oauth-protected-resource`), « Copier » via `hf.tryCopyToClipboard` (renvoie `false` si refus), composant `ConnectClaudeBlock`) — previously 2026-11-23 (#378 : EF Core 11.0.0, Npgsql EF 11.0.0, OpenIddict.EntityFrameworkCore 7.9.0, composant client Aspire retiré, DbContext enregistré une seule fois) — previously 2026-11-19 (#377 : socle .NET 11 — `net11.0`, SDK/images 11.0, paquets ASP.NET Core / Extensions / Serilog en 11.0.0, EF Core et Npgsql restent en 10) — previously 2026-11-13 (#306 : outils MCP d'écriture `update_intervention`, `create_device`, `update_device`, politique de confidentialité en 2026-11-13 ; #361 : restes de previews Azure par PR retirés des commentaires et de la doc ; #217 : redirection de l'apex `houseflow.cloud` vers `www` en HTTPS — `ApexRedirectMiddleware`, hostname de la Container App de l'API, `apex_redirect` ; #157 : page Collaborateurs P14 en lecture seule ; #353 : retrait de la preview Azure par PR — `pr-preview.yml`, `reaper.yml`, `destroy-environment.sh`, `pr.tfvars` ; previews = homelab, prod = Azure, preprod à venir #350) ; 2026-11-12 (#333 : `OAuth__Issuer` / `OAuth__Resources__0` fixés par Terraform sur l'API de prod seulement ; #294 : entretien « À date fixe » — `Maintenance.ScheduleMode` / `AnchorDay` / `AnchorMonth`, migration `AddMaintenanceFixedDateSchedule` ; #352 : workflow `preview.yml` — build arm64 hébergé vers GHCR, déploiement sur le runner de la LXC, garde-fou des jobs auto-hébergés, reaper ; #351 : pile docker compose des previews de PR sur le homelab, `preview.sh`, `HttpEdge` configurable ; #274 : revue RGPD annuelle ouverte par `gdpr-annual-review.yml` ; #230 : ressources partagées nommées d'après leur souscription — `rg-houseflow-shared-{prod,ephemeral}`, `id-houseflow-cert-{prod,ephemeral}` ; #292 : fenêtre « à faire » = 10 % de la période (R1) ; `claude-issue.yml` workflow and `claude` label routine removed — decision of 2026-11-05) — previously 2026-10-09 (OAuth 2.1 authorization server embedded with OpenIddict for MCP clients, #304 — DCR, code + PKCE S256, rotating refresh tokens, RFC 8707 audience, `oauthSession` cookie, consent screen `/oauth/consent`, « Applications connectées », migration `AddOpenIddict`, kill-switch and pseudonymized dumps cover OAuth tokens) — previously 2026-09-30 (backend fixes from the PR #287 validation: trusted Container Apps ingress — real client IP, `Secure` cookie, HSTS, prod affected too; refresh rate-limit policy + 429 ProblemDetails; logout revokes the token family; `xmin` rotation concurrency; canonical lower-case emails + migrations `AddRefreshTokenConcurrencyToken`, `NormalizeEmailCase`; ProblemDetails `code` on every 4xx) — previously 2026-09-29 (final visual design `specs/ux` applied — single UX source of truth, `docs/design/spec-refonte-v2.html` removed; new light/dark tokens, self-hosted fonts, « Système » theme, app icon + favicon by global status, PWA manifest, `HouseCard` / `DeviceTile` / `Breadcrumb` / `AppIconService`, `HouseRow` / `HouseSelector` / `StatusDot` removed, P06 name + frequency per device, P11 single column, M1 colour picker; house colour `House.colorKey` — 6-key palette, rotation per owner, `nextColorKey`, migration `AddHouseColorKey`; banner data `deviceTypes`, `membersCount`, `InvitationInfo.houseDeviceTypes`) — previously 2026-09-28 (RW collaborator can invite a tenant again — `capabilities.canInviteTenants`, M5 restricted mode; legal texts FR/EN rewritten for the invitee email and the tenant's edit right, policy version 2026-09-28; register points 11-12 closed) — previously 2026-09-27 (refonte UX complète, frontend + API — P01–P15, M1–M7, C1–C8, onboarding `/setup/house` → `/setup/devices`, nouvelles layouts / composants partagés / `Rules/`, R1 Europe/Paris, R2 échéance jamais nulle, `GET /dashboard`, R5 + `capabilities`, ProblemDetails `code`, invitations avec e-mail / refus / renvoi, inscription sans maison automatique — voir *Frontend Architecture* et Recent Changes ; migration Tailwind CSS v3 → v4 : configuration CSS-first dans `Styles/app.input.css`, CLI `@tailwindcss/cli` ; `LastLoginAt` écrit aussi au rafraîchissement de session — un utilisateur en « Se souvenir de moi » n'est plus qualifié inactif ; relecture juridique des pages légales : identification BCE/TVA, base légale de la preuve d'acceptation, destinataires — politique en version 2026-09-26 ; modes opératoires RGPD : test de restauration de sauvegarde et exercice de simulation de violation ; méthode d'établissement de la date du DPA Microsoft — RGPD #132–#139 : droits des personnes, rétention, consentement, registre des traitements ; #253 : spike `claude --cloud` depuis GitHub Actions — pas faisable, le dialogue d'une session automatisée passera par la PR ; #252 : `queue: max` sur le groupe de concurrence `ovh-dns-zone` — file d'attente réelle au lieu d'annulation ; #238 : DNS d'un environnement en racines à part, `dns` et `custom-domains`, pour que le verrou `ovh-dns-zone` ne couvre que les écritures OVH ; #198 : stratégie de retry EF Core alignée entre production et local ; #199 : dump nocturne pseudonymisé de la prod, restauré à la création de chaque environnement de PR) — previously 2026-10-09 (MCP write tool `log_intervention`, scope `houses:write`, #306) — previously 2026-10-09 (MCP server `/mcp` — Streamable HTTP, OAuth-protected, 6 read-only tools, RFC 9728 metadata, #305) — previously 2026-10-09 (OAuth 2.1 authorization server embedded with OpenIddict for MCP clients, #304 — DCR, code + PKCE S256, rotating refresh tokens, RFC 8707 audience, `oauthSession` cookie, consent screen `/oauth/consent`, « Applications connectées », migration `AddOpenIddict`, kill-switch and pseudonymized dumps cover OAuth tokens) — previously 2026-09-30 (backend fixes from the PR #287 validation: trusted Container Apps ingress — real client IP, `Secure` cookie, HSTS, prod affected too; refresh rate-limit policy + 429 ProblemDetails; logout revokes the token family; `xmin` rotation concurrency; canonical lower-case emails + migrations `AddRefreshTokenConcurrencyToken`, `NormalizeEmailCase`; ProblemDetails `code` on every 4xx) — previously 2026-09-29 (final visual design `specs/ux` applied — single UX source of truth, `docs/design/spec-refonte-v2.html` removed; new light/dark tokens, self-hosted fonts, « Système » theme, app icon + favicon by global status, PWA manifest, `HouseCard` / `DeviceTile` / `Breadcrumb` / `AppIconService`, `HouseRow` / `HouseSelector` / `StatusDot` removed, P06 name + frequency per device, P11 single column, M1 colour picker; house colour `House.colorKey` — 6-key palette, rotation per owner, `nextColorKey`, migration `AddHouseColorKey`; banner data `deviceTypes`, `membersCount`, `InvitationInfo.houseDeviceTypes`) — previously 2026-09-28 (RW collaborator can invite a tenant again — `capabilities.canInviteTenants`, M5 restricted mode; legal texts FR/EN rewritten for the invitee email and the tenant's edit right, policy version 2026-09-28; register points 11-12 closed) — previously 2026-09-27 (refonte UX complète, frontend + API — P01–P15, M1–M7, C1–C8, onboarding `/setup/house` → `/setup/devices`, nouvelles layouts / composants partagés / `Rules/`, R1 Europe/Paris, R2 échéance jamais nulle, `GET /dashboard`, R5 + `capabilities`, ProblemDetails `code`, invitations avec e-mail / refus / renvoi, inscription sans maison automatique — voir *Frontend Architecture* et Recent Changes ; migration Tailwind CSS v3 → v4 : configuration CSS-first dans `Styles/app.input.css`, CLI `@tailwindcss/cli` ; `LastLoginAt` écrit aussi au rafraîchissement de session — un utilisateur en « Se souvenir de moi » n'est plus qualifié inactif ; relecture juridique des pages légales : identification BCE/TVA, base légale de la preuve d'acceptation, destinataires — politique en version 2026-09-26 ; modes opératoires RGPD : test de restauration de sauvegarde et exercice de simulation de violation ; méthode d'établissement de la date du DPA Microsoft — RGPD #132–#139 : droits des personnes, rétention, consentement, registre des traitements ; #253 : spike `claude --cloud` depuis GitHub Actions — pas faisable, le dialogue d'une session automatisée passera par la PR ; #252 : `queue: max` sur le groupe de concurrence `ovh-dns-zone` — file d'attente réelle au lieu d'annulation ; #238 : DNS d'un environnement en racines à part, `dns` et `custom-domains`, pour que le verrou `ovh-dns-zone` ne couvre que les écritures OVH ; #198 : stratégie de retry EF Core alignée entre production et local ; #199 : dump nocturne pseudonymisé de la prod, restauré à la création de chaque environnement de PR)
 
 ## Project Overview
 
@@ -149,8 +149,8 @@ concrete `HouseFlowDbContext` directly — that's fine since API is the composit
    - `UpdateHouseRequestDto` → `HouseFlow.Contracts.UpdateHouseRequest`
    - `CreateDeviceRequestDto` → `HouseFlow.Contracts.CreateDeviceRequest`
    - `UpdateDeviceRequestDto` → `HouseFlow.Contracts.UpdateDeviceRequest`
-   - `LogMaintenanceRequestDto` → `HouseFlow.Contracts.LogMaintenanceRequest`
-   - `LastMaintenanceDto` / `LastMaintenanceKind` → `HouseFlow.Contracts.LastMaintenance(Kind)`; `DeviceMaintenanceTypeRequestDto` → `HouseFlow.Contracts.CreateMaintenanceTypeRequest` (body embedded in `CreateDeviceRequest.maintenanceType`)
+   - `CreateInterventionRequestDto` → `HouseFlow.Contracts.CreateInterventionRequest`
+   - `LastInterventionDto` / `LastInterventionKind` → `HouseFlow.Contracts.LastIntervention(Kind)`; `DeviceMaintenanceRequestDto` → `HouseFlow.Contracts.CreateMaintenanceRequest` (body embedded in `CreateDeviceRequest.maintenance`)
 
    DTOs not yet in the spec (Members, UserSettings, etc.) remain manual in `Application/DTOs/`.
 
@@ -252,7 +252,7 @@ rotation with reuse detection (a replayed rotated token revokes the whole family
 - CreatedAt
 - UpdatedAt
 
-**MaintenanceType**
+**Maintenance**
 - Id (Guid)
 - Name
 - Periodicity (int enum: Annual, Semestrial, Quarterly, Monthly, Custom, **Biennial = 5** — appended)
@@ -260,19 +260,19 @@ rotation with reuse detection (a replayed rotated token revokes the whole family
 - BaselineDueDate (DateTime?, R2 due date while there is no record: creation date for « Plus ancien », creation + 30 d for « Je ne sais pas »; null on legacy rows ⇒ creation + 30 d)
 - DeviceId → Device
 
-**MaintenanceInstance**
+**Intervention**
 - Id (Guid)
 - Date
 - Cost
 - Provider
 - Notes
 - Status
-- MaintenanceTypeId → MaintenanceType
+- MaintenanceId → Maintenance
 
 **HouseMember** (Phase 2)
 - Id (Guid)
 - Role (Owner, CollaboratorRW, CollaboratorRO, Tenant)
-- CanLogMaintenance (bool, default true)
+- CanLogInterventions (bool, default true)
 - UserId → User
 - HouseId → House
 - Unique index on (UserId, HouseId)
@@ -388,7 +388,7 @@ re-renders on locale change and offers `FormatDate`, `FormatMonthYear`, `Relativ
   `invitations.privacyNotice*`, `footer.*`, the `Features/Legal/*Content*` components, and the FR values selected by the
   frozen `gdpr-*.spec.ts` E2E specs.
 - Namespaces: `common`, `auth`, `landing`, `dashboard`, `houses`, `devices`, `devicePage`, `catalog`, `maintenance`,
-  `lastMaintenance`, `recordModal`, `typeModal`, `confirmDelete`, `members`, `invitations`, `setup`, `stepper`, `settings`,
+  `lastIntervention`, `recordModal`, `typeModal`, `confirmDelete`, `members`, `invitations`, `setup`, `stepper`, `settings`,
   `account`, `apiKeys`, `admin`, `header`, `nav`, `status`, `dates`, `score`, `toast`, `async`, `confirm`, `avatars`,
   `errors`, `legal`, `consent`, `footer`.
 
@@ -444,7 +444,7 @@ M1–M7, C1–C8, R1–R7 and the implementation arbitrations). Out of scope: em
 
 **Removed routes**: `/houses/new` (house creation = modal M1 on P08, or P05 during onboarding) and
 `/houses/{id}/devices/new` (device creation = modal M2 on P09, or P06). `NewHouse.razor`, `NewDevice.razor`,
-`AddMaintenanceTypeDialog`, `LogMaintenanceDialog`, `MembersSection`, `StatCard`, `ScoreRing`, `HouseRow`,
+`AddMaintenanceDialog`, `LogMaintenanceDialog`, `MembersSection`, `StatCard`, `ScoreRing`, `HouseRow`,
 `HouseSelector`, `StatusDot` are gone (`Breadcrumb` was rewritten for `specs/ux`).
 
 **Flows** — register → P05 → P06 → P07 (each « Passer » skips); register/login from an invitation →
@@ -455,7 +455,7 @@ email. Logout → P01. Account deletion (M7) → P02 (history replaced). Restric
 the (safe) returnUrl or P07; a signed-in user on `/register?invitation=…` goes to P04.
 
 **Modals**: M1 `Features/Houses/HouseModal.razor`, M2 `Features/Devices/DeviceModal.razor`, M3
-`Components/MaintenanceRecordModal.razor`, M4 `Components/MaintenanceTypeModal.razor`, M5
+`Components/MaintenanceRecordModal.razor`, M4 `Components/MaintenanceModal.razor`, M5
 `Features/Houses/MembersModal.razor`, M6 `Components/ConfirmDialog.razor`, M7 in `DeleteAccountSection.razor`.
 
 ### Layouts (`src/HouseFlow.Web/Layout/`)
@@ -481,7 +481,7 @@ the (safe) returnUrl or P07; a signed-in user on `/register?invitation=…` goes
 - `MaintenanceRow` (C3: type tile 44 on P07 / status dot on P10, due date, « C'est fait » always with its label, ⋯ not
   rendered under 640 px on P07), `MaintenanceRowItem.cs` (its view model, incl. `DeviceType`),
   `MaintenanceActions` (hosts M3/M4/M6 + « C'est fait » / undo for a list of rows), `MaintenanceRecordModal` (M3),
-  `MaintenanceTypeModal` (M4), `LastMaintenancePicker` + `LastMaintenanceChoice.cs` (« Dernière intervention » : « Je ne sais pas » /
+  `MaintenanceModal` (M4), `LastInterventionPicker` + `LastInterventionChoice.cs` (« Dernière intervention » : « Je ne sais pas » /
   « Date précise », #459).
 - `HouseCard` (C4 card, P07 « Mes maisons » + P08 grid `grid gap-4 sm:grid-cols-2 lg:grid-cols-3`: 104 px banner in
   the house colour, one `DeviceTile` chip per device up to `MaxChips` = 5 then « +n », « Partagée » badge when
@@ -653,7 +653,7 @@ serves a stale `_framework` manifest (404 on `dotnet.<hash>.js`) and the WASM ap
   P06 and lands on the empty P09 house page), `registerViaApi` (isolated `request` context; creates no house), `createHouseViaApi`, `createInvitationViaApi`, `generateTestEmail`,
   `refreshCookieFrom`, `addRefreshCookie`, `SESSION_HINT_KEY`.
 - `fixtures/maintenance-seed.ts` — API seeding for maintenance scenarios: `registerUser`, `createHouse`, `createDevice`,
-  `createType` (with `lastMaintenance`, e.g. `monthsAgo(n)`), `logRecord`, `isoDaysAgo`, `openAs(page, session, path)`.
+  `createType` (with `lastIntervention`, e.g. `monthsAgo(n)`), `logRecord`, `isoDaysAgo`, `openAs(page, session, path)`.
 - `fixtures/db.ts` — direct SQL through `psql` for states no endpoint produces (`restrictAccount(userId)`, RGPD Art. 18);
   `E2E_DB_HOST` / `E2E_DB_NAME` overrides.
 - Page objects: `pages/login-page.ts`, `register-page.ts`, `setup-page.ts` (P05/P06), `house-page.ts` (P09 + M2
@@ -736,34 +736,46 @@ accounting retention (`docs/gdpr/README.md` § 7).
 
 ## Recent Changes (2026-12-18) — M4 variante A : l'essentiel d'abord, deux boutons (#470)
 
-- Front seul, aucun changement d'API ni de modèle : sans `lastMaintenance`, l'API applique déjà « Je ne sais pas » (création + 30 jours ; un entretien « Aucune » sans intervention qui reçoit une période : aujourd'hui + 30 jours).
-- `MaintenanceTypeModal` : la ligne « Planification : … › » est repliée (`_scheduleOpen`, `type-schedule-toggle`, `type-schedule-summary`) sans phrase d'aide ; dépliée d'office à la modification d'un entretien à date fixe, et à l'enregistrement si l'ancre est invalide. Le mémo est derrière « + Ajouter un mémo » (`type-memo-add`, focus sur le champ), déplié d'office s'il existe. `LastMaintenancePicker` n'y est plus (il reste dans P06). « Prochaine échéance » (`type-next-due`) : création + 30 jours.
+- Front seul, aucun changement d'API ni de modèle : sans `lastIntervention`, l'API applique déjà « Je ne sais pas » (création + 30 jours ; un entretien « Aucune » sans intervention qui reçoit une période : aujourd'hui + 30 jours).
+- `MaintenanceModal` : la ligne « Planification : … › » est repliée (`_scheduleOpen`, `type-schedule-toggle`, `type-schedule-summary`) sans phrase d'aide ; dépliée d'office à la modification d'un entretien à date fixe, et à l'enregistrement si l'ancre est invalide. Le mémo est derrière « + Ajouter un mémo » (`type-memo-add`, focus sur le champ), déplié d'office s'il existe. `LastInterventionPicker` n'y est plus (il reste dans P06). « Prochaine échéance » (`type-next-due`) : création + 30 jours.
 - `Modal` : paramètres `SecondaryLabel` / `SecondaryTestId` / `OnSecondary` — pied empilé pleine largeur (primaire, secondaire en contour, « Annuler »), seul le primaire soumet (Entrée).
-- Création : « Ajouter l'entretien » (`type-save`) et « Ajouter l'entretien et encoder une intervention » (`type-save-intervention`). `OnSaved` porte `MaintenanceTypeModal.TypeSaved(Created, Maintenance, Notes, LogIntervention)` ; `MaintenanceActions.OnTypeSaved` construit le `MaintenanceRowItem` du type créé (`OpenTypeCreate` reçoit aussi le type d'appareil et le droit de voir les coûts) et ouvre M3 ; annuler M3 laisse l'entretien créé.
+- Création : « Ajouter l'entretien » (`type-save`) et « Ajouter l'entretien et encoder une intervention » (`type-save-intervention`). `OnSaved` porte `MaintenanceModal.TypeSaved(Created, Maintenance, Notes, LogIntervention)` ; `MaintenanceActions.OnTypeSaved` construit le `MaintenanceRowItem` du type créé (`OpenTypeCreate` reçoit aussi le type d'appareil et le droit de voir les coûts) et ouvre M3 ; annuler M3 laisse l'entretien créé.
 - i18n : `typeModal.modeAfterLastTime` = « Après la dernière intervention » ; clés `scheduleLabel`, `fixedSummaryDate`, `fixedSummaryDay`, `addAndLog`, `addMemo` ; clés d'aide `mode*Help` retirées.
 - E2E : helpers `openSchedule` / `openMemo` (`fixtures/maintenance-seed.ts`) ; `maintenance.spec.ts` (créations, deux boutons, annulation de M3, chargement / erreur), `maintenance-memo`, `maintenance-no-period`, `device-suggestion` adaptés.
 - Variante comparée avec B (#471) sur les previews : la PR n'est pas mergée automatiquement tant que BarbeRouss n'a pas choisi.
 
+## Recent Changes (2026-12-18) — Langage commun : Maintenance / Intervention / DueDate dans le code, la base et l'API (#465)
+
+- Renommage mécanique (aucune logique modifiée), glossaire de référence dans `specs/requirements.md` (colonne « Code, base et API ») :
+  - entités `MaintenanceType` → `Maintenance` (`DbSet Maintenances`), `MaintenanceInstance` → `Intervention` (`DbSet Interventions`), `Intervention.MaintenanceTypeId` → `MaintenanceId`, `Device.Maintenances`, `Maintenance.Interventions`, `HouseMember.CanLogMaintenance` → `CanLogInterventions` ;
+  - services : `MaintenanceService` garde son nom ; `LogMaintenanceAsync` → `CreateInterventionAsync`, `UpdateMaintenanceInstanceAsync` → `UpdateInterventionAsync`, `GetUpcomingTasksAsync` → `GetDueDatesAsync`, `GetDeviceMaintenanceHistoryAsync` → `GetDeviceInterventionsAsync` ;
+  - contrat (`info.version` **0.2.0**, l'état précédent valait 0.1.0) : `/devices/{deviceId}/maintenances`, `/maintenances/{maintenanceId}`, `/maintenances/{maintenanceId}/interventions`, `/interventions/{interventionId}`, `/devices/{deviceId}/interventions`, `/due-dates` ; schémas `Maintenance`, `MaintenanceWithStatus`, `Intervention`, `InterventionsResponse` (`interventions`), `DueDate`, `DueDatesResponse` (`dueDates`), `CreateInterventionRequest`, `UpdateInterventionRequest` ; champs `maintenanceId`, `maintenanceName`, `lastIntervention`, `lastInterventionDate`, `canLogInterventions`, `maintenancesCount`, `interventionCount` (fiche appareil), `CreateDeviceRequest.maintenance`. Les anciennes routes ont disparu, sans alias (phase de pré-lancement, ADR-003 § 2 bis) ;
+  - MCP : `list_upcoming_tasks` → **`list_due_dates`** (réponse `dueDates`), argument `maintenanceTypeId` → `maintenanceId`. Après le déploiement : ouvrir une nouvelle conversation Claude (reconnecter le connecteur si `list_due_dates` n'apparaît pas) et refaire les réglages par outil de l'ancien `list_upcoming_tasks` ;
+  - export RGPD : catégories `maintenances` et `interventions` (CSV `maintenances.csv`, `interventions.csv`, sections JSON du même nom).
+- Migration `RenameMaintenanceVocabulary` écrite à la main : `RenameTable`, `RenameColumn`, `RenameIndex` et `RENAME CONSTRAINT` (le scaffolding EF aurait fait un drop + create). Aucune copie, mêmes ids. Test d'intégration `RenameMaintenanceVocabularyMigrationTests` (base au niveau `20261211142542_AddMaintenanceTypeAnchorYear` avec des données, migrée jusqu'au bout).
+- `dbtools/pseudonymize.sql`, `verify.sql`, `dbtools/dbtools` et `docs/security/backup-restore-drill.md` suivent les nouveaux noms de tables. Registre RGPD (version 1.15) : renommage seul.
+- Inchangés : clés i18n, `data-testid`, noms d'événements PostHog, `MaintenanceStatus`, `nextDueDate`.
+
 ## Recent Changes (2026-12-18) — Vocabulaire : entretien / intervention / échéance (#462)
 
 - Glossaire en tête de `specs/requirements.md` : **entretien** (EN *maintenance*) = la tâche récurrente, **intervention** = une réalisation enregistrée, **échéance** (EN *due date*) = la date où l'entretien doit être refait. Plus de « dernier entretien » / « prochain entretien » dans l'interface.
-- Textes seulement : routes, champs et schémas OpenAPI (`LastMaintenance`, `lastMaintenance`, `maintenance-instances`), clés i18n (`lastMaintenance.*`…) et `data-testid` inchangés.
-- `fr.json` / `en.json` : « Dernière intervention » (`lastMaintenance.label` / `.date`), « Prochaine échéance : … » (`toast.nextDue`, `typeModal.nextDue`), « Intervention enregistrée : {name} » (`toast.recordedName`), historique vide « Aucune intervention enregistrée », rôles / invitations (« enregistrer des interventions »), configuration initiale (« Vos prochaines échéances »), page publique du connecteur Claude. EN : « Add maintenance », « Maintenance » (fiche appareil).
+- Textes seulement : routes, champs et schémas OpenAPI (`LastIntervention`, `lastIntervention`, `interventions`), clés i18n (`lastIntervention.*`…) et `data-testid` inchangés.
+- `fr.json` / `en.json` : « Dernière intervention » (`lastIntervention.label` / `.date`), « Prochaine échéance : … » (`toast.nextDue`, `typeModal.nextDue`), « Intervention enregistrée : {name} » (`toast.recordedName`), historique vide « Aucune intervention enregistrée », rôles / invitations (« enregistrer des interventions »), configuration initiale (« Vos prochaines échéances »), page publique du connecteur Claude. EN : « Add maintenance », « Maintenance » (fiche appareil).
 - API : descriptions de `specs/openapi.yaml` (+ `*.g.cs` régénérés), outils MCP (`HouseFlowTools`), en-tête du CSV d'export, messages d'erreur (« Last intervention … », « Intervention date cannot be in the future »).
 - Hors périmètre : pages légales (`Features/Legal/`, ex. `TermsContentFr` « historique des entretiens réalisés » : à relever avec une nouvelle version de politique), fiches RGPD de `UserAccountService`.
 
 ## Recent Changes (2026-12-18) — Créer un appareil ne crée plus d'entretien : entretien suggéré sur P10 (#461)
 
-- Frontend seul, aucun changement de contrat ni de migration : `CreateDeviceRequest.maintenanceType` reste accepté (P06, API, MCP), M2 ne l'envoie plus.
+- Frontend seul, aucun changement de contrat ni de migration : `CreateDeviceRequest.maintenance` reste accepté (P06, API, MCP), M2 ne l'envoie plus.
 - `DeviceModal` (M2) : plus de « Dernière intervention » ni d'échéance prévisionnelle (clés i18n `devices.lastOf` / `devices.nextDue` retirées).
 - `DeviceDetailPage` (P10), état vide `types-empty` : carte `maintenance-suggestion` (`suggestion-name`, `suggestion-frequency`, `suggestion-add`) calculée localement avec `DeviceCatalog.Find(device.Type)`, seulement si `capabilities.canEditDevices` ; « Autre », types legacy et lecteurs : état vide habituel. « Ajouter un entretien » (`add-maintenance-type`) reste, en bouton secondaire quand une suggestion est affichée.
-- `MaintenanceActions.OpenTypeCreate(deviceId, deviceName, suggestion)` → `MaintenanceTypeModal.Suggestion` (nom, fréquence préremplis, « Après la dernière fois » ; rien n'est créé avant « Ajouter »).
+- `MaintenanceActions.OpenTypeCreate(deviceId, deviceName, suggestion)` → `MaintenanceModal.Suggestion` (nom, fréquence préremplis, « Après la dernière fois » ; rien n'est créé avant « Ajouter »).
 - E2E : `device-suggestion.spec.ts` ; `device-management.spec.ts` et `house-page.ts` n'utilisent plus « Dernière intervention » dans M2.
 
 ## Recent Changes (2026-12-18) — « À date fixe » : un sélecteur de date (#463)
 
 - Frontend seul : aucun changement d'API, de domaine ni de migration. `specs/openapi.yaml` inchangé (`anchorDay`, `anchorMonth`, `anchorYear` existent déjà).
-- `MaintenanceTypeModal` : 1 mois → champ « Jour du mois » seul ; 3 mois, 6 mois, 1 an, 2 ans, Autre → un `<input type="date">` (`type-anchor-date`, vide au départ,
+- `MaintenanceModal` : 1 mois → champ « Jour du mois » seul ; 3 mois, 6 mois, 1 an, 2 ans, Autre → un `<input type="date">` (`type-anchor-date`, vide au départ,
   `min` 2000-01-01, `max` aujourd'hui + 10 ans, erreur « Choisissez la date »). Les champs mois et année (`type-anchor-month`, `type-anchor-year`) et le défaut
   `NextOccurrenceYear` sont supprimés (clés i18n `typeModal.anchorMonth`, `anchorYear*`, `anchorDayMonth` retirées ; `anchorDate`, `anchorDateRequired`, `anchorDateRange` ajoutées).
 - `PeriodicityRules.ToAnchor(date, periodicity)` : 3/6/12 mois → (jour, mois) ; 2 ans / Autre → (jour, mois, année). `ToDate(...)` : à l'édition, prochaine occurrence de la
@@ -776,15 +788,15 @@ accounting retention (`docs/gdpr/README.md` § 7).
 ## Recent Changes (2026-12-15) — « Dernier entretien » : « Je ne sais pas » ou « Date précise » (#459)
 
 Aucune migration, ressource Azure ni donnée nouvelle (une date d'entretien, déjà collectée) : pas d'impact RGPD.
-- **API** (`specs/openapi.yaml`, schéma `LastMaintenance`) : `kind` accepte `Date` (+ champ `date`, `format: date`, `yyyy-MM-dd`). `MaintenanceTypeFactory.ApplyLastMaintenance` crée
-  un `MaintenanceInstance` à la date exacte, **sans note**, `BaselineDueDate = null` (`ExactDate` : obligatoire, ≥ 1900-01-01, ≤ `calculator.Today` Europe/Paris, sinon `InvalidOperationException` → 400).
+- **API** (`specs/openapi.yaml`, schéma `LastIntervention`) : `kind` accepte `Date` (+ champ `date`, `format: date`, `yyyy-MM-dd`). `MaintenanceFactory.ApplyLastIntervention` crée
+  un `Intervention` à la date exacte, **sans note**, `BaselineDueDate = null` (`ExactDate` : obligatoire, ≥ 1900-01-01, ≤ `calculator.Today` Europe/Paris, sinon `InvalidOperationException` → 400).
   `Month` et `Older` restent acceptés (clients existants, MCP) mais ne sont plus proposés par l'interface, non dépréciés (ajout en requête = rétrocompatible, ADR-003). `date` est ignoré pour
-  les autres kinds ; `Date` en période « Aucune » → 400 (`EnsureNoLastMaintenanceChoice`). Le constructeur généré de `LastMaintenance` devient `(date, kind, month, year)`.
-- **Web** : `LastMaintenancePicker` = `radiogroup` de 2 choix (`{TestId}-unknown`, `-date-choice`) + `<input type="date">` (`{TestId}-date`, `aria-label` « Date de la dernière intervention », 44 px, `min` 1900, `max` aujourd'hui Paris),
-  vide à l'affichage, oublié au retour sur « Je ne sais pas ». Indice/erreur `{TestId}-hint` : `lastMaintenance.chooseDate` / `dateFuture` / `dateTooOld`. Paramètre `SelectClass` renommé `InputClass`.
-  `LastMaintenanceChoice(Kind, DateOnly? Date)` : `OnDate()`, `ErrorKey(today)`, `IsComplete(today)` (méthodes : le « aujourd'hui » vient de `ParisClock`). `InitialDueRules.FirstDue` / `FirstDueFixedDate` prennent
-  `(kind, DateOnly? lastDate, …)` ; « Prochain : … » = date exacte + période (ou prochaine occurrence de la grille). Clés i18n `lastMaintenance.older|month|year|chooseMonth|chooseYear` supprimées.
-- Tests : unitaires (`LastMaintenanceChoiceTests`, `InitialDueRulesTests`, `FrontendRulesTests`, `MaintenanceNoPeriodTests`), intégration (`UpcomingTasksTests`, `DevicesTests`, `NoPeriodTests`), E2E adaptés
+  les autres kinds ; `Date` en période « Aucune » → 400 (`EnsureNoLastInterventionChoice`). Le constructeur généré de `LastIntervention` devient `(date, kind, month, year)`.
+- **Web** : `LastInterventionPicker` = `radiogroup` de 2 choix (`{TestId}-unknown`, `-date-choice`) + `<input type="date">` (`{TestId}-date`, `aria-label` « Date de la dernière intervention », 44 px, `min` 1900, `max` aujourd'hui Paris),
+  vide à l'affichage, oublié au retour sur « Je ne sais pas ». Indice/erreur `{TestId}-hint` : `lastIntervention.chooseDate` / `dateFuture` / `dateTooOld`. Paramètre `SelectClass` renommé `InputClass`.
+  `LastInterventionChoice(Kind, DateOnly? Date)` : `OnDate()`, `ErrorKey(today)`, `IsComplete(today)` (méthodes : le « aujourd'hui » vient de `ParisClock`). `InitialDueRules.FirstDue` / `FirstDueFixedDate` prennent
+  `(kind, DateOnly? lastDate, …)` ; « Prochain : … » = date exacte + période (ou prochaine occurrence de la grille). Clés i18n `lastIntervention.older|month|year|chooseMonth|chooseYear` supprimées.
+- Tests : unitaires (`LastInterventionChoiceTests`, `InitialDueRulesTests`, `FrontendRulesTests`, `MaintenanceNoPeriodTests`), intégration (`DueDatesTests`, `DevicesTests`, `NoPeriodTests`), E2E adaptés
   (`maintenance`, `device-management`, `registration-flow`, `house-page.ts`, `setup-page.ts`, `maintenance-seed.ts` : `isoDaysAhead`). Les graines d'API des E2E (`monthsAgo`) gardent `Month` : le contrat reste accepté.
 - Docs : `specs/requirements.md` (« Jamais réalisé »), `specs/ux/README.md` (P06, M2, M4), `specs/ux/spec-refonte-v2.html`. Les maquettes bundlées `ecrans-houseflow.html` / `popups-houseflow.html` ne sont pas régénérées : le README fait foi.
 
@@ -883,27 +895,27 @@ Docs et contrat seulement : aucun changement de comportement de l'API, aucune mi
 ## Recent Changes (2026-12-11) — Sélecteur « Dernier entretien » en deux temps (#429)
 
 Présentation seule (Web) : aucune API, migration ni règle de calcul modifiée (`specs/openapi.yaml` inchangé), pas d'impact RGPD.
-- `Components/LastMaintenancePicker.razor` : un `radiogroup` de trois choix (`{TestId}-unknown` par défaut, `-older`, `-month-choice`) ; les listes
+- `Components/LastInterventionPicker.razor` : un `radiogroup` de trois choix (`{TestId}-unknown` par défaut, `-older`, `-month-choice`) ; les listes
   Mois puis Année (`-month`, `-year`, vides, années uniquement : année en cours + 10) n'existent que pour « Mois précis ». Boutons `role="radio"`
   (même motif que le contrôle segmenté de M4), flèches du clavier avec focus tournant, `flex-wrap` sans troncature (P06 compact).
-- `LastMaintenanceChoice.InMonth(int? year = null, int? month = null)` : `InMonth()` = « Mois précis » vide (incomplet) ; revenir à un autre choix
-  oublie mois et année. Indice sous les listes : « Choisissez le mois » puis « Choisissez l'année » (clé i18n `lastMaintenance.chooseYear`, `precise`).
-- Tests : `LastMaintenanceChoiceTests` (modèle lié avec `Api/Dtos.cs`), E2E adaptés (`maintenance`, `device-management`, `registration-flow`, `house-page.ts`,
+- `LastInterventionChoice.InMonth(int? year = null, int? month = null)` : `InMonth()` = « Mois précis » vide (incomplet) ; revenir à un autre choix
+  oublie mois et année. Indice sous les listes : « Choisissez le mois » puis « Choisissez l'année » (clé i18n `lastIntervention.chooseYear`, `precise`).
+- Tests : `LastInterventionChoiceTests` (modèle lié avec `Api/Dtos.cs`), E2E adaptés (`maintenance`, `device-management`, `registration-flow`, `house-page.ts`,
   `setup-page.ts`) + scénario des deux temps dans `maintenance.spec.ts`. Specs : `specs/requirements.md`, `specs/ux/README.md`, `spec-refonte-v2.html` (P06).
   Les maquettes bundlées `ecrans-houseflow.html` / `popups-houseflow.html` (M2, M4) ne sont pas régénérées : le README fait foi.
 
 ### Ajout (même issue, même PR #447) : Fréquence sur une ligne, « À date fixe » pour 2 ans et Autre
 
 Retour de BarbeRouss sur la preview : la planification manquait pour 2 ans / Autre, et la Fréquence devait tenir sur une ligne. Changement d'API rétrocompatible.
-- Données : `MaintenanceType.AnchorYear` (`int?`, 2000-2100), migration additive `AddMaintenanceTypeAnchorYear` (colonne nullable, sans backfill). Renseignée
-  seulement en `FixedDate` + `Biennial` / `Custom`, null partout ailleurs. `specs/openapi.yaml` : `anchorYear` (création, mise à jour, `MaintenanceType`, `UpcomingTask`).
+- Données : `Maintenance.AnchorYear` (`int?`, 2000-2100), migration additive `AddMaintenanceAnchorYear` (colonne nullable, sans backfill). Renseignée
+  seulement en `FixedDate` + `Biennial` / `Custom`, null partout ailleurs. `specs/openapi.yaml` : `anchorYear` (création, mise à jour, `Maintenance`, `DueDate`).
 - Calcul (`Common/MaintenanceSchedule.cs`, seule source de vérité ; miroir Web `Rules/PeriodicityRules.cs`, mêmes cas dans les deux suites) : `GridMonths(periodicity,
   customMonths)` (Biennial 24, Custom = `customMonths`, `customDays` hérité : pas de grille) ; phase de la grille `(AnchorYear*12 + AnchorMonth − 1) mod pas` quand l'année
   est présente, règle précédente sinon (exacte pour un pas qui divise 12). `Validate(..., anchorYear)` : année obligatoire en Biennial / Custom (+ `customMonths` ≥ 1 en
   Custom, `customDays` refusé), refusée sinon (400). PUT : passer à une périodicité sans année efface `anchorYear` (envoyée explicitement : 400).
-- Effets de bord : export CSV (`anchorYear` après `anchorMonth`), export RGPD (`ExportMaintenanceTypeDto.AnchorYear`, paramètre de planning : pas de nouvelle donnée
+- Effets de bord : export CSV (`anchorYear` après `anchorMonth`), export RGPD (`ExportMaintenanceDto.AnchorYear`, paramètre de planning : pas de nouvelle donnée
   personnelle), démo (« Contrôle du circuit » en 2 ans à date fixe).
-- Web : `MaintenanceTypeModal` — Fréquence en contrôle segmenté sur une seule ligne (`flex-auto`, 13 px, `px-0.5`, `h-11`, libellés courts `typeModal.short*` : « 1 mo » /
+- Web : `MaintenanceModal` — Fréquence en contrôle segmenté sur une seule ligne (`flex-auto`, 13 px, `px-0.5`, `h-11`, libellés courts `typeModal.short*` : « 1 mo » /
   « 2 yrs » en EN), mesurée sans troncature de 320 à 1280 px en FR et EN ; Planification pour toutes les fréquences sauf « Aucune » (« Autre » dès que l'intervalle est en mois) ;
   champ Année de départ pour 2 ans / Autre (remplacé par un sélecteur de date en #463) ;
   clé i18n `maintenance.fixedEveryFrom`.
@@ -912,7 +924,7 @@ Retour de BarbeRouss sur la preview : la planification manquait pour 2 ans / Aut
 
 ## Recent Changes (2026-12-11) — Formulaire d'entretien : Fréquence puis Planification (#428)
 
-- `MaintenanceTypeModal` : ordre Nom → Fréquence → Planification → saisie « Tous les n » / ancrage → « Dernière intervention » → Mémo. Fréquence en grille de 2 colonnes (1 mois, 3 mois, 6 mois, 1 an, 2 ans, Autre, Sans période), une seule liste quel que soit le mode ; plus de carte « Sans période ».
+- `MaintenanceModal` : ordre Nom → Fréquence → Planification → saisie « Tous les n » / ancrage → « Dernière intervention » → Mémo. Fréquence en grille de 2 colonnes (1 mois, 3 mois, 6 mois, 1 an, 2 ans, Autre, Sans période), une seule liste quel que soit le mode ; plus de carte « Sans période ».
 - Planification visible seulement pour 1 mois / 3 mois / 6 mois / 1 an (`HasGrid`). Passer à 2 ans / Autre / Sans période remet « Après la dernière fois » et efface l'ancrage.
 - Édition : toute durée de 1, 3, 6, 12 ou 24 mois rouvre le préréglage (un ancien type `Custom` de 12 mois redevient `Annual` à l'enregistrement : même échéance). Frontend seul, aucun changement d'API ni de modèle.
 
@@ -945,23 +957,23 @@ Retour de BarbeRouss sur la preview : la planification manquait pour 2 ans / Aut
 Une intervention ponctuelle (piles, ampoule) se suit sans rythme : `Periodicity.None` (valeur d'enum appendue, int 6 — **aucune migration**,
 colonne et lignes existantes inchangées). Pas de `Periodicity?` : en mise à jour partielle `periodicity: null` veut déjà dire « inchangé ».
 - Règle : pas d'échéance ni de statut. `MaintenanceSchedule.HasPeriod` ; `NextDue` / `PeriodDaysAfter` / `NoHistoryDue` **lèvent** pour `None`
-  (`None` a son propre bras explicite devant le `_ => AddYears(1)` des valeurs inconnues : un `None` ne devient jamais « annuel »). `MaintenanceTypeSnapshot.HasPeriod`.
+  (`None` a son propre bras explicite devant le `_ => AddYears(1)` des valeurs inconnues : un `None` ne devient jamais « annuel »). `MaintenanceSnapshot.HasPeriod`.
   `CalculateNextDueDate(snapshot)` ne s'appelle que si `HasPeriod`.
-- Calcul : `CalculateMaintenanceTypeWithStatus` → statut `none`, `NextDueDate` **null** (seul cas ; `MaintenanceTypeWithStatusDto.NextDueDate` est `DateTime?`).
+- Calcul : `CalculateMaintenanceWithStatus` → statut `none`, `NextDueDate` **null** (seul cas ; `MaintenanceWithStatusDto.NextDueDate` est `DateTime?`).
   `Summarize` et `MostUrgent` ignorent les `None` (ni total, ni score) → appareil / maison n'ayant que des `None` = statut `none`.
   `MaintenanceService.GetAllTasksAsync` (accueil, tâches à venir) les exclut en SQL.
-- Validation (400) : `None` + `customDays` / `customMonths` / `anchorDay` / `anchorMonth` / `FixedDate` / `lastMaintenance` (hors `Unknown`).
+- Validation (400) : `None` + `customDays` / `customMonths` / `anchorDay` / `anchorMonth` / `FixedDate` / `lastIntervention` (hors `Unknown`).
   Mise à jour : passer à `None` remet `AfterLastTime`, efface ancrage / intervalle / `BaselineDueDate`, garde l'historique. `None` → période :
-  `AfterLastTime` ; sans enregistrement, `lastMaintenance` (nouveau champ de `UpdateMaintenanceTypeRequest`, refusé s'il y a des enregistrements) ou,
+  `AfterLastTime` ; sans enregistrement, `lastIntervention` (nouveau champ de `UpdateMaintenanceRequest`, refusé s'il y a des enregistrements) ou,
   par défaut, « Je ne sais pas » **à partir du jour du passage** (`BaselineDueDate` = aujourd'hui + 30 j, pas création + 30 j : sinon en retard tout de suite).
-  La logique « Dernière intervention » est partagée avec la création : `MaintenanceTypeFactory.ApplyLastMaintenance`.
-- Contrat : `specs/openapi.yaml` (`Periodicity` + `None`, `nextDueDate` nullable, statut `none` sur `MaintenanceTypeWithStatus`, exemple de création),
-  `Contracts.g.cs` régénéré. `maintenanceTypesCount` d'un **appareil** compte tous ses types ; la fraction « x/y à jour » du front se calcule sur
+  La logique « Dernière intervention » est partagée avec la création : `MaintenanceFactory.ApplyLastIntervention`.
+- Contrat : `specs/openapi.yaml` (`Periodicity` + `None`, `nextDueDate` nullable, statut `none` sur `MaintenanceWithStatus`, exemple de création),
+  `Contracts.g.cs` régénéré. `maintenancesCount` d'un **appareil** compte tous ses types ; la fraction « x/y à jour » du front se calcule sur
   `upToDate + pending + overdue` (les `None` n'ont pas de statut). Celui d'une **maison** ne compte que les types avec période.
 - Export : JSON `periodicity: "None"`, `status: "none"` ; CSV `periodicity` = `None` (identifiant technique, comme `Annual`), intervalle et ancrage vides.
 - Web : `PeriodicityRules.None` / `HasPeriod` (`NextDue` lève), `MaintenanceRowItem.HasPeriod` / `Sort` (avec échéance d'abord, puis `None` : dernier réalisé desc, jamais
   enregistrés, nom) — `DueStatus` est `null` pour un `None` ; `MaintenanceRow` : pastille « Sans période » + « Dernier : <date> » / « Jamais enregistré » ;
-  `MaintenanceTypeModal` : choix « Sans période » (masque planification, ancrage, « Dernière intervention »), réouverture sur « Sans période », « Dernière intervention » demandé
+  `MaintenanceModal` : choix « Sans période » (masque planification, ancrage, « Dernière intervention »), réouverture sur « Sans période », « Dernière intervention » demandé
   au passage `None` → période d'un entretien sans enregistrement ; `DeviceRow` : « Sans période » quand l'appareil n'a que des `None` ; pas de toast « Prochain : … ».
   `DemoData` inchangé (l'accueil de démo ne liste que les entretiens à traiter).
 - RGPD : aucune nouvelle donnée personnelle. Tests : `MaintenanceNoPeriodTests` + `NoPeriodRulesTests` (unitaires), `NoPeriodTests` (intégration),
@@ -969,23 +981,23 @@ colonne et lignes existantes inchangées). Pas de `Periodicity?` : en mise à jo
 
 ## Recent Changes (2026-12-05) — Mémo d'un entretien (#416)
 
-Un entretien (`MaintenanceType`) porte un **mémo** facultatif pour la prochaine échéance (« acheter un nouveau filtre »).
-Il n'est **pas** la note d'une intervention (`MaintenanceInstance.Notes`, le passé) : libellé UI « Mémo » / « Memo ».
-- Données : `MaintenanceType.Notes` (varchar 2000, nullable), migration `AddMaintenanceTypeNotes` (ADD COLUMN, anciennes lignes à NULL).
+Un entretien (`Maintenance`) porte un **mémo** facultatif pour la prochaine échéance (« acheter un nouveau filtre »).
+Il n'est **pas** la note d'une intervention (`Intervention.Notes`, le passé) : libellé UI « Mémo » / « Memo ».
+- Données : `Maintenance.Notes` (varchar 2000, nullable), migration `AddMaintenanceNotes` (ADD COLUMN, anciennes lignes à NULL).
   Le mémo n'est jamais effacé quand un entretien est enregistré ; il disparaît avec l'entretien (cascade existante).
-- API : `notes` sur `CreateMaintenanceTypeRequest` / `UpdateMaintenanceTypeRequest` (`specs/openapi.yaml`, 2000 max → 400) et en lecture sur
-  `MaintenanceType`, `MaintenanceTypeWithStatus`, `UpcomingTask` (donc détail appareil, tâches à venir, dashboard `Tasks` et `NextTask`).
+- API : `notes` sur `CreateMaintenanceRequest` / `UpdateMaintenanceRequest` (`specs/openapi.yaml`, 2000 max → 400) et en lecture sur
+  `Maintenance`, `MaintenanceWithStatus`, `DueDate` (donc détail appareil, tâches à venir, dashboard `Tasks` et `NextTask`).
   Écriture : rogné ; **création** vide/blanc = aucun ; **mise à jour** : absent ou `null` = inchangé (JSON ne distingue pas), `""`/blanc = effacé —
   le front envoie `""` pour vider. Droits : ceux de l'entretien (`Editors` pour écrire, `Viewers` pour lire). Pas d'audit pour `MaintenanceService`.
-  Le mémo est aussi dans l'export des données (JSON `maintenanceTypes[].notes`, CSV `maintenance_types.csv` colonne `notes`) et dans
-  `POST /houses/{id}/devices` (type embarqué). `MaintenanceTypeSnapshot.Notes` (dernier paramètre, défaut `null`) porte le mémo jusqu'aux DTO.
-- Web : `MaintenanceTypeModal` (champ « Mémo », rappel RGPD, erreur au-delà de 2000), `MaintenanceRow` (icône + 2 lignes, « Voir plus » = bouton
+  Le mémo est aussi dans l'export des données (JSON `maintenances[].notes`, CSV `maintenances.csv` colonne `notes`) et dans
+  `POST /houses/{id}/devices` (type embarqué). `MaintenanceSnapshot.Notes` (dernier paramètre, défaut `null`) porte le mémo jusqu'aux DTO.
+- Web : `MaintenanceModal` (champ « Mémo », rappel RGPD, erreur au-delà de 2000), `MaintenanceRow` (icône + 2 lignes, « Voir plus » = bouton
   `aria-expanded`, texte brut `white-space: pre-line`, jamais de HTML), `MaintenanceRecordModal` (bloc lecture seule en création), `DemoData`.
-- RGPD : fiche TR-02 du registre (v1.10), politique inchangée (« notes libres » couvre déjà le champ). **Pseudonymisation** : `MaintenanceTypes.Notes`
+- RGPD : fiche TR-02 du registre (v1.10), politique inchangée (« notes libres » couvre déjà le champ). **Pseudonymisation** : `Maintenances.Notes`
   ajouté à `dbtools/pseudonymize.sql`, `verify.sql` et `PseudonymizationTests` (toutes maisons, préservées comprises : le mémo peut nommer un tiers).
-- Tests : `MaintenanceTypeNotesTests` (unitaires, InMemory), `MaintenanceTypeNotesTests` + `RbacPermissionTests` (intégration), `e2e/tests/maintenance-memo.spec.ts`.
+- Tests : `MaintenanceNotesTests` (unitaires, InMemory), `MaintenanceNotesTests` + `RbacPermissionTests` (intégration), `e2e/tests/maintenance-memo.spec.ts`.
   Intégration et E2E non lancés sur la VM de dev (consigne mémoire) : ils tournent dans la CI.
-- Contrat NSwag : `CreateMaintenanceTypeRequest` (contrat) a un paramètre `notes` de plus dans son constructeur (types embarqués dans `CreateDeviceRequest`).
+- Contrat NSwag : `CreateMaintenanceRequest` (contrat) a un paramètre `notes` de plus dans son constructeur (types embarqués dans `CreateDeviceRequest`).
 
 ## Recent Changes (2026-12-05) — Deux cookies `refreshToken` : session perdue au rechargement (#381)
 
@@ -1288,7 +1300,7 @@ réserver le code des anciennes previews à la preprod, il est supprimé ; #350 
 
 ## Recent Changes (2026-11-12) — Entretien à date fixe (#294)
 
-- Nouveau mode de planification par type d'entretien. `MaintenanceType` gagne `ScheduleMode` (`AfterLastTime` = 0 par défaut, `FixedDate` = 1, entier),
+- Nouveau mode de planification par type d'entretien. `Maintenance` gagne `ScheduleMode` (`AfterLastTime` = 0 par défaut, `FixedDate` = 1, entier),
   `AnchorDay` (1–31) et `AnchorMonth` (1–12), nullables. Migration additive `AddMaintenanceFixedDateSchedule` : les lignes existantes passent
   en `AfterLastTime`, rien ne change pour elles.
 - **Règle de calcul** (`Application/Common/MaintenanceSchedule.cs`, objet valeur pur, seule source de « dernière intervention → échéance » et de la
@@ -1297,18 +1309,18 @@ réserver le code des anciennes previews à la preprod, il est supprimé ; #350 
   Le jour est recalculé par occurrence (`min(anchorDay, jours du mois)`), jamais par `AddMonths` enchaînés, donc pas de dérive en fin de mois.
   Sans historique : « Plus ancien » = date de création (en retard), sinon première occurrence à partir de la base stockée (création + 30 j).
   Fenêtre « à faire » = 10 % de l'écart échéance → occurrence suivante. Texte de référence : `specs/requirements.md` § Mode de planification.
-- `MaintenanceTypeSnapshot` porte `ScheduleMode` / `AnchorDay` / `AnchorMonth` (paramètres positionnels **obligatoires**, pour que le compilateur
+- `MaintenanceSnapshot` porte `ScheduleMode` / `AnchorDay` / `AnchorMonth` (paramètres positionnels **obligatoires**, pour que le compilateur
   signale une projection SQL oubliée) et expose `Schedule`. Projections mises à jour : `DeviceService` (×2), `MaintenanceService` (×2, dont
-  `GetAllTasksAsync`), `HouseService` (×2, `(ScheduleMode?)` côté jointure externe), `MaintenanceTypeSnapshot.From`, export de compte.
+  `GetAllTasksAsync`), `HouseService` (×2, `(ScheduleMode?)` côté jointure externe), `MaintenanceSnapshot.From`, export de compte.
   `IMaintenanceCalculatorService.CalculateStatus(due, today, MaintenanceSchedule)` est la surcharge de référence.
-- API (additif) : `scheduleMode`, `anchorDay`, `anchorMonth` sur `CreateMaintenanceTypeRequest`, `UpdateMaintenanceTypeRequest`, `MaintenanceType`,
-  `MaintenanceTypeWithStatus` et `UpcomingTask` ; `specs/openapi.yaml` (schéma `ScheduleMode`) et `Generated/Contracts.g.cs` à jour. Validation 400
+- API (additif) : `scheduleMode`, `anchorDay`, `anchorMonth` sur `CreateMaintenanceRequest`, `UpdateMaintenanceRequest`, `Maintenance`,
+  `MaintenanceWithStatus` et `DueDate` ; `specs/openapi.yaml` (schéma `ScheduleMode`) et `Generated/Contracts.g.cs` à jour. Validation 400
   (`MaintenanceSchedule.Validate`, pour la mise à jour sur l'état **fusionné** avec l'existant) : `FixedDate` seulement en Monthly / Quarterly /
   Semestrial / Annual, pas de `customDays` / `customMonths`, `anchorDay` obligatoire, `anchorMonth` obligatoire sauf en Monthly (où il est refusé),
   30 février refusé ; `AfterLastTime` n'accepte aucun ancrage. Une mise à jour qui repasse en `AfterLastTime` efface l'ancrage ; passer de
-  Quarterly/Annual à Monthly en `FixedDate` abandonne le mois stocké. Export CSV (`maintenance_types.csv`) : colonnes `scheduleMode`, `anchorDay`,
+  Quarterly/Annual à Monthly en `FixedDate` abandonne le mois stocké. Export CSV (`maintenances.csv`) : colonnes `scheduleMode`, `anchorDay`,
   `anchorMonth` ; l'export de compte les contient aussi. Aucune donnée personnelle nouvelle.
-- Front : `MaintenanceTypeModal` (choix des deux modes avec phrase d'aide, jour + mois, fréquences limitées à 1 mois / 3 mois / 6 mois / 1 an, erreurs
+- Front : `MaintenanceModal` (choix des deux modes avec phrase d'aide, jour + mois, fréquences limitées à 1 mois / 3 mois / 6 mois / 1 an, erreurs
   sous le champ à l'enregistrement), `MaintenanceRow` (rythme « Le 1er de chaque mois » + pastille « À date fixe » sur P10), `PeriodicityRules` /
   `InitialDueRules` (mirroir du calcul serveur), clés i18n `maintenance.fixed*`, `typeModal.mode*` / `anchor*`.
 - Tests : `MaintenanceFixedDateScheduleTests` (calculateur + validation) et `FrontendRulesTests` (mêmes cas côté client) ; intégration
@@ -1421,14 +1433,14 @@ l'appelle via `ApiService.GetAllCollaboratorsAsync` (modèles `AllCollaboratorsR
 
 En plus de `log_intervention`, `HouseFlowTools` expose `update_intervention`, `create_device` et `update_device`
 (scope `houses:write`, `ReadOnly = false`, `Destructive = false`; **aucune suppression via MCP**). Ils appellent
-`IMaintenanceService.UpdateMaintenanceInstanceAsync` / `IDeviceService.CreateDeviceAsync` / `UpdateDeviceAsync` : mêmes
+`IMaintenanceService.UpdateInterventionAsync` / `IDeviceService.CreateDeviceAsync` / `UpdateDeviceAsync` : mêmes
 règles et même contrôle d'accès que l'API REST (un foyer inaccessible = « introuvable »). Les services REST *remplacent*
-les champs optionnels : en modification, le tool relit la valeur courante (`GetDeviceMaintenanceHistoryAsync`,
+les champs optionnels : en modification, le tool relit la valeur courante (`GetDeviceInterventionsAsync`,
 `GetDeviceDetailAsync`, déjà soumis au contrôle d'accès) pour qu'un argument omis signifie « inchangé » ; chaîne vide =
 effacer notes / fournisseur / marque / modèle. Validation stricte côté tool (helpers `ParseDay`, `CheckCost`,
 `CheckLength`) ; le plafond du coût passe à 1 000 000 € pour `log_intervention` aussi (règle REST de la modification).
 `create_device` ne crée pas de type d'entretien (ajouté depuis l'application). Audit : ligne `McpTool`/`McpCall` + audit
-habituel de l'entité (`MaintenanceInstance`, `Device`). RGPD : fiche TR-09 (registre v1.7) et politique de
+habituel de l'entité (`Intervention`, `Device`). RGPD : fiche TR-09 (registre v1.7) et politique de
 confidentialité en version 2026-11-13 (`GdprPolicy.CurrentPolicyVersion`, `LegalConstants.PolicyVersion`), pas de
 nouvelle donnée ni de nouveau destinataire. Tests : `McpServerTests` (scope lecture seul refusé, isolation entre foyers,
 validation, champs inchangés, audit) — exécutés par la CI.
@@ -1475,12 +1487,12 @@ dev, review) driven by `hf-dispatch`. No issue; the decision is referenced in th
 ## Recent Changes (2026-10-09) — MCP write tool `log_intervention` (#306)
 
 First write tool of the MCP server (`HouseFlowTools.LogIntervention`): records an intervention on a maintenance type
-through `IMaintenanceService.LogMaintenanceAsync`, so the REST rules apply (household access, `canLogMaintenance`,
+through `IMaintenanceService.CreateInterventionAsync`, so the REST rules apply (household access, `canLogInterventions`,
 costs hidden for tenants without `canViewCosts`, date not in the future). It checks the `houses:write` scope
 (`McpCaller.BeginAsync`) and is annotated `ReadOnly = false, Destructive = false`. Inputs are validated strictly in the
 tool (date `yyyy-MM-dd`, cost 0..10M, provider ≤ 200, notes ≤ 2000) because the REST validation attributes do not run on a
 direct service call. No deletion through MCP. Audit: the `McpTool`/`McpCall` row (tool name) plus the usual
-`MaintenanceInstance` audit entry written under the token's user. `/mcp` still requires `houses:read` in addition (a
+`Intervention` audit entry written under the token's user. `/mcp` still requires `houses:read` in addition (a
 write-only token gets 403, consistent with the consent screen). Tests: `McpServerTests` (17).
 
 ## Recent Changes (2026-10-09) — MCP server over Streamable HTTP (#305)
@@ -1492,7 +1504,7 @@ via `/.well-known/oauth-protected-resource` (RFC 9728; also `…/mcp` suffix), w
   requires audience = `OAuthResources.Allowed` and scope `houses:read` (403 otherwise). A 401 carries
   `WWW-Authenticate: Bearer resource_metadata="…"` (added in `McpSetup`, response `OnStarting`).
 - **Tools** (`HouseFlowTools`, read-only annotated, paginated `limit` 1-50 / `offset`): `list_houses`, `get_house`,
-  `list_devices`, `get_device`, `list_interventions`, `list_upcoming_tasks`. They call the Application services with the token's
+  `list_devices`, `get_device`, `list_interventions`, `list_due_dates`. They call the Application services with the token's
   subject, so household access control is the REST API's; denied = not found. Each re-checks its scope (`McpCaller.BeginAsync`).
 - **Audit**: `McpCaller` writes one `AuditLogs` row per call (`McpTool` / tool name / `McpCall`, user, IP, user agent) — never token or data.
 - **Tests**: `tests/HouseFlow.IntegrationTests/Mcp/McpServerTests.cs` (401, 403, isolation, every tool, pagination, audit, metadata).
@@ -1650,7 +1662,7 @@ OAuth 2.1*; contract: `specs/openapi.yaml` (tag `OAuth`).
   deletion. A deleted account's still-valid JWT gets 401 `unauthorized` on the `/users/me*` endpoints (was 404).
 - **Logic:** a tenant without `canViewCosts` can no longer write cost/provider when creating a record; record
   create/edit responses carry dates as `…T00:00:00Z`; members list reports effective rights (`canViewCosts` true for
-  owner/collaborators, `canLogMaintenance` false for RO); emptied address/zip/city stored as `null`; export file name
+  owner/collaborators, `canLogInterventions` false for RO); emptied address/zip/city stored as `null`; export file name
   uses the Paris date; register-with-invitation runs in the accept's Serializable transaction. `houseId` stays in the
   public invitation info (P04 redirects an already-member to the house).
 - **Frontend contract only** (`Api/Dtos.cs`, `Api/ApiService.cs`): `ApiException.RetryAfter` / `IsTooManyRequests`,
@@ -1819,10 +1831,10 @@ System*, *Internationalization*, *Loading UX* and *Testing* above; this entry li
   C5 toast), new `SetupLayout` / `ErrorLayout` / `ProtectedLayoutBase` (R6 `returnUrl` end to end, history replaced),
   locale-less routes redirected to `/fr/…`, signed-in `/login?returnUrl=X` → X.
 - **Components**: `AsyncSection` (C6), `MaintenanceRow` (C3 « C'est fait » + undo toast), `MaintenanceActions`, M3/M4
-  modals, `LastMaintenancePicker`, `DeviceRow` (C4), `Modal` form mode + `ConfirmDialog` (M6),
+  modals, `LastInterventionPicker`, `DeviceRow` (C4), `Modal` form mode + `ConfirmDialog` (M6),
   `MenuButton`/`OverflowMenu`, `ProgressRing`, `StatusBadge`, `Avatar(Stack)`, `Stepper`, skeletons (the house rows,
   house selector and status dot of that version were replaced on 2026-09-29 by `HouseCard` / `Breadcrumb` / pills).
-  Removed: `NewHouse`, `NewDevice`, `AddMaintenanceTypeDialog`, `LogMaintenanceDialog`, `MembersSection`, `StatCard`,
+  Removed: `NewHouse`, `NewDevice`, `AddMaintenanceDialog`, `LogMaintenanceDialog`, `MembersSection`, `StatCard`,
   `ScoreRing`, `Breadcrumb`.
 - **Services**: `ToastService`, `NavCounterService` (counters from `GET /dashboard`), `SessionService` (single logout path,
   restricted refresh → `/login?reason=restricted`).
@@ -1838,7 +1850,7 @@ System*, *Internationalization*, *Loading UX* and *Testing* above; this entry li
 
 ### Backend / API
 
-Contract first: `specs/openapi.yaml` now also documents members, invitations, `maintenance-instances`, `/dashboard`,
+Contract first: `specs/openapi.yaml` now also documents members, invitations, `interventions`, `/dashboard`,
 `/users/settings`, `/collaborators` and `/auth/revoke` (403/404 responses documented, `date` vs `date-time` normalised).
 
 - **R1 status, single source**: `IMaintenanceCalculatorService` (`Today`, `CalculateNextDueDate`, `CalculateStatus`,
@@ -1847,23 +1859,23 @@ Contract first: `specs/openapi.yaml` now also documents members, invitations, `m
   device/house without any maintenance type. The calculator takes an optional `TimeProvider` (tests pin the clock).
   `NotInFutureAttribute` / record-date checks compare the date part to Paris "today" (a "C'est fait" between 00:00 and
   02:00 Paris was refused before).
-- **R2 due dates, never null**: from the last record + periodicity; without history, `MaintenanceType.BaselineDueDate`
+- **R2 due dates, never null**: from the last record + periodicity; without history, `Maintenance.BaselineDueDate`
   (creation date for « Plus ancien », creation + 30 days for « Je ne sais pas »; null on legacy rows ⇒ creation + 30 d).
-  Creating a maintenance type — or a device with its catalogue type (`CreateDeviceRequest.maintenanceType`, one
-  `SaveChanges`) — takes `lastMaintenance { kind: Unknown | Older | Month, year, month }`; `Month` creates a record on
-  the 1st of the month with the note « Date approximative (mois) » (`Services/MaintenanceTypeFactory.cs`). Deleting a
+  Creating a maintenance type — or a device with its catalogue type (`CreateDeviceRequest.maintenance`, one
+  `SaveChanges`) — takes `lastIntervention { kind: Unknown | Older | Month, year, month }`; `Month` creates a record on
+  the 1st of the month with the note « Date approximative (mois) » (`Services/MaintenanceFactory.cs`). Deleting a
   record needs no recomputation (derived on read).
 - **Periodicity**: enum gains `Biennial` (stored as int 5 — appended); `Custom` now prefers `CustomMonths` (1–120,
   « Tous les n mois / ans ») over the legacy `CustomDays`. Leaving `Custom` clears both.
 - **Dashboard** `GET /api/v1/dashboard`: every task to handle (overdue + 30 days) over all visible houses, no limit,
   sorted by due date; counters `toHandleCount` (nav badge), `overdueCount`, `pendingCount`, `upToDateCount`,
-  `totalCount`; `nextTask` (soonest up-to-date task). Each task carries `canLogMaintenance`.
-- **Summaries**: house and device summaries/details expose `status`, `upToDateCount`, `maintenanceTypesCount`,
+  `totalCount`; `nextTask` (soonest up-to-date task). Each task carries `canLogInterventions`.
+- **Summaries**: house and device summaries/details expose `status`, `upToDateCount`, `maintenancesCount`,
   `overdueCount`; device `pendingCount` no longer includes overdue. `score` / `globalScore` kept but obsolete (R3).
 - **R5 permissions** (`Common/HousePermissions.cs`, single source): tenants may log **and edit** records (not delete);
   record deletion = owner/RW; invitations and members = **owner only** (RW could invite tenants before — *amended
   2026-09-28: RW can invite a tenant again, see that entry*). House and
-  device details expose `userRole` + `capabilities { canLogMaintenance, canEditDevices, canDelete, canManageHouse,
+  device details expose `userRole` + `capabilities { canLogInterventions, canEditDevices, canDelete, canManageHouse,
   canManageMembers, canViewCosts }` (+ `canInviteTenants` since 2026-09-28). Device detail now sends `houseName`.
 - **403/404 convention**: 404 = unknown id, 403 = exists but not accessible — `GET /houses/{id}` of a non-member is now
   403 (was 404), like devices.
@@ -1893,13 +1905,13 @@ Contract first: `specs/openapi.yaml` now also documents members, invitations, `m
   `NotFound()` results carry `code: not_found`. `PUT /members/{id}/role` rejects undefined enum values (400).
   `GET /users/me/export?format=xx` and `/auth/revoke` 400 are ProblemDetails.
 - **PUT = replacement** for M2 / M3 edits: `UpdateDeviceRequest` `brand`/`model`/`installDate` and
-  `UpdateMaintenanceInstanceRequest` `cost`/`provider`/`notes` take the value sent — omitted or null **clears** them
+  `UpdateInterventionRequest` `cost`/`provider`/`notes` take the value sent — omitted or null **clears** them
   (required fields `name`/`type`/`date` omitted = kept; a caller without `canViewCosts` cannot touch cost/provider).
   `UpdateHouseRequest` stays a partial update.
 - **More DTO fields**: device summary `nextDueDate` / `nextMaintenanceName`; dashboard tasks carry `capabilities`
-  (`canViewCosts` for M3 from P07). The frontend no longer calls `GET /upcoming-tasks` (endpoint kept; `ApiService.GetUpcomingTasksAsync` removed).
-- **Migration** `20260927063741_RefonteUxMaintenanceAndInvitations`: `MaintenanceTypes.CustomMonths`,
-  `MaintenanceTypes.BaselineDueDate`, `Invitations.Email` (255), `Invitations.DeclinedAt`. `Down` first maps rows the old
+  (`canViewCosts` for M3 from P07). The frontend no longer calls `GET /due-dates` (endpoint kept; `ApiService.GetDueDatesAsync` removed).
+- **Migration** `20260927063741_RefonteUxMaintenanceAndInvitations`: `Maintenances.CustomMonths`,
+  `Maintenances.BaselineDueDate`, `Invitations.Email` (255), `Invitations.DeclinedAt`. `Down` first maps rows the old
   code cannot read: Biennial → Custom 730 days, Custom n months → `CustomDays = n × 30`, `Declined` → `Revoked`.
 - **RGPD**: invitee email = new personal data of a (often unregistered) third party → register TR-03 v1.2, retention
   policy v1.1 (purged with the invitation, expiry + 30 d), excluded from the audit trail, pseudonymized by `dbtools`
@@ -2019,10 +2031,10 @@ jamais réellement nécessaires. Sans changer une seule réponse de l'API (garde
 près, voir plus bas), ces endpoints projettent maintenant directement les colonnes dont
 `IMaintenanceCalculatorService` a besoin.
 
-- **`MaintenanceTypeSnapshot`** (`Application/Common/`) — record `(Id, Name, Periodicity,
-  CustomDays, DeviceId, CreatedAt, LastMaintenanceDate)` : tout ce que le calculateur lit pour un
-  type d'entretien, sans la liste complète des `MaintenanceInstance`. `IMaintenanceCalculatorService`
-  gagne des surcharges `CalculateDeviceScore`/`CalculateHouseScore`/`CalculateMaintenanceTypeWithStatus`
+- **`MaintenanceSnapshot`** (`Application/Common/`) — record `(Id, Name, Periodicity,
+  CustomDays, DeviceId, CreatedAt, LastInterventionDate)` : tout ce que le calculateur lit pour un
+  type d'entretien, sans la liste complète des `Intervention`. `IMaintenanceCalculatorService`
+  gagne des surcharges `CalculateDeviceScore`/`CalculateHouseScore`/`CalculateMaintenanceWithStatus`
   qui prennent des snapshots au lieu d'entités ; les surcharges historiques (entités) restent
   utilisées par `MaintenanceService` (tâches à venir, hors périmètre de cette issue).
 - **`HouseService.GetUserHousesAsync`** — une seule requête SQL : maisons possédées ou dont
@@ -2830,14 +2842,14 @@ Frontend untouched. Full backend test suite (190 tests) verified green after the
 
 ### Phase 2: Collaboration
 1. **Backend - RBAC & Invitation System**:
-   - New entities: `HouseMember` (join table with Role + CanLogMaintenance), `Invitation` (UUID token, 7-day expiry)
+   - New entities: `HouseMember` (join table with Role + CanLogInterventions), `Invitation` (UUID token, 7-day expiry)
    - New enums: `HouseRole` (Owner, CollaboratorRW, CollaboratorRO, Tenant), `InvitationStatus`
    - `HouseMemberService`: full RBAC with `GetUserRoleAsync`, `EnsureAccessAsync`, invitation CRUD
    - Backward-compatible: `House.UserId` still indicates owner, `GetUserRoleAsync` checks it first
    - `CreateHouseAsync` and `RegisterAsync` now create both House AND HouseMember(Owner) records
    - Role-based access on all endpoints (devices, maintenance, houses)
    - Tenant cost/provider hiding in maintenance history
-   - Configurable `canLogMaintenance` for tenants
+   - Configurable `canLogInterventions` for tenants
    - New endpoints: Members CRUD, Invitations CRUD, `/api/v1/collaborators`
    - EF Core migration: `AddCollaborationTables`
 
@@ -2861,7 +2873,7 @@ Frontend untouched. Full backend test suite (190 tests) verified green after the
   - Playwright: `cdn.playwright.dev`, `playwright.download.prss.microsoft.com`
 
 ### US-045 (#64): Upcoming Tasks (Dashboard)
-- Added `limit` query parameter to `GET /api/v1/upcoming-tasks`
+- Added `limit` query parameter to `GET /api/v1/due-dates`
 - Fixed sorting: tasks never done (null NextDueDate) now appear first
 - Frontend dashboard uses `limit=5`
 - 3 new integration tests (sorted by date, respects limit, user isolation)
@@ -2871,14 +2883,14 @@ Frontend untouched. Full backend test suite (190 tests) verified green after the
 ### Backend Stabilization
 1. **Code Review & Fixes**:
    - Fixed AuthController to return 409 Conflict for duplicate email registration
-   - Fixed DevicesController.GetDeviceMaintenanceTypes missing 403 handler
+   - Fixed DevicesController.GetDeviceMaintenances missing 403 handler
    - Added 6 new tests for revoke/logout endpoints
    - Added tests for Custom periodicity, DTO validation, authorization
 
 2. **MaintenanceCalculatorService Extraction**:
    - Created `IMaintenanceCalculatorService` interface
    - Centralized score/status calculation logic from HouseService, DeviceService, MaintenanceService
-   - Methods: CalculateNextDueDate, CalculateMaintenanceTypeStatus, CalculateDeviceScore, CalculateHouseScore
+   - Methods: CalculateNextDueDate, CalculateMaintenanceStatus, CalculateDeviceScore, CalculateHouseScore
 
 3. **Database Schema Simplification**:
    - Removed Organizations and HouseMembers tables
