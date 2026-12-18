@@ -32,7 +32,7 @@ test.describe('Dashboard upcoming tasks', () => {
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Nettoyage Tableau');
-    await modal.getByTestId('type-freq-12').click();
+    await modal.getByTestId('type-freq').selectOption('12');
     await Promise.all([
       page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST'),
       modal.getByTestId('type-save').click(),

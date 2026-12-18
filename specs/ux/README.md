@@ -167,8 +167,8 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Entretien sans période** (P10 seulement : P07 ne liste que ce qui est à traiter) : point `input` (neutre) et, à la place de la
   fréquence, une pastille neutre « Sans période » (point de 7 px + libellé 12/600, fond `muted`) ; la colonne d'échéance affiche
   « Dernier : 8 oct. 2026 » ou « Jamais enregistré » en 15/600 `muted-foreground`. Jamais d'échéance, de « dans n j » ni de
-  « en retard ». « C'est fait » reste en contour. Dans M4, « Sans période » est le dernier segment du contrôle de fréquence,
-  libellé « Aucune » (EN « None ») sans texte d'aide ; il masque la planification, l'ancrage et « Dernière intervention ».
+  « en retard ». « C'est fait » reste en contour. Dans M4, « Sans période » est la dernière option de la liste de fréquence
+  (EN « No period ») ; elle masque la planification, l'ancrage et « Prochaine échéance ».
 - Sur la ligne d'un appareil (P09) qui n'a que des entretiens sans période : « Sans période » en `muted-foreground` à la place de
   la pastille de statut et de la fraction.
 
@@ -237,14 +237,21 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Sous 640 px :** panneau ancré en bas, poignée de 40 × 5 px, boutons pleine largeur.
 - **Suppressions (M6, M7) :** bouton `destructive`, focus initial sur « Annuler ».
 - **M7 :** bouton désactivé tant que la case n'est pas cochée et le mot de passe saisi.
-- **M4 :** Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » (« Autre ») / ancrage → « Dernière intervention » → Mémo. La **Fréquence** est un contrôle
-  segmenté `radiogroup` de 7 segments **sur une seule ligne** (1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre, Aucune ; EN 1 mo, 3 mo, 6 mo, 1 yr, 2 yrs, Other,
-  None) : `flex`, sans retour à la ligne, segments `flex-auto` (largeur du texte plus une part de l'espace libre), 13/600, padding horizontal de 2 px, 44 px de haut,
-  `whitespace-nowrap`, aucune troncature de 320 à 1280 px (mesuré en FR et en EN). La **Planification** (« Après la dernière fois » / « À date fixe ») est proposée
-  pour toutes les fréquences sauf « Aucune » (« Autre » dès que son intervalle est saisi en mois). En « À date fixe » : le champ Jour du mois seul pour 1 mois ; pour toutes les
+- **M4 (variante B, #471) :** Nom → une **phrase à compléter** → « Prochaine échéance : … » (une ligne) → lien « + Ajouter un mémo ». La phrase est faite de deux
+  `<select>` natifs stylés (accessibles, sélecteur natif sur mobile ; `aria-label` « Fréquence » et « Planification », 44 px de haut, retour à la ligne entre les deux à 320 px) :
+  **« Tous les 1 an ▾ »** (`type-freq` : Tous les 1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre…, Sans période) et **« après la dernière intervention ▾ »**
+  (`type-mode` : après la dernière intervention / à date fixe), masqué pour « Sans période » (« Autre… » dès que son intervalle est saisi en mois). « Autre… » ouvre
+  « Tous les [n] [mois|ans] » sous la phrase. Pas de phrase d'aide. En « à date fixe » : le champ Jour du mois seul pour 1 mois ; pour toutes les
   autres fréquences un seul `<input type="date">` natif (`type-anchor-date`, `aria-label`, 44 px, vide à l'ouverture, de 2000-01-01 à +10 ans, « Choisissez la date » tant
-  qu'il est vide) qui remplace jour, mois et année (3 mois, 6 mois, 1 an : jour et mois comptent ; 2 ans, Autre : l'année compte aussi). À l'édition il s'ouvre sur la prochaine occurrence de la grille
+  qu'il est vide) qui remplace jour, mois et année (3 mois, 6 mois, 1 an : jour et mois comptent ; 2 ans, Autre : l'année compte aussi), puis la phrase relue
+  (`type-fixed-summary`, `aria-live="polite"`) : « le 1er octobre, tous les 1 an ». À l'édition il s'ouvre sur la prochaine occurrence de la grille
   (3 mois, 6 mois, 1 an) ou sur la date de référence enregistrée (2 ans, Autre) ; erreurs sous le champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
+  **Pas de « Dernière intervention » dans M4** (elle reste dans P06) : « Prochaine échéance » se calcule avec la règle « Je ne sais pas » (création + 30 jours, ou première
+  occurrence de la grille à partir de là). Le mémo et l'avertissement « données sensibles » n'existent que derrière « + Ajouter un mémo » (`type-memo-add`, le focus passe au champ) ;
+  déplié d'emblée en modification quand l'entretien a un mémo. Pied en création : **deux boutons** « Ajouter l'entretien » (`type-save`) et « Ajouter l'entretien et encoder une
+  intervention » (`type-save-intervention`) empilés (principal en haut) ; en modification un seul « Enregistrer ». Pendant l'enregistrement les deux sont désactivés (le
+  spinner est sur celui qui a été cliqué) ; nom vide : les deux désactivés. Le second bouton crée l'entretien, ferme M4 puis ouvre **M3** (« Fait à une autre date ») pour lui,
+  le focus y est rendu ; annuler M3 laisse l'entretien créé, une erreur d'enregistrement de l'intervention s'affiche dans M3.
 - **M2 :** grille de 4 types (tuiles) ; **pas de « Dernière intervention »** : créer un appareil ne crée aucun entretien (#461). Le sélecteur « Dernière intervention » (deux choix « Je ne sais pas » / « Date précise » ; champ date seulement sous « Date précise ») est dans M4.
 - **P10, appareil sans entretien :** l'état vide affiche une carte « Entretien suggéré » (nom du catalogue, fréquence « tous les ans », bouton « Ajouter ») au-dessus du bouton « Ajouter un entretien » (alors secondaire). « Ajouter » ouvre M4 prérempli (nom, fréquence, « Après la dernière fois ») ; rien n'est créé avant son enregistrement. Pas de suggestion pour « Autre », pour un type hors catalogue, ni pour un lecteur ; elle disparaît dès qu'un entretien existe.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.

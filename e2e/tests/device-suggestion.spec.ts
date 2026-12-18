@@ -23,8 +23,8 @@ test.describe('Suggested maintenance on the device page (P10)', () => {
     const modal = page.getByTestId('type-modal');
     await expect(modal).toBeVisible();
     await expect(modal.getByTestId('type-name')).toHaveValue('Entretien annuel');
-    await expect(modal.getByTestId('type-freq-12')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-freq')).toHaveValue('12');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
 
     // Cancelling creates nothing: the suggestion is still there after a reload.
     await modal.getByRole('button', { name: /annuler/i }).click();
@@ -55,13 +55,13 @@ test.describe('Suggested maintenance on the device page (P10)', () => {
     await expect(page.getByTestId('suggestion-frequency')).toHaveText('tous les 6 mois');
     await page.getByTestId('suggestion-add').click();
     await expect(page.getByTestId('type-name')).toHaveValue('Nettoyage des bouches');
-    await expect(page.getByTestId('type-freq-6')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('type-freq')).toHaveValue('6');
 
     await page.goto(`/fr/devices/${heatPump}`);
     await expect(page.getByTestId('suggestion-frequency')).toHaveText('tous les 2 ans');
     await page.getByTestId('suggestion-add').click();
     await expect(page.getByTestId('type-name')).toHaveValue('Entretien');
-    await expect(page.getByTestId('type-freq-24')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('type-freq')).toHaveValue('24');
   });
 
   test('The normal « Ajouter un entretien » stays blank after a suggestion was opened', async ({ page, request }) => {
@@ -75,7 +75,7 @@ test.describe('Suggested maintenance on the device page (P10)', () => {
     await page.getByTestId('type-modal').getByRole('button', { name: /annuler/i }).click();
     await page.getByTestId('add-maintenance-type').click();
     await expect(page.getByTestId('type-name')).toHaveValue('');
-    await expect(page.getByTestId('type-freq-12')).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('type-freq')).toHaveValue('12');
   });
 
   test('No suggestion for « Autre », once a maintenance exists, or for a read-only member', async ({ page, request }) => {

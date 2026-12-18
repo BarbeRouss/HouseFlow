@@ -180,7 +180,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(page.getByTestId('history-total')).toHaveCount(0);
   });
 
-  test('M4: add a maintenance with a custom frequency and a last maintenance month', async ({ page, request }) => {
+  test('M4: a custom frequency is entered under the phrase; the type is created with no « Dernière intervention »', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await createType(request, s, deviceId, { name: 'Entretien annuel' });
     await openDevice(page, s, deviceId);
@@ -190,86 +190,158 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByRole('heading', { name: 'Nouvel entretien' })).toBeVisible();
     const save = modal.getByTestId('type-save');
     await expect(save).toBeDisabled(); // name required
-    await expect(modal.getByTestId('type-freq-12')).toHaveAttribute('aria-checked', 'true'); // 1 an by default
+    await expect(modal.getByTestId('type-freq')).toHaveValue('12'); // « Tous les 1 an » by default
+    await expect(modal.getByTestId('type-freq').locator('option:checked')).toHaveText('Tous les 1 an');
+    await expect(modal.getByTestId('type-mode').locator('option:checked')).toHaveText('après la dernière intervention');
 
     await modal.getByTestId('type-name').fill('Contrôle pression');
-    await modal.getByTestId('type-freq-other').click();
-    await expect(save).toBeDisabled(); // « Autre » without n
+    await modal.getByTestId('type-freq').selectOption('other');
+    await expect(save).toBeDisabled(); // « Autre… » without n
     await modal.getByTestId('type-custom-count').fill('18');
-
-    // « Dernière intervention »: « Date précise » opens an empty date field and blocks the form until it is set.
-    const lastDate = `${new Date().getFullYear() - 1}-03-14`;
-    await modal.getByTestId('type-last-date-choice').click();
-    await expect(modal.getByTestId('type-last-hint')).toHaveText('Choisissez la date');
-    await expect(save).toBeDisabled();
-    await modal.getByTestId('type-last-date').fill(lastDate);
-    await expect(modal.getByTestId('type-last-hint')).toHaveCount(0);
     await expect(save).toBeEnabled();
+    // « Dernière intervention » is not asked here any more (it stays in the first set-up).
+    await expect(modal.getByTestId('type-last')).toHaveCount(0);
 
     const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await save.click();
     const body = (await post).request().postDataJSON();
-    expect(body).toMatchObject({ name: 'Contrôle pression', periodicity: 'Custom', customMonths: 18,
-      lastIntervention: { kind: 'Date', date: lastDate } });
+    expect(body).toMatchObject({ name: 'Contrôle pression', periodicity: 'Custom', customMonths: 18 });
+    expect(body.lastIntervention ?? null).toBeNull();
 
     await expect(modal).toBeHidden();
     await expect(row(page, 'Contrôle pression').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 18 mois');
-    // The last maintenance is a record on the exact day.
-    await expect(page.getByTestId('history-row').filter({ hasText: 'Contrôle pression' })).toHaveCount(1);
+    await expect(page.getByTestId('history-row').filter({ hasText: 'Contrôle pression' })).toHaveCount(0);
   });
 
-  test('M4 « Dernière intervention »: « Je ne sais pas » by default, « Date précise » opens an empty date field, an old date is overdue', async ({ page, request }) => {
+  test('M4 phrase: « Autre… » and « Sans période » change the phrase, the memo is behind a link, two buttons in creation', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
 
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
-    const save = modal.getByTestId('type-save');
     await modal.getByTestId('type-name').fill('Détartrage');
 
-    // Two choices, « Je ne sais pas » by default, no date field, no « Plus ancien », no Mois/Année lists.
-    await expect(modal.getByRole('radiogroup', { name: 'Dernière intervention' })).toBeVisible();
-    await expect(modal.getByRole('radiogroup', { name: 'Dernière intervention' }).getByRole('radio')).toHaveCount(2);
-    await expect(modal.getByTestId('type-last-unknown')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-last-date-choice')).toHaveAttribute('aria-checked', 'false');
-    await expect(modal.getByTestId('type-last-date')).toHaveCount(0);
-    await expect(modal.getByTestId('type-last-older')).toHaveCount(0);
-    await expect(modal.getByTestId('type-last-month')).toHaveCount(0);
-    await expect(modal.getByTestId('type-last-year')).toHaveCount(0);
+    // The phrase is two native selects; « Prochaine échéance » sits on one line under it (creation + 30 days).
+    await expect(modal.getByTestId('type-freq')).toHaveAccessibleName('Fréquence');
+    await expect(modal.getByTestId('type-mode')).toHaveAccessibleName('Planification');
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : dans 30 j');
+    await expect(modal.getByTestId('type-custom')).toHaveCount(0);
 
-    // « Date précise » opens the date field, empty (nothing pre-filled): saving is blocked.
-    await modal.getByTestId('type-last-date-choice').click();
-    await expect(modal.getByTestId('type-last-date-choice')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-last-date')).toHaveValue('');
-    await expect(modal.getByTestId('type-last-date')).toHaveAttribute('aria-label', 'Date de la dernière intervention');
-    await expect(modal.getByTestId('type-last-hint')).toHaveText('Choisissez la date');
+    // « Autre… » → « Tous les [n] [mois|ans] » under the phrase.
+    await modal.getByTestId('type-freq').selectOption('other');
+    await expect(modal.getByTestId('type-custom')).toBeVisible();
+    await modal.getByTestId('type-freq').selectOption('24');
+    await expect(modal.getByTestId('type-custom')).toHaveCount(0);
+
+    // « Sans période »: the planification element goes away, so does « Prochaine échéance ».
+    await modal.getByTestId('type-freq').selectOption('none');
+    await expect(modal.getByTestId('type-freq').locator('option:checked')).toHaveText('Sans période');
+    await expect(modal.getByTestId('type-mode')).toHaveCount(0);
     await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
-    await expect(save).toBeDisabled();
+    await modal.getByTestId('type-freq').selectOption('12');
+    await expect(modal.getByTestId('type-mode')).toBeVisible();
 
-    // A future date is refused.
-    await modal.getByTestId('type-last-date').fill(isoDaysAhead(3));
-    await expect(modal.getByTestId('type-last-hint')).toHaveText('La date ne peut pas être dans le futur');
-    await expect(save).toBeDisabled();
+    // « À date fixe »: the date field and the phrase read back (« le 1er octobre, tous les 1 an »).
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('');
+    await modal.getByTestId('type-anchor-date').fill('2026-10-01');
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 1er octobre, tous les 1 an');
+    await modal.getByTestId('type-freq').selectOption('1');
+    await modal.getByTestId('type-anchor-day').fill('15');
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 15, tous les 1 mois');
+    await modal.getByTestId('type-mode').selectOption('AfterLastTime');
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('');
 
-    // A valid date: « Prochaine échéance : … » shows, saving is enabled.
-    await modal.getByTestId('type-last-date').fill(isoDaysAgo(10));
-    await expect(modal.getByTestId('type-last-hint')).toHaveCount(0);
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance');
-    await expect(save).toBeEnabled();
+    // The memo and its warning only exist behind « + Ajouter un mémo ».
+    await expect(modal.getByTestId('type-memo')).toHaveCount(0);
+    await expect(modal).not.toContainText('données sensibles');
+    await modal.getByTestId('type-memo-add').click();
+    await expect(modal.getByTestId('type-memo')).toBeFocused();
+    await expect(modal.getByTestId('type-memo-add')).toHaveCount(0);
+    await expect(modal).toContainText("N'indiquez pas de données sensibles");
 
-    // Back to « Je ne sais pas »: the field is hidden and the date forgotten.
-    await modal.getByTestId('type-last-unknown').click();
-    await expect(modal.getByTestId('type-last-date')).toHaveCount(0);
-    await expect(save).toBeEnabled();
-    await modal.getByTestId('type-last-date-choice').click();
-    await expect(modal.getByTestId('type-last-date')).toHaveValue('');
-    await expect(save).toBeDisabled();
+    // Two buttons in creation, both disabled while the name is empty.
+    await expect(modal.getByTestId('type-save')).toHaveText("Ajouter l'entretien");
+    await expect(modal.getByTestId('type-save-intervention')).toHaveText("Ajouter l'entretien et encoder une intervention");
+    await modal.getByTestId('type-name').fill('');
+    await expect(modal.getByTestId('type-save')).toBeDisabled();
+    await expect(modal.getByTestId('type-save-intervention')).toBeDisabled();
+  });
 
-    // An old date (yearly, last done two years ago): overdue by the usual rule.
-    await modal.getByTestId('type-last-date').fill(isoDaysAgo(730));
-    await save.click();
+  test('M4 « Ajouter l\'entretien »: created alone, first due date = today + 30 days, no intervention', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Détartrage');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
+    await modal.getByTestId('type-save').click();
+    const body = (await post).request().postDataJSON();
+    expect(body).toMatchObject({ name: 'Détartrage', periodicity: 'Annual', scheduleMode: 'AfterLastTime' });
+    expect(body.lastIntervention ?? null).toBeNull();
+
     await expect(modal).toBeHidden();
-    await expect(row(page, 'Détartrage')).toHaveAttribute('data-status', 'overdue');
+    await expect(page.getByTestId('record-modal')).toHaveCount(0);
+    const r = row(page, 'Détartrage');
+    await expect(r).toBeVisible();
+    // Due creation + 30 days (« Je ne sais pas »), as the API computed it.
+    const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
+      headers: { Authorization: `Bearer ${s.token}` },
+    });
+    const type = (await res.json()).find((t: { name: string }) => t.name === 'Détartrage');
+    const inDays = (new Date(type.nextDueDate).getTime() - Date.now()) / 86_400_000;
+    expect(inDays).toBeGreaterThan(28);
+    expect(inDays).toBeLessThan(32);
+    await expect(page.getByTestId('history-row')).toHaveCount(0);
+  });
+
+  test('M4 « Ajouter l\'entretien et encoder une intervention »: created, M3 opens for it, the intervention recalculates the due date', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Détartrage');
+    await modal.getByTestId('type-freq').selectOption('6');
+    const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
+    await modal.getByTestId('type-save-intervention').click();
+    expect((await post).request().postDataJSON()).toMatchObject({ name: 'Détartrage', periodicity: 'Semestrial' });
+
+    // M4 is closed, the type exists, and M3 is open for it (focus inside it).
+    await expect(modal).toBeHidden();
+    const record = page.getByTestId('record-modal');
+    await expect(record).toBeVisible();
+    await expect(record.getByRole('heading', { name: 'Détartrage' })).toBeVisible();
+    await expect(row(page, 'Détartrage')).toBeVisible();
+    await expect(record.locator(':focus')).toHaveCount(1);
+
+    await record.getByTestId('record-date').fill(isoDaysAgo(10));
+    await record.getByTestId('record-note').fill('Premier passage');
+    await record.getByTestId('record-save').click();
+    await expect(record).toBeHidden();
+    await expect(page.getByTestId('toast-recorded')).toContainText('Détartrage');
+    await expect(page.getByTestId('history-row')).toHaveCount(1);
+    // Last done 10 days ago, every 6 months → due in about 5 months (not the +30 days of a type with no intervention).
+    await expect(row(page, 'Détartrage')).toContainText(/Dernier : /);
+    await expect(row(page, 'Détartrage')).not.toContainText(/dans 30 j/);
+  });
+
+  test('M4 « … et encoder une intervention »: cancelling M3 leaves the type created', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Détartrage');
+    await modal.getByTestId('type-save-intervention').click();
+
+    const record = page.getByTestId('record-modal');
+    await expect(record).toBeVisible();
+    await record.getByRole('button', { name: /annuler/i }).click();
+    await expect(record).toBeHidden();
+    await expect(row(page, 'Détartrage')).toBeVisible();
+    await expect(page.getByTestId('history-row')).toHaveCount(0);
   });
 
   test('M4 edit changes the frequency; M6 deletes the maintenance', async ({ page, request }) => {
@@ -282,9 +354,9 @@ test.describe('Maintenance on the device page (P10)', () => {
     await page.getByTestId('menu-edit-type').click();
     const modal = page.getByTestId('type-modal');
     await expect(modal.getByRole('heading', { name: "Modifier l'entretien" })).toBeVisible();
-    await expect(modal.getByTestId('type-freq-6')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-last-unknown')).toHaveCount(0); // creation only
-    await modal.getByTestId('type-freq-24').click();
+    await expect(modal.getByTestId('type-freq')).toHaveValue('6');
+    await expect(modal.getByTestId('type-save-intervention')).toHaveCount(0); // creation only: one « Enregistrer » button
+    await modal.getByTestId('type-freq').selectOption('24');
     await modal.getByTestId('type-save').click();
     await expect(page.getByTestId('toast-changes-saved')).toBeVisible();
     await expect(row(page, 'Contrôle pression').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 2 ans');
@@ -311,7 +383,6 @@ test.describe('Maintenance on the device page (P10)', () => {
 
     // Today in Paris, and the 1st of this month / of the next one (UTC midnights, as the API returns them).
     const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).split('-').map(Number);
-    const lastDone = `${y}-${String(m).padStart(2, '0')}-01`; // the 1st of this month: covers this month's occurrence
     const first = (offset: number) => new Date(Date.UTC(y, m - 1 + offset, 1));
     const iso = (date: Date) => date.toISOString().replace('.000Z', 'Z');
     const dueFromApi = async () => {
@@ -325,34 +396,31 @@ test.describe('Maintenance on the device page (P10)', () => {
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Relevé compteur');
-    // Both modes are described; « Après la dernière fois » is the default.
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-FixedDate')).toContainText("L'entretien revient toujours à la même date du calendrier");
+    // « après la dernière intervention » is the default.
+    await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
 
-    // « Fréquence » comes first, « Planification » under it (every frequency but « Aucune »).
-    const freqBox = await modal.getByTestId('type-freq-12').boundingBox();
-    const modeBox = await modal.getByTestId('type-mode-FixedDate').boundingBox();
-    expect(freqBox!.y).toBeLessThan(modeBox!.y);
-    await modal.getByTestId('type-mode-FixedDate').click();
+    // The phrase: the frequency comes first, then the planification (every frequency but « Sans période »).
+    const freqBox = await modal.getByTestId('type-freq').boundingBox();
+    const modeBox = await modal.getByTestId('type-mode').boundingBox();
+    expect(freqBox!.x).toBeLessThan(modeBox!.x);
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
     await expect(modal.getByTestId('type-anchor')).toBeVisible();
     // « 2 ans » offers the mode too, and every frequency but 1 mois takes one date picker (no day / month / year fields).
-    await modal.getByTestId('type-freq-24').click();
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await modal.getByTestId('type-freq').selectOption('24');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('FixedDate');
     await expect(modal.getByTestId('type-anchor-date')).toBeVisible();
     await expect(modal.getByTestId('type-anchor-day')).toHaveCount(0);
-    await modal.getByTestId('type-freq-12').click();
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await modal.getByTestId('type-freq').selectOption('12');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('FixedDate');
     await expect(modal.getByTestId('type-anchor-date')).toBeVisible();
-    await modal.getByTestId('type-mode-AfterLastTime').click();
+    await modal.getByTestId('type-mode').selectOption('AfterLastTime');
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
-    await modal.getByTestId('type-mode-FixedDate').click();
-    await modal.getByTestId('type-freq-1').click();
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true'); // kept across 1 mois…1 an
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
+    await modal.getByTestId('type-freq').selectOption('1');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('FixedDate'); // kept across 1 mois…1 an
     await expect(modal.getByTestId('type-anchor-date')).toHaveCount(0); // the day of the month alone in monthly
     await expect(modal.getByTestId('type-anchor-day')).toBeVisible();
-    await modal.getByTestId('type-last-date-choice').click();
-    await modal.getByTestId('type-last-date').fill(lastDone);
 
     // No day: the error shows under the field and nothing is sent.
     let posted = false;
@@ -369,15 +437,18 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({
       name: 'Relevé compteur', periodicity: 'Monthly', scheduleMode: 'FixedDate', anchorDay: 1,
-      lastIntervention: { kind: 'Date', date: lastDone },
     });
     await expect(modal).toBeHidden();
 
     const fixedRow = row(page, 'Relevé compteur');
     await expect(fixedRow.getByTestId('maintenance-row-subtitle')).toHaveText('Le 1er de chaque mois');
     await expect(fixedRow.getByTestId('maintenance-row-fixed-badge')).toHaveText('À date fixe');
-    // The record on the 1st of this month covers it: next due date = the 1st of next month.
-    expect(await dueFromApi()).toBe(iso(first(1)));
+    // « Je ne sais pas » (no intervention asked): the first occurrence of the grid on or after today + 30 days.
+    const firstDue = new Date(await dueFromApi());
+    expect(firstDue.getUTCDate()).toBe(1);
+    const inDays = (firstDue.getTime() - Date.UTC(y, m - 1, d)) / 86_400_000;
+    expect(inDays).toBeGreaterThanOrEqual(29);
+    expect(inDays).toBeLessThanOrEqual(62);
     // « Après la dernière fois »: no badge, same wording as before.
     await expect(row(page, 'Entretien annuel').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
     await expect(row(page, 'Entretien annuel').getByTestId('maintenance-row-fixed-badge')).toHaveCount(0);
@@ -392,10 +463,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     // Edit: the mode and the anchor are pre-filled; going back to « Après la dernière fois » drops the badge.
     await fixedRow.getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('FixedDate');
     await expect(modal.getByTestId('type-anchor-day')).toHaveValue('1');
-    await expect(modal.getByTestId('type-freq-1')).toHaveAttribute('aria-checked', 'true');
-    await modal.getByTestId('type-mode-AfterLastTime').click();
+    await expect(modal.getByTestId('type-freq')).toHaveValue('1');
+    await modal.getByTestId('type-mode').selectOption('AfterLastTime');
     const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({ scheduleMode: 'AfterLastTime', anchorDay: null });
@@ -421,31 +492,31 @@ test.describe('Maintenance on the device page (P10)', () => {
 
     // 1 mois, after the last time: « 1 mois » (not « Autre »), planification visible.
     await edit('Mensuel');
-    await expect(modal.getByTestId('type-freq-1')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-freq')).toHaveValue('1');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
     await close();
     // A custom 12 months opens on « 1 an ».
     await edit('Annuel perso');
-    await expect(modal.getByTestId('type-freq-12')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-freq')).toHaveValue('12');
     await close();
     // Any other duration: « Autre » with the count and the unit; planification offered, after the last time.
     await edit('Dix-huit mois');
-    await expect(modal.getByTestId('type-freq-other')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-freq')).toHaveValue('other');
     await expect(modal.getByTestId('type-custom-count')).toHaveValue('18');
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-FixedDate')).toBeVisible();
+    await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
+    await expect(modal.getByTestId('type-mode')).toBeVisible();
     await close();
     // « Aucune » (« Sans période ») is a choice of the control; no planification.
     await edit('Sans période');
-    await expect(modal.getByTestId('type-freq-none')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await expect(modal.getByTestId('type-freq')).toHaveValue('none');
+    await expect(modal.getByTestId('type-mode')).toHaveCount(0);
     await close();
 
     // Creating a 1 mois type after the last time sends Monthly, with no anchor.
     await page.getByTestId('add-maintenance-type').click();
     await modal.getByTestId('type-name').fill('Filtre');
-    await modal.getByTestId('type-freq-1').click();
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await modal.getByTestId('type-freq').selectOption('1');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
     const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).request().postDataJSON()).toMatchObject({ name: 'Filtre', periodicity: 'Monthly', scheduleMode: 'AfterLastTime', anchorDay: null });
@@ -459,8 +530,8 @@ test.describe('Maintenance on the device page (P10)', () => {
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Contrôle du circuit');
-    await modal.getByTestId('type-freq-24').click();
-    await modal.getByTestId('type-mode-FixedDate').click();
+    await modal.getByTestId('type-freq').selectOption('24');
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
     // Empty at first; no month nor year field; saving is refused until a date is chosen.
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('');
     await expect(modal.getByTestId('type-anchor-date')).toHaveAttribute('aria-label', 'Date de la première échéance');
@@ -497,11 +568,11 @@ test.describe('Maintenance on the device page (P10)', () => {
     // Reopened as saved: the date picker shows the stored reference date.
     await created.getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
-    await expect(modal.getByTestId('type-freq-24')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-freq')).toHaveValue('24');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('FixedDate');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2031-11-01');
     // The frequency changes, the date stays: « 1 an » only keeps the day and the month (no year sent).
-    await modal.getByTestId('type-freq-12').click();
+    await modal.getByTestId('type-freq').selectOption('12');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2031-11-01');
     await modal.getByTestId('type-anchor-date').fill('2026-12-01');
     const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
@@ -520,19 +591,19 @@ test.describe('Maintenance on the device page (P10)', () => {
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Ramonage');
-    await modal.getByTestId('type-mode-FixedDate').click(); // 1 an (default)
+    await modal.getByTestId('type-mode').selectOption('FixedDate'); // 1 an (default)
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('');
     await modal.getByTestId('type-anchor-date').fill('2026-10-01');
     // 1 an → 6 mois → 2 ans: the date stays.
-    await modal.getByTestId('type-freq-6').click();
+    await modal.getByTestId('type-freq').selectOption('6');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2026-10-01');
-    await modal.getByTestId('type-freq-24').click();
+    await modal.getByTestId('type-freq').selectOption('24');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2026-10-01');
     // → 1 mois: the day of the date is taken; back to another frequency: the date field is empty.
-    await modal.getByTestId('type-freq-1').click();
+    await modal.getByTestId('type-freq').selectOption('1');
     await expect(modal.getByTestId('type-anchor-day')).toHaveValue('1');
     await expect(modal.getByTestId('type-anchor-date')).toHaveCount(0);
-    await modal.getByTestId('type-freq-12').click();
+    await modal.getByTestId('type-freq').selectOption('12');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('');
     await modal.getByTestId('type-anchor-date').fill('2027-10-01');
 
@@ -563,8 +634,8 @@ test.describe('Maintenance on the device page (P10)', () => {
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Relevé trimestriel');
-    await modal.getByTestId('type-freq-3').click();
-    await modal.getByTestId('type-mode-FixedDate').click();
+    await modal.getByTestId('type-freq').selectOption('3');
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
     await modal.getByTestId('type-anchor-date').fill('2026-01-31');
     const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
@@ -576,6 +647,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await created.getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
     await expect(modal.getByTestId('type-anchor-date')).not.toHaveValue('');
+    await modal.getByTestId('type-memo-add').click();
     await modal.getByTestId('type-memo').fill('Compteur du garage');
     const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
@@ -589,25 +661,25 @@ test.describe('Maintenance on the device page (P10)', () => {
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Filtre à air');
-    await modal.getByTestId('type-freq-other').click();
+    await modal.getByTestId('type-freq').selectOption('other');
     // « Autre » needs its interval before a calendar grid makes sense.
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await expect(modal.getByTestId('type-mode')).toHaveCount(0);
     await modal.getByTestId('type-custom-count').fill('18');
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
-    await modal.getByTestId('type-mode-FixedDate').click();
+    await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
     await expect(modal.getByTestId('type-anchor-date')).toBeVisible();
     await modal.getByTestId('type-anchor-date').fill('2026-01-15');
 
     // Back to « Aucune »: no schedule, no anchor, no year; « Autre » again keeps nothing of it.
-    await modal.getByTestId('type-freq-none').click();
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
+    await modal.getByTestId('type-freq').selectOption('none');
+    await expect(modal.getByTestId('type-mode')).toHaveCount(0);
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
-    await modal.getByTestId('type-freq-other').click();
+    await modal.getByTestId('type-freq').selectOption('other');
     await modal.getByTestId('type-custom-count').fill('18');
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
 
-    await modal.getByTestId('type-mode-FixedDate').click();
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
     await modal.getByTestId('type-anchor-date').fill('2026-01-15');
     const post = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
@@ -620,10 +692,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     // « Aucune » sent from a form that had a schedule: nothing of the period goes along.
     await page.getByTestId('add-maintenance-type').click();
     await modal.getByTestId('type-name').fill('Piles');
-    await modal.getByTestId('type-freq-24').click();
-    await modal.getByTestId('type-mode-FixedDate').click();
+    await modal.getByTestId('type-freq').selectOption('24');
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
     await modal.getByTestId('type-anchor-date').fill('2027-10-01');
-    await modal.getByTestId('type-freq-none').click();
+    await modal.getByTestId('type-freq').selectOption('none');
     const postNone = page.waitForResponse(r => r.url().includes('/maintenances') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await postNone).request().postDataJSON()).toMatchObject({
@@ -646,54 +718,49 @@ test.describe('Maintenance on the device page (P10)', () => {
     const modal = page.getByTestId('type-modal');
     await row(page, 'Circuit').getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
-    await expect(modal.getByTestId('type-freq-24')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-freq')).toHaveValue('24');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('FixedDate');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2028-03-10');
     await page.keyboard.press('Escape');
     await expect(modal).toBeHidden();
 
     await row(page, 'Filtre').getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
-    await expect(modal.getByTestId('type-freq-other')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-freq')).toHaveValue('other');
     await expect(modal.getByTestId('type-custom-count')).toHaveValue('18');
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveAttribute('aria-checked', 'true');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('FixedDate');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2026-01-15');
   });
 
-  // « Fréquence »: the seven choices stay on ONE line, readable, 44 px tall, from 320 px up, in French and in English.
+  // The phrase: both selects stay inside the modal, 44 px tall, their selected text is not cut, from 320 px up, in French and in English;
+  // the footer buttons are not truncated either.
   for (const locale of ['fr', 'en']) {
-    for (const width of [320, 360, 375, 768, 1280]) {
-      test(`M4 « Fréquence » on one line at ${width} px (${locale})`, async ({ page, request }) => {
+    for (const width of [320, 375, 768, 1280]) {
+      test(`M4 phrase and buttons fit at ${width} px (${locale})`, async ({ page, request }) => {
         await page.setViewportSize({ width, height: 800 });
         const { s, deviceId } = await seedDevice(request);
         await openAs(page, s, `/${locale}/devices/${deviceId}`);
         await expect(page.getByTestId('add-maintenance-type')).toBeVisible();
         await page.getByTestId('add-maintenance-type').click();
-        const control = page.getByTestId('type-modal').getByTestId('type-freq');
-        await expect(control).toBeVisible();
+        const modal = page.getByTestId('type-modal');
+        await expect(modal.getByTestId('type-freq')).toBeVisible();
 
-        const m = await control.evaluate(el => {
-          const segs = [...el.querySelectorAll<HTMLElement>('[role="radio"]')];
-          const boxes = segs.map(b => b.getBoundingClientRect());
+        const measure = async (testId: string) => modal.getByTestId(testId).evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const panel = el.closest('[role="dialog"]')!.getBoundingClientRect();
           return {
-            count: segs.length,
-            tops: boxes.map(b => Math.round(b.top)),
-            heights: boxes.map(b => b.height),
-            // The label must fit inside its own segment (a centred overflow is not reported by scrollWidth: measure the text).
-            clipped: segs.filter(b => {
-              const range = document.createRange();
-              range.selectNodeContents(b);
-              return range.getBoundingClientRect().width > b.clientWidth + 0.5;
-            }).map(b => b.textContent),
-            groupOverflows: el.scrollWidth > el.clientWidth + 1,
+            height: box.height,
+            inside: box.left >= panel.left - 0.5 && box.right <= panel.right + 0.5,
+            // The text must fit in the control (a select clips its label without any scrollbar).
+            clipped: el.scrollWidth > el.clientWidth + 1,
           };
         });
-        expect(m.count).toBe(7);
-        expect(new Set(m.tops).size).toBe(1); // one line
-        expect(Math.min(...m.heights)).toBeGreaterThanOrEqual(43.5); // 44 px touch target
-        expect(m.clipped).toEqual([]); // nothing truncated
-        expect(m.groupOverflows).toBe(false);
-        expect(Math.max(...m.heights)).toBeLessThanOrEqual(44.5); // no label wraps (a second line would make the segment taller)
+        for (const id of ['type-freq', 'type-mode', 'type-save', 'type-save-intervention']) {
+          const m = await measure(id);
+          expect(m.inside, id).toBe(true);
+          expect(m.clipped, id).toBe(false);
+          if (id.startsWith('type-freq') || id === 'type-mode') expect(m.height, id).toBeGreaterThanOrEqual(43.5); // 44 px touch target
+        }
       });
     }
   }

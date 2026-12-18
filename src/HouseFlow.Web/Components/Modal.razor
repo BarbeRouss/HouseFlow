@@ -94,17 +94,32 @@
                         {
                             <div class="flex sm:mr-auto">@FooterStart</div>
                         }
-                        <div class="flex gap-2.5 sm:ml-auto">
+                        @* With a secondary action the three buttons stack (primary on top, then the secondary, then « Annuler »; the DOM order,
+                           « Annuler » → secondary → primary, stays the tab order): the long labels never wrap nor truncate down to 320 px. *@
+                        <div class="flex gap-2.5 @(SecondaryLabel is null ? "sm:ml-auto" : "flex-col-reverse sm:flex-1")">
                             <button type="button" class="hf-btn max-sm:flex-1 max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base hf-btn-outline sm:border-transparent sm:bg-transparent" data-modal-cancel disabled="@Busy" @onclick="RequestClose">
                                 @(CancelLabel ?? T("common.cancel"))
                             </button>
+                            @if (SecondaryLabel is not null)
+                            {
+                                <button type="button"
+                                        class="hf-btn hf-btn-outline max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base sm:px-[18px]"
+                                        disabled="@(SubmitDisabled || Busy)" data-testid="@SecondaryTestId"
+                                        @onclick="OnSecondaryClick">
+                                    <BusyLabel Busy="Busy && SecondaryBusy">@SecondaryLabel</BusyLabel>
+                                </button>
+                            }
                             @if (PrimaryLabel is not null)
                             {
                                 <button type="@(SubmitOnEnter ? "submit" : "button")"
                                         class="hf-btn max-sm:flex-[2] max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base sm:px-[18px] @(Destructive ? "hf-btn-danger" : "hf-btn-primary")"
                                         disabled="@(SubmitDisabled || Busy)" data-testid="@PrimaryTestId"
                                         @onclick="OnPrimaryClick">
-                                    @if (Busy && BusyText is not null)
+                                    @if (Busy && SecondaryBusy)
+                                    {
+                                        @PrimaryLabel
+                                    }
+                                    else if (Busy && BusyText is not null)
                                     {
                                         @BusyText
                                     }
@@ -163,6 +178,16 @@
     [Parameter] public string? BusyText { get; set; }
 
     [Parameter] public bool Destructive { get; set; }
+
+    /// <summary>Second submit action, shown before the primary (M4 creation: « … et encoder une intervention »); null hides it.</summary>
+    [Parameter] public string? SecondaryLabel { get; set; }
+
+    [Parameter] public string? SecondaryTestId { get; set; }
+
+    [Parameter] public EventCallback OnSecondary { get; set; }
+
+    /// <summary>The request in flight comes from the secondary button: it gets the spinner, the primary keeps its label.</summary>
+    [Parameter] public bool SecondaryBusy { get; set; }
 
     /// <summary>False: Enter never submits (M7); only a click on the primary button does.</summary>
     [Parameter] public bool SubmitOnEnter { get; set; } = true;
@@ -253,6 +278,9 @@
     // implicit submission is ignored here.
     private Task OnFormSubmit() =>
         SubmitOnEnter && !SubmitDisabled && !Busy ? OnSubmit.InvokeAsync() : Task.CompletedTask;
+
+    private Task OnSecondaryClick() =>
+        !SubmitDisabled && !Busy ? OnSecondary.InvokeAsync() : Task.CompletedTask;
 
     private Task OnPrimaryClick() =>
         !SubmitOnEnter && !SubmitDisabled && !Busy ? OnSubmit.InvokeAsync() : Task.CompletedTask;

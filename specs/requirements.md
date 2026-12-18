@@ -155,6 +155,9 @@ Règles de « À date fixe » :
   l'entretien en retard par le calcul habituel). Le sélecteur « Dernière intervention » propose deux choix : « Je ne sais
   pas » (défaut) et « Date précise » ; le champ date n'apparaît, vide et obligatoire, que pour « Date précise » (ni futur,
   ni avant 1900). L'API accepte encore `Month` et `Older` pour les clients existants, l'interface ne les propose plus.
+  Ce sélecteur n'existe que dans la configuration initiale (P06) ; le formulaire d'entretien (M4) ne le propose pas : un entretien créé depuis M4 prend la règle
+  « Je ne sais pas » (première échéance = création + 30 jours, ou première occurrence de la grille à partir de là), et le bouton « Ajouter l'entretien et encoder une
+  intervention » ouvre ensuite la fenêtre d'intervention de l'entretien créé (annuler laisse l'entretien créé).
 - La fenêtre « À faire » vaut 10 % de l'écart entre l'échéance et l'occurrence suivante (73 à 74 jours pour « 2 ans »).
 - On peut changer de mode à tout moment ; l'échéance se recalcule d'après l'historique. Repasser en « Après la
   dernière fois » efface l'ancrage.
