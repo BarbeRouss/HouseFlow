@@ -72,8 +72,8 @@
                 <td>Durée de vie du compte</td>
             </tr>
             <tr>
-                <td>Entretiens (dates, coûts, prestataires, notes libres)</td>
-                <td>Tenir l'historique d'entretien et calculer les échéances</td>
+                <td>Entretiens et interventions (dates, coûts, prestataires, notes libres)</td>
+                <td>Tenir l'historique des interventions et calculer les échéances</td>
                 <td>Exécution du contrat — art. 6(1)(b)</td>
                 <td>Durée de vie du compte</td>
             </tr>
@@ -208,8 +208,8 @@
     <strong>lecture</strong>, elle peut consulter vos maisons, appareils, entretiens et échéances,
     y compris les coûts, prestataires et notes libres que vous y avez saisis, dans la limite de ce
     que vos droits sur chaque maison vous permettent de voir. Avec le droit
-    <strong>écriture</strong>, elle peut en outre <strong>enregistrer un entretien, corriger un entretien
-    déjà enregistré, ajouter un appareil et modifier un appareil</strong> (toujours dans la limite de vos droits
+    <strong>écriture</strong>, elle peut en outre <strong>enregistrer une intervention, corriger une intervention
+    déjà enregistrée, ajouter un appareil et modifier un appareil</strong> (toujours dans la limite de vos droits
     sur la maison) ; elle ne peut <strong>rien supprimer</strong>. Les données qu'elle lit sont transmises au fournisseur de
     cette application, qui les traite sous sa propre responsabilité et selon sa propre politique de
     confidentialité : <strong>il n'est pas notre sous-traitant</strong>, nous n'avons aucun contrat avec
@@ -301,7 +301,7 @@
 <p>
     <strong>Facultatives</strong> — leur absence ne vous prive d'aucune fonctionnalité essentielle,
     elle réduit seulement la finesse du suivi : l'adresse d'une maison, la marque et le modèle d'un
-    appareil, sa date d'installation, le coût d'un entretien, le nom d'un prestataire et les notes
+    appareil, sa date d'installation, le coût d'une intervention, le nom d'un prestataire et les notes
     libres.
 </p>
 
@@ -494,7 +494,7 @@
 <h2>14. Données concernant d'autres personnes que vous</h2>
 <p>
     Lorsque vous invitez quelqu'un à partager une maison, ou lorsque vous inscrivez le nom d'un
-    prestataire dans un entretien, vous nous transmettez des données concernant un tiers :
+    prestataire dans une intervention, vous nous transmettez des données concernant un tiers :
     l'adresse e-mail de la personne invitée, le nom du prestataire ou ce que vous écrivez dans les
     notes. Nous les traitons sur la base de notre intérêt légitime à faire fonctionner le partage
     et le suivi d'entretien (§ 4). Ne saisissez l'adresse e-mail d'une personne que pour l'inviter,
@@ -515,7 +515,7 @@
 </p>
 <p>
     Si vous supprimez votre compte alors qu'une maison est partagée avec un collaborateur, cette
-    maison — <strong>y compris son adresse</strong> — et son historique d'entretien lui sont
+    maison — <strong>y compris son adresse</strong> — et son historique des interventions lui sont
     transférés, car ce sont aussi ses données. Votre compte n'y est plus rattaché et les journaux
     d'audit qui vous concernaient sont anonymisés ; en revanche, ce que vous avez vous-même écrit
     dans les champs libres (notes, prestataires) reste tel quel. Si vous ne souhaitez pas que
@@ -531,6 +531,7 @@
 </p>
 <p><strong>Historique des versions :</strong></p>
 <ul>
+    <li><strong>Version 2026-12-18</strong> — aucune modification de fond ; le vocabulaire des textes est aligné sur celui de l'application (« intervention » pour ce qui a été réalisé). Aucune nouvelle catégorie de données, aucun nouveau destinataire, aucune durée modifiée.</li>
     <li><strong>Version 2026-12-12</strong> — données envoyées côté serveur à PostHog (hébergement UE), sans
         consentement, sur la base de notre intérêt légitime (§ 3, § 5, § 6) : (1) statistiques d'usage anonymes des
         applications connectées : pour chaque outil appelé, un événement sans lien avec votre compte, votre adresse
@@ -545,7 +546,7 @@
         retrait du consentement (§ 8), cookies et traceurs (§ 11). Ces nouveautés ne s'appliquent qu'à partir de
         l'activation de la mesure en production ; sans votre accord, rien ne change pour vous.</li>
     <li><strong>Version 2026-11-13</strong> — accès par une application connectée, droit d'écriture : l'application
-        peut désormais, en plus d'enregistrer un entretien, corriger un entretien enregistré, ajouter un appareil et
+        peut désormais, en plus d'enregistrer une intervention, corriger une intervention enregistrée, ajouter un appareil et
         modifier un appareil ; la suppression reste impossible (§ 4). Aucune nouvelle catégorie de données, aucun
         nouveau destinataire, aucune durée modifiée.</li>
     <li><strong>Version 2026-11-11</strong> — accès par une application connectée (client IA, protocole MCP) :

@@ -15,8 +15,7 @@ Référence pour tout nouveau code, outil MCP ou texte : un terme veut dire la m
 Règle : on ne dit plus « dernier entretien » ni « prochain entretien » ; « intervention » ne désigne que ce qui a été fait
 (jamais ce qui est à venir). Les anciens termes techniques (`MaintenanceType`, `MaintenanceInstance`, `maintenance-types`,
 `maintenance-instances`, `upcoming-tasks`, `list_upcoming_tasks`) n'existent plus que dans les migrations historiques. Les clés
-i18n et les `data-testid` gardent leurs noms. Les pages légales sont hors glossaire tant que leur version de politique n'est
-pas relevée.
+i18n et les `data-testid` gardent leurs noms. Les pages légales suivent le même vocabulaire (politique en version 2026-12-18, #468).
 
 ## Vision
 

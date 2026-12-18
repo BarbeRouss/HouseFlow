@@ -65,8 +65,8 @@
                 <td>Lifetime of the account</td>
             </tr>
             <tr>
-                <td>Maintenance records (dates, costs, service providers, free-text notes)</td>
-                <td>Keep the maintenance history and compute due dates</td>
+                <td>Maintenance and interventions (dates, costs, service providers, free-text notes)</td>
+                <td>Keep the intervention history and compute due dates</td>
                 <td>Performance of a contract — Art. 6(1)(b)</td>
                 <td>Lifetime of the account</td>
             </tr>
@@ -196,9 +196,9 @@
     <strong>Connected applications (AI clients).</strong> When you authorise an application — for
     example an AI assistant such as Claude — to reach HouseFlow, <em>you choose</em> that
     application, its rights and the end of that access. With the <strong>read</strong> right it can
-    consult your houses, devices, maintenance records and due dates, including the costs, providers
+    consult your houses, devices, maintenance and due dates, including the costs, providers
     and free notes you entered there, within what your rights on each house let you see. With the
-    <strong>write</strong> right it can also <strong>log a maintenance record, correct a record already
+    <strong>write</strong> right it can also <strong>log an intervention, correct an intervention already
     logged, add a device and edit a device</strong> (always within your rights on the house); it can
     <strong>delete nothing</strong>. The data it reads is sent to that application's provider, which
     processes it under its own responsibility and its own privacy policy: <strong>it is not our
@@ -288,7 +288,7 @@
 <p>
     <strong>Optional</strong> — leaving these out costs you no essential feature, only a less
     detailed history: a house's address, a device's brand, model and installation date, the cost of
-    a maintenance job, the name of a service provider, and free-text notes.
+    an intervention, the name of a service provider, and free-text notes.
 </p>
 
 <h2>8. Your rights</h2>
@@ -473,8 +473,8 @@
 
 <h2>14. Data about people other than you</h2>
 <p>
-    When you invite someone to share a house, or when you record a service provider's name in a
-    maintenance entry, you pass us data about a third party: the invited person's email address,
+    When you invite someone to share a house, or when you record a service provider's name in an
+    intervention, you pass us data about a third party: the invited person's email address,
     the provider's name or what you write in the notes. We process it on the basis of our
     legitimate interest in making sharing and maintenance tracking work (§ 4). Only enter a
     person's email address to invite them, and let them know you are giving it to us.
@@ -493,7 +493,7 @@
 </p>
 <p>
     If you delete your account while a house is shared with a collaborator, that house —
-    <strong>including its address</strong> — and its maintenance history are transferred to them,
+    <strong>including its address</strong> — and its intervention history are transferred to them,
     because the data is theirs too. Your account is no longer attached to it and the audit logs
     concerning you are anonymised; what you wrote yourself in free-text fields (notes, providers),
     however, stays as it is. If you do not want the address or those notes to remain, edit them or
@@ -509,6 +509,7 @@
 </p>
 <p><strong>Version history:</strong></p>
 <ul>
+    <li><strong>Version 2026-12-18</strong> — no substantive change; the vocabulary of the texts is aligned with that of the application ("intervention" for what has been carried out). No new category of data, no new recipient, no retention period changed.</li>
     <li><strong>Version 2026-12-12</strong> — server-side data sent to PostHog (EU hosting), without consent, on the
         basis of our legitimate interests (§ 3, § 5, § 6): (1) anonymous usage statistics of connected applications:
         for each tool called, an event with no link to your account, your email address or your IP address (tool
@@ -522,8 +523,8 @@
         processor (§ 5), transfers (§ 6), legal basis and retention period (§ 3), withdrawal of consent (§ 8),
         cookies and trackers (§ 11). These changes only apply once the measurement is switched on in production;
         without your consent, nothing changes for you.</li>
-    <li><strong>Version 2026-11-13</strong> — access by a connected application, write right: besides logging a
-        maintenance record, the application can now correct a logged record, add a device and edit a device;
+    <li><strong>Version 2026-11-13</strong> — access by a connected application, write right: besides logging an
+        intervention, the application can now correct a logged intervention, add a device and edit a device;
         deletion remains impossible (§ 4). No new category of data, no new recipient, no retention period changed.</li>
     <li><strong>Version 2026-11-11</strong> — access by a connected application (AI client, MCP protocol):
         what is recorded (authorisation, tokens, call log), what the application can read and, with the write

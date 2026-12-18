@@ -546,7 +546,7 @@ En **termes clairs et simples**, avec au minimum les éléments de l'Art. 33(3) 
 >
 > - [par exemple : votre adresse email, votre nom et votre prénom]
 > - [par exemple : l'adresse et les équipements de vos logements enregistrés]
-> - [par exemple : l'historique de vos entretiens, leurs dates et leurs coûts]
+> - [par exemple : l'historique de vos interventions, leurs dates et leurs coûts]
 >
 > **Votre mot de passe n'est pas concerné** : il n'est jamais conservé en clair, mais sous une forme chiffrée irréversible. [À adapter si le mot de passe est concerné.]
 >
@@ -595,7 +595,7 @@ En **termes clairs et simples**, avec au minimum les éléments de l'Art. 33(3) 
 >
 > - [for example: your email address, first name and last name]
 > - [for example: the address and equipment of the homes you registered]
-> - [for example: your maintenance history, including dates and costs]
+> - [for example: your intervention history, including dates and costs]
 >
 > **Your password was not affected**: we never store it in readable form, only as an irreversible cryptographic fingerprint. [Adjust if passwords are affected.]
 >
