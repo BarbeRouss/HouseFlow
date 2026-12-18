@@ -11,6 +11,7 @@ Référence pour tout nouveau code, outil MCP ou texte : un terme veut dire la m
 | Une réalisation enregistrée d'un entretien | **intervention** | **intervention** | `Intervention` (table `Interventions`) ; routes `/maintenances/{maintenanceId}/interventions`, `/interventions/{interventionId}`, `/devices/{deviceId}/interventions` ; champs `lastIntervention`, `lastInterventionDate`, `canLogInterventions` ; outils MCP `list_interventions`, `log_intervention`, `update_intervention` | « Dernière intervention », « Historique des interventions », « Intervention enregistrée » |
 | Le nombre de mois entre deux échéances d'un entretien | **intervalle** (affiché comme une **fréquence** : « 1 mois », « 1 an », « Autre : 7 mois ») | **interval** (**frequency**) | `Maintenance.IntervalMonths` (colonne `IntervalMonths`, entier nullable) ; champ `intervalMonths` (1 à 120, `null` = « Sans période ») ; les libellés de fréquence ne sont pas stockés, l'interface les déduit du nombre de mois | « Tous les 6 mois », « Tous les 2 ans », « Sans période » |
 | La date à laquelle l'entretien doit être refait | **échéance** | **due date** | `DueDate` ; route `/due-dates` (réponse `dueDates`) ; champ `nextDueDate` ; outil MCP `list_due_dates` | « Prochaine échéance : 12 oct. 2027 » |
+| Un entretien avec période (« après la dernière fois ») qui n'a encore aucune intervention : pas d'échéance, pas de statut | **À renseigner** | **To fill in** | `nextDueDate` nul et statut `none` ; `MaintenanceSnapshot.NeedsFirstIntervention` ; clé i18n `maintenance.toFill` | Badge neutre « À renseigner » |
 
 Règle : on ne dit plus « dernier entretien » ni « prochain entretien » ; « intervention » ne désigne que ce qui a été fait
 (jamais ce qui est à venir). Les anciens termes techniques (`MaintenanceType`, `MaintenanceInstance`, `maintenance-types`,
@@ -38,8 +39,8 @@ pas relevée.
      aucune maison d'office : la première maison naît ici ;
   2. **Équipements** : catalogue d'équipements à cocher ; pour chacun, le nom de l'entretien
      (pré-rempli, modifiable, 100 caractères max), sa fréquence (3 mois / 6 mois / 1 an / 2 ans)
-     et la date de la dernière intervention (deux choix : « Je ne sais pas » ou « Date précise » ; le champ date n'apparaît, vide, que pour ce dernier), avec
-     l'échéancier qui en découle affiché en direct.
+     et la date de la dernière intervention (champ date facultatif, vide par défaut : sans date, l'entretien est « À renseigner »), avec
+     l'échéancier qui en découle affiché en direct (calculé par l'API).
 
 ### Fonctionnalités
 
@@ -104,7 +105,7 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
   une durée de 1, 3, 6, 12 ou 24 mois rouvre le préréglage correspondant ; toute autre durée rouvre « Autre » avec le
   nombre et l'unité.
 - **Sans période** : une intervention ponctuelle, sans rythme fixe (piles, ampoule, joint). Elle n'a ni échéance, ni
-  mode de planification, ni ancrage, ni « Jamais réalisé » (à la création) ; elle ne passe jamais « En retard ».
+  mode de planification, ni ancrage, ni état « À renseigner » ; elle ne passe jamais « En retard ».
   On la crée comme les autres et on l'enregistre avec « C'est fait » (date, notes) ; le mémo et l'historique
   restent disponibles. L'écran affiche « Sans période » (badge neutre) puis « Dernier : <date> », ou « Jamais
   enregistré ». Dans la liste d'un appareil, elle vient après les entretiens avec échéance : le dernier réalisé le
@@ -112,8 +113,8 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
   - Repasser d'une période à « Sans période » efface le mode de planification, l'ancrage, l'intervalle et la
     date de départ ; l'historique est conservé.
   - Passer de « Sans période » à une période inclut l'entretien dans le calcul : échéance = dernier enregistrement
-    + période ; sans enregistrement, la règle « Jamais réalisé » s'applique (« Je ne sais pas » compté à partir
-    du jour du passage, soit dans 30 jours, par défaut).
+    + période ; sans enregistrement, l'entretien est « À renseigner » (« Après la dernière fois ») ou suit sa grille à
+    partir d'aujourd'hui (« À date fixe ») : l'application ne devine jamais de date.
 
 ### Mode de planification (échéance)
 
@@ -156,14 +157,20 @@ Règles de « À date fixe » :
 - Plusieurs occurrences manquées : un seul entretien remet à jour, aucun rattrapage n'est réclamé.
 - Fin de mois : le jour est ramené au dernier jour des mois plus courts (31 → 28/29/30) sans dériver ensuite ;
   l'ancrage au 29 février est accepté (28 février les années non bissextiles), le 30 février est refusé.
-- Jamais réalisé : « Je ne sais pas » → première occurrence à partir de la création + 30 jours ; « Date précise »
-  (jour, mois, année) → un enregistrement à cette date exacte, sans note, puis règle générale (une date ancienne rend
-  l'entretien en retard par le calcul habituel). Le sélecteur « Dernière intervention » propose deux choix : « Je ne sais
-  pas » (défaut) et « Date précise » ; le champ date n'apparaît, vide et obligatoire, que pour « Date précise » (ni futur,
-  ni avant 1900). L'API accepte encore `Month` et `Older` pour les clients existants, l'interface ne les propose plus.
-  Ce sélecteur n'existe que dans la configuration initiale (P06) ; le formulaire d'entretien (M4) ne le propose pas : un entretien créé depuis M4 prend la règle
-  « Je ne sais pas » (première échéance = création + 30 jours, ou première occurrence de la grille à partir de là), et le bouton « Ajouter l'entretien et encoder une
-  intervention » ouvre ensuite la fenêtre d'intervention de l'entretien créé (annuler laisse l'entretien créé).
+- **Jamais réalisé** (aucune intervention) : l'application ne devine **jamais** de date (plus de « création + 30 jours »,
+  ni de « Je ne sais pas » / « Plus ancien » / « Mois précis »).
+  - « Après la dernière fois » : **pas d'échéance**. L'entretien est dans l'état neutre **« À renseigner »** (badge neutre à la
+    place du statut et de l'échéance ; ni statut, ni compteur, ni score) jusqu'à sa première intervention.
+  - « À date fixe » : l'échéance est la **première date de la grille à partir d'aujourd'hui** (aujourd'hui inclus). Exemple :
+    tous les mois le 9, un 18 décembre → 9 janvier. Une date de référence passée saisie dans le formulaire ne fait que fixer la
+    grille : elle ne rend pas l'entretien en retard.
+  - Date de la dernière intervention (champ facultatif de la configuration initiale P06, et seul moyen de la donner à la création
+    par l'API : `lastInterventionDate`) : un enregistrement est créé à cette date exacte, sans note, puis règle générale (une date
+    ancienne rend l'entretien en retard par le calcul habituel). Ni futur, ni avant 1900. Vide = aucune intervention.
+  - Le formulaire d'entretien (M4) n'a pas ce champ : un entretien créé depuis M4 n'a aucune intervention (« À renseigner », ou
+    la grille à partir d'aujourd'hui), et le bouton « Ajouter l'entretien et encoder une intervention » ouvre ensuite la fenêtre
+    d'intervention de l'entretien créé (annuler laisse l'entretien créé). L'aperçu « Prochaine échéance » (API) affiche
+    « À renseigner » quand il n'y a pas de date.
 - La fenêtre « À faire » vaut 10 % de l'écart entre l'échéance et l'occurrence suivante (73 à 74 jours pour « 2 ans »).
 - On peut changer de mode à tout moment ; l'échéance se recalcule d'après l'historique. Repasser en « Après la
   dernière fois » efface l'ancrage.
@@ -184,9 +191,11 @@ retard » à des heures différentes ; c'est assumé. Un client sans navigateur 
 n'envoie pas `today` : l'API prend la date UTC du jour, et refuse (400) une valeur à plus de 2 jours de cette date. Les
 instants réels (création, connexion, journaux) restent en UTC, avec leur heure.
 
-Un entretien **sans période** n'a pas de statut : il est ignoré par le statut d'un appareil, d'une maison et de
-l'icône de l'app, par leurs compteurs (en retard / à faire / à jour) et par l'accueil. Un appareil, une maison ou une
-app qui n'a que des entretiens sans période a un statut neutre (« pas de statut connu »), jamais « À jour ».
+Un entretien **sans période** ou **« À renseigner »** (période, « après la dernière fois », aucune intervention) n'a pas de
+statut : il est ignoré par le statut d'un appareil, d'une maison et de l'icône de l'app, par leurs compteurs (en retard / à
+faire / à jour), par le score et par l'accueil. Un appareil, une maison ou une app qui n'a que des entretiens sans statut a
+un statut neutre (« pas de statut connu »), jamais « À jour ». Ces entretiens affichent un badge neutre (« Sans période »,
+« À renseigner ») à la place du statut et de l'échéance.
 
 ### Interface
 

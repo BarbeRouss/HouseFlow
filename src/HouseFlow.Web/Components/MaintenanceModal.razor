@@ -9,8 +9,9 @@
    [mois|ans] » under the phrase. « À date fixe » (#463) → the day of the month alone for 1 mois, one native date field for every other
    frequency (empty at first; 3 mois, 6 mois and 1 an only keep its day and month, 2 ans and Autre also its year — see
    IntervalRules.ToAnchor), then the phrase read back (« le 1er octobre, tous les 1 an »). Input errors show under their field on save.
-   No « Dernière intervention » here (it stays in P06): a created type is due creation + 30 days (the API's « Je ne sais pas » rule), and
-   the second button « … et encoder une intervention » opens M3 for it once created. Changing the frequency in edit mode lets the API
+   No date of the last intervention here (it stays in P06): a created type has no intervention, so « Après la dernière fois » reads
+   « À renseigner » (the application never guesses a date) and « À date fixe » follows its grid from today; the second button
+   « … et encoder une intervention » opens M3 for it once created. Changing the frequency in edit mode lets the API
    recalculate the due date from the latest record. The memo (and its « données sensibles » warning) shows behind the link, open in edit
    mode when the type has one. *@
 <Modal Open="Open" OnClose="OnClose" TestId="type-modal"
@@ -220,13 +221,13 @@
 
     private bool IsEdit => Item is not null;
 
-    /// <summary>« Sans période » chosen: no frequency, no schedule mode, no anchor, no « Dernière intervention ».</summary>
+    /// <summary>« Sans période » chosen: no frequency, no schedule mode, no anchor.</summary>
     private bool _none;
 
     /// <summary>
     /// « Prochaine échéance » is previewed when a type is created with a period, and when an edited « Sans période » type that has no
-    /// record yet gets one (the API then starts it like a created type: creation + 30 days, or the grid). Otherwise it depends on the
-    /// records, which the form does not know.
+    /// record yet gets one (the API then treats it like a created type: « À renseigner », or the grid from today). Otherwise it depends on
+    /// the records, which the form does not know.
     /// </summary>
     private bool ShowsFirstDue =>
         !_none && (!IsEdit || (Item is { HasPeriod: false, LastInterventionDate: null }));
@@ -378,9 +379,9 @@
     }
 
     /// <summary>
-    /// What the form stands for as a preview request: a type without « Dernière intervention » (« Je ne sais pas »), which the API
-    /// starts at creation + 30 days or on the grid's first occurrence from there. Null while the schedule is incomplete or invalid, and
-    /// when no preview is shown.
+    /// What the form stands for as a preview request: a type without any intervention, which the API leaves without due date
+    /// (« Après la dernière fois ») or puts on the grid's first occurrence from today. Null while the schedule is incomplete or invalid,
+    /// and when no preview is shown.
     /// </summary>
     private MaintenancePreviewItem? PreviewItem()
     {
@@ -394,15 +395,21 @@
             AnchorDay = day,
             AnchorMonth = month,
             AnchorYear = year,
-            LastIntervention = LastIntervention.Unknown(),
         };
     }
 
-    /// <summary>The API's due date, worded like every due date (R4); null while there is none.</summary>
-    private string? NextDueLabel() =>
-        ShowsFirstDue && _preview?.First is { } result && DateFormatter.ParseDate(result.NextDueDate) is { } due
+    /// <summary>
+    /// The API's due date, worded like every due date (R4); « À renseigner » when the API gives none (no intervention to start from);
+    /// null while there is no answer.
+    /// </summary>
+    private string? NextDueLabel()
+    {
+        if (!ShowsFirstDue || _preview?.First is not { } result) return null;
+        if (result.NextDueDate is null) return T("maintenance.toFill");
+        return DateFormatter.ParseDate(result.NextDueDate) is { } due
             ? DateFormatter.Relative(due, ClientDate.Today, Locale, (k, a) => T(k, a))
             : null;
+    }
 
     /// <summary>Memo longer than the API limit (measured on the trimmed text, which is what is sent).</summary>
     private bool MemoTooLong => _notes.Trim().Length > MemoMax;
@@ -560,7 +567,7 @@
                     AnchorYear = anchorYear,
                     // « » (not null) clears the memo: an absent or null field means « unchanged ».
                     Notes = _notes.Trim(),
-                    // No « Dernière intervention » here: the API starts a « Sans période » type that gets a period like a created one.
+                    // No intervention date here: a « Sans période » type that gets a period starts like a created one (« À renseigner » or the grid).
                 });
             }
             else
@@ -573,7 +580,7 @@
                     AnchorDay = anchorDay,
                     AnchorMonth = anchorMonth,
                     AnchorYear = anchorYear,
-                    // Omitted: « Je ne sais pas » (creation + 30 days) is the API's default.
+                    // No lastInterventionDate: the type is created without intervention (« À renseigner », or the grid from today).
                     Notes = _notes.Trim().Length == 0 ? null : _notes.Trim(),
                 });
             }

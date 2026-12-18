@@ -43,12 +43,12 @@ public class MaintenancePreviewTests
     private static Task<HttpResponseMessage> PreviewAsync(HttpClient client, string? today, params object[] items) =>
         client.PostAsJsonAsync("/api/v1/maintenances/preview" + (today is null ? "" : $"?today={today}"), new { items });
 
-    private static async Task<List<(string NextDueDate, string Status)>> ReadPreviewAsync(HttpResponseMessage response)
+    private static async Task<List<(string? NextDueDate, string Status)>> ReadPreviewAsync(HttpResponseMessage response)
     {
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return doc.RootElement.GetProperty("items").EnumerateArray()
-            .Select(i => (i.GetProperty("nextDueDate").GetString()!, i.GetProperty("status").GetString()!))
+            .Select(i => (i.GetProperty("nextDueDate").GetString(), i.GetProperty("status").GetString()!))
             .ToList();
     }
 
@@ -60,15 +60,17 @@ public class MaintenancePreviewTests
         var today = Day(Today.AddDays(-1));
         var cases = new object[]
         {
-            new { intervalMonths = 12 },
-            new { intervalMonths = 6, lastIntervention = new { kind = "Date", date = Day(Today.AddMonths(-5)) } },
-            new { intervalMonths = 12, lastIntervention = new { kind = "Date", date = Day(Today.AddYears(-3)) } },
-            new { intervalMonths = 1, scheduleMode = "FixedDate", anchorDay = 1, lastIntervention = new { kind = "Date", date = Day(Today.AddDays(-20)) } },
+            new { intervalMonths = 12 },                                                            // À renseigner: no due date
+            new { intervalMonths = 6, lastInterventionDate = Day(Today.AddMonths(-5)) },
+            new { intervalMonths = 12, lastInterventionDate = Day(Today.AddYears(-3)) },
+            new { intervalMonths = 1, scheduleMode = "FixedDate", anchorDay = 1, lastInterventionDate = Day(Today.AddDays(-20)) },
             new { intervalMonths = 12, scheduleMode = "FixedDate", anchorDay = 31, anchorMonth = 10 },
-            new { intervalMonths = 3, scheduleMode = "FixedDate", anchorDay = 15, anchorMonth = 11, lastIntervention = new { kind = "Date", date = Day(Today.AddMonths(-2)) } },
+            new { intervalMonths = 3, scheduleMode = "FixedDate", anchorDay = 15, anchorMonth = 11, lastInterventionDate = Day(Today.AddMonths(-2)) },
             new { intervalMonths = 24, scheduleMode = "FixedDate", anchorDay = 1, anchorMonth = 10, anchorYear = 2027 },
             new { intervalMonths = 12, scheduleMode = "FixedDate", anchorDay = 1, anchorMonth = 10, anchorYear = 2031 }, // a year the grid does not need
-            new { intervalMonths = 7, lastIntervention = new { kind = "Date", date = Day(Today.AddMonths(-6)) } },
+            new { intervalMonths = 7, lastInterventionDate = Day(Today.AddMonths(-6)) },
+            new { intervalMonths = 1, scheduleMode = "FixedDate", anchorDay = 9 },                  // no record: first grid date from today
+            new { intervalMonths = 1, scheduleMode = "FixedDate", anchorDay = 9, lastInterventionDate = Day(Today.AddDays(-3)) },
         };
 
         var previews = await ReadPreviewAsync(await PreviewAsync(client, today, cases));
@@ -83,7 +85,7 @@ public class MaintenancePreviewTests
             var list = await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances?today={today}", JsonOptions);
             var read = list!.Single(t => t.Id == typeId);
 
-            Day(read.NextDueDate!.Value).Should().Be(previews[i].NextDueDate, $"case {i}");
+            (read.NextDueDate is { } due ? Day(due) : null).Should().Be(previews[i].NextDueDate, $"case {i}");
             read.Status.Should().Be(previews[i].Status, $"case {i}");
         }
     }
@@ -101,10 +103,65 @@ public class MaintenancePreviewTests
     {
         var (client, _) = await CreateClientWithDeviceAsync();
 
-        var result = (await ReadPreviewAsync(await PreviewAsync(client, null, new { intervalMonths = 12 }))).Single();
+        // Every month on the 1st, no record: the first 1st on or after the UTC day of the server.
+        var result = (await ReadPreviewAsync(await PreviewAsync(client, null,
+            new { intervalMonths = 1, scheduleMode = "FixedDate", anchorDay = 1 }))).Single();
 
-        result.NextDueDate.Should().Be(Day(Today.AddDays(30)));
-        result.Status.Should().Be("pending");
+        var firstOfNextMonth = new DateOnly(Today.Year, Today.Month, 1).AddMonths(1);
+        result.NextDueDate.Should().Be(Day(Today.Day == 1 ? Today : firstOfNextMonth));
+    }
+
+    [Fact]
+    public async Task Preview_AfterLastTime_WithoutLastInterventionDate_IsToRenseigner()
+    {
+        var (client, _) = await CreateClientWithDeviceAsync();
+
+        var results = await ReadPreviewAsync(await PreviewAsync(client, Day(Today),
+            new { intervalMonths = 12 },
+            new { intervalMonths = 12, lastInterventionDate = (string?)null }));
+
+        results.Should().OnlyContain(r => r.NextDueDate == null && r.Status == "none", "the application never guesses a date");
+    }
+
+    [Fact]
+    public async Task Preview_AfterLastTime_WithLastInterventionDate_IsThatDatePlusThePeriod()
+    {
+        var (client, _) = await CreateClientWithDeviceAsync();
+        var done = Today.AddMonths(-2);
+
+        var result = (await ReadPreviewAsync(await PreviewAsync(client, Day(Today), new { intervalMonths = 12, lastInterventionDate = Day(done) }))).Single();
+
+        result.NextDueDate.Should().Be(Day(done.AddMonths(12)));
+        result.Status.Should().Be("up_to_date");
+    }
+
+    [Fact]
+    public async Task Preview_FixedDate_WithoutLastInterventionDate_IsTheFirstGridDateFromTheCallersToday()
+    {
+        var (client, _) = await CreateClientWithDeviceAsync();
+        var today = Today.AddDays(-1); // the caller's day
+        var anchorDay = today.Day <= 28 ? today.Day : 28;
+        var onTheDay = new DateOnly(today.Year, today.Month, anchorDay);
+        // Today is a grid date → it is the due date; otherwise the same day next month.
+        var expected = onTheDay >= today ? onTheDay : onTheDay.AddMonths(1);
+
+        var result = (await ReadPreviewAsync(await PreviewAsync(client, Day(today),
+            new { intervalMonths = 1, scheduleMode = "FixedDate", anchorDay }))).Single();
+
+        result.NextDueDate.Should().Be(Day(expected));
+        result.Status.Should().NotBe("overdue", "a grid date in the past is skipped, not caught up");
+    }
+
+    [Fact]
+    public async Task Preview_RemovedLastInterventionProperty_IsIgnored()
+    {
+        var (client, _) = await CreateClientWithDeviceAsync();
+
+        var result = (await ReadPreviewAsync(await PreviewAsync(client, Day(Today),
+            new { intervalMonths = 12, lastIntervention = new { kind = "Date", date = Day(Today.AddMonths(-2)) } }))).Single();
+
+        result.NextDueDate.Should().BeNull("the old property has no effect: no record, hence « À renseigner »");
+        result.Status.Should().Be("none");
     }
 
     [Fact]
@@ -114,10 +171,10 @@ public class MaintenancePreviewTests
 
         var results = await ReadPreviewAsync(await PreviewAsync(client, Day(Today),
             new { intervalMonths = 12 },
-            new { intervalMonths = 6, lastIntervention = new { kind = "Date", date = "2026-03-01" } },
-            new { intervalMonths = 24, lastIntervention = new { kind = "Date", date = "2026-06-01" } }));
+            new { intervalMonths = 6, lastInterventionDate = "2026-03-01" },
+            new { intervalMonths = 24, lastInterventionDate = "2026-06-01" }));
 
-        results.Select(r => r.NextDueDate).Should().Equal(Day(Today.AddDays(30)), "2026-09-01", "2028-06-01");
+        results.Select(r => r.NextDueDate).Should().Equal(new string?[] { null, "2026-09-01", "2028-06-01" });
     }
 
     [Fact]
@@ -151,8 +208,8 @@ public class MaintenancePreviewTests
             new { intervalMonths = 121 },
             new { intervalMonths = 12, scheduleMode = "FixedDate" },                       // no anchor day
             new { intervalMonths = 12, anchorDay = 1, anchorMonth = 10 },                  // an anchor without a fixed date
-            new { intervalMonths = 12, lastIntervention = new { kind = "Date" } },         // no date
-            new { intervalMonths = 12, lastIntervention = new { kind = "Date", date = Day(Today.AddDays(3)) } }, // in the future
+            new { intervalMonths = 12, lastInterventionDate = "1899-12-31" },              // before 1900
+            new { intervalMonths = 12, lastInterventionDate = Day(Today.AddDays(3)) }, // in the future
         };
 
         foreach (var item in invalid)

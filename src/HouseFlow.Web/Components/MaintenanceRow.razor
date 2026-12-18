@@ -16,6 +16,8 @@
   - Row click → P10 (P07 only).
   - « Sans période »: no status, no due date. A neutral « Sans période » pill replaces the interval words and the due
     cell reads « Dernier : {date} » / « Jamais enregistré » in muted text (P10 only: P07 never lists them).
+  - « À renseigner » (#478: a period, no intervention yet, so no due date): no status either; the interval words stay and the due
+    cell reads the neutral « À renseigner » (P10 only: P07 lists tasks with a due date).
   Needs a <MaintenanceActions> ancestor, except in Preview (P01 DemoData: no link, no menu, no
   action — the caller also wraps it in `inert`).
 *@
@@ -150,7 +152,9 @@
     private bool HasMenu => !Preview && (Item.CanLog || (!IsDashboard && (Item.CanEdit || Item.CanDelete)));
     private string DeviceUrl => $"/{Locale}/devices/{Item.DeviceId}";
     /// <summary>« En retard de 8 j » / « Dans 12 j » / « Octobre 2026 »: capitalised at the start of its cell (specs/ux C3).</summary>
-    private string DueText => Item.HasPeriod ? DueLabel(Item.NextDueDate) : LastDoneText;
+    private string DueText => !Item.HasPeriod ? LastDoneText
+        : Item.NeedsFirstIntervention ? T("maintenance.toFill")
+        : DueLabel(Item.NextDueDate);
 
     /// <summary>« Sans période »: « Dernier : 8 oct. 2026 » / « Jamais enregistré » — never a due date, a delay or « en retard ».</summary>
     private string LastDoneText => DateFormatter.ParseDate(Item.LastInterventionDate) is { } last

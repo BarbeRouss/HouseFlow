@@ -56,7 +56,7 @@ test.describe('Maintenance without period (#420)', () => {
 
   test('listed after the maintenances with a due date, recorded ones first, and editable back to a period', async ({ page, request }) => {
     const { s, deviceId } = await seed(request);
-    await createType(request, s, deviceId, { name: 'Test annuel', intervalMonths: 12, lastIntervention: monthsAgo(11) });
+    await createType(request, s, deviceId, { name: 'Test annuel', intervalMonths: 12, lastInterventionDate: monthsAgo(11) });
     await createType(request, s, deviceId, { name: 'Zéro mémoire', intervalMonths: null });
     await createType(request, s, deviceId, { name: 'Ampoule', intervalMonths: null });
     await openAs(page, s, `/fr/devices/${deviceId}`);
@@ -82,11 +82,13 @@ test.describe('Maintenance without period (#420)', () => {
     const modal = page.getByTestId('type-modal');
     await expect(modal.getByTestId('type-freq')).toHaveValue('none');
     await modal.getByTestId('type-freq').selectOption('12');
-    await expect(modal.getByTestId('type-next-due')).toBeVisible(); // never recorded: starts like a created type (+ 30 days)
+    // Never recorded: starts like a created type, with no intervention → « À renseigner » (the application never guesses a date).
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : À renseigner');
     await modal.getByTestId('type-save').click();
     await expect(row(page, 'Ampoule')).not.toContainText('Sans période');
     await expect(row(page, 'Ampoule').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
-    await expect(row(page, 'Ampoule')).not.toHaveAttribute('data-status', 'none');
+    await expect(row(page, 'Ampoule')).toHaveAttribute('data-status', 'none'); // a period but no intervention yet: no status
+    await expect(row(page, 'Ampoule')).toContainText('À renseigner');
   });
 
   test('a house with only « Sans période » maintenances has no status; the home page lists nothing to handle', async ({ page, request }) => {

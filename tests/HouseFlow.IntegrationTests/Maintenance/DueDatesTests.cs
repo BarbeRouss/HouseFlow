@@ -44,6 +44,11 @@ public class DueDatesTests
         return (client, houseId, device!.Id);
     }
 
+    /// <summary>A last intervention date that makes a type of <paramref name="months"/> months due in about 10 days (« À faire »).</summary>
+    private static DateOnly DueInTenDays(int months) => Today.AddMonths(-months).AddDays(10);
+
+    private static string Iso(DateOnly day) => day.ToString("yyyy-MM-dd");
+
     #region Get Upcoming Tasks Tests
 
     [Fact]
@@ -70,8 +75,8 @@ public class DueDatesTests
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
-        // Create a maintenance type (no instances = pending status)
-        var mtRequest = new CreateMaintenanceRequestDto("Revision Annuelle", 12, null);
+        // Create a maintenance type last done 12 months ago minus 10 days (due in 10 days = pending)
+        var mtRequest = new CreateMaintenanceRequestDto("Revision Annuelle", 12, DueInTenDays(12));
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mtRequest);
 
         // Act
@@ -166,8 +171,8 @@ public class DueDatesTests
         // Arrange
         var (client, houseId, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
-        // Create a maintenance type
-        var mtRequest = new CreateMaintenanceRequestDto("Revision", 12, null);
+        // Create a maintenance type (due in 10 days)
+        var mtRequest = new CreateMaintenanceRequestDto("Revision", 12, DueInTenDays(12));
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mtRequest);
 
         // Act
@@ -197,8 +202,8 @@ public class DueDatesTests
         var log1 = new CreateInterventionRequestDto(date: Today.AddMonths(-3), cost: null, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{mt1!.Id}/interventions", log1);
 
-        // Create an annual maintenance type (never done: due 30 days after creation)
-        var mt2Request = new CreateMaintenanceRequestDto("Revision Annuelle", 12, null);
+        // Create an annual maintenance type last done 10 days short of a year ago (due in 10 days)
+        var mt2Request = new CreateMaintenanceRequestDto("Revision Annuelle", 12, DueInTenDays(12));
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt2Request);
 
         // Create a 3-month maintenance type with recent-ish maintenance (pending soon)
@@ -217,17 +222,16 @@ public class DueDatesTests
         result.Should().NotBeNull();
         result!.DueDates.Should().HaveCountGreaterThanOrEqualTo(2);
 
-        // R2: a never-done type is due 30 days after its creation (never null) and R1 sorts every
-        // task by due date — overdue ones naturally come first.
+        // R1 sorts every task by due date — overdue ones naturally come first.
         var tasksList = result.DueDates.ToList();
         tasksList.Select(t => t.NextDueDate).Should().BeInAscendingOrder();
         tasksList[0].Status.Should().Be("overdue");
         tasksList[0].MaintenanceName.Should().Be("Nettoyage Mensuel");
 
-        var neverDoneTask = tasksList.Single(t => t.MaintenanceName == "Revision Annuelle");
-        neverDoneTask.Status.Should().Be("pending");
-        neverDoneTask.LastInterventionDate.Should().BeNull();
-        (neverDoneTask.NextDueDate.DayNumber - Today.DayNumber).Should().BeInRange(29, 31);
+        var soonTask = tasksList.Single(t => t.MaintenanceName == "Revision Annuelle");
+        soonTask.Status.Should().Be("pending");
+        soonTask.LastInterventionDate.Should().Be(DueInTenDays(12));
+        (soonTask.NextDueDate.DayNumber - Today.DayNumber).Should().BeInRange(9, 11);
     }
 
     [Fact]
@@ -236,14 +240,14 @@ public class DueDatesTests
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
-        // Create 3 maintenance types (all pending: never done, due 30 days after creation, inside the 10 % window)
-        var mt1Request = new CreateMaintenanceRequestDto("Type A", 12, null);
+        // Create 3 maintenance types (all pending: due in 10 days, inside the 10 % window)
+        var mt1Request = new CreateMaintenanceRequestDto("Type A", 12, DueInTenDays(12));
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt1Request);
 
-        var mt2Request = new CreateMaintenanceRequestDto("Type B", 24, null);
+        var mt2Request = new CreateMaintenanceRequestDto("Type B", 24, DueInTenDays(24));
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt2Request);
 
-        var mt3Request = new CreateMaintenanceRequestDto("Type C", 12, null);
+        var mt3Request = new CreateMaintenanceRequestDto("Type C", 12, DueInTenDays(12));
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt3Request);
 
         // Act - request with limit=2
@@ -264,12 +268,12 @@ public class DueDatesTests
     {
         // Arrange - User 1 creates a device with maintenance type
         var (client1, _, deviceId1) = await CreateAuthenticatedClientWithDeviceAsync();
-        var mt1Request = new CreateMaintenanceRequestDto("User1 Task", 12, null);
+        var mt1Request = new CreateMaintenanceRequestDto("User1 Task", 12, DueInTenDays(12));
         await client1.PostAsJsonAsync($"/api/v1/devices/{deviceId1}/maintenances", mt1Request);
 
         // Arrange - User 2 creates their own device with maintenance type
         var (client2, _, deviceId2) = await CreateAuthenticatedClientWithDeviceAsync();
-        var mt2Request = new CreateMaintenanceRequestDto("User2 Task", 12, null);
+        var mt2Request = new CreateMaintenanceRequestDto("User2 Task", 12, DueInTenDays(12));
         await client2.PostAsJsonAsync($"/api/v1/devices/{deviceId2}/maintenances", mt2Request);
 
         // Act - User 1 fetches upcoming tasks
@@ -292,18 +296,16 @@ public class DueDatesTests
 
     #region Redesign: dashboard (P07), R1/R2 rules, « Dernière intervention »
 
-    private static CreateMaintenanceRequestDto TypeRequest(string name, int? intervalMonths, LastInterventionDto? last) =>
-        new(name, intervalMonths, last);
-
-    private static LastInterventionDto Month(int year, int month) => new(null, LastInterventionKind.Month, month, year);
+    private static CreateMaintenanceRequestDto TypeRequest(string name, int? intervalMonths, DateOnly? lastInterventionDate) =>
+        new(name, intervalMonths, lastInterventionDate);
 
     [Fact]
     public async Task Dashboard_ReturnsEveryTaskToHandle_WithoutLimit_AndCounters()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-        // 6 never-done types (due in 30 days → « À faire ») + 1 overdue + 1 up to date.
+        // 6 types due in 10 days (« À faire ») + 1 overdue + 1 up to date.
         for (var i = 0; i < 6; i++)
-            await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest($"Due {i}", 12, null));
+            await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest($"Due {i}", 12, DueInTenDays(12)));
         var overdue = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
             TypeRequest("Overdue", 1, null))).Content.ReadAsJsonAsync<MaintenanceDto>();
         await client.PostAsJsonAsync($"/api/v1/maintenances/{overdue!.Id}/interventions",
@@ -335,7 +337,7 @@ public class DueDatesTests
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var today = Today;
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Annual", 12, Month(today.Year, today.Month)));
+            TypeRequest("Annual", 12, today));
 
         var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
 
@@ -344,7 +346,7 @@ public class DueDatesTests
         dashboard.TotalCount.Should().Be(1);
         dashboard.UpToDateCount.Should().Be(1);
         dashboard.NextTask.Should().NotBeNull();
-        dashboard.NextTask!.NextDueDate.Should().Be(new DateOnly(today.Year, today.Month, 1).AddYears(1));
+        dashboard.NextTask!.NextDueDate.Should().Be(today.AddYears(1));
     }
 
     [Fact]
@@ -364,45 +366,13 @@ public class DueDatesTests
     }
 
     [Fact]
-    public async Task CreateType_WithLastInterventionMonth_CreatesApproximateRecordOnFirstOfMonth()
-    {
-        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-
-        var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Entretien annuel", 12, Month(2025, 3)));
-        created.StatusCode.Should().Be(HttpStatusCode.Created);
-
-        var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
-        var record = history!.Interventions.Should().ContainSingle().Subject;
-        record.Date.Should().Be(new DateOnly(2025, 3, 1));
-        record.Notes.Should().Be("Date approximative (mois)");
-
-        var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
-        types!.Single().NextDueDate.Should().Be(new DateOnly(2026, 3, 1));
-    }
-
-    [Fact]
-    public async Task CreateType_WithFutureMonth_Returns400()
-    {
-        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-        var nextMonth = Today.AddMonths(1);
-
-        var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Futur", 12, Month(nextMonth.Year, nextMonth.Month)));
-
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    private static LastInterventionDto OnDate(DateOnly day) => new(day, LastInterventionKind.Date, null, null);
-
-    [Fact]
     public async Task CreateType_WithLastInterventionDate_CreatesTheRecordOnTheExactDay_WithoutNote()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var day = Today.AddMonths(-2).AddDays(-3);
 
         var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Entretien annuel", 12, OnDate(day)));
+            TypeRequest("Entretien annuel", 12, day));
         created.StatusCode.Should().Be(HttpStatusCode.Created);
 
         var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
@@ -411,7 +381,27 @@ public class DueDatesTests
         record.Notes.Should().BeNull("the exact date is not an approximation");
 
         var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
-        types!.Single().NextDueDate.Should().Be(day.AddMonths(12));
+        var type = types!.Single();
+        type.LastInterventionDate.Should().Be(day);
+        type.NextDueDate.Should().Be(day.AddMonths(12));
+    }
+
+    [Fact]
+    public async Task CreateType_WithoutLastInterventionDate_CreatesNoRecord_AndIsToRenseigner()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+
+        var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("Entretien annuel", 12, null));
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
+        history!.Interventions.Should().BeEmpty("the application never guesses a date");
+
+        var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
+        var type = types!.Single();
+        type.NextDueDate.Should().BeNull("« À renseigner »: no due date until the first record");
+        type.Status.Should().Be("none");
+        type.LastInterventionDate.Should().BeNull();
     }
 
     [Fact]
@@ -420,20 +410,37 @@ public class DueDatesTests
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
         var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Aujourd'hui", 12, OnDate(Today)));
+            TypeRequest("Aujourd'hui", 12, Today));
 
         created.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
     [Fact]
-    public async Task CreateType_WithLastInterventionDateInTheFuture_Returns400()
+    public async Task CreateType_WithLastInterventionDateInTheFuture_Returns400_AndStoresNothing()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Futur", 12, OnDate(Today.AddDays(1))));
+            TypeRequest("Futur", 12, Today.AddDays(1)));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
+        types.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateType_WithLastInterventionDate_IsJudgedAgainstTheCallersToday()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+        var callersDay = Today.AddDays(-1);
+
+        var accepted = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances?today={Iso(callersDay)}",
+            TypeRequest("Hier", 12, callersDay));
+        var refused = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances?today={Iso(callersDay)}",
+            TypeRequest("Aujourd'hui du serveur", 12, Today));
+
+        accepted.StatusCode.Should().Be(HttpStatusCode.Created);
+        refused.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
@@ -442,72 +449,164 @@ public class DueDatesTests
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            new { name = "Trop ancien", intervalMonths = 12, lastIntervention = new { kind = "Date", date = "1899-12-31" } });
+            new { name = "Trop ancien", intervalMonths = 12, lastInterventionDate = "1899-12-31" });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
     [Fact]
-    public async Task CreateType_WithLastInterventionDateKindButNoDate_Returns400()
+    public async Task CreateType_WithLastInterventionDate_AndNoPeriod_Returns400()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            new { name = "Sans date", intervalMonths = 12, lastIntervention = new { kind = "Date" } });
+            new { name = "Sans période", intervalMonths = (int?)null, lastInterventionDate = Iso(Today.AddMonths(-1)) });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-    }
-
-    [Fact]
-    public async Task CreateType_LegacyKinds_StillWorkAlongsideDate()
-    {
-        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-
-        // Older and Month stay accepted for existing API clients; a `date` sent with another kind is ignored.
-        var older = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            new { name = "Ancien", intervalMonths = 12, lastIntervention = new { kind = "Older", date = "2025-03-14" } });
-        var month = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Mois", 12, Month(2025, 3)));
-
-        older.StatusCode.Should().Be(HttpStatusCode.Created);
-        month.StatusCode.Should().Be(HttpStatusCode.Created);
-        var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
-        history!.Interventions.Should().ContainSingle(i => i.Notes == "Date approximative (mois)", "only Month creates a record, with its note");
-    }
-
-    [Fact]
-    public async Task CreateType_Unknown_IsDueInThirtyDays_Older_IsDueToday()
-    {
-        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-        var today = Today;
-
-        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Inconnu", 12, new LastInterventionDto(null, LastInterventionKind.Unknown, null, null)));
-        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Ancien", 12, new LastInterventionDto(null, LastInterventionKind.Older, null, null)));
-
         var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
+        types.Should().BeEmpty();
+    }
 
-        var unknown = types!.Single(t => t.Name == "Inconnu");
-        unknown.NextDueDate.Should().Be(today.AddDays(30));
-        unknown.Status.Should().Be("pending");
-        unknown.LastInterventionDate.Should().BeNull();
+    [Theory]
+    [InlineData("Unknown")]
+    [InlineData("Older")]
+    [InlineData("Month")]
+    [InlineData("Date")]
+    public async Task CreateType_WithTheRemovedLastInterventionProperty_IgnoresIt_AndCreatesNoRecord(string kind)
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
-        var older = types.Single(t => t.Name == "Ancien");
-        older.NextDueDate.Should().Be(today);
-        older.Status.Should().Be("pending", "due today is « À faire », it becomes overdue tomorrow");
+        // `lastIntervention {kind, date, year, month}` no longer exists: an old client sending it gets a plain type without record.
+        var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
+            new { name = "Ancien client", intervalMonths = 12, lastIntervention = new { kind, date = "2025-03-14", year = 2025, month = 3 } });
 
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
         var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
-        history!.Interventions.Should().BeEmpty("neither choice creates a record");
+        history!.Interventions.Should().BeEmpty("the removed property has no effect");
+        var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
+        var type = types!.Single();
+        type.LastInterventionDate.Should().BeNull();
+        type.NextDueDate.Should().BeNull();
+        type.Status.Should().Be("none");
     }
 
     [Fact]
-    public async Task DeleteLastRecord_RecalculatesFromPreviousThenFromNoHistoryRule()
+    public async Task ToRenseigner_IsExcludedFromDueDates_Dashboard_AndEveryCounter()
+    {
+        var (client, houseId, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("À renseigner", 12, null));
+        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("Datée", 12, DueInTenDays(12)));
+
+        var dueDates = await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        dueDates!.DueDates.Should().ContainSingle().Which.MaintenanceName.Should().Be("Datée");
+        dueDates.PendingCount.Should().Be(1);
+        dueDates.OverdueCount.Should().Be(0);
+
+        var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
+        dashboard!.Tasks.Should().ContainSingle().Which.MaintenanceName.Should().Be("Datée");
+        dashboard.TotalCount.Should().Be(1);
+        dashboard.PendingCount.Should().Be(1);
+        dashboard.NextTask.Should().BeNull("neither the dated type (to handle) nor « À renseigner » is an up-to-date next task");
+
+        var device = await (await client.GetAsync($"/api/v1/devices/{deviceId}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
+        device!.Maintenances.Should().HaveCount(2, "the type is listed, with no due date and the status none");
+        device.Maintenances.Single(t => t.Name == "À renseigner").Status.Should().Be("none");
+        device.Maintenances.Single(t => t.Name == "À renseigner").NextDueDate.Should().BeNull();
+        device.PendingCount.Should().Be(1);
+        device.UpToDateCount.Should().Be(0);
+        device.OverdueCount.Should().Be(0);
+        device.Status.Should().Be("pending");
+        device.Score.Should().Be(0, "only the dated type counts, and it is not up to date");
+
+        var house = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadAsJsonAsync<HouseDetailDto>();
+        house!.MaintenancesCount.Should().Be(1);
+        house.PendingCount.Should().Be(1);
+        house.UpToDateCount.Should().Be(0);
+        house.Devices.Single().NextMaintenanceName.Should().Be("Datée");
+    }
+
+    [Fact]
+    public async Task ToRenseigner_Alone_LeavesDeviceAndHouseWithStatusNoneAndFullScore()
+    {
+        var (client, houseId, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("À renseigner", 12, null));
+
+        var device = await (await client.GetAsync($"/api/v1/devices/{deviceId}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
+        device!.Status.Should().Be("none");
+        device.PendingCount.Should().Be(0);
+        device.OverdueCount.Should().Be(0);
+        device.UpToDateCount.Should().Be(0);
+        device.Score.Should().Be(100);
+
+        var house = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadAsJsonAsync<HouseDetailDto>();
+        house!.Status.Should().Be("none");
+        house.MaintenancesCount.Should().Be(0);
+        house.Score.Should().Be(100);
+        house.Devices.Single().Status.Should().Be("none");
+        house.Devices.Single().NextDueDate.Should().BeNull();
+        house.Devices.Single().NextMaintenanceName.Should().BeNull();
+
+        var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
+        dashboard!.Tasks.Should().BeEmpty();
+        dashboard.TotalCount.Should().Be(0);
+        dashboard.NextTask.Should().BeNull();
+        (await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>())!.DueDates.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ToRenseigner_BecomesDatedAsSoonAsAFirstRecordIsLogged()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+        var type = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("Filtres", 6, null)))
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
+        var done = Today.AddMonths(-1);
+
+        (await client.PostAsJsonAsync($"/api/v1/maintenances/{type!.Id}/interventions",
+            new CreateInterventionRequestDto(date: done, cost: null, provider: null, notes: null))).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var read = (await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>())!.Single();
+        read.NextDueDate.Should().Be(done.AddMonths(6));
+        read.Status.Should().Be("up_to_date");
+    }
+
+    // Monthly grid on `day` (1..28): the first occurrence on or after `today`, today included.
+    private static DateOnly FirstMonthlyOnOrAfter(DateOnly today, int day)
+    {
+        var candidate = new DateOnly(today.Year, today.Month, day);
+        return candidate >= today ? candidate : candidate.AddMonths(1);
+    }
+
+    [Theory]
+    [InlineData(-1)] // the grid date of this month has just passed (or is last month's, on the 1st): not overdue
+    [InlineData(0)]  // today is a grid date: it is the due date
+    [InlineData(1)]  // the grid date is tomorrow
+    public async Task FixedDate_WithoutRecord_IsDueOnTheFirstGridDateFromTheCallersToday(int dayOffset)
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+        // The caller's day is the day before the server's UTC day (a caller west of Greenwich).
+        var today = Today.AddDays(-1);
+        var anchorDay = (today.Day - 1 + dayOffset + 28) % 28 + 1; // 1..28, never clamped by a short month
+        var expected = FirstMonthlyOnOrAfter(today, anchorDay);
+
+        var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances?today={Iso(today)}",
+            new { name = "Relevé", intervalMonths = 1, scheduleMode = "FixedDate", anchorDay });
+        created.StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances?today={Iso(today)}")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
+        var type = types!.Single();
+        type.NextDueDate.Should().Be(expected);
+        type.Status.Should().NotBe("overdue", "a past date typed at creation does not make a type without record overdue");
+        type.LastInterventionDate.Should().BeNull();
+        var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
+        history!.Interventions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task DeleteLastRecord_RecalculatesFromPrevious_ThenBecomesToRenseigner()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var type = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Ramonage", 12, new LastInterventionDto(null, LastInterventionKind.Older, null, null))))
-            .Content.ReadAsJsonAsync<MaintenanceDto>();
+            TypeRequest("Ramonage", 12, null))).Content.ReadAsJsonAsync<MaintenanceDto>();
         var older = await (await client.PostAsJsonAsync($"/api/v1/maintenances/{type!.Id}/interventions",
             new CreateInterventionRequestDto(date: new DateOnly(2025, 1, 10), cost: null, provider: null, notes: null)))
             .Content.ReadAsJsonAsync<InterventionDto>();
@@ -515,17 +614,52 @@ public class DueDatesTests
             new CreateInterventionRequestDto(date: new DateOnly(2025, 6, 10), cost: null, provider: null, notes: null)))
             .Content.ReadAsJsonAsync<InterventionDto>();
 
-        async Task<DateOnly> NextDue() =>
-            (await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>())!
-            .Single().NextDueDate!.Value;
+        async Task<MaintenanceWithStatusDto> Read() =>
+            (await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>())!.Single();
 
-        (await NextDue()).Should().Be(new DateOnly(2026, 6, 10));
+        (await Read()).NextDueDate.Should().Be(new DateOnly(2026, 6, 10));
 
         (await client.DeleteAsync($"/api/v1/interventions/{latest!.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await NextDue()).Should().Be(new DateOnly(2026, 1, 10), "recomputed from the previous record");
+        (await Read()).NextDueDate.Should().Be(new DateOnly(2026, 1, 10), "recomputed from the previous record");
 
         (await client.DeleteAsync($"/api/v1/interventions/{older!.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await NextDue()).Should().Be(Today, "no record left: the « Plus ancien » rule applies again");
+        var afterAll = await Read();
+        afterAll.NextDueDate.Should().BeNull("no record left: « À renseigner » again, no guessed date");
+        afterAll.Status.Should().Be("none");
+    }
+
+    [Fact]
+    public async Task Export_Json_HasNoBaselineField_AndCarriesTheToRenseignerType()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("Filtres à renseigner", 12, null));
+
+        var response = await client.GetAsync("/api/v1/users/me/export");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var raw = await response.Content.ReadAsStringAsync();
+        raw.Should().NotContainEquivalentOf("baseline", "the baseline due date no longer exists");
+        using var doc = System.Text.Json.JsonDocument.Parse(raw);
+        var type = doc.RootElement.GetProperty("houses").EnumerateArray()
+            .SelectMany(h => h.GetProperty("devices").EnumerateArray())
+            .SelectMany(d => d.GetProperty("maintenances").EnumerateArray())
+            .Single(t => t.GetProperty("name").GetString() == "Filtres à renseigner");
+        type.GetProperty("status").GetString().Should().Be("none");
+    }
+
+    // One export per hour and per user: the CSV has its own user.
+    [Fact]
+    public async Task Export_Csv_HasNoBaselineColumn()
+    {
+        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
+        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("Filtres à renseigner", 12, null));
+
+        var csv = await client.GetAsync("/api/v1/users/me/export?format=csv");
+
+        csv.StatusCode.Should().Be(HttpStatusCode.OK);
+        using var archive = new System.IO.Compression.ZipArchive(await csv.Content.ReadAsStreamAsync());
+        using var reader = new StreamReader(archive.GetEntry("maintenances.csv")!.Open());
+        (await reader.ReadToEndAsync()).Should().NotContainEquivalentOf("baseline");
     }
 
     [Fact]
@@ -533,7 +667,7 @@ public class DueDatesTests
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var type = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Filtre", 6, Month(2025, 1)))).Content.ReadAsJsonAsync<MaintenanceDto>();
+            TypeRequest("Filtre", 6, new DateOnly(2025, 1, 1)))).Content.ReadAsJsonAsync<MaintenanceDto>();
         var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
         var record = history!.Interventions.Single();
 
@@ -550,9 +684,9 @@ public class DueDatesTests
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var twoYears = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Détartrage", 24, Month(2025, 2)))).Content.ReadAsJsonAsync<MaintenanceDto>();
+            TypeRequest("Détartrage", 24, new DateOnly(2025, 2, 1)))).Content.ReadAsJsonAsync<MaintenanceDto>();
         var eighteenMonths = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Tous les 18 mois", 18, Month(2025, 2)))).Content.ReadAsJsonAsync<MaintenanceDto>();
+            TypeRequest("Tous les 18 mois", 18, new DateOnly(2025, 2, 1)))).Content.ReadAsJsonAsync<MaintenanceDto>();
         eighteenMonths!.IntervalMonths.Should().Be(18);
 
         var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
@@ -577,7 +711,7 @@ public class DueDatesTests
             new CreateDeviceRequestDto(
                 maintenance: new DeviceMaintenanceRequestDto(intervalMonths: 12,
                     scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                    lastIntervention: Month(2026, 3), notes: null, name: "Entretien annuel"),
+                    lastInterventionDate: new DateOnly(2026, 3, 1), notes: null, name: "Entretien annuel"),
                 name: "Chaudière gaz", type: "Chaudière Gaz", brand: null, model: null, installDate: null));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -601,11 +735,13 @@ public class DueDatesTests
             new CreateDeviceRequestDto(maintenance: null, name: "VMC", type: "VMC", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
         var overdue = await (await client.PostAsJsonAsync($"/api/v1/devices/{device!.Id}/maintenances",
-            TypeRequest("Bouches", 1, Month(2025, 1)))).Content.ReadAsJsonAsync<MaintenanceDto>();
-        await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances", TypeRequest("Filtre", 12, null));
+            TypeRequest("Bouches", 1, new DateOnly(2025, 1, 1)))).Content.ReadAsJsonAsync<MaintenanceDto>();
+        await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances", TypeRequest("Filtre", 12, DueInTenDays(12)));
+        // « À renseigner »: listed on the device, counted nowhere (3 counted types below, not 4).
+        await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances", TypeRequest("Capteur", 12, null));
         var today = Today;
         await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances",
-            TypeRequest("Moteur", 12, Month(today.Year, today.Month)));
+            TypeRequest("Moteur", 12, today));
 
         var house = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadAsJsonAsync<HouseDetailDto>();
         house!.Status.Should().Be("overdue");

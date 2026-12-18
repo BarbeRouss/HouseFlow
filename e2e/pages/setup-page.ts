@@ -43,14 +43,17 @@ export class SetupPage {
     return this.page.getByTestId(`setup-row-${id}`);
   }
 
-  /** « Date précise » choice of the « Dernière intervention » picker (reveals the date field, empty). */
-  preciseDateChoice(id: string): Locator {
-    return this.page.getByTestId(`setup-last-${id}-date-choice`);
-  }
-
-  /** Date field of « Date précise » (native date input: fill with yyyy-mm-dd). */
+  /**
+   * « Date de la dernière intervention » of a checked card: one optional native date input, always there, empty = no intervention
+   * (fill with yyyy-mm-dd; the schedule then reads « À renseigner » for that card, #478).
+   */
   lastDate(id: string): Locator {
     return this.page.getByTestId(`setup-last-${id}-date`);
+  }
+
+  /** Error under the date field (only a future date or one before 1900 is refused). */
+  lastDateHint(id: string): Locator {
+    return this.page.getByTestId(`setup-last-${id}-hint`);
   }
 
   /** « Nom de l'entretien » of a checked card (prefilled from the catalogue, 100 max). */

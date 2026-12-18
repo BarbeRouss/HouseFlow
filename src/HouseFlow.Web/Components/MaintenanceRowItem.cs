@@ -43,6 +43,12 @@ public sealed record MaintenanceRowItem
     /// <summary>False for « Sans période »: no due date, no status, never « En retard ».</summary>
     public bool HasPeriod => IntervalRules.HasPeriod(IntervalMonths);
 
+    /// <summary>
+    /// « À renseigner »: a period but no due date, because there is no intervention yet to start from (the application never guesses
+    /// a date). No status either: a neutral badge stands where the status and the due date would be.
+    /// </summary>
+    public bool NeedsFirstIntervention => HasPeriod && string.IsNullOrWhiteSpace(NextDueDate);
+
     /// <summary>« C'est fait », M3 create / edit (owner, RW, tenant with the right).</summary>
     public bool CanLog { get; init; }
 

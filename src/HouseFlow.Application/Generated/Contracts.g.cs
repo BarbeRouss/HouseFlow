@@ -527,10 +527,11 @@ namespace HouseFlow.Contracts
     /// <br/>- up_to_date : À jour (`nextDueDate &gt; aujourd'hui + fenêtre`)
     /// <br/>La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
     /// <br/>3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois.
-    /// <br/>- none : aucun type d'entretien avec période (maison / appareil), ou entretien sans période
-    /// <br/>  (`intervalMonths` nul, qui n'a ni échéance ni statut)
+    /// <br/>- none : aucun type d'entretien avec échéance (maison / appareil), ou entretien sans échéance : « Sans période »
+    /// <br/>  (`intervalMonths` nul) ou « À renseigner » (avec période, `AfterLastTime`, sans aucune intervention) ; ces
+    /// <br/>  entretiens n'ont ni échéance ni statut
     /// <br/>Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent ; les entretiens sans
-    /// <br/>période sont ignorés (ni dans les compteurs, ni dans le score).
+    /// <br/>échéance sont ignorés (ni dans les compteurs, ni dans le score).
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -695,7 +696,7 @@ namespace HouseFlow.Contracts
         public int? UpToDateCount { get; }
 
         /// <summary>
-        /// Nombre total de types d'entretien avec période de la maison (les entretiens « Sans période » n'y sont pas comptés)
+        /// Nombre total de types d'entretien avec échéance de la maison (les entretiens « Sans période » et « À renseigner » n'y sont pas comptés)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenancesCount")]
         public int? MaintenancesCount { get; }
@@ -1004,7 +1005,7 @@ namespace HouseFlow.Contracts
         public int? UpToDateCount { get; }
 
         /// <summary>
-        /// Nombre de types d'entretien définis, y compris « Sans période ». Ces derniers n'ont pas de statut :
+        /// Nombre de types d'entretien définis, y compris « Sans période » et « À renseigner ». Ces derniers n'ont pas de statut :
         /// <br/>ils ne sont dans aucun des compteurs `upToDateCount` / `pendingCount` / `overdueCount` (le total de
         /// <br/>« {upToDateCount}/… à jour » est donc leur somme).
         /// <br/>
@@ -1078,11 +1079,11 @@ namespace HouseFlow.Contracts
     public partial class CreateMaintenanceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @intervalMonths, LastIntervention? @lastIntervention, string @name, string? @notes, ScheduleMode? @scheduleMode)
+        public CreateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @intervalMonths, System.DateOnly? @lastInterventionDate, string @name, string? @notes, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.IntervalMonths = @intervalMonths;
-            this.LastIntervention = @lastIntervention;
+            this.LastInterventionDate = @lastInterventionDate;
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
@@ -1098,7 +1099,7 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// Nombre de mois calendaires entre deux échéances (1, 3, 6, 12, 24 ou tout n de 1 à 120 ; 12 = 1 an).
         /// <br/>`null` = « Sans période » : aucune échéance ni statut. `scheduleMode`, `anchorDay`, `anchorMonth`,
-        /// <br/>`anchorYear`, `FixedDate` et `lastIntervention` sont alors refusés (400).
+        /// <br/>`anchorYear`, `FixedDate` et `lastInterventionDate` sont alors refusés (400).
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("intervalMonths")]
@@ -1106,10 +1107,15 @@ namespace HouseFlow.Contracts
         public int? IntervalMonths { get; }
 
         /// <summary>
-        /// Dernière intervention connue (R2). Omis = `Unknown`.
+        /// Date de la dernière intervention connue (jour calendaire `yyyy-MM-dd`, voir Conventions). Présente : une
+        /// <br/>intervention est créée à cette date, sans note, et l'échéance en découle. Omise ou `null` : aucune
+        /// <br/>intervention (l'application ne devine jamais de date) : l'entretien est « À renseigner » en
+        /// <br/>`AfterLastTime`, ou suit la grille à partir de `today` en `FixedDate`. Entre 1900-01-01 et `today`
+        /// <br/>de l'appelant (400 sinon).
+        /// <br/>
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("lastIntervention")]
-        public LastIntervention? LastIntervention { get; }
+        [System.Text.Json.Serialization.JsonPropertyName("lastInterventionDate")]
+        public System.DateOnly? LastInterventionDate { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("scheduleMode")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ScheduleMode>))]
@@ -1161,64 +1167,6 @@ namespace HouseFlow.Contracts
     }
 
     /// <summary>
-    /// Choix « Dernière intervention » à la création d'un appareil ou d'un type (R2) :
-    /// <br/>- `Date` (+ `date`) : un enregistrement est créé à la date exacte donnée, sans note ; l'échéance en
-    /// <br/>  découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (`today` de l'appelant) :
-    /// <br/>  une date future ou antérieure à 1900 est refusée (400). C'est le choix proposé par l'interface.
-    /// <br/>- `Unknown` (« Je ne sais pas ») : aucun enregistrement, échéance = création + 30 jours.
-    /// <br/>- `Month` (+ `year`, `month`) : un enregistrement est créé au 1er du mois choisi, avec la
-    /// <br/>  note « Date approximative (mois) » ; l'échéance en découle. Mois futur refusé (400). Conservé
-    /// <br/>  pour les clients existants, non proposé par l'interface.
-    /// <br/>- `Older` : aucun enregistrement, échéance = date de création. Conservé pour les clients existants,
-    /// <br/>  non proposé par l'interface.
-    /// <br/>
-    /// <br/>`date` n'a d'effet que pour `Date` ; `year` et `month` que pour `Month` (ignorés pour les autres kinds).
-    /// <br/>Ajouter la valeur `Date` et le champ `date` à une requête est rétrocompatible (ADR-003).
-    /// <br/>
-    /// </summary>
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class LastIntervention
-    {
-        [System.Text.Json.Serialization.JsonConstructor]
-        public LastIntervention(System.DateOnly? @date, LastInterventionKind @kind, int? @month, int? @year)
-        {
-            this.Kind = @kind;
-            this.Date = @date;
-            this.Year = @year;
-            this.Month = @month;
-        }
-
-        [System.Text.Json.Serialization.JsonPropertyName("kind")]
-        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<LastInterventionKind>))]
-        public LastInterventionKind Kind { get; }
-
-        /// <summary>
-        /// Jour calendaire `yyyy-MM-dd` de la dernière intervention (kind `Date`, voir Conventions)
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("date")]
-        public System.DateOnly? Date { get; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("year")]
-        [System.ComponentModel.DataAnnotations.Range(1900, int.MaxValue)]
-        public int? Year { get; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("month")]
-        [System.ComponentModel.DataAnnotations.Range(1, 12)]
-        public int? Month { get; }
-
-        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
-
-        [System.Text.Json.Serialization.JsonExtensionData]
-        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
-        {
-            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
-            set { _additionalProperties = value; }
-        }
-
-    }
-
-    /// <summary>
     /// Mise à jour partielle : ce qui est omis garde sa valeur. La validation porte sur l'état obtenu
     /// <br/>**après fusion** avec l'existant (voir `ScheduleMode`).
     /// <br/>
@@ -1227,7 +1175,7 @@ namespace HouseFlow.Contracts
     public partial class UpdateMaintenanceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @intervalMonths, LastIntervention? @lastIntervention, string? @name, string? @notes, ScheduleMode? @scheduleMode)
+        public UpdateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @intervalMonths, string? @name, string? @notes, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
             this.IntervalMonths = @intervalMonths;
@@ -1236,7 +1184,6 @@ namespace HouseFlow.Contracts
             this.AnchorMonth = @anchorMonth;
             this.AnchorYear = @anchorYear;
             this.Notes = @notes;
-            this.LastIntervention = @lastIntervention;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("name")]
@@ -1291,15 +1238,6 @@ namespace HouseFlow.Contracts
         [System.ComponentModel.DataAnnotations.StringLength(2000)]
         public string? Notes { get; }
 
-        /// <summary>
-        /// Dernière intervention connue (R2), pour un type **avec période et sans aucun enregistrement** : fixe
-        /// <br/>l'échéance de départ (voir `LastIntervention`). Omis = inchangé. Refusé (400) si le type a déjà
-        /// <br/>des enregistrements ou si la période obtenue est nulle (« Sans période »).
-        /// <br/>
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("lastIntervention")]
-        public LastIntervention? LastIntervention { get; }
-
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -1315,6 +1253,7 @@ namespace HouseFlow.Contracts
     /// Mode de planification de l'échéance. Omis = `AfterLastTime` à la création, valeur existante à la
     /// <br/>modification.
     /// <br/>- `AfterLastTime` (« Après la dernière fois », défaut) : échéance = dernière intervention + période.
+    /// <br/>  Sans aucune intervention : pas d'échéance, l'entretien est « À renseigner » (voir `MaintenanceStatus`).
     /// <br/>  Aucun ancrage (`anchorDay` / `anchorMonth` / `anchorYear` refusés, 400).
     /// <br/>- `FixedDate` (« À date fixe ») : l'échéance revient à une date fixe du calendrier, quelle que soit la
     /// <br/>  date réelle de la dernière intervention. Règles (400 sinon) : `intervalMonths` non nul ;
@@ -1326,9 +1265,10 @@ namespace HouseFlow.Contracts
     /// <br/>  `intervalMonths` mois à partir du mois `anchorMonth` (et de l'année `anchorYear` quand elle est requise) ;
     /// <br/>  un jour absent du mois (31 en avril) donne le dernier jour du mois.
     /// <br/>  Un entretien **couvre l'occurrence la plus proche de sa date** (la prochaine en cas d'égalité) et
-    /// <br/>  l'échéance est l'occurrence suivante ; les occurrences manquées ne sont pas rattrapées. Sans
-    /// <br/>  historique : date de création (« Plus ancien »), ou première occurrence à partir de création + 30 jours
-    /// <br/>  (« Je ne sais pas »).
+    /// <br/>  l'échéance est l'occurrence suivante ; les occurrences manquées ne sont pas rattrapées (une seule
+    /// <br/>  intervention remet à jour). Sans intervention : première occurrence à partir de `today` (aujourd'hui
+    /// <br/>  inclus) ; une date passée saisie à la création ne fait que fixer la grille, elle ne rend pas l'entretien
+    /// <br/>  en retard.
     /// <br/>  Repasser en `AfterLastTime` efface l'ancrage (jour, mois, année).
     /// <br/>
     /// </summary>
@@ -1449,17 +1389,17 @@ namespace HouseFlow.Contracts
 
     /// <summary>
     /// Les champs de `CreateMaintenanceRequest` qui décident de l'échéance, avec la même validation
-    /// <br/>(`name` et `notes` n'y entrent pas). `lastIntervention` omis = `Unknown`.
+    /// <br/>(`name` et `notes` n'y entrent pas). `lastInterventionDate` omis = aucune intervention.
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class MaintenancePreviewItem
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenancePreviewItem(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int @intervalMonths, LastIntervention? @lastIntervention, ScheduleMode? @scheduleMode)
+        public MaintenancePreviewItem(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int @intervalMonths, System.DateOnly? @lastInterventionDate, ScheduleMode? @scheduleMode)
         {
             this.IntervalMonths = @intervalMonths;
-            this.LastIntervention = @lastIntervention;
+            this.LastInterventionDate = @lastInterventionDate;
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
@@ -1473,8 +1413,11 @@ namespace HouseFlow.Contracts
         [System.ComponentModel.DataAnnotations.Range(1, 120)]
         public int IntervalMonths { get; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("lastIntervention")]
-        public LastIntervention? LastIntervention { get; }
+        /// <summary>
+        /// Date de la dernière intervention (comme à la création) ; omise ou `null` = aucune intervention.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("lastInterventionDate")]
+        public System.DateOnly? LastInterventionDate { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("scheduleMode")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ScheduleMode>))]
@@ -1534,7 +1477,7 @@ namespace HouseFlow.Contracts
     public partial class MaintenancePreviewResult
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenancePreviewResult(System.DateOnly @nextDueDate, MaintenancePreviewResultStatus @status)
+        public MaintenancePreviewResult(System.DateOnly? @nextDueDate, MaintenancePreviewResultStatus @status)
         {
             this.NextDueDate = @nextDueDate;
             this.Status = @status;
@@ -1542,13 +1485,16 @@ namespace HouseFlow.Contracts
 
         /// <summary>
         /// Échéance qu'aurait l'entretien créé aujourd'hui (jour calendaire `yyyy-MM-dd`, voir Conventions).
+        /// <br/>`null` = « À renseigner » : `AfterLastTime` sans `lastInterventionDate`.
+        /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
-        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        public System.DateOnly NextDueDate { get; }
+        public System.DateOnly? NextDueDate { get; }
 
         /// <summary>
-        /// Statut R1 de cette échéance à la date `today` de l'appelant (voir `MaintenanceStatus`).
+        /// Statut R1 de cette échéance à la date `today` de l'appelant (voir `MaintenanceStatus`) ;
+        /// <br/>`none` quand `nextDueDate` est nul (« À renseigner »).
+        /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
@@ -1582,7 +1528,7 @@ namespace HouseFlow.Contracts
         }
 
         /// <summary>
-        /// `none` pour un type `Sans période` (`intervalMonths` nul) : ni échéance ni statut
+        /// `none` pour un type `Sans période` (`intervalMonths` nul) ou « À renseigner » (sans intervention, `AfterLastTime`) : ni échéance ni statut
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceWithStatusStatus>))]
@@ -1595,9 +1541,10 @@ namespace HouseFlow.Contracts
         public System.DateOnly? LastInterventionDate { get; }
 
         /// <summary>
-        /// Jour calendaire `yyyy-MM-dd` (voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois ; sans
-        /// <br/>historique, création + 30 jours (« Je ne sais pas ») ou date de création
-        /// <br/>(« Plus ancien »). Nulle **seulement** si `intervalMonths` est nul (« Sans période »).
+        /// Jour calendaire `yyyy-MM-dd` (voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois
+        /// <br/>(`AfterLastTime`) ou date suivante de la grille (`FixedDate`) ; sans intervention en `FixedDate`, première
+        /// <br/>date de la grille à partir de `today`. Nulle si `intervalMonths` est nul (« Sans période ») ou si l'entretien
+        /// <br/>est « À renseigner » (`AfterLastTime` sans aucune intervention) : l'application ne devine jamais de date.
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
@@ -1782,7 +1729,7 @@ namespace HouseFlow.Contracts
 
         /// <summary>
         /// Prochaine échéance de l'entretien après cet enregistrement (R2, jour calendaire `yyyy-MM-dd`) ;
-        /// <br/>null pour un entretien « Sans période ». Affichée par « Prochain : … » après « C'est fait ».
+        /// <br/>null pour un entretien « Sans période » ou « À renseigner » (sans échéance). Affichée par « Prochain : … » après « C'est fait ».
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenanceNextDueDate")]
@@ -1882,7 +1829,7 @@ namespace HouseFlow.Contracts
         public DueDateStatus? Status { get; }
 
         /// <summary>
-        /// Jamais nulle (R2). Jour calendaire `yyyy-MM-dd` (voir Conventions)
+        /// Jamais nulle (les entretiens sans échéance ne sont pas listés). Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
         public System.DateOnly? NextDueDate { get; }
@@ -3370,24 +3317,6 @@ namespace HouseFlow.Contracts
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public enum LastInterventionKind
-    {
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Unknown")]
-        Unknown = 0,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Older")]
-        Older = 1,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Month")]
-        Month = 2,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Date")]
-        Date = 3,
-
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public enum MaintenanceScheduleMode
     {
 
@@ -3411,6 +3340,9 @@ namespace HouseFlow.Contracts
 
         [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
         Overdue = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"none")]
+        None = 3,
 
     }
 

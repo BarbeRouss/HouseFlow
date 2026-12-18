@@ -161,6 +161,7 @@
     "noPeriod": "Sans période",
     "lastDone": "Dernier : {date}",
     "neverRecorded": "Jamais enregistré",
+    "toFill": "À renseigner",
     "providerPlaceholder": "Nom de l'entreprise",
     "providerHint": "Indiquez une raison sociale ou un nom d'entreprise, sans coordonnées personnelles.",
     "notesSensitiveDataHint": "N'indiquez pas de données sensibles (santé, etc.).",
@@ -612,11 +613,9 @@
     "moreLabel": "et {count} {count, plural, one {autre membre} other {autres membres}}"
   },
   "lastIntervention": {
-    "label": "Dernière intervention",
-    "unknown": "Je ne sais pas",
-    "precise": "Date précise",
+    "label": "Date de la dernière intervention",
+    "optional": "· facultatif",
     "date": "Date de la dernière intervention",
-    "chooseDate": "Choisissez la date",
     "dateFuture": "La date ne peut pas être dans le futur",
     "dateTooOld": "La date ne peut pas être avant 1900"
   },

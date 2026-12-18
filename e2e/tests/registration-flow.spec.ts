@@ -2,6 +2,7 @@ import { test, expect, createHouseViaApi, registerViaApi, addRefreshCookie, gene
 import { RegisterPage } from '../pages/register-page';
 import { SetupPage } from '../pages/setup-page';
 import { LoginPage } from '../pages/login-page';
+import { isoDaysAhead } from '../fixtures/maintenance-seed';
 
 const PASSWORD = 'TestPassword123!';
 const API_URL = process.env.API_URL || 'http://localhost:5203';
@@ -45,18 +46,22 @@ test.describe('Registration and setup', () => {
     await expect(setup.frequency('gasBoiler')).toHaveValue('12');
     await expect(setup.createTasks).toContainText('Créer mes 2 entretiens');
 
-    // « Date précise » without its date blocks the creation (« Choisissez la date »).
+    // « Date de la dernière intervention » is optional: one date field, empty, which does not block the creation.
     const lastYear = String(new Date().getFullYear() - 1);
-    await expect(setup.lastDate('gasBoiler')).toHaveCount(0); // the field only appears for « Date précise »
-    await setup.preciseDateChoice('gasBoiler').click();
     await expect(setup.lastDate('gasBoiler')).toHaveValue('');
+    await expect(setup.lastDateHint('gasBoiler')).toHaveCount(0);
+    await expect(setup.createTasks).toBeEnabled();
+    // A future date is refused (error under the field, creation blocked) until it is corrected or emptied.
+    await setup.lastDate('gasBoiler').fill(isoDaysAhead(3));
+    await expect(setup.lastDateHint('gasBoiler')).toContainText('La date ne peut pas être dans le futur');
     await expect(setup.createTasks).toBeDisabled();
-    await expect(page.getByTestId('setup-last-gasBoiler-hint')).toHaveText('Choisissez la date');
     await setup.lastDate('gasBoiler').fill(`${lastYear}-03-14`);
+    await expect(setup.lastDateHint('gasBoiler')).toHaveCount(0);
     await expect(setup.createTasks).toBeEnabled();
 
-    // Live preview: one line per selected device.
+    // Live preview: one line per selected device; the one without date reads « À renseigner » (no guessed due date), the dated one does not.
     await expect(setup.previewRows).toHaveCount(2);
+    await expect(setup.preview.getByTestId('setup-preview-due').filter({ hasText: 'À renseigner' })).toHaveCount(1);
 
     await setup.createTasks.click();
     await expect(page).toHaveURL(/\/fr\/dashboard$/, { timeout: 15000 });
@@ -89,8 +94,8 @@ test.describe('Registration and setup', () => {
     // The live schedule uses the edited name.
     await expect(setup.previewRows).toHaveCount(1);
     await expect(setup.previewRows.first()).toContainText('Révision du brûleur');
-    // Its due date and status come from the API (POST /maintenances/preview): « Je ne sais pas » → creation + 30 days.
-    await expect(setup.previewRows.first().getByTestId('setup-preview-due')).toHaveText('Dans 30 j');
+    // Its due date and status come from the API (POST /maintenances/preview): no date of the last intervention → « À renseigner ».
+    await expect(setup.previewRows.first().getByTestId('setup-preview-due')).toHaveText('À renseigner');
 
     await setup.createTasks.click();
     await expect(page).toHaveURL(/\/fr\/dashboard$/, { timeout: 15000 });
@@ -102,6 +107,9 @@ test.describe('Registration and setup', () => {
     expect(types).toHaveLength(1);
     expect(types[0].name).toBe('Révision du brûleur');
     expect(types[0].intervalMonths).toBe(6);
+    // Created without intervention: no due date, no status.
+    expect(types[0].nextDueDate ?? null).toBeNull();
+    expect(types[0].status).toBe('none');
   });
 
   test('"Passer" on P05 goes to the dashboard without creating a house', async ({ page }) => {

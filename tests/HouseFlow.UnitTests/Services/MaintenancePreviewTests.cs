@@ -37,11 +37,8 @@ public class MaintenancePreviewTests
 
     private static DateOnly Date(int y, int m, int d) => new(y, m, d);
 
-    private static LastInterventionDto Unknown => new(null, LastInterventionKind.Unknown, null, null);
-    private static LastInterventionDto OnDay(DateOnly day) => new(day, LastInterventionKind.Date, null, null);
-
     private static MaintenancePreviewItemDto Item(
-        int intervalMonths, LastInterventionDto? last = null, bool fixedDate = false,
+        int intervalMonths, DateOnly? last = null, bool fixedDate = false,
         int? day = null, int? month = null, int? year = null) =>
         new(day, month, year, intervalMonths, last, fixedDate ? ContractScheduleMode.FixedDate : null);
 
@@ -51,68 +48,70 @@ public class MaintenancePreviewTests
     // ---------------------------------------------------------------- the due date and the status
 
     [Fact]
-    public void Preview_IsTheDueDateAndStatusOfTheCreatedType_InTheCallersToday()
+    public void Preview_WithoutLastInterventionDate_AfterLastTime_HasNoDueDate_NoStatus()
     {
-        // « Je ne sais pas »: today + 30 days (R2), with the caller's today (not the server's UTC day).
-        var result = PreviewOne(Item(12, Unknown));
+        // « À renseigner »: the application never guesses a date (no today + 30 days any more).
+        var result = PreviewOne(Item(12));
 
-        result.NextDueDate.Should().Be(Today.AddDays(30));
-        result.Status.Should().Be(MaintenanceStatuses.Pending); // 30 days < 37 days (10 % of a year)
-    }
-
-    [Fact]
-    public void Preview_WithoutLastIntervention_IsUnknown()
-    {
-        PreviewOne(Item(12)).NextDueDate.Should().Be(Today.AddDays(30));
-        PreviewOne(Item(1)).Status.Should().Be(MaintenanceStatuses.UpToDate); // 30 days, window 3-4 days
+        result.NextDueDate.Should().BeNull();
+        result.Status.Should().Be(MaintenanceStatuses.None);
+        PreviewOne(Item(1)).NextDueDate.Should().BeNull();
     }
 
     [Fact]
     public void Preview_Date_IsTheExactDayPlusThePeriod_AndItsStatus()
     {
-        var recent = PreviewOne(Item(12, OnDay(Today.AddMonths(-3))));
+        var recent = PreviewOne(Item(12, Today.AddMonths(-3)));
         recent.NextDueDate.Should().Be(Today.AddMonths(-3).AddMonths(12));
         recent.Status.Should().Be(MaintenanceStatuses.UpToDate);
 
-        var old = PreviewOne(Item(12, OnDay(Today.AddYears(-3))));
+        var old = PreviewOne(Item(12, Today.AddYears(-3)));
         old.NextDueDate.Should().Be(Today.AddYears(-3).AddMonths(12));
         old.Status.Should().Be(MaintenanceStatuses.Overdue);
 
-        var soon = PreviewOne(Item(12, OnDay(Today.AddMonths(-12).AddDays(10))));
+        var soon = PreviewOne(Item(12, Today.AddMonths(-12).AddDays(10)));
         soon.Status.Should().Be(MaintenanceStatuses.Pending);
     }
 
     [Fact]
-    public void Preview_FixedDate_Unknown_IsTheFirstOccurrenceFromTodayPlus30()
+    public void Preview_FixedDate_WithoutDate_IsTheFirstOccurrenceFromToday()
     {
-        var from = Today.AddDays(30);
+        // The grid starts from the caller's today, today included.
+        PreviewOne(Item(1, null, fixedDate: true, day: Today.Day)).NextDueDate.Should().Be(Today);
 
-        var monthly = PreviewOne(Item(1, Unknown, fixedDate: true, day: 15)).NextDueDate;
-        monthly.Day.Should().Be(15);
-        monthly.Should().BeOnOrAfter(from).And.BeBefore(from.AddMonths(1).AddDays(1));
+        var monthly = PreviewOne(Item(1, null, fixedDate: true, day: 9)).NextDueDate!.Value;
+        monthly.Day.Should().Be(9);
+        monthly.Should().BeOnOrAfter(Today).And.BeBefore(Today.AddMonths(1).AddDays(1));
 
-        var yearly = PreviewOne(Item(12, Unknown, fixedDate: true, day: 1, month: 10)).NextDueDate;
+        var yearly = PreviewOne(Item(12, null, fixedDate: true, day: 1, month: 10)).NextDueDate!.Value;
         (yearly.Month, yearly.Day).Should().Be((10, 1));
-        yearly.Should().BeOnOrAfter(from).And.BeBefore(from.AddYears(1).AddDays(1));
+        yearly.Should().BeOnOrAfter(Today).And.BeBefore(Today.AddYears(1).AddDays(1));
 
         // 2 ans from 2027: the year sets the phase (2027, 2029, 2031…).
-        var biennial = PreviewOne(Item(24, Unknown, fixedDate: true, day: 1, month: 10, year: 2027)).NextDueDate;
+        var biennial = PreviewOne(Item(24, null, fixedDate: true, day: 1, month: 10, year: 2027)).NextDueDate!.Value;
         (biennial.Month, biennial.Day).Should().Be((10, 1));
         (biennial.Year % 2).Should().Be(1);
-        biennial.Should().BeOnOrAfter(from).And.BeBefore(from.AddYears(2).AddDays(1));
+        biennial.Should().BeOnOrAfter(Today).And.BeBefore(Today.AddYears(2).AddDays(1));
+    }
+
+    [Fact]
+    public void Preview_FixedDate_WithoutDate_IsNeverLate_WhateverTheGrid()
+    {
+        PreviewOne(Item(1, null, fixedDate: true, day: 9)).Status.Should().NotBe(MaintenanceStatuses.Overdue);
+        PreviewOne(Item(1, null, fixedDate: true, day: Today.Day)).Status.Should().Be(MaintenanceStatuses.Pending); // due today: not late
     }
 
     [Fact]
     public void Preview_FixedDate_Date_IsTheOccurrenceAfterTheOneTheRecordCovers()
     {
         // A record on 10 May covers 1 May (nearest): due 1 June.
-        PreviewOne(Item(1, OnDay(Date(2026, 5, 10)), fixedDate: true, day: 1)).NextDueDate.Should().Be(Date(2026, 6, 1));
+        PreviewOne(Item(1, Date(2026, 5, 10), fixedDate: true, day: 1)).NextDueDate.Should().Be(Date(2026, 6, 1));
         // Old enough: the next grid occurrence is in the past, the type is overdue straight away.
-        var old = PreviewOne(Item(12, OnDay(Date(2020, 1, 10)), fixedDate: true, day: 1, month: 10));
+        var old = PreviewOne(Item(12, Date(2020, 1, 10), fixedDate: true, day: 1, month: 10));
         old.NextDueDate.Should().Be(Date(2020, 10, 1));
         old.Status.Should().Be(MaintenanceStatuses.Overdue);
         // 2 ans from 2027.
-        PreviewOne(Item(24, OnDay(Date(2026, 3, 14)), fixedDate: true, day: 1, month: 10, year: 2027))
+        PreviewOne(Item(24, Date(2026, 3, 14), fixedDate: true, day: 1, month: 10, year: 2027))
             .NextDueDate.Should().Be(Date(2027, 10, 1));
     }
 
@@ -122,8 +121,8 @@ public class MaintenancePreviewTests
     [InlineData(12)]
     public void Preview_FixedDate_AYearTheGridDoesNotNeedIsIgnored_SoTheClientNeverDecidesWhetherToSendIt(int months)
     {
-        var withYear = PreviewOne(Item(months, Unknown, fixedDate: true, day: 1, month: 10, year: 2031));
-        var without = PreviewOne(Item(months, Unknown, fixedDate: true, day: 1, month: 10));
+        var withYear = PreviewOne(Item(months, null, fixedDate: true, day: 1, month: 10, year: 2031));
+        var without = PreviewOne(Item(months, null, fixedDate: true, day: 1, month: 10));
 
         withYear.NextDueDate.Should().Be(without.NextDueDate);
     }
@@ -133,18 +132,18 @@ public class MaintenancePreviewTests
     {
         var response = Service().PreviewMaintenances(new MaintenancePreviewRequestDto(new[]
         {
-            Item(12, Unknown),
-            Item(6, OnDay(Date(2026, 3, 1))),
-            Item(24, OnDay(Date(2026, 6, 1))),
+            Item(12),
+            Item(6, Date(2026, 3, 1)),
+            Item(24, Date(2026, 6, 1)),
         }));
 
-        response.Items.Select(i => i.NextDueDate).Should().Equal(Today.AddDays(30), Date(2026, 9, 1), Date(2028, 6, 1));
+        response.Items.Select(i => i.NextDueDate).Should().Equal(null, Date(2026, 9, 1), Date(2028, 6, 1));
     }
 
     [Fact]
     public async Task Preview_WritesNothing()
     {
-        PreviewOne(Item(12, OnDay(Date(2026, 3, 1))));
+        PreviewOne(Item(12, Date(2026, 3, 1)));
 
         (await _context.Maintenances.CountAsync()).Should().Be(0);
         (await _context.Interventions.CountAsync()).Should().Be(0);
@@ -155,9 +154,9 @@ public class MaintenancePreviewTests
     {
         var response = Service().PreviewMaintenances(new MaintenancePreviewRequestDto(new[]
         {
-            Item(12, OnDay(Today.AddYears(-3))),
-            Item(12, Unknown),
-            Item(12, OnDay(Today)),
+            Item(12, Today.AddYears(-3)),
+            Item(12),
+            Item(12, Today),
         }));
 
         // As the API serialises it (web defaults + string enums): « overdue » / « pending » / « up_to_date », a plain yyyy-MM-dd day.
@@ -168,8 +167,9 @@ public class MaintenancePreviewTests
         using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(response, options));
         var items = json.RootElement.GetProperty("items").EnumerateArray().ToList();
 
-        items.Select(i => i.GetProperty("status").GetString()).Should().Equal("overdue", "pending", "up_to_date");
-        items[1].GetProperty("nextDueDate").GetString().Should().Be(Today.AddDays(30).ToString("yyyy-MM-dd"));
+        items.Select(i => i.GetProperty("status").GetString()).Should().Equal("overdue", "none", "up_to_date");
+        items[1].GetProperty("nextDueDate").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null); // « À renseigner »
+        items[0].GetProperty("nextDueDate").GetString().Should().Be(Today.AddYears(-3).AddMonths(12).ToString("yyyy-MM-dd"));
     }
 
     // ---------------------------------------------------------------- the same refusals as the creation
@@ -180,7 +180,7 @@ public class MaintenancePreviewTests
     [InlineData(121)]
     public void Preview_IntervalOutOfRange_IsRefused(int months)
     {
-        var preview = () => PreviewOne(Item(months, Unknown));
+        var preview = () => PreviewOne(Item(months));
 
         preview.Should().Throw<InvalidOperationException>();
     }
@@ -188,7 +188,7 @@ public class MaintenancePreviewTests
     [Fact]
     public void Preview_FixedDateWithoutAnAnchor_IsRefused()
     {
-        var preview = () => PreviewOne(Item(12, Unknown, fixedDate: true));
+        var preview = () => PreviewOne(Item(12, null, fixedDate: true));
 
         preview.Should().Throw<InvalidOperationException>();
     }
@@ -196,7 +196,7 @@ public class MaintenancePreviewTests
     [Fact]
     public void Preview_AnAnchorWithoutAFixedDate_IsRefused()
     {
-        var preview = () => PreviewOne(Item(12, Unknown, day: 1, month: 10));
+        var preview = () => PreviewOne(Item(12, null, day: 1, month: 10));
 
         preview.Should().Throw<InvalidOperationException>();
     }
@@ -204,17 +204,17 @@ public class MaintenancePreviewTests
     [Fact]
     public void Preview_ADateInTheFuture_IsRefused_AgainstTheCallersToday()
     {
-        var preview = () => PreviewOne(Item(12, OnDay(Today.AddDays(1))));
+        var preview = () => PreviewOne(Item(12, Today.AddDays(1)));
 
         preview.Should().Throw<InvalidOperationException>();
         // Today itself is fine.
-        PreviewOne(Item(12, OnDay(Today))).NextDueDate.Should().Be(Today.AddMonths(12));
+        PreviewOne(Item(12, Today)).NextDueDate.Should().Be(Today.AddMonths(12));
     }
 
     [Fact]
-    public void Preview_DateKindWithoutADate_IsRefused()
+    public void Preview_ADateBefore1900_IsRefused()
     {
-        var preview = () => PreviewOne(Item(12, new LastInterventionDto(null, LastInterventionKind.Date, null, null)));
+        var preview = () => PreviewOne(Item(12, Date(1899, 12, 31)));
 
         preview.Should().Throw<InvalidOperationException>();
     }
@@ -227,16 +227,16 @@ public class MaintenancePreviewTests
         await SeedDeviceAsync();
         var cases = new[]
         {
-            Item(12, Unknown),
-            Item(6, OnDay(Today.AddMonths(-5))),
-            Item(1, OnDay(Today.AddDays(-20)), fixedDate: true, day: 1),
-            Item(12, Unknown, fixedDate: true, day: 31, month: 10),
-            Item(3, OnDay(Today.AddMonths(-2)), fixedDate: true, day: 15, month: 11),
-            Item(24, Unknown, fixedDate: true, day: 1, month: 10, year: 2027),
-            Item(18, OnDay(Date(2020, 1, 10)), fixedDate: true, day: 15, month: 1, year: 2026),
-            Item(12, Unknown, fixedDate: true, day: 1, month: 10, year: 2031), // a year the grid does not need
-            Item(7, OnDay(Today.AddMonths(-6))),
-            Item(1, Unknown),
+            Item(12),
+            Item(6, Today.AddMonths(-5)),
+            Item(1, Today.AddDays(-20), fixedDate: true, day: 1),
+            Item(12, null, fixedDate: true, day: 31, month: 10),
+            Item(3, Today.AddMonths(-2), fixedDate: true, day: 15, month: 11),
+            Item(24, null, fixedDate: true, day: 1, month: 10, year: 2027),
+            Item(18, Date(2020, 1, 10), fixedDate: true, day: 15, month: 1, year: 2026),
+            Item(12, null, fixedDate: true, day: 1, month: 10, year: 2031), // a year the grid does not need
+            Item(7, Today.AddMonths(-6)),
+            Item(1),
         };
         var previews = Service().PreviewMaintenances(new MaintenancePreviewRequestDto(cases)).Items.ToList();
 
@@ -244,7 +244,7 @@ public class MaintenancePreviewTests
         {
             var c = cases[i];
             var created = await Service().CreateMaintenanceAsync(_deviceId, new CreateMaintenanceRequestDto(
-                $"Type {i}", c.IntervalMonths, c.LastIntervention,
+                $"Type {i}", c.IntervalMonths, c.LastInterventionDate,
                 c.ScheduleMode is { } mode ? Enum.Parse<Core.Entities.ScheduleMode>(mode.ToString()) : null,
                 c.AnchorDay, c.AnchorMonth, c.AnchorYear), _ownerId);
 
@@ -273,7 +273,7 @@ public class MaintenancePreviewTests
     public async Task CreateIntervention_BackDatedRecord_DoesNotMoveTheNextDueDate()
     {
         await SeedDeviceAsync();
-        var type = await Service().CreateMaintenanceAsync(_deviceId, new CreateMaintenanceRequestDto("Entretien", 12, OnDay(Date(2026, 6, 1))), _ownerId);
+        var type = await Service().CreateMaintenanceAsync(_deviceId, new CreateMaintenanceRequestDto("Entretien", 12, Date(2026, 6, 1)), _ownerId);
 
         var done = await Service().CreateInterventionAsync(type.Id,
             new CreateInterventionRequestDto(cost: null, date: Date(2026, 1, 10), notes: null, provider: null), _ownerId);

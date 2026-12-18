@@ -29,7 +29,7 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 2. **P06 : chaque équipement coché affiche 3 champs**, dans cet ordre :
    - **Nom de l'entretien** : pré-rempli depuis le catalogue, modifiable, requis, 100 caractères maximum. S'il est vidé, il reprend la valeur par défaut quand on quitte le champ.
    - **Fréquence** : liste 3 mois / 6 mois / 1 an / 2 ans, pré-remplie depuis le catalogue.
-   - **Dernière intervention** : deux choix, règle R2 (`radiogroup`) : « Je ne sais pas » (défaut), « Date précise ». Le champ date (natif, `aria-label` « Date de la dernière intervention », cible tactile 44 px) n'apparaît que sous « Date précise », vide ; enregistrer est bloqué tant qu'il est vide (« Choisissez la date »), futur (« La date ne peut pas être dans le futur ») ou avant 1900. Revenir à « Je ne sais pas » masque le champ et oublie la date. Compact : les deux choix sur une ligne, ou sur deux si la largeur manque, sans troncature ; le champ date s'affiche sous les choix.
+   - **Date de la dernière intervention** (facultatif, #478) : un champ date natif (`data-testid` `setup-last-{id}-date`, cible tactile 44 px), vide par défaut ; vide = aucune intervention, l'application ne devine pas de date (l'entretien est « À renseigner »). Enregistrer est bloqué si la date est dans le futur (« La date ne peut pas être dans le futur ») ou avant 1900. Plus de choix « Je ne sais pas » / « Date précise ».
 3. **P11 Compte : une seule colonne de 720 px, sans menu latéral.** Les ancres `#profil`, `#preferences`, etc. restent dans l'URL.
 4. **Icône de l'app : maison-calendrier dont une case prend la couleur du statut** (détails dans la section Assets).
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
@@ -169,6 +169,9 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   « Dernier : 8 oct. 2026 » ou « Jamais enregistré » en 15/600 `muted-foreground`. Jamais d'échéance, de « dans n j » ni de
   « en retard ». « C'est fait » reste en contour. Dans M4, « Sans période » est la dernière option de la liste de fréquence
   (EN « No period ») ; elle masque la planification, l'ancrage et « Prochaine échéance ».
+- **Entretien « À renseigner »** (#478 : une période en « Après la dernière fois », aucune intervention, donc aucune échéance) : la fréquence reste affichée et la
+  colonne d'échéance affiche le badge neutre « À renseigner » (EN « To fill in ») en 15/600 `muted-foreground`, point `input` ; ni statut, ni « dans n j », ni « en retard ».
+  Il passe après les entretiens avec échéance dans la liste d'un appareil.
 - Sur la ligne d'un appareil (P09) qui n'a que des entretiens sans période : « Sans période » en `muted-foreground` à la place de
   la pastille de statut et de la fraction.
 
@@ -246,13 +249,13 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   qu'il est vide) qui remplace jour, mois et année (3 mois, 6 mois, 1 an : jour et mois comptent ; 2 ans, Autre : l'année compte aussi), puis la phrase relue
   (`type-fixed-summary`, `aria-live="polite"`) : « le 1er octobre, tous les 1 an ». À l'édition il s'ouvre sur la prochaine occurrence de la grille
   (3 mois, 6 mois, 1 an) ou sur la date de référence enregistrée (2 ans, Autre) ; erreurs sous le champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
-  **Pas de « Dernière intervention » dans M4** (elle reste dans P06) : « Prochaine échéance » se calcule avec la règle « Je ne sais pas » (création + 30 jours, ou première
-  occurrence de la grille à partir de là). Le mémo et l'avertissement « données sensibles » n'existent que derrière « + Ajouter un mémo » (`type-memo-add`, le focus passe au champ) ;
+  **Pas de date de dernière intervention dans M4** (elle reste dans P06) : « Prochaine échéance » vient de l'API (aperçu) : « À renseigner » en « Après la dernière fois » (aucune
+  intervention, aucune date devinée), première date de la grille à partir d'aujourd'hui en « À date fixe ». Le mémo et l'avertissement « données sensibles » n'existent que derrière « + Ajouter un mémo » (`type-memo-add`, le focus passe au champ) ;
   déplié d'emblée en modification quand l'entretien a un mémo. Pied en création : **deux boutons** « Ajouter l'entretien » (`type-save`) et « Ajouter l'entretien et encoder une
   intervention » (`type-save-intervention`) empilés (principal en haut) ; en modification un seul « Enregistrer ». Pendant l'enregistrement les deux sont désactivés (le
   spinner est sur celui qui a été cliqué) ; nom vide : les deux désactivés. Le second bouton crée l'entretien, ferme M4 puis ouvre **M3** (« Fait à une autre date ») pour lui,
   le focus y est rendu ; annuler M3 laisse l'entretien créé, une erreur d'enregistrement de l'intervention s'affiche dans M3.
-- **M2 :** grille de 4 types (tuiles) ; **pas de « Dernière intervention »** : créer un appareil ne crée aucun entretien (#461). Le sélecteur « Dernière intervention » (deux choix « Je ne sais pas » / « Date précise » ; champ date seulement sous « Date précise ») est dans M4.
+- **M2 :** grille de 4 types (tuiles) ; **pas de « Dernière intervention »** : créer un appareil ne crée aucun entretien (#461). Le champ facultatif « Date de la dernière intervention » n'existe que dans P06.
 - **P10, appareil sans entretien :** l'état vide affiche une carte « Entretien suggéré » (nom du catalogue, fréquence « tous les ans », bouton « Ajouter ») au-dessus du bouton « Ajouter un entretien » (alors secondaire). « Ajouter » ouvre M4 prérempli (nom, fréquence, « Après la dernière fois ») ; rien n'est créé avant son enregistrement. Pas de suggestion pour « Autre », pour un type hors catalogue, ni pour un lecteur ; elle disparaît dès qu'un entretien existe.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».

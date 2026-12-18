@@ -138,7 +138,7 @@ public class MaintenanceNotesTests
     public void CalculatorStatusDto_CarriesTheSnapshotMemo()
     {
         var snapshot = new MaintenanceSnapshot(Guid.NewGuid(), "Filtre", 12, ScheduleMode.AfterLastTime,
-            null, null, null, Guid.NewGuid(), DateTime.UtcNow, null, null, Notes: "Acheter un filtre");
+            null, null, null, Guid.NewGuid(), DateTime.UtcNow, null, Notes: "Acheter un filtre");
 
         new MaintenanceCalculatorService(new FixedBusinessDate(DateOnly.FromDateTime(DateTime.UtcNow))).CalculateMaintenanceWithStatus(snapshot).Notes.Should().Be("Acheter un filtre");
     }

@@ -26,7 +26,7 @@ test.describe('Maintenance on the device page (P10)', () => {
   test("C'est fait records today: row up to date, history line, toast with its actions", async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     // Last done two years ago, yearly → overdue.
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
     await openDevice(page, s, deviceId);
 
     const r = row(page, 'Entretien annuel');
@@ -53,7 +53,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
   test('Toast « Annuler » deletes the record just created', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
     await openDevice(page, s, deviceId);
 
     const before = await page.getByTestId('history-row').count();
@@ -69,7 +69,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
   test('« Ajouter des détails » opens M3 on the new record and saves the details', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
     await openDevice(page, s, deviceId);
 
     await row(page, 'Entretien annuel').getByTestId('mark-done').click();
@@ -92,7 +92,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
   test('« Fait à une autre date… » (M3 create): date required and not in the future', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Ramonage', lastIntervention: { kind: 'Unknown' } });
+    await createType(request, s, deviceId, { name: 'Ramonage' }); // no intervention yet: « À renseigner »
     await openDevice(page, s, deviceId);
 
     await row(page, 'Ramonage').getByTestId('maintenance-row-menu').click();
@@ -211,7 +211,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await save.click();
     const body = (await post).request().postDataJSON();
     expect(body).toMatchObject({ name: 'Contrôle pression', intervalMonths: 18 });
-    expect(body.lastIntervention ?? null).toBeNull();
+    expect(body.lastInterventionDate ?? null).toBeNull();
 
     await expect(modal).toBeHidden();
     await expect(row(page, 'Contrôle pression').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 18 mois');
@@ -222,16 +222,18 @@ test.describe('Maintenance on the device page (P10)', () => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
 
-    // The API computes it: one POST /maintenances/preview carrying what the form stands for (« Je ne sais pas »), no write.
+    // The API computes it: one POST /maintenances/preview carrying what the form stands for (no intervention date), no write.
     const previewCall = page.waitForRequest(r => r.url().includes('/maintenances/preview') && r.method() === 'POST');
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Aperçu');
-    expect((await previewCall).postDataJSON()).toMatchObject({
-      items: [{ intervalMonths: 12, scheduleMode: 'AfterLastTime', lastIntervention: { kind: 'Unknown' } }],
-    });
+    const previewBody = (await previewCall).postDataJSON();
+    expect(previewBody).toMatchObject({ items: [{ intervalMonths: 12, scheduleMode: 'AfterLastTime' }] });
+    expect(previewBody.items[0].lastInterventionDate ?? null).toBeNull();
+    expect(previewBody.items[0].lastIntervention).toBeUndefined(); // the former { kind } choice is gone
     await expect(modal.getByTestId('type-next-due-region')).toHaveAttribute('aria-live', 'polite');
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : dans 30 j');
+    // No intervention in « Après la dernière fois »: the API gives no date, the form says « À renseigner » (never a guessed date).
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : À renseigner');
 
     // The value settles once the API has answered (no loading state left behind).
     await expect(modal.getByTestId('type-next-due')).toHaveAttribute('data-loading', 'false');
@@ -256,10 +258,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Détartrage');
 
-    // The phrase is two native selects; « Prochaine échéance » sits on one line under it (creation + 30 days).
+    // The phrase is two native selects; « Prochaine échéance » sits on one line under it (« À renseigner »: no intervention yet).
     await expect(modal.getByTestId('type-freq')).toHaveAccessibleName('Fréquence');
     await expect(modal.getByTestId('type-mode')).toHaveAccessibleName('Planification');
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : dans 30 j');
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : À renseigner');
     await expect(modal.getByTestId('type-other')).toHaveCount(0);
 
     // « Autre… » → « Tous les [n] [mois|ans] » under the phrase.
@@ -303,7 +305,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-save-intervention')).toBeDisabled();
   });
 
-  test('M4 « Ajouter l\'entretien »: created alone, first due date = today + 30 days, no intervention', async ({ page, request }) => {
+  test('M4 « Ajouter l\'entretien »: created alone, no intervention: « À renseigner », no due date', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
 
@@ -314,20 +316,22 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-save').click();
     const body = (await post).request().postDataJSON();
     expect(body).toMatchObject({ name: 'Détartrage', intervalMonths: 12, scheduleMode: 'AfterLastTime' });
-    expect(body.lastIntervention ?? null).toBeNull();
+    expect(body.lastInterventionDate ?? null).toBeNull();
 
     await expect(modal).toBeHidden();
     await expect(page.getByTestId('record-modal')).toHaveCount(0);
     const r = row(page, 'Détartrage');
     await expect(r).toBeVisible();
-    // Due creation + 30 days (« Je ne sais pas »), as the API computed it.
+    // No intervention, « Après la dernière fois »: no guessed due date, no status, a neutral « À renseigner ».
+    await expect(r).toHaveAttribute('data-status', 'none');
+    await expect(r).toContainText('À renseigner');
+    await expect(r.getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
     const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
       headers: { Authorization: `Bearer ${s.token}` },
     });
     const type = (await res.json()).find((t: { name: string }) => t.name === 'Détartrage');
-    const inDays = (new Date(type.nextDueDate).getTime() - Date.now()) / 86_400_000;
-    expect(inDays).toBeGreaterThan(28);
-    expect(inDays).toBeLessThan(32);
+    expect(type.nextDueDate ?? null).toBeNull();
+    expect(type.status).toBe('none');
     await expect(page.getByTestId('history-row')).toHaveCount(0);
   });
 
@@ -357,10 +361,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(record).toBeHidden();
     await expect(page.getByTestId('toast-recorded')).toContainText('Détartrage');
     await expect(page.getByTestId('history-row')).toHaveCount(1);
-    // Last done 10 days ago, every 6 months → due in about 5 months (not the +30 days of a type with no intervention).
+    // Last done 10 days ago, every 6 months → due in about 5 months (it was « À renseigner » before the intervention).
     // (« Dernier : … » is only shown for « Sans période »; a periodic type shows its due date.)
     await expect(row(page, 'Détartrage')).toContainText(/À jour/);
-    await expect(row(page, 'Détartrage')).not.toContainText(/dans 30 j/);
+    await expect(row(page, 'Détartrage')).not.toContainText('À renseigner');
   });
 
   test('M4 « … et encoder une intervention »: cancelling M3 leaves the type created', async ({ page, request }) => {
@@ -481,12 +485,12 @@ test.describe('Maintenance on the device page (P10)', () => {
     const fixedRow = row(page, 'Relevé compteur');
     await expect(fixedRow.getByTestId('maintenance-row-subtitle')).toHaveText('Le 1er de chaque mois');
     await expect(fixedRow.getByTestId('maintenance-row-fixed-badge')).toHaveText('À date fixe');
-    // « Je ne sais pas » (no intervention asked): the first occurrence of the grid on or after today + 30 days.
+    // No intervention: the first occurrence of the grid on or after today (today included), not a guessed date.
     const firstDue = new Date(await dueFromApi());
     expect(firstDue.getUTCDate()).toBe(1);
     const inDays = (firstDue.getTime() - Date.UTC(y, m - 1, d)) / 86_400_000;
-    expect(inDays).toBeGreaterThanOrEqual(29);
-    expect(inDays).toBeLessThanOrEqual(62);
+    expect(inDays).toBeGreaterThanOrEqual(0);
+    expect(inDays).toBeLessThanOrEqual(31);
     // « Après la dernière fois »: no badge, same wording as before.
     await expect(row(page, 'Entretien annuel').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
     await expect(row(page, 'Entretien annuel').getByTestId('maintenance-row-fixed-badge')).toHaveCount(0);
@@ -806,7 +810,7 @@ test.describe('Maintenance on the device page (P10)', () => {
   test('Mobile: status under the subtitle, 44 px button, toast with « Ajouter des détails »', async ({ page, request }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
     await openDevice(page, s, deviceId);
 
     const r = row(page, 'Entretien annuel');

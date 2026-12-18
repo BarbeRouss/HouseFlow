@@ -11,8 +11,8 @@
 @* P06 · Setup · équipements (?house={id}, from P05). specs/ux P06: catalogue cards (none checked by
    default, 2 px primary border when checked); each checked card shows three fields — maintenance
    name (prefilled from the catalogue, required, 100 max, back to the default on blur when emptied),
-   frequency (3 mois / 6 mois / 1 an / 2 ans) and « Dernière intervention » (R2). Live schedule (R2 + R4,
-   sorted by date, edited names and frequencies included): 340 px column on the right ≥ 1024, under
+   frequency (3 mois / 6 mois / 1 an / 2 ans) and « Date de la dernière intervention » (optional, #478: empty = no intervention, the
+   application never guesses a date). Live schedule (from the API, sorted by date, « À renseigner » last): 340 px column on the right ≥ 1024, under
    the list 640–1023, hidden < 640 behind a fixed bottom bar (« n entretiens · Voir l'échéancier » +
    « Créer »). "Créer mes {n} entretiens" → one device + its maintenance per card → P07 + toast.
    "Passer" → P09 of the house (empty state). *@
@@ -113,9 +113,9 @@
                                         }
                                     </select>
 
-                                    <span id="@lastId" class="mt-1 text-[13px] font-semibold text-muted-foreground">@T("lastIntervention.label")</span>
+                                    <span id="@lastId" class="mt-1 text-[13px] font-semibold text-muted-foreground">@T("lastIntervention.label") <span class="font-normal">@T("lastIntervention.optional")</span></span>
                                     <div role="group" aria-labelledby="@lastId">
-                                        <LastInterventionPicker Value="row.Choice" ValueChanged="c => row.Choice = c" ShowLabel="false" Disabled="_busy"
+                                        <LastInterventionPicker Value="row.LastDate" ValueChanged="d => row.LastDate = d" ShowLabel="false" Disabled="_busy"
                                                                InputClass="hf-input-compact rounded-[9px] disabled:opacity-100 disabled:text-muted-foreground"
                                                                TestId="@($"setup-last-{entry.Id}")" />
                                     </div>
@@ -204,7 +204,8 @@
         public required DeviceCatalog.Entry Entry { get; init; }
         public required string Name { get; set; }
         public required int Months { get; set; }
-        public LastInterventionChoice Choice { get; set; } = LastInterventionChoice.Unknown;
+        /// <summary>Date of the last intervention; null = none (« À renseigner »).</summary>
+        public DateOnly? LastDate { get; set; }
     }
 
     /// <summary>A schedule line: the API's due date and status of the row (null while it has none: loading, error, offline).</summary>
@@ -228,12 +229,12 @@
 
     private bool ShowMobileBar => _house is not null;
 
-    private bool CanSubmit => !_busy && _rows.Count > 0 && _rows.All(r => r.Choice.IsComplete(ClientDate.Today) && !string.IsNullOrWhiteSpace(r.Name));
+    private bool CanSubmit => !_busy && _rows.Count > 0 && _rows.All(r => LastInterventionDate.IsValid(r.LastDate, ClientDate.Today) && !string.IsNullOrWhiteSpace(r.Name));
 
-    /// <summary>What a card stands for as a preview request (the API computes its due date and status), null while its « Dernière intervention » is incomplete.</summary>
+    /// <summary>What a card stands for as a preview request (the API computes its due date and status), null while its date of the last intervention is invalid.</summary>
     private MaintenancePreviewItem? RequestOf(Row row) =>
-        row.Choice.IsComplete(ClientDate.Today)
-            ? new MaintenancePreviewItem { IntervalMonths = row.Months, LastIntervention = row.Choice.ToRequest() }
+        LastInterventionDate.IsValid(row.LastDate, ClientDate.Today)
+            ? new MaintenancePreviewItem { IntervalMonths = row.Months, LastInterventionDate = LastInterventionDate.ToRequest(row.LastDate) }
             : null;
 
     private DuePreview? _preview;
@@ -241,13 +242,15 @@
     /// <summary>
     /// The schedule (R2 + R4), by due date once the API has answered. The values come from <c>POST /maintenances/preview</c>
     /// (ADR-004); the previous ones stay while a new call is pending, and a row without answer (error, offline) shows no date.
+    /// A row the API gives no date (no intervention, « Après la dernière fois ») reads « À renseigner », without status.
     /// </summary>
     private IEnumerable<PreviewItem> Preview =>
         _rows
-            .Where(r => r.Choice.IsComplete(ClientDate.Today))
+            .Where(r => LastInterventionDate.IsValid(r.LastDate, ClientDate.Today))
             .Select(r =>
             {
                 var result = RequestOf(r) is { } request ? _preview?.Find(request) : null;
+                if (result is not null && result.NextDueDate is null) return new PreviewItem(r, null, null, T("maintenance.toFill"));
                 if (result is null || DateFormatter.ParseDate(result.NextDueDate) is not { } due) return new PreviewItem(r, null, null, "");
                 return new PreviewItem(r, due, StatusRules.FromApi(result.Status),
                     Capitalize(DateFormatter.Relative(due, ClientDate.Today, Locale, (k, a) => T(k, a))));
@@ -385,7 +388,7 @@
                 {
                     Name = T(row.Entry.LabelKey),
                     Type = row.Entry.Value,
-                    Maintenance = entry.MaintenanceRequest(_ => name, row.Choice.ToRequest()),
+                    Maintenance = entry.MaintenanceRequest(_ => name, LastInterventionDate.ToRequest(row.LastDate)),
                 });
                 _rows.Remove(row);
                 _createdSoFar++;

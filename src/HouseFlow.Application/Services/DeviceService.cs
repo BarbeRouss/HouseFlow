@@ -48,7 +48,6 @@ public class DeviceService : IDeviceService
                 t.AnchorMonth,
                 t.AnchorYear,
                 TypeCreatedAt = (DateTime?)t.CreatedAt,
-                t.BaselineDueDate,
                 LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date)
             }
         ).ToListAsync();
@@ -63,7 +62,7 @@ public class DeviceService : IDeviceService
                     .Select(r => new MaintenanceSnapshot(
                         Guid.Empty, r.TypeName ?? string.Empty, r.IntervalMonths,
                         r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, Guid.Empty,
-                        r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastInterventionDate))
+                        r.TypeCreatedAt!.Value, r.LastInterventionDate))
                     .ToList();
                 var summary = _calculator.Summarize(snapshots);
                 var next = _calculator.MostUrgent(snapshots);
@@ -141,7 +140,6 @@ public class DeviceService : IDeviceService
                 t.AnchorMonth,
                 t.AnchorYear,
                 t.CreatedAt,
-                t.BaselineDueDate,
                 t.Notes,
                 LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date)
             }
@@ -150,7 +148,7 @@ public class DeviceService : IDeviceService
         var snapshots = typeRows
             .Select(r => new MaintenanceSnapshot(r.Id, r.Name, r.IntervalMonths,
                 r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, deviceId,
-                r.CreatedAt, r.BaselineDueDate, r.LastInterventionDate, r.Notes))
+                r.CreatedAt, r.LastInterventionDate, r.Notes))
             .ToList();
 
         var summary = _calculator.Summarize(snapshots);

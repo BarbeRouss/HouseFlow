@@ -305,31 +305,6 @@ public static class ScheduleModes
     public const string FixedDate = "FixedDate";
 }
 
-/// <summary>« Dernière intervention » choice at creation (R2).</summary>
-public sealed class LastIntervention
-{
-    /// <summary>« Je ne sais pas »: no record, due 30 days after creation.</summary>
-    public const string KindUnknown = "Unknown";
-    /// <summary>« Plus ancien »: no record, due on the creation date.</summary>
-    public const string KindOlder = "Older";
-    /// <summary>Month + year: a record on the 1st of that month, note « Date approximative (mois) ».</summary>
-    public const string KindMonth = "Month";
-    /// <summary>« Date précise »: a record on the exact day, no note (the only choice besides Unknown the UI offers).</summary>
-    public const string KindDate = "Date";
-
-    public string Kind { get; set; } = KindUnknown;
-    /// <summary>Calendar day <c>yyyy-MM-dd</c> (kind <c>Date</c>).</summary>
-    public string? Date { get; set; }
-    public int? Year { get; set; }
-    public int? Month { get; set; }
-
-    public static LastIntervention Unknown() => new() { Kind = KindUnknown };
-    public static LastIntervention Older() => new() { Kind = KindOlder };
-    public static LastIntervention InMonth(int year, int month) => new() { Kind = KindMonth, Year = year, Month = month };
-    public static LastIntervention OnDate(DateOnly date) =>
-        new() { Kind = KindDate, Date = date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) };
-}
-
 public sealed class CreateMaintenanceRequest
 {
     public string Name { get; set; } = "";
@@ -343,8 +318,11 @@ public sealed class CreateMaintenanceRequest
     public int? AnchorMonth { get; set; }
     /// <summary>FixedDate with 2 ans / Autre: year (2000-2100) of the first occurrence of the grid.</summary>
     public int? AnchorYear { get; set; }
-    /// <summary>Null = « Je ne sais pas ».</summary>
-    public LastIntervention? LastIntervention { get; set; }
+    /// <summary>
+    /// Calendar day <c>yyyy-MM-dd</c> of the last intervention: a record is created at that day. Null = no record (the
+    /// application never guesses a date: « À renseigner » until the first one, or the grid from today).
+    /// </summary>
+    public string? LastInterventionDate { get; set; }
     /// <summary>Memo for the next occurrence (max 2000); null or blank = none.</summary>
     public string? Notes { get; set; }
 }
@@ -361,8 +339,6 @@ public sealed class UpdateMaintenanceRequest
     public int? AnchorYear { get; set; }
     /// <summary>Memo: null = unchanged, "" = cleared (JSON cannot tell an absent field from null), otherwise the new text.</summary>
     public string? Notes { get; set; }
-    /// <summary>Leaving « Sans période » for a period with no record yet: the « Dernière intervention » choice (null = unchanged).</summary>
-    public LastIntervention? LastIntervention { get; set; }
 }
 
 public sealed class MaintenanceDto
@@ -390,7 +366,8 @@ public sealed class MaintenancePreviewItem
     public int? AnchorDay { get; set; }
     public int? AnchorMonth { get; set; }
     public int? AnchorYear { get; set; }
-    public LastIntervention? LastIntervention { get; set; }
+    /// <summary>Calendar day <c>yyyy-MM-dd</c> of the last intervention; null = none.</summary>
+    public string? LastInterventionDate { get; set; }
 }
 
 public sealed class MaintenancePreviewRequest
@@ -398,10 +375,13 @@ public sealed class MaintenancePreviewRequest
     public List<MaintenancePreviewItem> Items { get; set; } = new();
 }
 
-/// <summary>Due date (<c>yyyy-MM-dd</c>) and status (<c>overdue</c> | <c>pending</c> | <c>up_to_date</c>) of a previewed maintenance.</summary>
+/// <summary>
+/// Due date (<c>yyyy-MM-dd</c>) and status (<c>overdue</c> | <c>pending</c> | <c>up_to_date</c>) of a previewed maintenance.
+/// A null due date (status <c>none</c>) is « À renseigner »: no intervention, hence no date.
+/// </summary>
 public sealed class MaintenancePreviewResult
 {
-    public string NextDueDate { get; set; } = "";
+    public string? NextDueDate { get; set; }
     public string Status { get; set; } = "";
 }
 

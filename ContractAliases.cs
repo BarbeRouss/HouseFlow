@@ -13,8 +13,6 @@ global using ConsentRequestDto = HouseFlow.Contracts.ConsentRequest;
 global using UpdateProfileRequestDto = HouseFlow.Contracts.UpdateProfileRequest;
 global using DeleteAccountRequestDto = HouseFlow.Contracts.DeleteAccountRequest;
 global using SetUserAdminRequestDto = HouseFlow.Contracts.SetUserAdminRequest;
-global using LastInterventionDto = HouseFlow.Contracts.LastIntervention;
-global using LastInterventionKind = HouseFlow.Contracts.LastInterventionKind;
 // Embedded in CreateDeviceRequest.maintenance (the hand-written CreateMaintenanceRequestDto
 // stays the body of POST /devices/{id}/maintenances; both map onto the same service method).
 global using DeviceMaintenanceRequestDto = HouseFlow.Contracts.CreateMaintenanceRequest;

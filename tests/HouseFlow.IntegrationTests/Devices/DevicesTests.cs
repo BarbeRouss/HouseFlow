@@ -180,17 +180,15 @@ public class DevicesTests
     public async Task CreateDevice_WithInvalidEmbeddedMaintenance_Returns400AndCreatesNoDevice()
     {
         var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
-        var nextMonth = DateTime.UtcNow.AddMonths(2);
         var request = new CreateDeviceRequestDto(
             maintenance: new DeviceMaintenanceRequestDto(
-                intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastIntervention: new LastInterventionDto(null, LastInterventionKind.Month, nextMonth.Month, nextMonth.Year),
-                notes: null, name: "Entretien annuel"),
+                intervalMonths: 12, scheduleMode: HouseFlow.Contracts.ScheduleMode.FixedDate, anchorDay: null, anchorMonth: null, anchorYear: null,
+                lastInterventionDate: null, notes: null, name: "Entretien annuel"),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "the last maintenance cannot be in a future month");
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "a fixed date needs an anchor day");
         var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}/devices")).Content.ReadAsJsonAsync<DeviceSummaryDto[]>();
         devices.Should().BeEmpty("device and maintenance type are created together or not at all");
     }
@@ -203,7 +201,7 @@ public class DevicesTests
         var request = new CreateDeviceRequestDto(
             maintenance: new DeviceMaintenanceRequestDto(
                 intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastIntervention: new LastInterventionDto(day, LastInterventionKind.Date, null, null),
+                lastInterventionDate: day,
                 notes: null, name: "Entretien annuel"),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
@@ -218,13 +216,47 @@ public class DevicesTests
     }
 
     [Fact]
+    public async Task CreateDevice_WithEmbeddedMaintenanceWithoutLastInterventionDate_CreatesNoRecord_AndTheTypeIsToRenseigner()
+    {
+        var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
+        var request = new CreateDeviceRequestDto(
+            maintenance: new DeviceMaintenanceRequestDto(
+                intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                lastInterventionDate: null, notes: null, name: "Entretien annuel"),
+            name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
+
+        var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var device = await response.Content.ReadAsJsonAsync<DeviceDto>();
+        var history = await (await client.GetAsync($"/api/v1/devices/{device!.Id}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
+        history!.Interventions.Should().BeEmpty();
+
+        var detail = await (await client.GetAsync($"/api/v1/devices/{device.Id}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
+        var type = detail!.Maintenances.Should().ContainSingle().Subject;
+        type.Name.Should().Be("Entretien annuel");
+        type.NextDueDate.Should().BeNull("« À renseigner »: the application never guesses a due date");
+        type.Status.Should().Be("none");
+        detail.Status.Should().Be("none");
+        detail.PendingCount.Should().Be(0);
+        detail.OverdueCount.Should().Be(0);
+        detail.UpToDateCount.Should().Be(0);
+
+        var house = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadAsJsonAsync<HouseDetailDto>();
+        house!.MaintenancesCount.Should().Be(0, "a type to fill in is counted nowhere");
+        house.Status.Should().Be("none");
+        var dueDates = await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        dueDates!.DueDates.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task CreateDevice_WithEmbeddedLastInterventionDateInTheFuture_Returns400AndCreatesNoDevice()
     {
         var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
         var request = new CreateDeviceRequestDto(
             maintenance: new DeviceMaintenanceRequestDto(
                 intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastIntervention: new LastInterventionDto(Today.AddDays(1), LastInterventionKind.Date, null, null),
+                lastInterventionDate: Today.AddDays(1),
                 notes: null, name: "Entretien annuel"),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
@@ -233,6 +265,49 @@ public class DevicesTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}/devices")).Content.ReadAsJsonAsync<DeviceSummaryDto[]>();
         devices.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CreateDevice_WithEmbeddedLastInterventionDate_AndNoPeriod_Returns400AndCreatesNoDevice()
+    {
+        var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
+        var request = new CreateDeviceRequestDto(
+            maintenance: new DeviceMaintenanceRequestDto(
+                intervalMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                lastInterventionDate: Today.AddMonths(-1),
+                notes: null, name: "Piles"),
+            name: "Détecteur", type: "Détecteur de Fumée", brand: null, model: null, installDate: null);
+
+        var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}/devices")).Content.ReadAsJsonAsync<DeviceSummaryDto[]>();
+        devices.Should().BeEmpty("device and maintenance type are created together or not at all");
+    }
+
+    [Fact]
+    public async Task CreateDevice_WithTheRemovedEmbeddedLastInterventionProperty_IgnoresIt_AndCreatesNoRecord()
+    {
+        var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
+
+        var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", new
+        {
+            name = "Chaudière",
+            type = "Chaudière Gaz",
+            maintenance = new
+            {
+                name = "Entretien annuel",
+                intervalMonths = 12,
+                lastIntervention = new { kind = "Date", date = Today.AddMonths(-1).ToString("yyyy-MM-dd") },
+            },
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var device = await response.Content.ReadAsJsonAsync<DeviceDto>();
+        var history = await (await client.GetAsync($"/api/v1/devices/{device!.Id}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
+        history!.Interventions.Should().BeEmpty("the removed property has no effect");
+        var detail = await (await client.GetAsync($"/api/v1/devices/{device.Id}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
+        detail!.Maintenances.Single().NextDueDate.Should().BeNull();
     }
 
     [Fact]

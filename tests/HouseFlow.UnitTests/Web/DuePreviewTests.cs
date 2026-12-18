@@ -31,7 +31,7 @@ public class DuePreviewTests
             Debounce);
     }
 
-    private static MaintenancePreviewItem Item(int months) => new() { IntervalMonths = months, LastIntervention = LastIntervention.Unknown() };
+    private static MaintenancePreviewItem Item(int months) => new() { IntervalMonths = months };
 
     private static MaintenancePreviewResult Result(int months) => new() { NextDueDate = $"2027-{months:00}-01", Status = "up_to_date" };
 

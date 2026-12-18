@@ -1,119 +1,59 @@
 @inherits AppComponentBase
 
-@* « Dernière intervention » picker (P06, M2, M4 — R2 / #429, #459).
-   Two choices in a radiogroup: « Je ne sais pas » (default) and « Date précise ». The second shows an empty
-   native date field (mobile friendly, keyboard accessible) capped to today; the error shows while the date is
-   missing, in the future or before 1900. Going back to « Je ne sais pas » forgets the date.
-   Value never null: Unknown by default. *@
+@* « Date de la dernière intervention » field (P06 — #478). A single optional native date field (mobile friendly,
+   keyboard accessible) capped to today; empty = no intervention (the maintenance is then « À renseigner », the application
+   never guesses a date). The error shows while the date is in the future or before 1900. *@
 <div class="@Class" data-testid="@TestId">
     @if (ShowLabel)
     {
-        <span class="hf-label" id="@_labelId">@(Label ?? T("lastIntervention.label"))</span>
+        <label class="hf-label" for="@_inputId">@(Label ?? T("lastIntervention.label")) <span class="hf-optional">@T("lastIntervention.optional")</span></label>
     }
-    <div role="radiogroup"
-         aria-labelledby="@(ShowLabel ? _labelId : null)"
-         aria-label="@(ShowLabel ? null : (Label ?? T("lastIntervention.label")))"
-         class="hf-segmented flex w-full flex-wrap">
-        @for (var i = 0; i < Choices.Length; i++)
-        {
-            var index = i;
-            var (kind, key, suffix) = Choices[i];
-            var on = Current.Kind == kind;
-            <button type="button" role="radio" @ref="_radios[index]"
-                    aria-checked="@(on ? "true" : "false")"
-                    tabindex="@(on ? 0 : -1)"
-                    class="hf-segment flex-auto px-2"
-                    data-testid="@($"{TestId}-{suffix}")"
-                    disabled="@Disabled"
-                    @onclick="() => Choose(kind)"
-                    @onkeydown="e => OnRadioKeyDown(e, index)">
-                @T(key)
-            </button>
-        }
-    </div>
-    @if (Current.IsDate)
-    {
-        <input type="date" lang="@Locale"
-               class="hf-input mt-2 min-h-11 w-full @InputClass"
-               aria-label="@T("lastIntervention.date")"
-               aria-describedby="@(ShowError ? _hintId : null)"
-               aria-invalid="@(ShowError ? "true" : null)"
-               min="@LastInterventionChoice.MinDate.ToString("yyyy-MM-dd", Invariant)"
-               max="@Today.ToString("yyyy-MM-dd", Invariant)"
-               data-testid="@($"{TestId}-date")"
-               disabled="@Disabled"
-               value="@(Current.Date?.ToString("yyyy-MM-dd", Invariant) ?? "")"
-               @onchange="OnDateChanged" />
-    }
+    <input id="@_inputId" type="date" lang="@Locale"
+           class="hf-input min-h-11 w-full @InputClass"
+           aria-label="@(ShowLabel ? null : T("lastIntervention.date"))"
+           aria-describedby="@(ShowError ? _hintId : null)"
+           aria-invalid="@(ShowError ? "true" : null)"
+           min="@LastInterventionDate.MinDate.ToString("yyyy-MM-dd", Invariant)"
+           max="@Today.ToString("yyyy-MM-dd", Invariant)"
+           data-testid="@($"{TestId}-date")"
+           disabled="@Disabled"
+           value="@(Value?.ToString("yyyy-MM-dd", Invariant) ?? "")"
+           @onchange="OnDateChanged" />
     @if (ShowError)
     {
-        <p id="@_hintId" class="mt-1 text-xs text-late" data-testid="@($"{TestId}-hint")">@T(Current.ErrorKey(Today)!)</p>
+        <p id="@_hintId" class="mt-1 text-xs text-late" data-testid="@($"{TestId}-hint")">@T(LastInterventionDate.ErrorKey(Value, Today)!)</p>
     }
 </div>
 
 @code {
     private static readonly System.Globalization.CultureInfo Invariant = System.Globalization.CultureInfo.InvariantCulture;
 
-    // Display order: the choices (kind, i18n key, data-testid suffix).
-    private static readonly (string Kind, string Key, string Suffix)[] Choices =
-    [
-        (LastIntervention.KindUnknown, "lastIntervention.unknown", "unknown"),
-        (LastIntervention.KindDate, "lastIntervention.precise", "date-choice"),
-    ];
+    /// <summary>The date; null = none.</summary>
+    [Parameter] public DateOnly? Value { get; set; }
+    [Parameter] public EventCallback<DateOnly?> ValueChanged { get; set; }
 
-    /// <summary>Current choice; null is treated as « Je ne sais pas ».</summary>
-    [Parameter] public LastInterventionChoice? Value { get; set; }
-    [Parameter] public EventCallback<LastInterventionChoice> ValueChanged { get; set; }
-
-    /// <summary>Shows the « Dernière intervention » label above the choices (off in P06 rows).</summary>
+    /// <summary>Shows the « Date de la dernière intervention » label above the field (off in P06 rows, which have their own).</summary>
     [Parameter] public bool ShowLabel { get; set; } = true;
     [Parameter] public string? Label { get; set; }
-
-    /// <summary>Shows « Choisissez la date » (and the future / before-1900 errors) under the field.</summary>
-    [Parameter] public bool ShowHint { get; set; } = true;
 
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>Extra classes on the date field (P06: compact 44 px field).</summary>
+    /// <summary>Extra classes on the date field (P06: compact field).</summary>
     [Parameter] public string? InputClass { get; set; }
-    [Parameter] public string TestId { get; set; } = "last-maintenance";
+    [Parameter] public string TestId { get; set; } = "last-intervention";
 
-    private readonly string _labelId = "lm-" + Guid.NewGuid().ToString("N")[..8];
-    private string _hintId => _labelId + "-hint";
+    private readonly string _inputId = "li-" + Guid.NewGuid().ToString("N")[..8];
+    private string _hintId => _inputId + "-hint";
 
-    private LastInterventionChoice Current => Value ?? LastInterventionChoice.Unknown;
     private static DateOnly Today => ClientDate.Today;
-    private bool ShowError => ShowHint && !Current.IsComplete(Today);
+    private bool ShowError => !LastInterventionDate.IsValid(Value, Today);
 
-    private readonly ElementReference[] _radios = new ElementReference[2];
-
-    // Switching away from « Date précise » forgets the date; choosing it starts empty.
-    private Task Choose(string kind) => Set(kind == LastIntervention.KindDate
-        ? (Current.IsDate ? Current : LastInterventionChoice.OnDate())
-        : LastInterventionChoice.Unknown);
-
-    // Native radio-group keyboard behaviour: arrows move the selection (and the focus) with wrap-around.
-    private async Task OnRadioKeyDown(KeyboardEventArgs e, int index)
-    {
-        var step = e.Key switch
-        {
-            "ArrowRight" or "ArrowDown" => 1,
-            "ArrowLeft" or "ArrowUp" => -1,
-            _ => 0,
-        };
-        if (step == 0 || Disabled) return;
-        var next = (index + step + Choices.Length) % Choices.Length;
-        await Choose(Choices[next].Kind);
-        await _radios[next].FocusAsync();
-    }
-
-    // An emptied or incomplete native field reports "": the date is then missing again.
+    // An emptied or incomplete native field reports "": no date.
     private Task OnDateChanged(ChangeEventArgs e) =>
-        Set(LastInterventionChoice.OnDate(
-            DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", Invariant, System.Globalization.DateTimeStyles.None, out var d) ? d : null));
+        Set(DateOnly.TryParseExact(e.Value?.ToString(), "yyyy-MM-dd", Invariant, System.Globalization.DateTimeStyles.None, out var d) ? d : null);
 
-    private async Task Set(LastInterventionChoice next)
+    private async Task Set(DateOnly? next)
     {
         Value = next;
         await ValueChanged.InvokeAsync(next);

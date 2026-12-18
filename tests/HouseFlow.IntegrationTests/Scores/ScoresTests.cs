@@ -46,13 +46,16 @@ public class ScoresTests
         return device!.Id;
     }
 
-    private async Task<Guid> CreateMaintenanceAsync(HttpClient client, Guid deviceId, int intervalMonths = 12)
+    private async Task<Guid> CreateMaintenanceAsync(HttpClient client, Guid deviceId, int intervalMonths = 12, DateOnly? lastInterventionDate = null)
     {
-        var request = new CreateMaintenanceRequestDto($"Entretien {Guid.NewGuid().ToString("N")[..8]}", intervalMonths);
+        var request = new CreateMaintenanceRequestDto($"Entretien {Guid.NewGuid().ToString("N")[..8]}", intervalMonths, lastInterventionDate);
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", request);
         var type = await response.Content.ReadAsJsonAsync<MaintenanceDto>();
         return type!.Id;
     }
+
+    /// <summary>Last intervention date that makes a type of <paramref name="intervalMonths"/> months due in 10 days (« À faire »).</summary>
+    private static DateOnly DueInTenDays(int intervalMonths) => Today.AddMonths(-intervalMonths).AddDays(10);
 
     private async Task CreateInterventionAsync(HttpClient client, Guid maintenanceId, DateOnly date)
     {
@@ -221,6 +224,31 @@ public class ScoresTests
 
     #endregion
 
+    [Fact]
+    public async Task DeviceAndHouseScore_IgnoreToRenseignerTypes()
+    {
+        // Arrange
+        var (client, houseId) = await CreateAuthenticatedClientWithHouseAsync();
+        var deviceId = await CreateDeviceAsync(client, houseId);
+
+        // Type 1: up to date (logged today). Type 2: a period but no record = « À renseigner »: no due date, counted nowhere.
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, 12);
+        await CreateInterventionAsync(client, type1Id, Today);
+        await CreateMaintenanceAsync(client, deviceId, 12);
+
+        // Act
+        var device = await (await client.GetAsync($"/api/v1/devices/{deviceId}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
+        var house = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadAsJsonAsync<HouseDetailDto>();
+
+        // Assert: 1 out of 1 counted type is up to date (not 1 out of 2)
+        device!.Score.Should().Be(100);
+        device.Status.Should().Be("up_to_date");
+        device.PendingCount.Should().Be(0);
+        house!.Score.Should().Be(100);
+        house.Status.Should().Be("up_to_date");
+        house.MaintenancesCount.Should().Be(1);
+    }
+
     #region Global Score Tests
 
     [Fact]
@@ -299,15 +327,15 @@ public class ScoresTests
         // Create 3 maintenance types
         var type1Id = await CreateMaintenanceAsync(client, deviceId, 12);
         var type2Id = await CreateMaintenanceAsync(client, deviceId, 1);
-        var type3Id = await CreateMaintenanceAsync(client, deviceId, 12);
+        // Type 3: pending too, created with a last intervention date that makes it due in 10 days
+        // (a type without any record is « À renseigner »: no due date, never counted)
+        var type3Id = await CreateMaintenanceAsync(client, deviceId, 12, DueInTenDays(12));
 
         // Type 1: up to date
         await CreateInterventionAsync(client, type1Id, Today);
 
         // Type 2: pending (due in ~3 days)
         await CreateInterventionAsync(client, type2Id, Today.AddDays(-28));
-
-        // Type 3: never maintained = pending
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
@@ -363,9 +391,9 @@ public class ScoresTests
         var type1Id = await CreateMaintenanceAsync(client, device1Id, 1);
         await CreateInterventionAsync(client, type1Id, Today.AddDays(-28)); // pending
 
-        // Device 2: 2 pending types (never maintained = pending)
-        await CreateMaintenanceAsync(client, device2Id, 12);
-        await CreateMaintenanceAsync(client, device2Id, 24);
+        // Device 2: 2 pending types (last intervention dates that make them due in 10 days)
+        await CreateMaintenanceAsync(client, device2Id, 12, DueInTenDays(12));
+        await CreateMaintenanceAsync(client, device2Id, 24, DueInTenDays(24));
 
         // Act
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");

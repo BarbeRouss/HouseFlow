@@ -13,7 +13,7 @@ async function seed(request: Parameters<typeof registerUser>[0]) {
   const houseId = await createHouse(request, s);
   const deviceId = await createDevice(request, s, houseId, { name: 'Poêle à bois', type: 'Poêle à Bois' });
   // Overdue, so it also shows in the tasks to handle on the home page.
-  const typeId = await createType(request, s, deviceId, { name: 'Ramonage', lastIntervention: monthsAgo(24) });
+  const typeId = await createType(request, s, deviceId, { name: 'Ramonage', lastInterventionDate: monthsAgo(24) });
   return { s, deviceId, typeId };
 }
 
@@ -84,7 +84,7 @@ test.describe('Maintenance memo (#416)', () => {
 
   test('« C\'est fait » does not clear the memo', async ({ page, request }) => {
     const { s, deviceId } = await seed(request);
-    await createType(request, s, deviceId, { name: 'Contrôle pression', intervalMonths: 6, lastIntervention: monthsAgo(12), notes: 'Racheter un manomètre' });
+    await createType(request, s, deviceId, { name: 'Contrôle pression', intervalMonths: 6, lastInterventionDate: monthsAgo(12), notes: 'Racheter un manomètre' });
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
     const r = row(page, 'Contrôle pression');

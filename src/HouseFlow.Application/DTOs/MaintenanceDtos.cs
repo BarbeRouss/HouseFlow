@@ -14,8 +14,8 @@ public record CreateMaintenanceRequestDto(
     [Range(1, Maintenance.MaxIntervalMonths, ErrorMessage = "Interval months must be between 1 and 120 (10 years)")]
     int? IntervalMonths,
 
-    /// <summary>R2 « Dernière intervention » choice; null = Unknown.</summary>
-    LastInterventionDto? LastIntervention = null,
+    /// <summary>Date of the last known intervention (a record is created at that day); null = no record.</summary>
+    DateOnly? LastInterventionDate = null,
 
     /// <summary>« Après la dernière fois » (default) or « À date fixe »; null = AfterLastTime.</summary>
     [EnumDataType(typeof(ScheduleMode), ErrorMessage = "Invalid schedule mode")]
@@ -61,13 +61,7 @@ public record UpdateMaintenanceRequestDto(
 
     /// <summary>Memo for the next occurrence: null = unchanged, empty or blank = cleared, otherwise trimmed and stored.</summary>
     [StringLength(2000, ErrorMessage = "Notes cannot exceed 2000 characters")]
-    string? Notes = null,
-
-    /// <summary>
-    /// R2 « Dernière intervention » choice, only taken into account when the merged interval is not null and the
-    /// type has no record yet (400 otherwise); null = not provided.
-    /// </summary>
-    LastInterventionDto? LastIntervention = null
+    string? Notes = null
 );
 
 public record MaintenanceDto(
@@ -94,9 +88,9 @@ public record MaintenanceWithStatusDto(
     int? AnchorYear,
     Guid DeviceId,
     DateTime CreatedAt,
-    string Status, // up_to_date, pending, overdue (R1); none for a « Sans période » type
+    string Status, // up_to_date, pending, overdue (R1); none for a « Sans période » or « À renseigner » type
     DateOnly? LastInterventionDate,
-    DateOnly? NextDueDate, // R2 — null only for a « Sans période » type (IntervalMonths null)
+    DateOnly? NextDueDate, // R2 — null for a « Sans période » or « À renseigner » type
     // Memo for the next occurrence, not the intervention notes.
     string? Notes = null
 );
@@ -115,7 +109,7 @@ public record InterventionDto(
 );
 
 /// <summary>Due date and R1 status (<c>overdue</c> | <c>pending</c> | <c>up_to_date</c>) a previewed maintenance would have.</summary>
-public record MaintenancePreviewResultDto(DateOnly NextDueDate, string Status);
+public record MaintenancePreviewResultDto(DateOnly? NextDueDate, string Status);
 
 /// <summary>Answer of <c>POST /maintenances/preview</c>: one result per item, in the order of the request.</summary>
 public record MaintenancePreviewResponseDto(IEnumerable<MaintenancePreviewResultDto> Items);
