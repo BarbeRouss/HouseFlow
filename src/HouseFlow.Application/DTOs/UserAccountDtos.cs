@@ -80,7 +80,7 @@ public record ExportDeviceDto(
     string Type,
     string? Brand,
     string? Model,
-    DateTime? InstallDate,
+    DateOnly? InstallDate,
     DateTime CreatedAt,
     IReadOnlyList<ExportMaintenanceDto> Maintenances
 );
@@ -106,7 +106,7 @@ public record ExportMaintenanceDto(
 
 public record ExportInterventionDto(
     Guid Id,
-    DateTime Date,
+    DateOnly Date,
     decimal? Cost,
     string? Provider,
     string? Notes,

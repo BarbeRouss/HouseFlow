@@ -20,8 +20,8 @@ public sealed record MaintenanceSnapshot(
     int? AnchorYear,
     Guid DeviceId,
     DateTime CreatedAt,
-    DateTime? BaselineDueDate,
-    DateTime? LastInterventionDate,
+    DateOnly? BaselineDueDate,
+    DateOnly? LastInterventionDate,
     // Memo for the next occurrence, not the intervention notes; carried through to the DTOs, unused by the calculator.
     string? Notes = null
 )

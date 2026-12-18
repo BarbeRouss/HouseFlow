@@ -7,8 +7,8 @@ namespace HouseFlow.Web.Api;
 //
 // System.Net.Http.Json uses web defaults (camelCase, case-insensitive), which
 // matches the ASP.NET Core backend's JSON output, so PascalCase names bind fine.
-// Dates are ISO strings; calendar dates (maintenance / due dates) are UTC midnights
-// ("2027-03-01T00:00:00Z") of a Europe/Paris calendar day — read the date part only.
+// Dates are ISO strings; calendar dates (intervention / due / install dates) are days without time or time zone
+// ("2027-03-01"), instants (createdAt…) are UTC date-times.
 
 // ---------- Auth ----------
 // ConsentAccepted : acceptation des Conditions générales d'utilisation (contrat, RGPD
@@ -47,7 +47,7 @@ public sealed class AuthResponse
 public static class MaintenanceStatus
 {
     public const string Overdue = "overdue";
-    /// <summary>À faire: due within the 10 % window (Europe/Paris).</summary>
+    /// <summary>À faire: due within the 10 % window.</summary>
     public const string Pending = "pending";
     public const string UpToDate = "up_to_date";
     /// <summary>House / device without any maintenance type.</summary>

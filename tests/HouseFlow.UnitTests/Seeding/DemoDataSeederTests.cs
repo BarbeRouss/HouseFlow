@@ -5,7 +5,7 @@ using HouseFlow.Core.Entities;
 using HouseFlow.Core.Enums;
 using HouseFlow.Infrastructure.Data;
 using HouseFlow.Infrastructure.Seeding;
-using HouseFlow.UnitTests.Validation;
+using HouseFlow.UnitTests.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,7 +16,7 @@ namespace HouseFlow.UnitTests.Seeding;
 /// <summary>#435 — static, deterministic demo dataset of the demo account (DEMO_MODE only).</summary>
 public class DemoDataSeederTests
 {
-    // 12:00 in Paris (CEST); the seed days avoid 29 February so every month shift is reversible.
+    // The seed day is the UTC day of the clock; the seed days avoid 29 February so every month shift is reversible.
     private static readonly DateTimeOffset SeedA = new(2026, 6, 15, 10, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset SeedB = new(2026, 9, 10, 10, 0, 0, TimeSpan.Zero);
 
@@ -33,7 +33,7 @@ public class DemoDataSeederTests
     private static DemoDataSeeder NewSeeder(HouseFlowDbContext context, DateTimeOffset now, string? demoMode = "true")
     {
         var clock = new FixedTimeProvider(now);
-        return new DemoDataSeeder(context, Config(demoMode), clock, new MaintenanceCalculatorService(clock), NullLogger<DemoDataSeeder>.Instance);
+        return new DemoDataSeeder(context, Config(demoMode), clock, new MaintenanceCalculatorService(new FixedBusinessDate(BusinessDates.UtcDay(now))), NullLogger<DemoDataSeeder>.Instance);
     }
 
     private static async Task<HouseFlowDbContext> SeededAsync(DateTimeOffset now)
@@ -112,7 +112,7 @@ public class DemoDataSeederTests
         records[0].Should().Match<Intervention>(r => r.Cost == 135m && r.Provider == "Chauffage Delvaux" && r.Notes == "Remplacement du joint de brûleur");
         records[1].Should().Match<Intervention>(r => r.Cost == 125m && r.Provider == "Chauffage Delvaux" && r.Notes == null);
         records[2].Should().Match<Intervention>(r => r.Cost == null && r.Provider == null && r.Notes == null);
-        records[0].Date.Should().Be(new DateTime(2025, 6, 27, 0, 0, 0, DateTimeKind.Utc)); // D − 12 months + 12 days
+        records[0].Date.Should().Be(new DateOnly(2025, 6, 27)); // D − 12 months + 12 days
         records[1].Date.Should().Be(records[0].Date.AddYears(-1));
         records[2].Date.Should().Be(records[0].Date.AddYears(-2));
 
@@ -125,7 +125,7 @@ public class DemoDataSeederTests
     public async Task Seed_StatusesAreComputedByTheApplication_2Overdue_3Pending_3UpToDate()
     {
         await using var context = await SeededAsync(SeedA);
-        var calculator = new MaintenanceCalculatorService(new FixedTimeProvider(SeedA));
+        var calculator = new MaintenanceCalculatorService(new FixedBusinessDate(BusinessDates.UtcDay(SeedA)));
 
         var all = await SnapshotsAsync(context);
         var summary = calculator.Summarize(all);
@@ -165,11 +165,11 @@ public class DemoDataSeederTests
     public async Task Seed_OnAnyDay_GivesTheSameGapsAndStatuses(DateTimeOffset seedDay)
     {
         await using var context = await SeededAsync(seedDay);
-        var calculator = new MaintenanceCalculatorService(new FixedTimeProvider(seedDay));
-        var today = ParisClock.Today(new FixedTimeProvider(seedDay));
+        var today = BusinessDates.UtcDay(seedDay);
+        var calculator = new MaintenanceCalculatorService(new FixedBusinessDate(today));
         var all = await SnapshotsAsync(context);
 
-        DateTime Due(string name) => calculator.CalculateNextDueDate(all.Single(t => t.Name == name));
+        DateOnly Due(string name) => calculator.CalculateNextDueDate(all.Single(t => t.Name == name));
 
         Due("Entretien annuel").Should().Be(today.AddDays(12));
         Due("Test").Should().Be(today.AddDays(26));
@@ -192,7 +192,7 @@ public class DemoDataSeederTests
         SeedA,
         SeedB,
         new DateTimeOffset(2027, 1, 20, 8, 30, 0, TimeSpan.Zero),
-        new DateTimeOffset(2026, 3, 27, 23, 30, 0, TimeSpan.Zero), // 00:30 on 28 March in Paris: the Paris day is the seed day
+        new DateTimeOffset(2026, 3, 27, 23, 30, 0, TimeSpan.Zero), // 00:30 on 28 March in Paris, but the seed day is the UTC day: 27 March
     };
 
     [Fact]

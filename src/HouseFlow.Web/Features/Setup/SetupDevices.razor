@@ -227,15 +227,15 @@
 
     private bool ShowMobileBar => _house is not null;
 
-    private bool CanSubmit => !_busy && _rows.Count > 0 && _rows.All(r => r.Choice.IsComplete(ParisClock.Today) && !string.IsNullOrWhiteSpace(r.Name));
+    private bool CanSubmit => !_busy && _rows.Count > 0 && _rows.All(r => r.Choice.IsComplete(ClientDate.Today) && !string.IsNullOrWhiteSpace(r.Name));
 
     private IEnumerable<PreviewItem> Preview
     {
         get
         {
-            var today = ParisClock.Today;
+            var today = ClientDate.Today;
             return _rows
-                .Where(r => r.Choice.IsComplete(ParisClock.Today))
+                .Where(r => r.Choice.IsComplete(ClientDate.Today))
                 .Select(r =>
                 {
                     var due = InitialDueRules.FirstDue(r.Choice.Kind, r.Choice.Date, r.Months, today);

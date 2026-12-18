@@ -39,7 +39,7 @@
             <div class="min-w-0">
                 <label class="hf-label" for="@($"{_id}-date")">@T("recordModal.date")</label>
                 <input id="@($"{_id}-date")" type="date" lang="@Locale" class="hf-input" required data-testid="record-date"
-                       max="@ParisClock.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
+                       max="@ClientDate.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
                        aria-invalid="@(DateInFuture ? "true" : null)"
                        aria-describedby="@(DateInFuture ? $"{_id}-date-err" : null)"
                        @bind="_date" @bind:event="oninput" />
@@ -234,7 +234,7 @@
     };
 
     private bool IsEdit => Record is not null;
-    private bool DateInFuture => _date is { } d && d > ParisClock.Today;
+    private bool DateInFuture => _date is { } d && d > ClientDate.Today;
     private bool CostInvalid => !string.IsNullOrWhiteSpace(_cost) && ParseCost(_cost, Locale) is null;
     private bool IsValid => Item is not null && _date is not null && !DateInFuture && !CostInvalid && _note.Length <= NoteMax;
 
@@ -280,8 +280,7 @@
         return ok && v >= 0 ? v : null;
     }
 
-    internal static string ToApiDate(DateOnly d) =>
-        d.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) + "T00:00:00.000Z";
+    internal static string ToApiDate(DateOnly d) => ClientDate.Format(d);
 
     private async Task SaveAsync()
     {

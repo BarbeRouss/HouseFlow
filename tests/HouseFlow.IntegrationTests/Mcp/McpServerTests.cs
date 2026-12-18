@@ -205,6 +205,50 @@ public class McpServerTests
     }
 
     [Fact]
+    public async Task ListDueDates_UsesTheCallersToday_AndRefusesAnAbsurdOne()
+    {
+        var (user, token) = await ConnectedUserAsync("houses:read houses:write");
+        var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
+        var maintenanceId = await CreateMaintenanceAsync(user, deviceId);
+        // Annual type done a year ago: due on `due` (today, or yesterday after a 29 February).
+        var done = Today.AddMonths(-12);
+        var due = done.AddMonths(12);
+        var api = _fixture.CreateApiClient();
+        api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user.AccessToken);
+        (await api.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = done.ToString("yyyy-MM-dd") }))
+            .EnsureSuccessStatusCode();
+
+        // The same due date: « À faire » on its day, « En retard » once the caller's midnight has passed.
+        var onTheDay = Content(await ResultAsync(await McpAsync(token, ToolCall("list_due_dates", new { today = due.ToString("yyyy-MM-dd") }))));
+        var nextDay = Content(await ResultAsync(await McpAsync(token, ToolCall("list_due_dates", new { today = due.AddDays(1).ToString("yyyy-MM-dd") }))));
+
+        onTheDay.GetProperty("overdueCount").GetInt32().Should().Be(0);
+        onTheDay.GetProperty("pendingCount").GetInt32().Should().Be(1);
+        nextDay.GetProperty("overdueCount").GetInt32().Should().Be(1);
+        nextDay.GetProperty("dueDates")[0].GetProperty("nextDueDate").GetString().Should().Be(due.ToString("yyyy-MM-dd"));
+
+        var error = await ErrorTextAsync(await McpAsync(token, ToolCall("list_due_dates", new { today = "2000-01-01" })));
+        error.Should().Contain("today");
+    }
+
+    [Fact]
+    public async Task LogIntervention_OnTheCallersToday_IsAccepted_ADayLaterIsRefused()
+    {
+        var (user, token) = await ConnectedUserAsync("houses:read houses:write");
+        var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
+        var maintenanceId = await CreateMaintenanceAsync(user, deviceId);
+        var callersDay = Today.AddDays(1); // a browser ahead of UTC: still « today » for it
+
+        var accepted = await ResultAsync(await McpAsync(token, ToolCall("log_intervention",
+            new { maintenanceId, date = callersDay.ToString("yyyy-MM-dd"), today = callersDay.ToString("yyyy-MM-dd") })));
+        Content(accepted); // fails if the result is an error
+
+        var refused = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention",
+            new { maintenanceId, date = callersDay.AddDays(1).ToString("yyyy-MM-dd"), today = callersDay.ToString("yyyy-MM-dd") })));
+        refused.Should().Contain("future");
+    }
+
+    [Fact]
     public async Task Lists_ArePaginated()
     {
         var (user, token) = await ConnectedUserAsync();

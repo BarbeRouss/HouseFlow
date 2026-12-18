@@ -1,5 +1,7 @@
 using System.ComponentModel;
 using System.Globalization;
+using HouseFlow.API.Configuration;
+using HouseFlow.Application.Common;
 using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Interfaces;
 using HouseFlow.Application.OAuth;
@@ -20,14 +22,21 @@ public sealed class HouseFlowTools
     public const int DefaultLimit = 25;
     public const int MaxLimit = 50;
 
+    /// <summary>Description of the optional <c>today</c> argument of the tools that compute a status or check a date.</summary>
+    private const string TodayDescription =
+        "The user's local date, yyyy-MM-dd, used to compute statuses and to refuse a date in the future. " +
+        "Omit it to use today's UTC date; a date more than 2 days from the UTC date is refused.";
+
     private readonly McpCaller _caller;
+    private readonly RequestBusinessDate _businessDate;
     private readonly IHouseService _houses;
     private readonly IDeviceService _devices;
     private readonly IMaintenanceService _maintenance;
 
-    public HouseFlowTools(McpCaller caller, IHouseService houses, IDeviceService devices, IMaintenanceService maintenance)
+    public HouseFlowTools(McpCaller caller, RequestBusinessDate businessDate, IHouseService houses, IDeviceService devices, IMaintenanceService maintenance)
     {
         _caller = caller;
+        _businessDate = businessDate;
         _houses = houses;
         _devices = devices;
         _maintenance = maintenance;
@@ -45,6 +54,19 @@ public sealed class HouseFlowTools
 
     /// <summary>What an id parameter designates: it drives the not-found message, so the model knows what to look up.</summary>
     private enum Target { House, Device, Maintenance, Intervention }
+
+    /// <summary>Applies the <c>today</c> argument of a tool (a tool call carries no query string); a refused value is reported to the model.</summary>
+    private void UseToday(string? today)
+    {
+        try
+        {
+            _businessDate.Use(today);
+        }
+        catch (InvalidOperationException e)
+        {
+            throw new McpException(e.Message);
+        }
+    }
 
     private static string NotFoundMessage(Target target) => target switch
     {
@@ -79,9 +101,11 @@ public sealed class HouseFlowTools
     public async Task<object> ListHouses(
         [Description("Maximum number of houses to return (1-50, default 25).")] int? limit = null,
         [Description("Number of houses to skip, for paging.")] int? offset = null,
+        [Description(TodayDescription)] string? today = null,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("list_houses", OAuthScopes.HousesRead, cancellationToken);
+        UseToday(today);
         var result = await _houses.GetUserHousesAsync(userId);
         return new { GlobalScore = result.GlobalScore, Houses = Paginate(result.Houses, limit, offset) };
     }
@@ -90,9 +114,11 @@ public sealed class HouseFlowTools
         "Details of one house (address, score, devices with their status). Use an id from list_houses.")]
     public async Task<object> GetHouse(
         [Description("Id of the house.")] Guid houseId,
+        [Description(TodayDescription)] string? today = null,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("get_house", OAuthScopes.HousesRead, cancellationToken);
+        UseToday(today);
         return await Guarded(Target.House, async () => await _houses.GetHouseDetailAsync(houseId, userId)
             ?? throw new KeyNotFoundException());
     }
@@ -104,9 +130,11 @@ public sealed class HouseFlowTools
         [Description("Id of the house.")] Guid houseId,
         [Description("Maximum number of devices to return (1-50, default 25).")] int? limit = null,
         [Description("Number of devices to skip, for paging.")] int? offset = null,
+        [Description(TodayDescription)] string? today = null,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("list_devices", OAuthScopes.HousesRead, cancellationToken);
+        UseToday(today);
         return await Guarded(Target.House, async () => Paginate(await _devices.GetHouseDevicesAsync(houseId, userId), limit, offset));
     }
 
@@ -115,9 +143,11 @@ public sealed class HouseFlowTools
         "Use a device id from list_devices.")]
     public async Task<object> GetDevice(
         [Description("Id of the device.")] Guid deviceId,
+        [Description(TodayDescription)] string? today = null,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("get_device", OAuthScopes.HousesRead, cancellationToken);
+        UseToday(today);
         return await Guarded(Target.Device, async () => await _devices.GetDeviceDetailAsync(deviceId, userId)
             ?? throw new KeyNotFoundException());
     }
@@ -144,9 +174,11 @@ public sealed class HouseFlowTools
         "with the number of overdue and pending ones.")]
     public async Task<object> ListDueDates(
         [Description("Maximum number of due dates to return (1-50, default 25).")] int? limit = null,
+        [Description(TodayDescription)] string? today = null,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("list_due_dates", OAuthScopes.HousesRead, cancellationToken);
+        UseToday(today);
         var result = await _maintenance.GetDueDatesAsync(userId, Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit));
         return result;
     }
@@ -158,11 +190,11 @@ public sealed class HouseFlowTools
 
     // The model may hallucinate arguments, and the REST API's validation attributes do not run on a direct service
     // call: the same limits are enforced here, for every write tool.
-    private static DateTime ParseDay(string value, string field)
+    private static DateOnly ParseDay(string value, string field)
     {
-        if (!DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+        if (!DateOnly.TryParseExact(value, BusinessDates.Format, CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
             throw new McpException($"'{field}' must be a calendar day formatted yyyy-MM-dd.");
-        return DateTime.SpecifyKind(day, DateTimeKind.Utc);
+        return day;
     }
 
     private static void CheckCost(decimal? cost)
@@ -203,13 +235,15 @@ public sealed class HouseFlowTools
         "Only call it for an intervention the user actually told you about; never guess the date, cost or provider.")]
     public async Task<object> LogIntervention(
         [Description("Id of the maintenance (from get_device) the intervention belongs to.")] Guid maintenanceId,
-        [Description("Day the intervention was carried out, yyyy-MM-dd (Europe/Paris). Not in the future.")] string date,
+        [Description("Day the intervention was carried out, yyyy-MM-dd, in the user's calendar. Not in the future.")] string date,
         [Description("Cost in euros, 0 to 1,000,000. Omit if unknown.")] decimal? cost = null,
         [Description("Name of the provider (max 200 characters). Omit if unknown.")] string? provider = null,
         [Description("Notes (max 2000 characters). Omit if none.")] string? notes = null,
+        [Description(TodayDescription)] string? today = null,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("log_intervention", OAuthScopes.HousesWrite, cancellationToken);
+        UseToday(today);
 
         var day = ParseDay(date, "date");
         CheckCost(cost);
@@ -229,15 +263,17 @@ public sealed class HouseFlowTools
     public async Task<object> UpdateIntervention(
         [Description("Id of the device the intervention belongs to (from list_devices).")] Guid deviceId,
         [Description("Id of the intervention (from list_interventions).")] Guid interventionId,
-        [Description("New day, yyyy-MM-dd (Europe/Paris). Not in the future. Omit to keep it.")] string? date = null,
+        [Description("New day, yyyy-MM-dd, in the user's calendar. Not in the future. Omit to keep it.")] string? date = null,
         [Description("New cost in euros, 0 to 1,000,000. Omit to keep it.")] decimal? cost = null,
         [Description("New provider name (max 200 characters); empty string to clear. Omit to keep it.")] string? provider = null,
         [Description("New notes (max 2000 characters); empty string to clear. Omit to keep them.")] string? notes = null,
+        [Description(TodayDescription)] string? today = null,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("update_intervention", OAuthScopes.HousesWrite, cancellationToken);
+        UseToday(today);
 
-        DateTime? day = date is null ? null : ParseDay(date, "date");
+        DateOnly? day = date is null ? null : ParseDay(date, "date");
         CheckCost(cost);
         CheckLength(provider, "provider", MaxProviderLength);
         CheckLength(notes, "notes", MaxNotesLength);
@@ -284,7 +320,7 @@ public sealed class HouseFlowTools
         CheckLength(type, "type", MaxNameLength);
         CheckLength(brand, "brand", MaxNameLength);
         CheckLength(model, "model", MaxNameLength);
-        DateTime? installed = installDate is null ? null : ParseDay(installDate, "installDate");
+        DateOnly? installed = installDate is null ? null : ParseDay(installDate, "installDate");
 
         var request = new CreateDeviceRequestDto(brand, installed, null, model, name.Trim(), type.Trim());
         return await Guarded(Target.House, async () => await _devices.CreateDeviceAsync(houseId, request, userId));
@@ -311,7 +347,7 @@ public sealed class HouseFlowTools
         CheckLength(type, "type", MaxNameLength);
         CheckLength(brand, "brand", MaxNameLength);
         CheckLength(model, "model", MaxNameLength);
-        DateTime? installed = installDate is null ? null : ParseDay(installDate, "installDate");
+        DateOnly? installed = installDate is null ? null : ParseDay(installDate, "installDate");
         if (name is null && type is null && brand is null && model is null && installed is null)
             throw new McpException("Pass at least one of 'name', 'type', 'brand', 'model' or 'installDate' to change.");
 

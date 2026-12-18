@@ -7,6 +7,7 @@ using HouseFlow.Application.Services;
 using HouseFlow.Core.Entities;
 using HouseFlow.Core.Enums;
 using HouseFlow.Infrastructure.Data;
+using HouseFlow.UnitTests.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using BCryptNet = BCrypt.Net.BCrypt;
@@ -26,7 +27,7 @@ public class UserAccountServiceTests
         .Options;
 
     private static UserAccountService CreateService(HouseFlowDbContext context, IOAuthAccountData? oauth = null) =>
-        new(context, new MaintenanceCalculatorService(), oauth ?? new FakeOAuthAccountData(), NullLogger<UserAccountService>.Instance);
+        new(context, new MaintenanceCalculatorService(new FixedBusinessDate(DateOnly.FromDateTime(DateTime.UtcNow))), oauth ?? new FakeOAuthAccountData(), NullLogger<UserAccountService>.Instance);
 
     /// <summary>InMemory has no OpenIddict tables: the real implementation is covered by the integration tests.</summary>
     private sealed class FakeOAuthAccountData : IOAuthAccountData
@@ -206,7 +207,7 @@ public class UserAccountServiceTests
 
         var device = new Device { Id = Guid.NewGuid(), Name = "Chaudière", Type = "boiler", HouseId = house.Id, CreatedAt = DateTime.UtcNow };
         var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", IntervalMonths = 12, DeviceId = device.Id, CreatedAt = DateTime.UtcNow };
-        var instance = new Intervention { Id = Guid.NewGuid(), Date = DateTime.UtcNow.AddDays(-5), Cost = 120m, Provider = "Plombier", MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow };
+        var instance = new Intervention { Id = Guid.NewGuid(), Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)), Cost = 120m, Provider = "Plombier", MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow };
 
         context.Users.Add(user);
         context.Houses.Add(house);
@@ -426,9 +427,9 @@ public class UserAccountServiceTests
         var otherOwner = NewUser("other@example.com");
         var house = NewHouse(user.Id, "Ma maison");
         var sharedHouse = NewHouse(otherOwner.Id, "Maison partagée");
-        var device = new Device { Id = Guid.NewGuid(), Name = "Chaudière", Type = "boiler", Brand = "Vaillant", Model = "X1", InstallDate = DateTime.UtcNow.AddYears(-2), HouseId = house.Id, CreatedAt = DateTime.UtcNow.AddDays(-19) };
+        var device = new Device { Id = Guid.NewGuid(), Name = "Chaudière", Type = "boiler", Brand = "Vaillant", Model = "X1", InstallDate = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-2)), HouseId = house.Id, CreatedAt = DateTime.UtcNow.AddDays(-19) };
         var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", IntervalMonths = 6, DeviceId = device.Id, CreatedAt = DateTime.UtcNow.AddDays(-18) };
-        var instance = new Intervention { Id = Guid.NewGuid(), Date = DateTime.UtcNow.AddDays(-10), Cost = 99.90m, Provider = "Plombier Durand", Notes = "RAS", MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow.AddDays(-10) };
+        var instance = new Intervention { Id = Guid.NewGuid(), Date = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-10)), Cost = 99.90m, Provider = "Plombier Durand", Notes = "RAS", MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow.AddDays(-10) };
 
         context.Users.AddRange(user, otherOwner);
         context.Houses.AddRange(house, sharedHouse);
@@ -613,7 +614,7 @@ public class UserAccountServiceTests
         // Une note saisie par un collaborateur ne doit pas pouvoir s'exécuter dans le tableur du
         // propriétaire qui ouvre son export (OWASP CSV injection).
         var instance = new HouseFlow.Application.DTOs.ExportInterventionDto(
-            Guid.NewGuid(), DateTime.UtcNow, 10m, "=cmd|'/c calc'!A1", "+HYPERLINK(\"http://evil\")", DateTime.UtcNow);
+            Guid.NewGuid(), DateOnly.FromDateTime(DateTime.UtcNow), 10m, "=cmd|'/c calc'!A1", "+HYPERLINK(\"http://evil\")", DateTime.UtcNow);
         var type = new HouseFlow.Application.DTOs.ExportMaintenanceDto(Guid.NewGuid(), "Entretien", 12, "pending", [instance]);
         var device = new HouseFlow.Application.DTOs.ExportDeviceDto(Guid.NewGuid(), "-Chaudière", "GasBoiler", null, null, null, DateTime.UtcNow, [type]);
         var house = new HouseFlow.Application.DTOs.ExportHouseDto(Guid.NewGuid(), "@Maison", null, null, null, null, DateTime.UtcNow, [device]);

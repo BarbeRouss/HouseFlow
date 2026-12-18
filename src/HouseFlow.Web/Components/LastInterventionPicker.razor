@@ -83,7 +83,7 @@
     private string _hintId => _labelId + "-hint";
 
     private LastInterventionChoice Current => Value ?? LastInterventionChoice.Unknown;
-    private static DateOnly Today => ParisClock.Today;
+    private static DateOnly Today => ClientDate.Today;
     private bool ShowError => ShowHint && !Current.IsComplete(Today);
 
     private readonly ElementReference[] _radios = new ElementReference[2];

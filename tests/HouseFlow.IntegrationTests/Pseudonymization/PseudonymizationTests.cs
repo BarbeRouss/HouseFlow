@@ -263,7 +263,7 @@ public class PseudonymizationTests
             context.Maintenances.Add(type);
             context.Interventions.Add(new Intervention
             {
-                Id = Guid.NewGuid(), MaintenanceId = type.Id, Date = now, Provider = provider, Notes = notes, CreatedAt = now,
+                Id = Guid.NewGuid(), MaintenanceId = type.Id, Date = DateOnly.FromDateTime(now), Provider = provider, Notes = notes, CreatedAt = now,
             });
         }
 

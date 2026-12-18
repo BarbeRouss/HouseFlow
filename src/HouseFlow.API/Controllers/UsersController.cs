@@ -37,11 +37,13 @@ public class UsersController : ControllerBase
     };
 
     private readonly IUserAccountService _userAccountService;
+    private readonly IBusinessDate _businessDate;
     private readonly SameSiteMode _cookieSameSite;
 
-    public UsersController(IUserAccountService userAccountService, IConfiguration configuration)
+    public UsersController(IUserAccountService userAccountService, IBusinessDate businessDate, IConfiguration configuration)
     {
         _userAccountService = userAccountService;
+        _businessDate = businessDate;
         _cookieSameSite = RefreshTokenCookie.ResolveSameSite(configuration);
     }
 
@@ -106,10 +108,11 @@ public class UsersController : ControllerBase
                 "Unsupported export format. Use 'json' or 'csv'.");
         }
 
+        // Read before the export, like the format: a refused `today` must not consume the hourly quota. The file is
+        // dated with the caller's day (its `today`, else the UTC day).
+        var date = BusinessDates.ToText(_businessDate.Today);
+
         var export = await _userAccountService.ExportDataAsync(GetUserId(), HttpContext.GetClientIp(), cancellationToken);
-        // The user's calendar day (Europe/Paris, R1), not UTC: an export made at 00:40 in Paris
-        // is dated that day, not the day before.
-        var date = ParisClock.Today().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         if (requestedFormat == CsvFormat)
         {

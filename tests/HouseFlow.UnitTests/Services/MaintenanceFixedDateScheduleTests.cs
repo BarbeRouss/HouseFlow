@@ -2,7 +2,7 @@ using FluentAssertions;
 using HouseFlow.Application.Common;
 using HouseFlow.Application.Services;
 using HouseFlow.Core.Entities;
-using HouseFlow.UnitTests.Validation;
+using HouseFlow.UnitTests.Common;
 
 namespace HouseFlow.UnitTests.Services;
 
@@ -12,11 +12,10 @@ namespace HouseFlow.UnitTests.Services;
 /// </summary>
 public class MaintenanceFixedDateScheduleTests
 {
-    // 2026-06-15 10:00 UTC = 12:00 in Paris.
-    private readonly MaintenanceCalculatorService _sut =
-        new(new FixedTimeProvider(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero)));
+    // « Today » is 2026-06-15, as sent by the caller.
+    private readonly MaintenanceCalculatorService _sut = new(new FixedBusinessDate(new DateOnly(2026, 6, 15)));
 
-    private static DateTime Date(int y, int m, int d) => new(y, m, d, 0, 0, 0, DateTimeKind.Utc);
+    private static DateOnly Date(int y, int m, int d) => new(y, m, d);
 
     private static MaintenanceSchedule Fixed(int intervalMonths, int day, int? month = null) =>
         new(intervalMonths, ScheduleMode.FixedDate, day, month);
@@ -26,9 +25,10 @@ public class MaintenanceFixedDateScheduleTests
         new(intervalMonths, ScheduleMode.FixedDate, day, month, year);
 
     private static MaintenanceSnapshot Snapshot(
-        MaintenanceSchedule schedule, DateTime createdAt, DateTime? baseline = null, DateTime? last = null) =>
+        MaintenanceSchedule schedule, DateOnly createdAt, DateOnly? baseline = null, DateOnly? last = null) =>
         new(Guid.NewGuid(), "Type", schedule.IntervalMonths,
-            schedule.Mode, schedule.AnchorDay, schedule.AnchorMonth, schedule.AnchorYear, Guid.NewGuid(), createdAt, baseline, last);
+            schedule.Mode, schedule.AnchorDay, schedule.AnchorMonth, schedule.AnchorYear, Guid.NewGuid(),
+            createdAt.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), baseline, last);
 
     #region Next due date after a record
 
@@ -98,12 +98,6 @@ public class MaintenanceFixedDateScheduleTests
         schedule.NextDue(Date(2026, 8, 1)).Should().Be(Date(2027, 3, 10)); // covers Sep 10
     }
 
-    [Fact]
-    public void ARecordIgnoresTimeOfDay()
-    {
-        Fixed(1, 1).NextDue(new DateTime(2026, 9, 29, 23, 30, 0, DateTimeKind.Utc)).Should().Be(Date(2026, 11, 1));
-    }
-
     #endregion
 
     #region 2 ans and Autre (anchor year)
@@ -140,7 +134,7 @@ public class MaintenanceFixedDateScheduleTests
     [Fact]
     public void YearGrid_NeverDone_FollowsTheGrid()
     {
-        var created = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
+        var created = Date(2026, 6, 1);
         var unknown = _sut.NoHistoryBaseline(created, olderThanKnown: false); // creation + 30 days = 2026-07-01
         var older = _sut.NoHistoryBaseline(created, olderThanKnown: true);
         var everyTwoYears = FixedFrom(24, 1, 10, 2027);
@@ -173,7 +167,7 @@ public class MaintenanceFixedDateScheduleTests
     [Fact]
     public void NeverDone_Older_IsOverdueRightAway_OnTheCreationDay()
     {
-        var created = new DateTime(2026, 6, 10, 8, 0, 0, DateTimeKind.Utc);
+        var created = Date(2026, 6, 10);
         var snapshot = Snapshot(Fixed(1, 1), created, baseline: _sut.NoHistoryBaseline(created, olderThanKnown: true));
 
         _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 6, 10));
@@ -182,7 +176,7 @@ public class MaintenanceFixedDateScheduleTests
     [Fact]
     public void NeverDone_Unknown_IsDueOnTheFirstOccurrenceFromCreationPlus30Days()
     {
-        var created = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc); // + 30 days = Jul 1
+        var created = Date(2026, 6, 1); // + 30 days = Jul 1
         var baseline = _sut.NoHistoryBaseline(created, olderThanKnown: false);
 
         _sut.CalculateNextDueDate(Snapshot(Fixed(1, 15), created, baseline)).Should().Be(Date(2026, 7, 15));
@@ -193,7 +187,7 @@ public class MaintenanceFixedDateScheduleTests
     [Fact]
     public void NeverDone_LegacyRowWithoutBaseline_UsesCreationPlus30DaysToo()
     {
-        var created = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
+        var created = Date(2026, 6, 1);
 
         _sut.CalculateNextDueDate(Snapshot(Fixed(1, 15), created, baseline: null)).Should().Be(Date(2026, 7, 15));
     }
@@ -201,7 +195,7 @@ public class MaintenanceFixedDateScheduleTests
     [Fact]
     public void AfterLastTime_NeverDone_IsUnchanged()
     {
-        var created = new DateTime(2026, 6, 1, 8, 0, 0, DateTimeKind.Utc);
+        var created = Date(2026, 6, 1);
         var schedule = new MaintenanceSchedule(1);
 
         _sut.CalculateNextDueDate(Snapshot(schedule, created, baseline: Date(2026, 7, 1))).Should().Be(Date(2026, 7, 1));
@@ -452,8 +446,7 @@ public class MaintenanceFixedDateScheduleTests
     [InlineData(120, "2026-06-15", "2036-06-15")]
     public void AfterLastTime_NextDue_AddsCalendarMonths(int intervalMonths, string done, string expected)
     {
-        new MaintenanceSchedule(intervalMonths).NextDue(DateTime.Parse(done, null, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal))
-            .Should().Be(DateTime.Parse(expected, null, System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal));
+        new MaintenanceSchedule(intervalMonths).NextDue(DateOnly.Parse(done)).Should().Be(DateOnly.Parse(expected));
     }
 
     #endregion

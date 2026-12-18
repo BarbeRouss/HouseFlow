@@ -59,7 +59,7 @@ public class NoPeriodTests
         return (await response.Content.ReadAsJsonAsync<MaintenanceDto>())!.Id;
     }
 
-    private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd");
+    private static string TodayText => DateTime.UtcNow.ToString("yyyy-MM-dd");
 
     #region Create
 
@@ -96,7 +96,7 @@ public class NoPeriodTests
         var after = (await ListTypesAsync(client, deviceId)).Single();
         after.Status.Should().Be("none", "a type without period is never overdue, however old its last record");
         after.NextDueDate.Should().BeNull();
-        after.LastInterventionDate.Should().Be(new DateTime(2025, 1, 10, 0, 0, 0, DateTimeKind.Utc));
+        after.LastInterventionDate.Should().Be(new DateOnly(2025, 1, 10));
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public class NoPeriodTests
         read.AnchorMonth.Should().BeNull();
         read.Status.Should().Be("none");
         read.NextDueDate.Should().BeNull();
-        read.LastInterventionDate.Should().Be(new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
+        read.LastInterventionDate.Should().Be(new DateOnly(2026, 5, 1));
         var history = await client.GetFromJsonAsync<InterventionsResponseDto>($"/api/v1/devices/{deviceId}/interventions", JsonOptions);
         history!.Interventions.Should().ContainSingle();
     }
@@ -213,7 +213,7 @@ public class NoPeriodTests
         read.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         read.Status.Should().NotBe("overdue");
         read.NextDueDate.Should().NotBeNull();
-        read.NextDueDate!.Value.Date.Should().BeCloseTo(ParisClock.Today().AddDays(30), TimeSpan.FromDays(1));
+        read.NextDueDate!.Value.DayNumber.Should().BeInRange(Today.AddDays(29).DayNumber, Today.AddDays(31).DayNumber);
     }
 
     [Fact]
@@ -221,13 +221,13 @@ public class NoPeriodTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
-        var done = DateTime.UtcNow.AddMonths(-1);
+        var done = Today.AddMonths(-1);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = done.ToString("yyyy-MM-dd") });
 
         (await UpdateTypeAsync(client, maintenanceId, new { intervalMonths = 6 })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var read = (await ListTypesAsync(client, deviceId)).Single();
-        read.NextDueDate!.Value.Date.Should().Be(done.Date.AddMonths(6));
+        read.NextDueDate!.Value.Should().Be(done.AddMonths(6));
         read.Status.Should().Be("up_to_date");
     }
 
@@ -236,7 +236,7 @@ public class NoPeriodTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
-        await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = Today });
+        await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = TodayText });
 
         var response = await UpdateTypeAsync(client, maintenanceId, new { intervalMonths = 12, lastIntervention = new { kind = "Older" } });
 
@@ -254,7 +254,7 @@ public class NoPeriodTests
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         var read = (await ListTypesAsync(client, deviceId)).Single();
-        read.NextDueDate!.Value.Date.Should().Be(ParisClock.Today());
+        read.NextDueDate!.Value.Should().Be(Today);
     }
 
     [Fact]
@@ -267,8 +267,8 @@ public class NoPeriodTests
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         var read = (await ListTypesAsync(client, deviceId)).Single();
-        read.LastInterventionDate.Should().Be(new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
-        read.NextDueDate.Should().Be(new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+        read.LastInterventionDate.Should().Be(new DateOnly(2026, 2, 1));
+        read.NextDueDate.Should().Be(new DateOnly(2027, 2, 1));
     }
 
     #endregion

@@ -17,11 +17,16 @@ info:
       `code` machine quand l'interface doit réagir (voir `ErrorResponse.code`).
     - **403 / 404** : 404 (`not_found`) si la ressource — ou la maison qui la contient — n'existe
       pas ; 403 (`forbidden`) si elle existe mais que l'appelant n'a pas le rôle requis (R5).
-    - **Dates calendaires** (date d'entretien, échéance, date d'installation) : un jour du
-      calendrier Europe/Paris, transporté comme **minuit UTC de ce jour**
-      (`yyyy-MM-ddT00:00:00Z`). Les réponses l'envoient toujours sous cette forme
-      (`format: date-time`) ; les requêtes acceptent `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z`
-      (`format: date`) — seule la partie date est prise en compte, jamais un instant local.
+    - **Dates calendaires** (date d'intervention, échéance, date d'installation) : un jour du
+      calendrier, **sans heure ni fuseau**, au format `yyyy-MM-dd` (`format: date`) dans les
+      requêtes comme dans les réponses. Elle ne se décale jamais selon le fuseau de l'appelant.
+      Les instants réels (création, connexion, journaux : `createdAt`, `expiresAt`…) restent
+      des `format: date-time` en UTC.
+    - **« Aujourd'hui »** : la date locale de l'appelant, envoyée dans le paramètre de requête
+      facultatif `today` (`yyyy-MM-dd`) des opérations qui calculent un statut, une échéance ou
+      la règle « pas dans le futur ». Le serveur n'a pas d'horloge métier : il applique cette
+      date. Sans `today` (clé API, MCP, scripts), il prend la date UTC du jour ; une valeur à
+      plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).
 
     ## Versionnement
     Politique complète : `docs/architecture/adr-003-api-versioning.md` (ADR-003).
@@ -50,7 +55,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.3.0
+  version: 0.4.0
   contact:
     name: HouseFlow Team
 
@@ -347,6 +352,8 @@ paths:
         Retourne toutes les maisons de l'utilisateur avec leur score de progression.
         Utilisé pour le dashboard principal.
       tags: [Houses]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -404,6 +411,8 @@ paths:
         Convention 403/404 (toute l'API) : 404 si la ressource n'existe pas, 403 si elle
         existe mais que l'appelant n'y a pas accès.
       tags: [Houses]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -479,6 +488,8 @@ paths:
       x-summary-en: List a house's devices
       description: Retourne tous les appareils d'une maison avec leur statut.
       tags: [Devices]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -506,6 +517,8 @@ paths:
         l'entretien suggéré du catalogue), crée aussi son type d'entretien, dans la même
         transaction, en appliquant la « dernière intervention » (R2).
       tags: [Devices]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -554,6 +567,8 @@ paths:
       description: |
         Retourne les détails d'un appareil avec ses types d'entretien et leur statut.
       tags: [Devices]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -629,6 +644,8 @@ paths:
       x-summary-en: List a device's maintenance types
       description: Retourne les types d'entretien définis pour un appareil.
       tags: [Maintenances]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -654,6 +671,8 @@ paths:
         Définit un nouveau type d'entretien récurrent pour un appareil (propriétaire ou
         collaborateur RW). `lastIntervention` applique la règle R2 (voir `LastIntervention`).
       tags: [Maintenances]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -716,6 +735,8 @@ paths:
         30 jours à partir de ce passage (« Je ne sais pas »). `lastIntervention` n'est accepté que pour un type
         avec période et sans aucun enregistrement (400 sinon).
       tags: [Maintenances]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -782,8 +803,10 @@ paths:
         Enregistre une intervention (propriétaire, collaborateur RW, locataire).
         Met automatiquement à jour le statut du type et calcule la prochaine échéance (R2 :
         date de réalisation + intervalle). La date ne peut pas être postérieure à la date du
-        jour à Europe/Paris.
+        jour de l'appelant (`today`).
       tags: [Interventions]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -830,6 +853,8 @@ paths:
         Modification (M3) : propriétaire, collaborateur RW ou
         locataire (R5). L'échéance du type est recalculée (R2).
       tags: [Interventions]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -890,6 +915,8 @@ paths:
         - `nextTask` : le prochain entretien à jour, celui dont l'échéance est la plus proche, pour l'état
           « Tout est à jour · Prochain : … » ; null s'il n'y en a aucun.
       tags: [Maintenances]
+      parameters:
+        - $ref: '#/components/parameters/today'
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -915,6 +942,7 @@ paths:
         - bearerAuth: []
         - ApiKeyAuth: []
       parameters:
+        - $ref: '#/components/parameters/today'
         - name: limit
           in: query
           description: Nombre maximum de tâches à retourner
@@ -1694,7 +1722,7 @@ paths:
         utilisé et lisible par machine.
         - `format=json` (défaut) : un document JSON (`UserDataExport`),
           `Content-Disposition: attachment; filename="houseflow-data-export-{yyyy-MM-dd}.json"`
-          (`{yyyy-MM-dd}` : la date du jour à Europe/Paris, R1).
+          (`{yyyy-MM-dd}` : la date UTC du jour).
         - `format=csv` : une archive ZIP contenant un fichier CSV (UTF-8, séparateur `,`)
           par catégorie (profile, houses, devices, maintenances, interventions,
           memberships, invitations, api_keys, sessions, audit_logs),
@@ -1706,6 +1734,7 @@ paths:
       security:
         - bearerAuth: []
       parameters:
+        - $ref: '#/components/parameters/today'
         - name: format
           in: query
           required: false
@@ -1978,6 +2007,20 @@ components:
         answers 401.
 
   parameters:
+    today:
+      name: today
+      in: query
+      required: false
+      description: |
+        Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).
+      schema:
+        type: string
+        format: date
+        example: '2026-03-14'
+
     houseId:
       name: houseId
       in: path
@@ -2338,7 +2381,7 @@ components:
       type: string
       enum: [overdue, pending, up_to_date, none]
       description: |
-        Statut R1 (dates évaluées à Europe/Paris) :
+        Statut R1 (dates évaluées à la date `today` de l'appelant, voir Conventions) :
         - overdue : En retard (`nextDueDate < aujourd'hui`)
         - pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
         - up_to_date : À jour (`nextDueDate > aujourd'hui + fenêtre`)
@@ -2485,7 +2528,7 @@ components:
           type: string
           format: date
           nullable: true
-          description: Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+          description: Jour calendaire `yyyy-MM-dd` (voir Conventions)
         maintenance:
           allOf:
             - $ref: '#/components/schemas/CreateMaintenanceRequest'
@@ -2519,7 +2562,7 @@ components:
           type: string
           format: date
           nullable: true
-          description: Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+          description: Jour calendaire `yyyy-MM-dd` (voir Conventions)
 
     Device:
       type: object
@@ -2539,9 +2582,9 @@ components:
           nullable: true
         installDate:
           type: string
-          format: date-time
+          format: date
           nullable: true
-          description: Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+          description: Jour calendaire `yyyy-MM-dd` (voir Conventions)
         houseId:
           type: string
           format: uuid
@@ -2579,9 +2622,9 @@ components:
                 « {upToDateCount}/… à jour » est donc leur somme).
             nextDueDate:
               type: string
-              format: date-time
+              format: date
               nullable: true
-              description: Jour calendaire, minuit UTC. Échéance de l'entretien le plus urgent (ligne C4 de P09, R4) ; null sans type d'entretien
+              description: Jour calendaire `yyyy-MM-dd`. Échéance de l'entretien le plus urgent (ligne C4 de P09, R4) ; null sans type d'entretien
             nextMaintenanceName:
               type: string
               nullable: true
@@ -2676,7 +2719,7 @@ components:
       description: |
         Choix « Dernière intervention » à la création d'un appareil ou d'un type (R2) :
         - `Date` (+ `date`) : un enregistrement est créé à la date exacte donnée, sans note ; l'échéance en
-          découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (fuseau Europe/Paris) :
+          découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (`today` de l'appelant) :
           une date future ou antérieure à 1900 est refusée (400). C'est le choix proposé par l'interface.
         - `Unknown` (« Je ne sais pas ») : aucun enregistrement, échéance = création + 30 jours.
         - `Month` (+ `year`, `month`) : un enregistrement est créé au 1er du mois choisi, avec la
@@ -2843,15 +2886,15 @@ components:
               description: '`none` pour un type `Sans période` (`intervalMonths` nul) : ni échéance ni statut'
             lastInterventionDate:
               type: string
-              format: date-time
+              format: date
               nullable: true
-              description: Date de la dernière intervention (null sans historique). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+              description: Date de la dernière intervention (null sans historique). Jour calendaire `yyyy-MM-dd` (voir Conventions)
             nextDueDate:
               type: string
-              format: date-time
+              format: date
               nullable: true
               description: |
-                Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois ; sans
+                Jour calendaire `yyyy-MM-dd` (voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois ; sans
                 historique, création + 30 jours (« Je ne sais pas ») ou date de création
                 (« Plus ancien »). Nulle **seulement** si `intervalMonths` est nul (« Sans période »).
 
@@ -2869,7 +2912,7 @@ components:
         date:
           type: string
           format: date
-          description: Date de l'intervention, pas dans le futur (Europe/Paris). Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+          description: Date de l'intervention, pas dans le futur (`today` de l'appelant). Jour calendaire `yyyy-MM-dd` (voir Conventions)
         cost:
           type: number
           format: decimal
@@ -2899,7 +2942,7 @@ components:
           type: string
           format: date
           nullable: true
-          description: Pas dans le futur (Europe/Paris). Omise ou null = conservée. Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+          description: Pas dans le futur (`today` de l'appelant). Omise ou null = conservée. Jour calendaire `yyyy-MM-dd` (voir Conventions)
         cost:
           type: number
           format: decimal
@@ -2922,8 +2965,8 @@ components:
           format: uuid
         date:
           type: string
-          format: date-time
-          description: Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+          format: date
+          description: Jour calendaire `yyyy-MM-dd` (voir Conventions)
         cost:
           type: number
           format: decimal
@@ -2988,13 +3031,13 @@ components:
           description: up_to_date seulement pour `Dashboard.nextTask`
         nextDueDate:
           type: string
-          format: date-time
-          description: Jamais nulle (R2). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+          format: date
+          description: Jamais nulle (R2). Jour calendaire `yyyy-MM-dd` (voir Conventions)
         lastInterventionDate:
           type: string
-          format: date-time
+          format: date
           nullable: true
-          description: Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+          description: Jour calendaire `yyyy-MM-dd` (voir Conventions)
         intervalMonths:
           type: integer
           minimum: 1

@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using HouseFlow.Web.Rules;
 
 namespace HouseFlow.Web.Api;
 
@@ -34,42 +35,44 @@ public sealed class ApiService
     }
 
     // ---------- Houses ----------
-    public Task<HousesListResponse> GetHousesAsync() => GetAsync<HousesListResponse>("/api/v1/houses");
-    public Task<HouseDetail> GetHouseAsync(string id) => GetAsync<HouseDetail>($"/api/v1/houses/{id}");
+    // Every operation that computes a status or checks a date carries `today` (specs/openapi.yaml, parameter « today »):
+    // the user's own calendar day, since the API has no business clock. Wrapped once, here, by Today().
+    public Task<HousesListResponse> GetHousesAsync() => GetAsync<HousesListResponse>(Today("/api/v1/houses"));
+    public Task<HouseDetail> GetHouseAsync(string id) => GetAsync<HouseDetail>(Today($"/api/v1/houses/{id}"));
     public Task<HouseDto> CreateHouseAsync(CreateHouseRequest req) => PostAsync<HouseDto>("/api/v1/houses", req);
     public Task UpdateHouseAsync(string id, CreateHouseRequest req) => SendVoidAsync(HttpMethod.Put, $"/api/v1/houses/{id}", req);
     public Task DeleteHouseAsync(string id) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/houses/{id}");
 
     // ---------- Devices ----------
-    public Task<List<DeviceSummary>> GetDevicesAsync(string houseId) => GetAsync<List<DeviceSummary>>($"/api/v1/houses/{houseId}/devices");
-    public Task<DeviceDetail> GetDeviceAsync(string id) => GetAsync<DeviceDetail>($"/api/v1/devices/{id}");
-    public Task<DeviceDto> CreateDeviceAsync(string houseId, CreateDeviceRequest req) => PostAsync<DeviceDto>($"/api/v1/houses/{houseId}/devices", req);
+    public Task<List<DeviceSummary>> GetDevicesAsync(string houseId) => GetAsync<List<DeviceSummary>>(Today($"/api/v1/houses/{houseId}/devices"));
+    public Task<DeviceDetail> GetDeviceAsync(string id) => GetAsync<DeviceDetail>(Today($"/api/v1/devices/{id}"));
+    public Task<DeviceDto> CreateDeviceAsync(string houseId, CreateDeviceRequest req) => PostAsync<DeviceDto>(Today($"/api/v1/houses/{houseId}/devices"), req);
     public Task UpdateDeviceAsync(string id, CreateDeviceRequest req) => SendVoidAsync(HttpMethod.Put, $"/api/v1/devices/{id}", req);
     public Task DeleteDeviceAsync(string id) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/devices/{id}");
 
     // ---------- Maintenance ----------
     public Task<MaintenanceDto> CreateMaintenanceAsync(string deviceId, CreateMaintenanceRequest req) =>
-        PostAsync<MaintenanceDto>($"/api/v1/devices/{deviceId}/maintenances", req);
+        PostAsync<MaintenanceDto>(Today($"/api/v1/devices/{deviceId}/maintenances"), req);
     public Task<InterventionsResponse> GetDeviceInterventionsAsync(string deviceId) =>
         GetAsync<InterventionsResponse>($"/api/v1/devices/{deviceId}/interventions");
     public Task<Intervention> CreateInterventionAsync(string maintenanceId, CreateInterventionRequest req) =>
-        PostAsync<Intervention>($"/api/v1/maintenances/{maintenanceId}/interventions", req);
+        PostAsync<Intervention>(Today($"/api/v1/maintenances/{maintenanceId}/interventions"), req);
     /// <summary>P07: every task to handle (no limit) + R3 counters + next up-to-date task.</summary>
-    public Task<Dashboard> GetDashboardAsync() => GetAsync<Dashboard>("/api/v1/dashboard");
+    public Task<Dashboard> GetDashboardAsync() => GetAsync<Dashboard>(Today("/api/v1/dashboard"));
 
     public Task<List<MaintenanceWithStatus>> GetMaintenancesAsync(string deviceId) =>
-        GetAsync<List<MaintenanceWithStatus>>($"/api/v1/devices/{deviceId}/maintenances");
+        GetAsync<List<MaintenanceWithStatus>>(Today($"/api/v1/devices/{deviceId}/maintenances"));
 
     /// <summary>M4 edit (partial). Changing the interval recalculates the next due date.</summary>
     public Task<MaintenanceDto> UpdateMaintenanceAsync(string maintenanceId, UpdateMaintenanceRequest req) =>
-        PutAsync<MaintenanceDto>($"/api/v1/maintenances/{maintenanceId}", req);
+        PutAsync<MaintenanceDto>(Today($"/api/v1/maintenances/{maintenanceId}"), req);
 
     public Task DeleteMaintenanceAsync(string maintenanceId) =>
         SendVoidAsync(HttpMethod.Delete, $"/api/v1/maintenances/{maintenanceId}");
 
     /// <summary>M3 edit (owner, RW, tenant).</summary>
     public Task<Intervention> UpdateInterventionAsync(string interventionId, UpdateInterventionRequest req) =>
-        PutAsync<Intervention>($"/api/v1/interventions/{interventionId}", req);
+        PutAsync<Intervention>(Today($"/api/v1/interventions/{interventionId}"), req);
 
     /// <summary>M3 « Supprimer » / C5 « Annuler » (owner, RW). The due date is recalculated (R2).</summary>
     public Task DeleteInterventionAsync(string interventionId) =>
@@ -123,7 +126,7 @@ public sealed class ApiService
     /// </summary>
     public async Task<DataExportFile> ExportMyDataAsync(string format)
     {
-        using var resp = await _http.GetAsync($"/api/v1/users/me/export?format={Uri.EscapeDataString(format)}");
+        using var resp = await _http.GetAsync(Today($"/api/v1/users/me/export?format={Uri.EscapeDataString(format)}"));
         if (!resp.IsSuccessStatusCode) throw await ToExceptionAsync(resp);
 
         var contentType = resp.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
@@ -188,6 +191,8 @@ public sealed class ApiService
         PutAsync<AdminUser>($"/api/v1/admin/users/{userId}/admin", new { isAdmin });
 
     // ---------- transport ----------
+    private static string Today(string url) => ClientDate.WithToday(url);
+
     private async Task<T> GetAsync<T>(string url)
     {
         using var resp = await _http.GetAsync(url);

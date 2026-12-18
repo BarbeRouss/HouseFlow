@@ -23,7 +23,7 @@ export function monthsAgo(n: number): LastIntervention {
   return { kind: 'Month', year: d.getFullYear(), month: d.getMonth() + 1 };
 }
 
-/** yyyy-mm-dd, n days from now (Paris is ahead of UTC: a UTC date n >= 1 days ahead is always in the future). */
+/** yyyy-mm-dd, n days from now (a date n >= 1 days ahead of the UTC day is always in the future, whatever the time zone of the browser). */
 export function isoDaysAhead(n: number): string {
   return isoDaysAgo(-n);
 }
@@ -87,7 +87,7 @@ export async function logRecord(
 ): Promise<string> {
   const res = await request.post(`${API_URL}/api/v1/maintenances/${maintenanceId}/interventions`, {
     headers: auth(s.token),
-    data: { ...record, date: `${record.date}T00:00:00.000Z` },
+    data: record,
   });
   expect(res.ok(), `log maintenance: HTTP ${res.status()}`).toBeTruthy();
   return (await res.json()).id;

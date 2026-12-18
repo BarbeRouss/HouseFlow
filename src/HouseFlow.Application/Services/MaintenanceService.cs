@@ -37,7 +37,7 @@ public class MaintenanceService : IMaintenanceService
             .Select(t => new MaintenanceSnapshot(
                 t.Id, t.Name, t.IntervalMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear,
                 t.DeviceId, t.CreatedAt, t.BaselineDueDate,
-                t.Interventions.Max(i => (DateTime?)i.Date),
+                t.Interventions.Max(i => (DateOnly?)i.Date),
                 t.Notes))
             .ToListAsync();
 
@@ -151,8 +151,7 @@ public class MaintenanceService : IMaintenanceService
 
         var access = await EnsureCanLogAsync(maintenance.Device.HouseId, userId);
 
-        if (NotInFutureAttribute.IsInFuture(request.Date))
-            throw new InvalidOperationException("Intervention date cannot be in the future");
+        EnsureNotInFuture(request.Date);
 
         // Same rule as the edit: a caller who cannot see costs (tenant without canViewCosts) has
         // no say on them either — what they send is ignored, never stored nor echoed back.
@@ -161,8 +160,7 @@ public class MaintenanceService : IMaintenanceService
         var instance = new Intervention
         {
             Id = Guid.NewGuid(),
-            // A calendar day, carried as its UTC midnight like every read (…T00:00:00Z).
-            Date = ParisClock.AsDate(request.Date),
+            Date = request.Date,
             Cost = canViewCosts ? request.Cost : null,
             Provider = canViewCosts ? NullIfBlank(request.Provider) : null,
             Notes = request.Notes,
@@ -227,9 +225,8 @@ public class MaintenanceService : IMaintenanceService
         // required date is kept when omitted.
         if (request.Date != null)
         {
-            if (NotInFutureAttribute.IsInFuture(request.Date.Value))
-                throw new InvalidOperationException("Intervention date cannot be in the future");
-            instance.Date = ParisClock.AsDate(request.Date.Value);
+            EnsureNotInFuture(request.Date.Value);
+            instance.Date = request.Date.Value;
         }
         // A caller who cannot see costs (tenant without canViewCosts) never received them: keep them.
         var canViewCosts = HousePermissions.CanViewCosts(access);
@@ -321,7 +318,7 @@ public class MaintenanceService : IMaintenanceService
                 t.CreatedAt,
                 t.BaselineDueDate,
                 t.Notes,
-                LastInterventionDate = t.Interventions.Max(i => (DateTime?)i.Date),
+                LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date),
                 DeviceId = d.Id,
                 DeviceName = d.Name,
                 DeviceType = d.Type,
@@ -380,6 +377,13 @@ public class MaintenanceService : IMaintenanceService
         if (!HousePermissions.CanLogInterventions(access))
             throw new UnauthorizedAccessException("You don't have permission to log an intervention");
         return access;
+    }
+
+    /// <summary>A record is dated today at the latest, « today » being the caller's own date (R1).</summary>
+    private void EnsureNotInFuture(DateOnly date)
+    {
+        if (date > _calculator.Today)
+            throw new InvalidOperationException("Intervention date cannot be in the future");
     }
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;

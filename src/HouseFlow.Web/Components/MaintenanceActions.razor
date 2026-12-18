@@ -71,12 +71,12 @@
 
     // ---------- C3 « C'est fait » ----------
 
-    /// <summary>Records the maintenance today (Europe/Paris), then shows the C5 toast.</summary>
+    /// <summary>Records the maintenance today (the user's date), then shows the C5 toast.</summary>
     public async Task MarkDoneAsync(MaintenanceRowItem item)
     {
         if (!item.CanLog || !_busy.Add(item.TypeId)) return;
         StateHasChanged();
-        var today = ParisClock.Today;
+        var today = ClientDate.Today;
         Intervention record;
         try
         {
@@ -172,7 +172,7 @@
         await OnChanged.InvokeAsync();
         if (saved.IsNew)
         {
-            var done = DateFormatter.ParseDate(saved.Record.Date) ?? ParisClock.Today;
+            var done = DateFormatter.ParseDate(saved.Record.Date) ?? ClientDate.Today;
             Toasts.Show(RecordedToast(item, done, Array.Empty<ToastAction>()));
         }
         else

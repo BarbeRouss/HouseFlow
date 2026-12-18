@@ -85,7 +85,10 @@ public class RenameMaintenanceVocabularyMigrationTests
             maintenance.Name.Should().Be("Entretien annuel");
             maintenance.DeviceId.Should().Be(deviceId);
 
-            var intervention = await verify.Interventions.AsNoTracking().SingleAsync();
+            // Without the Date column: the model has moved on to a date column, the database is still at the rename level.
+            var intervention = await verify.Interventions.AsNoTracking()
+                .Select(i => new { i.Id, i.MaintenanceId, i.Cost, i.Provider, i.Notes })
+                .SingleAsync();
             intervention.Id.Should().Be(interventionId);
             intervention.MaintenanceId.Should().Be(maintenanceId);
             intervention.Cost.Should().Be(120.50m);

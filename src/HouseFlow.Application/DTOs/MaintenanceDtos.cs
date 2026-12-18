@@ -95,8 +95,8 @@ public record MaintenanceWithStatusDto(
     Guid DeviceId,
     DateTime CreatedAt,
     string Status, // up_to_date, pending, overdue (R1); none for a « Sans période » type
-    DateTime? LastInterventionDate,
-    DateTime? NextDueDate, // R2 — null only for a « Sans période » type (IntervalMonths null)
+    DateOnly? LastInterventionDate,
+    DateOnly? NextDueDate, // R2 — null only for a « Sans période » type (IntervalMonths null)
     // Memo for the next occurrence, not the intervention notes.
     string? Notes = null
 );
@@ -105,7 +105,7 @@ public record MaintenanceWithStatusDto(
 
 public record InterventionDto(
     Guid Id,
-    DateTime Date,
+    DateOnly Date,
     decimal? Cost,
     string? Provider,
     string? Notes,
@@ -121,8 +121,8 @@ public record InterventionsResponseDto(
 );
 
 public record UpdateInterventionRequestDto(
-    [NotInFuture(ErrorMessage = "Intervention date cannot be in the future")]
-    DateTime? Date,
+    /// <summary>Calendar day; not after the caller's today (checked by the service, which knows it).</summary>
+    DateOnly? Date,
 
     [Range(0, 1000000, ErrorMessage = "Cost must be between 0 and 1,000,000")]
     decimal? Cost,
@@ -143,8 +143,8 @@ public record DueDateDto(
     Guid HouseId,
     string HouseName,
     string Status, // pending, overdue (up_to_date only for DashboardDto.NextTask)
-    DateTime NextDueDate,
-    DateTime? LastInterventionDate,
+    DateOnly NextDueDate,
+    DateOnly? LastInterventionDate,
     int? IntervalMonths,
     string ScheduleMode,
     int? AnchorDay,

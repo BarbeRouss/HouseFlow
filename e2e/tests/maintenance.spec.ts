@@ -156,7 +156,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     const modal = page.getByTestId('record-modal');
     await modal.getByTestId('record-provider').fill('');
     await modal.getByTestId('record-cost').fill('');
-    const put = page.waitForResponse(r => /\/interventions\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/interventions\/[a-f0-9-]+(\?.*)?$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('record-save').click();
     expect((await put).status()).toBe(200);
 
@@ -387,10 +387,12 @@ test.describe('Maintenance on the device page (P10)', () => {
     await createType(request, s, deviceId, { name: 'Entretien annuel' }); // « Après la dernière fois », unchanged
     await openDevice(page, s, deviceId);
 
-    // Today in Paris, and the 1st of this month / of the next one (UTC midnights, as the API returns them).
-    const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).split('-').map(Number);
+    // Today as the browser sees it (the date the app sends as `today`), and the 1st of this month / of the next one
+    // (calendar days, as the API returns them: yyyy-MM-dd).
+    const now = new Date();
+    const [y, m, d] = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
     const first = (offset: number) => new Date(Date.UTC(y, m - 1 + offset, 1));
-    const iso = (date: Date) => date.toISOString().replace('.000Z', 'Z');
+    const iso = (date: Date) => date.toISOString().slice(0, 10);
     const dueFromApi = async () => {
       const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
         headers: { Authorization: `Bearer ${s.token}` },
@@ -473,7 +475,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-anchor-day')).toHaveValue('1');
     await expect(modal.getByTestId('type-freq')).toHaveValue('1');
     await modal.getByTestId('type-mode').selectOption('AfterLastTime');
-    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+(\?.*)?$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({ scheduleMode: 'AfterLastTime', anchorDay: null });
     await expect(page.getByTestId('toast-changes-saved')).toBeVisible();
@@ -581,7 +583,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-freq').selectOption('12');
     await expect(modal.getByTestId('type-anchor-date')).toHaveValue('2031-11-01');
     await modal.getByTestId('type-anchor-date').fill('2026-12-01');
-    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+(\?.*)?$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({
       intervalMonths: 12, scheduleMode: 'FixedDate', anchorDay: 1, anchorMonth: 12, anchorYear: null,
@@ -628,7 +630,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     const value = await modal.getByTestId('type-anchor-date').inputValue();
     expect(value).toMatch(/^\d{4}-10-01$/);
     await modal.getByTestId('type-name').fill('Ramonage du conduit');
-    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+(\?.*)?$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({ anchorDay: 1, anchorMonth: 10, anchorYear: null });
   });
@@ -655,7 +657,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-anchor-date')).not.toHaveValue('');
     await modal.getByTestId('type-memo-add').click();
     await modal.getByTestId('type-memo').fill('Compteur du garage');
-    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+$/.test(r.url()) && r.request().method() === 'PUT');
+    const put = page.waitForResponse(r => /\/maintenances\/[a-f0-9-]+(\?.*)?$/.test(r.url()) && r.request().method() === 'PUT');
     await modal.getByTestId('type-save').click();
     expect((await put).request().postDataJSON()).toMatchObject({ anchorDay: 31, anchorMonth: 1, anchorYear: null });
   });

@@ -49,7 +49,7 @@ public class DeviceService : IDeviceService
                 t.AnchorYear,
                 TypeCreatedAt = (DateTime?)t.CreatedAt,
                 t.BaselineDueDate,
-                LastInterventionDate = t.Interventions.Max(i => (DateTime?)i.Date)
+                LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date)
             }
         ).ToListAsync();
 
@@ -143,7 +143,7 @@ public class DeviceService : IDeviceService
                 t.CreatedAt,
                 t.BaselineDueDate,
                 t.Notes,
-                LastInterventionDate = t.Interventions.Max(i => (DateTime?)i.Date)
+                LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date)
             }
         ).ToListAsync();
 

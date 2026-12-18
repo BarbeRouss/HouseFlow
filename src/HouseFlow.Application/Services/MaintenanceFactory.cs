@@ -77,11 +77,11 @@ internal static class MaintenanceFactory
                 };
 
             case LastInterventionKind.Older:
-                type.BaselineDueDate = calculator.NoHistoryBaseline(type.CreatedAt, olderThanKnown: true);
+                type.BaselineDueDate = calculator.NoHistoryBaseline(DateOnly.FromDateTime(type.CreatedAt), olderThanKnown: true);
                 return null;
 
             default:
-                type.BaselineDueDate = calculator.NoHistoryBaseline(now, olderThanKnown: false);
+                type.BaselineDueDate = calculator.NoHistoryBaseline(DateOnly.FromDateTime(now), olderThanKnown: false);
                 return null;
         }
     }
@@ -107,12 +107,11 @@ internal static class MaintenanceFactory
     /// <summary>Memo storage rule: trimmed, and a blank memo is no memo (null).</summary>
     public static string? NormalizeNotes(string? notes) => string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
 
-    private static DateTime ExactDate(LastInterventionDto choice, DateTime today)
+    private static DateOnly ExactDate(LastInterventionDto choice, DateOnly today)
     {
-        if (choice.Date is not { } day)
+        if (choice.Date is not { } date)
             throw new InvalidOperationException("Last intervention: date is required.");
 
-        var date = new DateTime(day.Year, day.Month, day.Day, 0, 0, 0, DateTimeKind.Utc);
         if (date.Year < 1900)
             throw new InvalidOperationException("Last intervention cannot be before 1900.");
         if (date > today)
@@ -120,12 +119,12 @@ internal static class MaintenanceFactory
         return date;
     }
 
-    private static DateTime FirstOfMonth(LastInterventionDto choice, DateTime today)
+    private static DateOnly FirstOfMonth(LastInterventionDto choice, DateOnly today)
     {
         if (choice.Year is not { } year || choice.Month is not { } month || month is < 1 or > 12 || year < 1900)
             throw new InvalidOperationException("Last intervention: year and month (1-12) are required.");
 
-        var date = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var date = new DateOnly(year, month, 1);
         if (date > today)
             throw new InvalidOperationException("Last intervention cannot be in the future.");
         return date;

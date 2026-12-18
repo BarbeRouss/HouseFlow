@@ -116,7 +116,10 @@ public class ReplacePeriodicityWithIntervalMonthsMigrationTests
             }
 
             await using var verify = new HouseFlowDbContext(new DbContextOptionsBuilder<HouseFlowDbContext>().UseNpgsql(target.ConnectionString).Options);
-            var stored = await verify.Maintenances.AsNoTracking().ToDictionaryAsync(m => m.Name);
+            // Projected: the model has moved on (date columns), the database is at the interval-months level.
+            var stored = await verify.Maintenances.AsNoTracking()
+                .Select(m => new { m.Id, m.Name, m.IntervalMonths, m.ScheduleMode, m.AnchorDay, m.AnchorMonth, m.AnchorYear })
+                .ToDictionaryAsync(m => m.Name);
 
             stored.Should().HaveCount(Rows.Length);
             foreach (var row in Rows)
@@ -131,7 +134,9 @@ public class ReplacePeriodicityWithIntervalMonthsMigrationTests
             }
 
             // The history is untouched.
-            var intervention = await verify.Interventions.AsNoTracking().SingleAsync();
+            var intervention = await verify.Interventions.AsNoTracking()
+                .Select(i => new { i.Id, i.MaintenanceId, i.Cost })
+                .SingleAsync();
             intervention.Id.Should().Be(interventionId);
             intervention.MaintenanceId.Should().Be(ids["annual"]);
             intervention.Cost.Should().Be(120.50m);
@@ -174,7 +179,7 @@ public class ReplacePeriodicityWithIntervalMonthsMigrationTests
         }
     }
 
-    private static DateTime Date(int y, int m, int d) => new(y, m, d, 0, 0, 0, DateTimeKind.Utc);
+    private static DateOnly Date(int y, int m, int d) => new(y, m, d);
 
     private static string Sql(int? value) => value is { } v ? v.ToString() : "NULL";
 

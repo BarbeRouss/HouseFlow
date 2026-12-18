@@ -4,6 +4,7 @@ using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Services;
 using HouseFlow.Core.Entities;
 using HouseFlow.Infrastructure.Data;
+using HouseFlow.UnitTests.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseFlow.UnitTests.Services;
@@ -23,7 +24,7 @@ public class MaintenanceNotesTests
     private Guid _deviceId;
 
     private MaintenanceService CreateService() =>
-        new(_context, new MaintenanceCalculatorService(), new HouseMemberService(_context));
+        new(_context, new MaintenanceCalculatorService(new FixedBusinessDate(DateOnly.FromDateTime(DateTime.UtcNow))), new HouseMemberService(_context));
 
     private async Task SeedDeviceAsync()
     {
@@ -118,7 +119,7 @@ public class MaintenanceNotesTests
         var type = await CreateAsync("Penser au ramonage");
 
         await CreateService().CreateInterventionAsync(type.Id,
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.Date, cost: null, provider: null, notes: "Fait"), _ownerId);
+            new CreateInterventionRequestDto(date: DateOnly.FromDateTime(DateTime.UtcNow), cost: null, provider: null, notes: "Fait"), _ownerId);
 
         (await StoredAsync(type.Id)).Should().Be("Penser au ramonage");
     }
@@ -139,7 +140,7 @@ public class MaintenanceNotesTests
         var snapshot = new MaintenanceSnapshot(Guid.NewGuid(), "Filtre", 12, ScheduleMode.AfterLastTime,
             null, null, null, Guid.NewGuid(), DateTime.UtcNow, null, null, Notes: "Acheter un filtre");
 
-        new MaintenanceCalculatorService().CalculateMaintenanceWithStatus(snapshot).Notes.Should().Be("Acheter un filtre");
+        new MaintenanceCalculatorService(new FixedBusinessDate(DateOnly.FromDateTime(DateTime.UtcNow))).CalculateMaintenanceWithStatus(snapshot).Notes.Should().Be("Acheter un filtre");
     }
 
     [Fact]

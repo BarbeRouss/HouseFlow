@@ -50,31 +50,28 @@ public readonly record struct MaintenanceSchedule(
         mode == ScheduleMode.FixedDate && intervalMonths is >= 1 and var n && !UsesAnchorYear(n) ? null : anchorYear;
 
     /// <summary>R2: the next due date after a record made on <paramref name="lastDate"/>.</summary>
-    public DateTime NextDue(DateTime lastDate)
+    public DateOnly NextDue(DateOnly lastDate)
     {
         EnsureHasPeriod();
-        var date = ParisClock.AsDate(lastDate);
-        return IsFixedDate ? NextDueOnGrid(date) : AfterPeriod(date);
+        return IsFixedDate ? NextDueOnGrid(lastDate) : AfterPeriod(lastDate);
     }
 
     /// <summary>Length in days of the period that follows a due date: the R1 « à venir » window is a share of it.</summary>
-    public double PeriodDaysAfter(DateTime due)
+    public int PeriodDaysAfter(DateOnly due)
     {
         EnsureHasPeriod();
-        var day = due.Date;
-        var next = IsFixedDate ? OccurrenceAfter(day) : AfterPeriod(day);
-        return (next - day).TotalDays;
+        var next = IsFixedDate ? OccurrenceAfter(due) : AfterPeriod(due);
+        return next.DayNumber - due.DayNumber;
     }
 
     /// <summary>
     /// R2 without history, fixed-date mode: the first grid occurrence on or after the stored baseline — except a baseline
     /// that is the creation day itself (« Plus ancien »), which stays as is: already overdue.
     /// </summary>
-    public DateTime NoHistoryDue(DateTime baseline, DateTime createdOn)
+    public DateOnly NoHistoryDue(DateOnly baseline, DateOnly createdOn)
     {
         EnsureHasPeriod();
-        var day = ParisClock.AsDate(baseline);
-        return !IsFixedDate || day <= createdOn ? day : FirstOccurrenceOnOrAfter(day);
+        return !IsFixedDate || baseline <= createdOn ? baseline : FirstOccurrenceOnOrAfter(baseline);
     }
 
     /// <summary>
@@ -138,14 +135,14 @@ public readonly record struct MaintenanceSchedule(
             throw new InvalidOperationException("A maintenance type without period (IntervalMonths = null) has no due date.");
     }
 
-    private DateTime AfterPeriod(DateTime date) => date.AddMonths(Step);
+    private DateOnly AfterPeriod(DateOnly date) => date.AddMonths(Step);
 
-    private DateTime NextDueOnGrid(DateTime date)
+    private DateOnly NextDueOnGrid(DateOnly date)
     {
         var previous = LastOccurrenceOnOrBefore(date);
         var next = OccurrenceAfter(date);
         // Nearest occurrence is covered; on a tie (strictly not closer), the upcoming one.
-        var covered = (date - previous) < (next - date) ? previous : next;
+        var covered = date.DayNumber - previous.DayNumber < next.DayNumber - date.DayNumber ? previous : next;
         return OccurrenceAfter(covered);
     }
 
@@ -161,33 +158,33 @@ public readonly record struct MaintenanceSchedule(
         : AnchorYear is { } year ? (year * 12 + (AnchorMonth ?? 1) - 1) % Step
         : ((AnchorMonth ?? 1) - 1) % Step;
 
-    private DateTime Occurrence(int monthIndex)
+    private DateOnly Occurrence(int monthIndex)
     {
         var year = monthIndex / 12;
         var month = monthIndex % 12 + 1;
         var day = Math.Min(AnchorDay ?? 1, DateTime.DaysInMonth(year, month));
-        return new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Utc);
+        return new DateOnly(year, month, day);
     }
 
-    private int MonthIndexOnOrBefore(DateTime date)
+    private int MonthIndexOnOrBefore(DateOnly date)
     {
         var index = date.Year * 12 + date.Month - 1;
         var gap = ((index - Phase) % Step + Step) % Step;
         return index - gap;
     }
 
-    private DateTime LastOccurrenceOnOrBefore(DateTime date)
+    private DateOnly LastOccurrenceOnOrBefore(DateOnly date)
     {
         var occurrence = Occurrence(MonthIndexOnOrBefore(date));
         // The occurrence of the current grid month may fall after the date (e.g. the 15th when the date is the 10th).
         return occurrence <= date ? occurrence : Occurrence(MonthIndexOnOrBefore(date) - Step);
     }
 
-    private DateTime OccurrenceAfter(DateTime date)
+    private DateOnly OccurrenceAfter(DateOnly date)
     {
         var occurrence = Occurrence(MonthIndexOnOrBefore(date));
         return occurrence > date ? occurrence : Occurrence(MonthIndexOnOrBefore(date) + Step);
     }
 
-    private DateTime FirstOccurrenceOnOrAfter(DateTime date) => OccurrenceAfter(date.AddDays(-1));
+    private DateOnly FirstOccurrenceOnOrAfter(DateOnly date) => OccurrenceAfter(date.AddDays(-1));
 }
