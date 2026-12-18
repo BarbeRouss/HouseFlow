@@ -208,7 +208,7 @@ public sealed class CreateDeviceRequest
 
     /// <summary>
     /// Creation only (ignored by PUT): the catalogue's default maintenance type, created with the device,
-    /// with its « Dernier entretien » choice (R2). Null for "Autre" (device without maintenance).
+    /// with its « Dernière intervention » choice (R2). Null for "Autre" (device without maintenance).
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CreateMaintenanceTypeRequest? MaintenanceType { get; set; }
@@ -321,7 +321,7 @@ public static class ScheduleModes
     public const string FixedDate = "FixedDate";
 }
 
-/// <summary>« Dernier entretien » choice at creation (R2).</summary>
+/// <summary>« Dernière intervention » choice at creation (R2).</summary>
 public sealed class LastMaintenance
 {
     /// <summary>« Je ne sais pas »: no record, due 30 days after creation.</summary>
@@ -380,7 +380,7 @@ public sealed class UpdateMaintenanceTypeRequest
     public int? AnchorYear { get; set; }
     /// <summary>Memo: null = unchanged, "" = cleared (JSON cannot tell an absent field from null), otherwise the new text.</summary>
     public string? Notes { get; set; }
-    /// <summary>Leaving « Sans période » for a period with no record yet: the « Dernier entretien » choice (null = unchanged).</summary>
+    /// <summary>Leaving « Sans période » for a period with no record yet: the « Dernière intervention » choice (null = unchanged).</summary>
     public LastMaintenance? LastMaintenance { get; set; }
 }
 

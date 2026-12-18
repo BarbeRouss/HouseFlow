@@ -171,7 +171,7 @@
     "doneOtherDate": "Done on another date…",
     "edit": "Edit task",
     "delete": "Delete task",
-    "add": "Add a task",
+    "add": "Add maintenance",
     "everyYears": "{count, plural, one {Every year} other {Every {count} years}}",
     "everyMonths": "{count, plural, one {Every month} other {Every {count} months}}",
     "everyDays": "{count, plural, one {Every day} other {Every {count} days}}",
@@ -210,7 +210,7 @@
     "emailAlreadyUsed": "This email address is already used by another account.",
     "dataTitle": "My data",
     "dataDescription": "Download a complete copy of your personal data (right of access and right to data portability, GDPR art. 15 and 20), in a structured, machine-readable format.",
-    "dataContents": "The export contains your profile, your preferences, your houses and their devices, your maintenance history, your shares and invitations, your API keys, your sessions and the audit logs concerning you. No password or token is included, and data identifying other users is excluded.",
+    "dataContents": "The export contains your profile, your preferences, your houses and their devices, your intervention history, your shares and invitations, your API keys, your sessions and the audit logs concerning you. No password or token is included, and data identifying other users is excluded.",
     "exportJson": "Export as JSON",
     "exportCsv": "Export as CSV (ZIP)",
     "exporting": "Preparing your export…",
@@ -222,7 +222,7 @@
     "dangerZone": "Danger zone",
     "deleteDescription": "Deleting your account is immediate and irreversible (right to erasure, GDPR art. 17).",
     "deleteConsequence1": "Your profile, your preferences and your sessions are permanently deleted.",
-    "deleteConsequence2": "Houses you own are deleted along with their devices and maintenance history, unless a collaborator can take over ownership — in that case they are transferred to them.",
+    "deleteConsequence2": "Houses you own are deleted along with their devices and intervention history, unless a collaborator can take over ownership — in that case they are transferred to them.",
     "deleteConsequence3": "You lose access to houses shared with you and your API keys are revoked.",
     "deleteConsequence4": "Audit logs are kept without any data that could identify you.",
     "deleteButton": "Delete my account",
@@ -315,8 +315,8 @@
       "revokeHint": "You can remove this access at any time from your account, under “Connected apps”."
     },
     "scopes": {
-      "housesRead": "Read your houses, devices and maintenance",
-      "housesWrite": "Add and edit your houses, devices and maintenance"
+      "housesRead": "Read your houses, devices, maintenance and interventions",
+      "housesWrite": "Add and edit your houses, devices, maintenance and interventions"
     },
     "error": {
       "title": "Unable to connect",
@@ -334,9 +334,9 @@
     "goHome": "Go to the home page",
     "invitesYou": "{name} invites you to join",
     "roleDescription": {
-      "collaboratorRW": "You will be able to record maintenance and manage devices.",
+      "collaboratorRW": "You will be able to record interventions and manage devices.",
       "collaboratorRO": "You will be able to view the house and its history.",
-      "tenant": "You will be able to view the house and record maintenance."
+      "tenant": "You will be able to view the house and record interventions."
     },
     "createAccount": "Create an account",
     "haveAccount": "I already have an account",
@@ -399,8 +399,8 @@
       "list_devices": "lists the devices of a house with their maintenance status.",
       "get_device": "gives the details of one device: its maintenance types and their next due dates.",
       "list_interventions": "gives the history of the interventions carried out on a device, with the total spent.",
-      "list_upcoming_tasks": "lists the next maintenance tasks across all your houses, overdue ones first.",
-      "log_intervention": "records a maintenance intervention that was carried out (date, cost, provider, notes).",
+      "list_upcoming_tasks": "lists the upcoming due dates across all your houses, overdue ones first.",
+      "log_intervention": "records an intervention that was carried out (date, cost, provider, notes).",
       "update_intervention": "corrects an intervention already recorded (date, cost, provider or notes).",
       "create_device": "adds a device to a house.",
       "update_device": "changes the name, type, brand, model or installation day of a device."
@@ -410,7 +410,7 @@
       "intro": "Once connected, you can type requests like these in Claude:",
       "readLabel": "read",
       "writeLabel": "write",
-      "read1": "“Which maintenance tasks are coming up in the next weeks?”",
+      "read1": "“Which maintenance is due in the next weeks?”",
       "read2": "“When was my boiler last serviced, and how much have I spent on it so far?”",
       "write1": "“Log that my boiler was serviced yesterday by Dupont Heating for €120.”",
       "write2": "“Add a heat pump to my main house, installed on 15 March 2024.”"
@@ -586,12 +586,12 @@
     "addDetails": "Add details",
     "undo": "Undo",
     "retry": "Retry",
-    "recordFailed": "Could not record the maintenance",
+    "recordFailed": "Could not record the intervention",
     "recordDeleted": "Record deleted",
     "changesSaved": "Changes saved",
     "deleted": "{name} deleted",
-    "recordedName": "{name} recorded",
-    "nextDue": "Next: {date}"
+    "recordedName": "Intervention recorded: {name}",
+    "nextDue": "Next due date: {date}"
   },
   "async": {
     "loading": "Loading…",
@@ -613,10 +613,10 @@
     "moreLabel": "and {count} {count, plural, one {other member} other {other members}}"
   },
   "lastMaintenance": {
-    "label": "Last maintenance",
+    "label": "Last intervention",
     "unknown": "I don't know",
     "precise": "Exact date",
-    "date": "Date of last maintenance",
+    "date": "Date of last intervention",
     "chooseDate": "Choose the date",
     "dateFuture": "The date can't be in the future",
     "dateTooOld": "The date can't be before 1900"
@@ -647,9 +647,9 @@
     "frequency": "Frequency",
     "schedule": "Scheduling",
     "modeAfterLastTime": "After last time",
-    "modeAfterLastTimeHelp": "The next task is planned X months after the one you did. If you do it earlier or later, the following one shifts.",
+    "modeAfterLastTimeHelp": "The next due date is X months after your last intervention. If you do it earlier or later, the following one shifts.",
     "modeFixedDate": "On a fixed date",
-    "modeFixedDateHelp": "The task always comes back on the same calendar date (e.g. the 1st of every month), whether you did it early or late.",
+    "modeFixedDateHelp": "The maintenance always comes back on the same calendar date (e.g. the 1st of every month), whether you did it early or late.",
     "anchorDay": "Day of the month",
     "anchorDate": "Date of the first due date",
     "anchorDateRequired": "Choose the date",
@@ -674,7 +674,7 @@
     "add": "Add the task",
     "save": "Save",
     "saveError": "Saving failed. Please try again.",
-    "nextDue": "Next: {date}.",
+    "nextDue": "Next due date: {date}.",
     "memo": "Memo",
     "memoPlaceholder": "E.g. buy a new filter",
     "memoTooLong": "The memo cannot exceed {max} characters.",
@@ -691,13 +691,13 @@
   "devicePage": {
     "installedMasc": "installed in {year}",
     "installedFem": "installed in {year}",
-    "maintenances": "Tasks",
+    "maintenances": "Maintenance",
     "history": "History",
     "total": "Total: {amount}",
     "suggestion": "Suggested maintenance",
     "suggestionAddLabel": "Add the suggested maintenance: {name}",
     "noTypes": "No tasks",
-    "noHistory": "No maintenance recorded yet.",
+    "noHistory": "No intervention recorded yet.",
     "edit": "Edit device",
     "delete": "Delete device",
     "houses": "Houses",
@@ -774,7 +774,7 @@
     "roleLabel": "Role",
     "roleOf": "Role of {name}",
     "permissionsOf": "Rights of {name}",
-    "canLogMaintenance": "Log maintenance",
+    "canLogMaintenance": "Log an intervention",
     "canViewCosts": "See costs",
     "createInvitation": "Invite",
     "invitationCreated": "Invitation created for {email}",
@@ -786,9 +786,9 @@
     "removeConfirm": "Remove",
     "removed": "{name} removed from the house",
     "roleDescriptions": {
-      "CollaboratorRW": "Can view the house, add devices and log maintenance.",
+      "CollaboratorRW": "Can view the house, add devices and log interventions.",
       "CollaboratorRO": "Can view the house and its history.",
-      "Tenant": "Can view the house and log maintenance."
+      "Tenant": "Can view the house and log interventions."
     },
     "errors": {
       "alreadyPending": "An invitation is already pending for this email.",
@@ -809,19 +809,19 @@
     "continue": "Continue",
     "houseCreateError": "The house could not be created. Please try again.",
     "devicesTitle": "What is in {house}?",
-    "devicesSubtitle": "Tick your equipment. Name, frequency and last maintenance are prefilled: change them if needed.",
+    "devicesSubtitle": "Tick your equipment. Name, frequency and last intervention are prefilled: change them if needed.",
     "devicesGroup": "Equipment",
     "selected": "Selected",
     "taskName": "Maintenance name",
     "frequency": "Frequency",
-    "previewEmpty": "Tick a piece of equipment to see your next maintenance.",
+    "previewEmpty": "Tick a piece of equipment to see your next due dates.",
     "skipStep": "Skip this step",
     "taskCount": "{count, plural, one {{count} task} other {{count} tasks}}",
     "taskCountNone": "No maintenance",
     "viewSchedule": "See the schedule",
     "hideSchedule": "Hide the schedule",
     "createShort": "Create",
-    "previewTitle": "Your next maintenance",
+    "previewTitle": "Your next due dates",
     "createTasksNone": "Create my tasks",
     "createTasks": "{count, plural, one {Create my task} other {Create my {count} tasks}}",
     "tasksCreated": "{count, plural, one {{count} task created} other {{count} tasks created}}",

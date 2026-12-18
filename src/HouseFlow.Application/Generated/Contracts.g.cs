@@ -1119,7 +1119,7 @@ namespace HouseFlow.Contracts
         public int? CustomMonths { get; }
 
         /// <summary>
-        /// Dernier entretien connu (R2). Omis = `Unknown`.
+        /// Dernière intervention connue (R2). Omis = `Unknown`.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("lastMaintenance")]
         public LastMaintenance? LastMaintenance { get; }
@@ -1173,7 +1173,7 @@ namespace HouseFlow.Contracts
     }
 
     /// <summary>
-    /// Choix « Dernier entretien » à la création d'un appareil ou d'un type (R2) :
+    /// Choix « Dernière intervention » à la création d'un appareil ou d'un type (R2) :
     /// <br/>- `Date` (+ `date`) : un enregistrement est créé à la date exacte donnée, sans note ; l'échéance en
     /// <br/>  découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (fuseau Europe/Paris) :
     /// <br/>  une date future ou antérieure à 1900 est refusée (400). C'est le choix proposé par l'interface.
@@ -1206,7 +1206,7 @@ namespace HouseFlow.Contracts
         public LastMaintenanceKind Kind { get; }
 
         /// <summary>
-        /// Jour calendaire `yyyy-MM-dd` du dernier entretien (kind `Date`, voir Conventions)
+        /// Jour calendaire `yyyy-MM-dd` de la dernière intervention (kind `Date`, voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("date")]
         [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
@@ -1309,7 +1309,7 @@ namespace HouseFlow.Contracts
         public string? Notes { get; }
 
         /// <summary>
-        /// Dernier entretien connu (R2), pour un type **avec période et sans aucun enregistrement** : fixe
+        /// Dernière intervention connue (R2), pour un type **avec période et sans aucun enregistrement** : fixe
         /// <br/>l'échéance de départ (voir `LastMaintenance`). Omis = inchangé. Refusé (400) si le type a déjà
         /// <br/>des enregistrements ou si la période obtenue est `None`.
         /// <br/>
@@ -1331,10 +1331,10 @@ namespace HouseFlow.Contracts
     /// <summary>
     /// Mode de planification de l'échéance. Omis = `AfterLastTime` à la création, valeur existante à la
     /// <br/>modification.
-    /// <br/>- `AfterLastTime` (« Après la dernière fois », défaut) : échéance = dernier entretien + période.
+    /// <br/>- `AfterLastTime` (« Après la dernière fois », défaut) : échéance = dernière intervention + période.
     /// <br/>  Aucun ancrage (`anchorDay` / `anchorMonth` / `anchorYear` refusés, 400).
     /// <br/>- `FixedDate` (« À date fixe ») : l'échéance revient à une date fixe du calendrier, quelle que soit la
-    /// <br/>  date réelle du dernier entretien. Règles (400 sinon) : périodicité `Monthly`, `Quarterly`,
+    /// <br/>  date réelle de la dernière intervention. Règles (400 sinon) : périodicité `Monthly`, `Quarterly`,
     /// <br/>  `Semestrial`, `Annual`, `Biennial` ou `Custom` avec `customMonths` (`Custom` en `customDays` refusée) ;
     /// <br/>  `customDays` refusé, `customMonths` refusé sauf en `Custom` (où il est obligatoire) ;
     /// <br/>  `anchorDay` obligatoire ; `anchorMonth` obligatoire sauf en `Monthly` (où il est refusé) ;
@@ -1364,7 +1364,7 @@ namespace HouseFlow.Contracts
     }
 
     /// <summary>
-    /// Calcul en mois calendaires depuis la date du dernier entretien (mode `AfterLastTime`) :
+    /// Calcul en mois calendaires depuis la date de la dernière intervention (mode `AfterLastTime`) :
     /// <br/>- Annual : 1 an ; Semestrial : 6 mois ; Quarterly : 3 mois ; Monthly : 1 mois ;
     /// <br/>  Biennial : 2 ans
     /// <br/>- Custom : `customMonths` mois, ou `customDays` jours (historique)
@@ -1503,13 +1503,13 @@ namespace HouseFlow.Contracts
         public MaintenanceTypeWithStatusStatus? Status { get; }
 
         /// <summary>
-        /// Date du dernier entretien (null sans historique). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+        /// Date de la dernière intervention (null sans historique). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("lastMaintenanceDate")]
         public System.DateTime? LastMaintenanceDate { get; }
 
         /// <summary>
-        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernier entretien + périodicité ; sans
+        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernière intervention + périodicité ; sans
         /// <br/>historique, création + 30 jours (« Je ne sais pas ») ou date de création
         /// <br/>(« Plus ancien »). Nulle **seulement** si `periodicity = None` (« Sans période »).
         /// <br/>
@@ -1538,7 +1538,7 @@ namespace HouseFlow.Contracts
         }
 
         /// <summary>
-        /// Date de l'entretien effectué, pas dans le futur (Europe/Paris). Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+        /// Date de l'intervention, pas dans le futur (Europe/Paris). Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("date")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
@@ -1932,7 +1932,7 @@ namespace HouseFlow.Contracts
         public int? TotalCount { get; }
 
         /// <summary>
-        /// Prochain entretien à jour (échéance la plus proche), null s'il n'y en a pas
+        /// Prochain entretien à jour (celui dont l'échéance est la plus proche), null s'il n'y en a pas
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextTask")]
         public UpcomingTask? NextTask { get; }

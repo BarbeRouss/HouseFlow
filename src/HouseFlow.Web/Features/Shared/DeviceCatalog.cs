@@ -28,7 +28,7 @@ public static class DeviceCatalog
             _ => Periodicities.Custom,
         };
 
-        /// <summary>Request creating the suggested maintenance (P06), with the « Dernier entretien » choice (R2).</summary>
+        /// <summary>Request creating the suggested maintenance (P06), with the « Dernière intervention » choice (R2).</summary>
         public CreateMaintenanceTypeRequest MaintenanceRequest(Func<string, string> translate, LastMaintenance? last) => new()
         {
             Name = translate(TaskKey),

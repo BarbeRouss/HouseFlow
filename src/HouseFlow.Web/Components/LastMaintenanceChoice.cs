@@ -3,7 +3,7 @@ using HouseFlow.Web.Api;
 namespace HouseFlow.Web.Components;
 
 /// <summary>
-/// « Dernier entretien » value edited by <see cref="LastMaintenancePicker"/> (P06, M2, M4 — R2, #459).
+/// « Dernière intervention » value edited by <see cref="LastMaintenancePicker"/> (P06, M2, M4 — R2, #459).
 /// Two choices: « Je ne sais pas » (<see cref="Unknown"/>, the default) and « Date précise »
 /// (<see cref="OnDate"/>), which maps to the API <c>lastMaintenance {kind: Date, date}</c>. « Date précise »
 /// starts empty (no date) and is incomplete (<see cref="IsComplete"/> false) until a valid date is entered:

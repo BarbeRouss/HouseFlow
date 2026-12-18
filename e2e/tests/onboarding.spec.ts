@@ -77,7 +77,7 @@ test.describe('Invitation onboarding', () => {
     await expect(page.getByTestId('invitation-banner')).toHaveAttribute('data-house-color', 'indigo');
     await expect(page.getByTestId('invitation-role-name')).toHaveText('Collaborateur');
     await expect(page.getByTestId('invitation-role-description'))
-      .toHaveText('Vous pourrez enregistrer des entretiens et gérer les appareils.');
+      .toHaveText('Vous pourrez enregistrer des interventions et gérer les appareils.');
     await expect(page.getByTestId('invitation-login'))
       .toHaveAttribute('href', `/fr/login?returnUrl=${encodeURIComponent(`/fr/invitations/${invitation.token}?accept=1`)}`);
     // RGPD art. 14 notice with its privacy link, under the buttons.

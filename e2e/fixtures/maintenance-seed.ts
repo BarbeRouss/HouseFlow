@@ -15,7 +15,7 @@ export type LastMaintenance =
   | { kind: 'Older' }
   | { kind: 'Month'; year: number; month: number };
 
-/** « Dernier entretien » n months ago (month precision): the API records it on the 1st of that month. */
+/** « Dernière intervention » n months ago (month precision): the API records it on the 1st of that month. */
 export function monthsAgo(n: number): LastMaintenance {
   const d = new Date();
   d.setDate(1);

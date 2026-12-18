@@ -6,7 +6,7 @@ using HouseFlow.Core.Entities;
 namespace HouseFlow.Application.Services;
 
 /// <summary>
-/// Builds a new maintenance type and applies the R2 « Dernier entretien » choice. Shared by
+/// Builds a new maintenance type and applies the R2 « Dernière intervention » choice. Shared by
 /// POST /devices/{id}/maintenance-types and POST /houses/{id}/devices (catalogue default type).
 /// </summary>
 internal static class MaintenanceTypeFactory
@@ -51,7 +51,7 @@ internal static class MaintenanceTypeFactory
     }
 
     /// <summary>
-    /// Applies the R2 « Dernier entretien » choice to a type that has no record: « Date précise » (exact day, no
+    /// Applies the R2 « Dernière intervention » choice to a type that has no record: « Date précise » (exact day, no
     /// note) and the legacy « Mois précis » (1st of the month, approximate note) return the record to add (the type
     /// keeps no baseline); the legacy « Plus ancien » and « Je ne sais pas » store the baseline due date.
     /// « Plus ancien » is due from the type's creation day, « Je ne sais pas » 30 days after <paramref name="now"/>.
@@ -93,7 +93,7 @@ internal static class MaintenanceTypeFactory
         }
     }
 
-    /// <summary>A « Sans période » type has no « Dernier entretien » choice: only the default (Unknown) is tolerated.</summary>
+    /// <summary>A « Sans période » type has no « Dernière intervention » choice: only the default (Unknown) is tolerated.</summary>
     public static void EnsureNoLastMaintenanceChoice(LastMaintenanceDto? choice)
     {
         if (choice is not null && choice.Kind != LastMaintenanceKind.Unknown)
@@ -144,24 +144,24 @@ internal static class MaintenanceTypeFactory
     private static DateTime ExactDate(LastMaintenanceDto choice, DateTime today)
     {
         if (choice.Date is not { } day)
-            throw new InvalidOperationException("Last maintenance: date is required.");
+            throw new InvalidOperationException("Last intervention: date is required.");
 
         var date = new DateTime(day.Year, day.Month, day.Day, 0, 0, 0, DateTimeKind.Utc);
         if (date.Year < 1900)
-            throw new InvalidOperationException("Last maintenance cannot be before 1900.");
+            throw new InvalidOperationException("Last intervention cannot be before 1900.");
         if (date > today)
-            throw new InvalidOperationException("Last maintenance cannot be in the future.");
+            throw new InvalidOperationException("Last intervention cannot be in the future.");
         return date;
     }
 
     private static DateTime FirstOfMonth(LastMaintenanceDto choice, DateTime today)
     {
         if (choice.Year is not { } year || choice.Month is not { } month || month is < 1 or > 12 || year < 1900)
-            throw new InvalidOperationException("Last maintenance: year and month (1-12) are required.");
+            throw new InvalidOperationException("Last intervention: year and month (1-12) are required.");
 
         var date = new DateTime(year, month, 1, 0, 0, 0, DateTimeKind.Utc);
         if (date > today)
-            throw new InvalidOperationException("Last maintenance cannot be in the future.");
+            throw new InvalidOperationException("Last intervention cannot be in the future.");
         return date;
     }
 }

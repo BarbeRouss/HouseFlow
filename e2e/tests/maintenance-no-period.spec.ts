@@ -25,7 +25,7 @@ test.describe('Maintenance without period (#420)', () => {
     await page.getByTestId('add-maintenance-type').first().click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Piles du détecteur');
-    // Schedule mode, anchor and « Dernier entretien » are about a period: shown until « Sans période » is chosen.
+    // Schedule mode, anchor and « Dernière intervention » are about a period: shown until « Sans période » is chosen.
     await expect(modal.getByTestId('type-mode-FixedDate')).toBeVisible();
     await expect(modal.getByTestId('type-last')).toBeVisible();
     await modal.getByTestId('type-freq-none').click();
@@ -45,7 +45,7 @@ test.describe('Maintenance without period (#420)', () => {
     await expect(piles).toContainText('Jamais enregistré');
     await expect(piles).not.toContainText(/en retard|dans \d+ j|aujourd'hui/i);
 
-    // « C'est fait »: the record shows as the last one, still no status; the toast has no « Prochain : … ».
+    // « C'est fait »: the record shows as the last one, still no status; the toast has no « Prochaine échéance : … ».
     await piles.getByTestId('mark-done').click();
     const toast = page.getByTestId('toast-recorded');
     await expect(toast).toContainText('Piles du détecteur');
@@ -84,7 +84,7 @@ test.describe('Maintenance without period (#420)', () => {
     const modal = page.getByTestId('type-modal');
     await expect(modal.getByTestId('type-freq-none')).toHaveAttribute('aria-checked', 'true');
     await modal.getByTestId('type-freq-12').click();
-    await expect(modal.getByTestId('type-last')).toBeVisible(); // never recorded: « Dernier entretien » is asked
+    await expect(modal.getByTestId('type-last')).toBeVisible(); // never recorded: « Dernière intervention » is asked
     await modal.getByTestId('type-save').click();
     await expect(row(page, 'Ampoule')).not.toContainText('Sans période');
     await expect(row(page, 'Ampoule').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');

@@ -66,8 +66,8 @@ test.describe('Home (P07)', () => {
     const row = page.getByTestId('maintenance-row').filter({ hasText: 'Ramonage' });
     await row.getByTestId('mark-done').click();
 
-    await expect(page.getByTestId('toast-recorded')).toContainText('Ramonage enregistré');
-    await expect(page.getByTestId('toast-recorded')).toContainText('Prochain :');
+    await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée : Ramonage');
+    await expect(page.getByTestId('toast-recorded')).toContainText('Prochaine échéance :');
     await expect(row).toHaveCount(0);
     await expect(page.getByTestId('dashboard-title')).toContainText('1 entretien à traiter');
     await expect(page.getByTestId('dashboard-subtitle')).toHaveCount(0);

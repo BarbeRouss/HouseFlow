@@ -5,7 +5,7 @@ using HouseFlow.Web.Components;
 namespace HouseFlow.UnitTests.Web;
 
 /// <summary>
-/// #429 / #459: model behind the « Dernier entretien » picker (« Je ne sais pas » / « Date précise »), linked from
+/// #429 / #459: model behind the « Dernière intervention » picker (« Je ne sais pas » / « Date précise »), linked from
 /// src/HouseFlow.Web/Components/LastMaintenanceChoice.cs.
 /// </summary>
 public class LastMaintenanceChoiceTests

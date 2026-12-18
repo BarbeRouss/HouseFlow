@@ -23,7 +23,7 @@ public class InitialDueRulesTests
     [Fact]
     public void Date_IsTheExactDayPlusPeriod()
     {
-        // Chaudière, dernier entretien le 14 mars 2026, 12 mois → 14 mars 2027.
+        // Chaudière, dernière intervention le 14 mars 2026, 12 mois → 14 mars 2027.
         InitialDueRules.FirstDue(InitialDueRules.KindDate, new DateOnly(2026, 3, 14), 12, Today).Should().Be(new DateOnly(2027, 3, 14));
     }
 

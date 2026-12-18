@@ -35,14 +35,14 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(r.getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
     const done = r.getByTestId('mark-done');
     await expect(done).toHaveClass(/hf-btn-primary/); // filled when overdue
-    // The month-precision « Dernier entretien » is itself a record (1st of that month).
+    // The month-precision « Dernière intervention » is itself a record (1st of that month).
     await expect(page.getByTestId('history-row')).toHaveCount(1);
 
     await done.click();
 
     const toast = page.getByTestId('toast-recorded');
-    await expect(toast).toContainText('Entretien annuel enregistré');
-    await expect(toast).toContainText(/Prochain : \p{L}+ \d{4}/u); // « Prochain : septembre 2027 »
+    await expect(toast).toContainText('Intervention enregistrée : Entretien annuel');
+    await expect(toast).toContainText(/Prochaine échéance : \p{L}+ \d{4}/u); // « Prochaine échéance : septembre 2027 »
     await expect(toast.getByRole('button', { name: 'Ajouter des détails' })).toBeVisible();
     await expect(toast.getByRole('button', { name: 'Annuler' })).toBeVisible();
     await expect(r).toHaveAttribute('data-status', 'ok');
@@ -119,7 +119,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     const post = page.waitForResponse(r => r.url().includes('/instances') && r.request().method() === 'POST');
     await save.click();
     expect((await post).status()).toBe(201);
-    await expect(page.getByTestId('toast-recorded')).toContainText('Ramonage enregistré');
+    await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée : Ramonage');
     await expect(page.getByTestId('history-row').first()).toContainText('Ramoneur Dupont SARL');
     await expect(row(page, 'Ramonage')).toHaveAttribute('data-status', 'ok');
   });
@@ -137,7 +137,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
     await expect(modal).toBeHidden();
     await expect(page.getByTestId('confirm-dialog')).toHaveCount(0);
-    await expect(page.getByTestId('history-empty')).toHaveText('Aucun entretien enregistré pour l\'instant.');
+    await expect(page.getByTestId('history-empty')).toHaveText('Aucune intervention enregistrée pour l\'instant.');
     const toast = page.getByTestId('toast-record-deleted');
     await expect(toast).toContainText('Enregistrement supprimé');
 
@@ -197,7 +197,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(save).toBeDisabled(); // « Autre » without n
     await modal.getByTestId('type-custom-count').fill('18');
 
-    // « Dernier entretien »: « Date précise » opens an empty date field and blocks the form until it is set.
+    // « Dernière intervention »: « Date précise » opens an empty date field and blocks the form until it is set.
     const lastDate = `${new Date().getFullYear() - 1}-03-14`;
     await modal.getByTestId('type-last-date-choice').click();
     await expect(modal.getByTestId('type-last-hint')).toHaveText('Choisissez la date');
@@ -218,7 +218,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(page.getByTestId('history-row').filter({ hasText: 'Contrôle pression' })).toHaveCount(1);
   });
 
-  test('M4 « Dernier entretien »: « Je ne sais pas » by default, « Date précise » opens an empty date field, an old date is overdue', async ({ page, request }) => {
+  test('M4 « Dernière intervention »: « Je ne sais pas » by default, « Date précise » opens an empty date field, an old date is overdue', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
 
@@ -228,8 +228,8 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-name').fill('Détartrage');
 
     // Two choices, « Je ne sais pas » by default, no date field, no « Plus ancien », no Mois/Année lists.
-    await expect(modal.getByRole('radiogroup', { name: 'Dernier entretien' })).toBeVisible();
-    await expect(modal.getByRole('radiogroup', { name: 'Dernier entretien' }).getByRole('radio')).toHaveCount(2);
+    await expect(modal.getByRole('radiogroup', { name: 'Dernière intervention' })).toBeVisible();
+    await expect(modal.getByRole('radiogroup', { name: 'Dernière intervention' }).getByRole('radio')).toHaveCount(2);
     await expect(modal.getByTestId('type-last-unknown')).toHaveAttribute('aria-checked', 'true');
     await expect(modal.getByTestId('type-last-date-choice')).toHaveAttribute('aria-checked', 'false');
     await expect(modal.getByTestId('type-last-date')).toHaveCount(0);
@@ -241,7 +241,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-last-date-choice').click();
     await expect(modal.getByTestId('type-last-date-choice')).toHaveAttribute('aria-checked', 'true');
     await expect(modal.getByTestId('type-last-date')).toHaveValue('');
-    await expect(modal.getByTestId('type-last-date')).toHaveAttribute('aria-label', 'Date du dernier entretien');
+    await expect(modal.getByTestId('type-last-date')).toHaveAttribute('aria-label', 'Date de la dernière intervention');
     await expect(modal.getByTestId('type-last-hint')).toHaveText('Choisissez la date');
     await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
     await expect(save).toBeDisabled();
@@ -251,10 +251,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-last-hint')).toHaveText('La date ne peut pas être dans le futur');
     await expect(save).toBeDisabled();
 
-    // A valid date: « Prochain : … » shows, saving is enabled.
+    // A valid date: « Prochaine échéance : … » shows, saving is enabled.
     await modal.getByTestId('type-last-date').fill(isoDaysAgo(10));
     await expect(modal.getByTestId('type-last-hint')).toHaveCount(0);
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochain');
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance');
     await expect(save).toBeEnabled();
 
     // Back to « Je ne sais pas »: the field is hidden and the date forgotten.
@@ -363,7 +363,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
     await modal.getByTestId('type-anchor-day').fill('1');
     await expect(modal.getByTestId('type-anchor-day-error')).toHaveCount(0);
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochain');
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance');
 
     const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
@@ -482,7 +482,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     // 2 ans: the year counts.
     await modal.getByTestId('type-anchor-date').fill('2031-11-01');
     await expect(modal.getByTestId('type-anchor-date-error')).toHaveCount(0);
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochain');
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance');
 
     const post = page.waitForResponse(r => r.url().includes('/maintenance-types') && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
@@ -720,7 +720,7 @@ test.describe('Maintenance on the device page (P10)', () => {
 
     await r.getByTestId('mark-done').click();
     const toast = page.getByTestId('toast-recorded');
-    await expect(toast).toContainText('Entretien annuel enregistré');
+    await expect(toast).toContainText('Intervention enregistrée : Entretien annuel');
     // Decision 20 (specs/ux README §6): on mobile « Ajouter des détails » is the path to another date.
     await expect(toast.getByRole('button', { name: 'Ajouter des détails' })).toBeVisible();
     await expect(toast.getByRole('button', { name: 'Annuler' })).toBeVisible();

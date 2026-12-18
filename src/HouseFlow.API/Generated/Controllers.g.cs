@@ -194,7 +194,7 @@ namespace HouseFlow.API.Generated
         /// Ajoute un nouvel appareil à une maison (propriétaire ou collaborateur RW).
         /// <br/>Avec `maintenanceType` (P06 et clients API ; M2 ne l'envoie plus : la fiche P10 propose
         /// <br/>l'entretien suggéré du catalogue), crée aussi son type d'entretien, dans la même
-        /// <br/>transaction, en appliquant le « dernier entretien » (R2).
+        /// <br/>transaction, en appliquant la « dernière intervention » (R2).
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
         /// <returns>Appareil créé</returns>
@@ -306,7 +306,7 @@ namespace HouseFlow.API.Generated
         /// <br/>  R1), sans limite, triés par échéance croissante (les retards d'abord) ;
         /// <br/>- compteurs R3 : `toHandleCount` (= badge de navigation), `overdueCount`,
         /// <br/>  `pendingCount`, `upToDateCount`, `totalCount` (« {à jour}/{total} à jour ») ;
-        /// <br/>- `nextTask` : le prochain entretien à jour (échéance la plus proche), pour l'état
+        /// <br/>- `nextTask` : le prochain entretien à jour, celui dont l'échéance est la plus proche, pour l'état
         /// <br/>  « Tout est à jour · Prochain : … » ; null s'il n'y en a aucun.
         /// </remarks>
         /// <returns>Données de l'accueil</returns>
@@ -314,7 +314,7 @@ namespace HouseFlow.API.Generated
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Dashboard>> GetDashboard(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
-        /// Liste des tâches d'entretien à venir
+        /// Liste des entretiens à venir (échéances)
         /// </summary>
         /// <remarks>
         /// Retourne toutes les tâches d'entretien à faire (fenêtre de 10 % de la période) ou en retard
@@ -333,10 +333,10 @@ namespace HouseFlow.API.Generated
     public abstract class MaintenanceInstancesControllerBase : Microsoft.AspNetCore.Mvc.ControllerBase
     {
         /// <summary>
-        /// Logger un entretien
+        /// Enregistrer une intervention
         /// </summary>
         /// <remarks>
-        /// Enregistre qu'un entretien a été effectué (propriétaire, collaborateur RW, locataire).
+        /// Enregistre une intervention (propriétaire, collaborateur RW, locataire).
         /// <br/>Met automatiquement à jour le statut du type et calcule la prochaine échéance (R2 :
         /// <br/>date de réalisation + périodicité). La date ne peut pas être postérieure à la date du
         /// <br/>jour à Europe/Paris.
@@ -347,7 +347,7 @@ namespace HouseFlow.API.Generated
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MaintenanceInstance>> LogMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] LogMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid typeId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
-        /// Modifier un enregistrement d'entretien
+        /// Modifier une intervention
         /// </summary>
         /// <remarks>
         /// Modification (M3) : propriétaire, collaborateur RW ou
@@ -359,7 +359,7 @@ namespace HouseFlow.API.Generated
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MaintenanceInstance>> UpdateMaintenanceInstance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateMaintenanceInstanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid instanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
-        /// Supprimer un enregistrement d'entretien
+        /// Supprimer une intervention
         /// </summary>
         /// <remarks>
         /// Propriétaire ou collaborateur RW (pas le locataire, R5). Supprimer le dernier
@@ -372,7 +372,7 @@ namespace HouseFlow.API.Generated
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> DeleteMaintenanceInstance([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid instanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
-        /// Historique des entretiens
+        /// Historique des interventions
         /// </summary>
         /// <remarks>
         /// Retourne l'historique de tous les entretiens d'un appareil,

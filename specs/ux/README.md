@@ -29,13 +29,13 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 2. **P06 : chaque équipement coché affiche 3 champs**, dans cet ordre :
    - **Nom de l'entretien** : pré-rempli depuis le catalogue, modifiable, requis, 100 caractères maximum. S'il est vidé, il reprend la valeur par défaut quand on quitte le champ.
    - **Fréquence** : liste 3 mois / 6 mois / 1 an / 2 ans, pré-remplie depuis le catalogue.
-   - **Dernier entretien** : deux choix, règle R2 (`radiogroup`) : « Je ne sais pas » (défaut), « Date précise ». Le champ date (natif, `aria-label` « Date du dernier entretien », cible tactile 44 px) n'apparaît que sous « Date précise », vide ; enregistrer est bloqué tant qu'il est vide (« Choisissez la date »), futur (« La date ne peut pas être dans le futur ») ou avant 1900. Revenir à « Je ne sais pas » masque le champ et oublie la date. Compact : les deux choix sur une ligne, ou sur deux si la largeur manque, sans troncature ; le champ date s'affiche sous les choix.
+   - **Dernière intervention** : deux choix, règle R2 (`radiogroup`) : « Je ne sais pas » (défaut), « Date précise ». Le champ date (natif, `aria-label` « Date de la dernière intervention », cible tactile 44 px) n'apparaît que sous « Date précise », vide ; enregistrer est bloqué tant qu'il est vide (« Choisissez la date »), futur (« La date ne peut pas être dans le futur ») ou avant 1900. Revenir à « Je ne sais pas » masque le champ et oublie la date. Compact : les deux choix sur une ligne, ou sur deux si la largeur manque, sans troncature ; le champ date s'affiche sous les choix.
 3. **P11 Compte : une seule colonne de 720 px, sans menu latéral.** Les ancres `#profil`, `#preferences`, etc. restent dans l'URL.
 4. **Icône de l'app : maison-calendrier dont une case prend la couleur du statut** (détails dans la section Assets).
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
 6. **Sous 640 px, P07 masque le menu ⋯** des lignes d'entretien. « Fait à une autre date » reste accessible par l'action « Ajouter des détails » du toast. Sur P10, le menu ⋯ reste visible.
 7. **« C'est fait » garde toujours son libellé** : icône `check` + texte, y compris sur mobile.
-8. **M2 ne crée plus d'entretien** (#461) : plus de « Dernier entretien » ; P10 propose l'entretien suggéré (voir Pages et Popups).
+8. **M2 ne crée plus d'entretien** (#461) : plus de « Dernière intervention » ; P10 propose l'entretien suggéré (voir Pages et Popups).
 
 ---
 
@@ -168,7 +168,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   fréquence, une pastille neutre « Sans période » (point de 7 px + libellé 12/600, fond `muted`) ; la colonne d'échéance affiche
   « Dernier : 8 oct. 2026 » ou « Jamais enregistré » en 15/600 `muted-foreground`. Jamais d'échéance, de « dans n j » ni de
   « en retard ». « C'est fait » reste en contour. Dans M4, « Sans période » est le dernier segment du contrôle de fréquence,
-  libellé « Aucune » (EN « None ») sans texte d'aide ; il masque la planification, l'ancrage et « Dernier entretien ».
+  libellé « Aucune » (EN « None ») sans texte d'aide ; il masque la planification, l'ancrage et « Dernière intervention ».
 - Sur la ligne d'un appareil (P09) qui n'a que des entretiens sans période : « Sans période » en `muted-foreground` à la place de
   la pastille de statut et de la fraction.
 
@@ -185,7 +185,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 
 **C5 Toast.**
 - Fond `#18171f` (identique en sombre), rayon 14, pastille de succès de 26 px (`#22c55e`, icône `check`).
-- Titre 15/600 et sous-titre « Prochain : … » 13 en `#c9c6d0`.
+- Titre 15/600 et sous-titre « Prochaine échéance : … » 13 en `#c9c6d0`.
 - Actions « Annuler » et « Ajouter des détails » à droite.
 - Position : en bas au centre sur desktop ; sur mobile, 12 px au-dessus de la barre d'onglets.
 
@@ -237,7 +237,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Sous 640 px :** panneau ancré en bas, poignée de 40 × 5 px, boutons pleine largeur.
 - **Suppressions (M6, M7) :** bouton `destructive`, focus initial sur « Annuler ».
 - **M7 :** bouton désactivé tant que la case n'est pas cochée et le mot de passe saisi.
-- **M4 :** Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » (« Autre ») / ancrage → « Dernier entretien » → Mémo. La **Fréquence** est un contrôle
+- **M4 :** Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » (« Autre ») / ancrage → « Dernière intervention » → Mémo. La **Fréquence** est un contrôle
   segmenté `radiogroup` de 7 segments **sur une seule ligne** (1 mois, 3 mois, 6 mois, 1 an (défaut), 2 ans, Autre, Aucune ; EN 1 mo, 3 mo, 6 mo, 1 yr, 2 yrs, Other,
   None) : `flex`, sans retour à la ligne, segments `flex-auto` (largeur du texte plus une part de l'espace libre), 13/600, padding horizontal de 2 px, 44 px de haut,
   `whitespace-nowrap`, aucune troncature de 320 à 1280 px (mesuré en FR et en EN). La **Planification** (« Après la dernière fois » / « À date fixe ») est proposée
@@ -245,7 +245,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   autres fréquences un seul `<input type="date">` natif (`type-anchor-date`, `aria-label`, 44 px, vide à l'ouverture, de 2000-01-01 à +10 ans, « Choisissez la date » tant
   qu'il est vide) qui remplace jour, mois et année (3 mois, 6 mois, 1 an : jour et mois comptent ; 2 ans, Autre : l'année compte aussi). À l'édition il s'ouvre sur la prochaine occurrence de la grille
   (3 mois, 6 mois, 1 an) ou sur la date de référence enregistrée (2 ans, Autre) ; erreurs sous le champ à l'enregistrement. Le sous-titre d'une ligne d'entretien dit « Tous les 2 ans, à partir du 1er octobre 2027 ».
-- **M2 :** grille de 4 types (tuiles) ; **pas de « Dernier entretien »** : créer un appareil ne crée aucun entretien (#461). Le sélecteur « Dernier entretien » (deux choix « Je ne sais pas » / « Date précise » ; champ date seulement sous « Date précise ») est dans M4.
+- **M2 :** grille de 4 types (tuiles) ; **pas de « Dernière intervention »** : créer un appareil ne crée aucun entretien (#461). Le sélecteur « Dernière intervention » (deux choix « Je ne sais pas » / « Date précise » ; champ date seulement sous « Date précise ») est dans M4.
 - **P10, appareil sans entretien :** l'état vide affiche une carte « Entretien suggéré » (nom du catalogue, fréquence « tous les ans », bouton « Ajouter ») au-dessus du bouton « Ajouter un entretien » (alors secondaire). « Ajouter » ouvre M4 prérempli (nom, fréquence, « Après la dernière fois ») ; rien n'est créé avant son enregistrement. Pas de suggestion pour « Autre », pour un type hors catalogue, ni pour un lecteur ; elle disparaît dès qu'un entretien existe.
 - **M3 :** suggestions de prestataires en liste déroulante sous le champ.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».

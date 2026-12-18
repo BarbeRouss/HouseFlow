@@ -1,6 +1,6 @@
 @inherits AppComponentBase
 
-@* « Dernier entretien » picker (P06, M2, M4 — R2 / #429, #459).
+@* « Dernière intervention » picker (P06, M2, M4 — R2 / #429, #459).
    Two choices in a radiogroup: « Je ne sais pas » (default) and « Date précise ». The second shows an empty
    native date field (mobile friendly, keyboard accessible) capped to today; the error shows while the date is
    missing, in the future or before 1900. Going back to « Je ne sais pas » forgets the date.
@@ -65,7 +65,7 @@
     [Parameter] public LastMaintenanceChoice? Value { get; set; }
     [Parameter] public EventCallback<LastMaintenanceChoice> ValueChanged { get; set; }
 
-    /// <summary>Shows the « Dernier entretien » label above the choices (off in P06 rows).</summary>
+    /// <summary>Shows the « Dernière intervention » label above the choices (off in P06 rows).</summary>
     [Parameter] public bool ShowLabel { get; set; } = true;
     [Parameter] public string? Label { get; set; }
 

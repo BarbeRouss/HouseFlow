@@ -231,7 +231,7 @@ public static class CsvExportWriter
             "deviceId, houseId, houseName, name, type, brand, model, installDate, createdAt");
         AppendDictionary(sb, "maintenance_types.csv", "Les entretiens récurrents définis par appareil. « status » est calculé par HouseFlow (donnée dérivée, hors portabilité).",
             "maintenanceTypeId, deviceId, deviceName, houseId, name, periodicity, customDays, customMonths, scheduleMode, anchorDay, anchorMonth, anchorYear, status, notes (mémo libre saisi par l'utilisateur)");
-        AppendDictionary(sb, "maintenance_instances.csv", "L'historique des entretiens réalisés.",
+        AppendDictionary(sb, "maintenance_instances.csv", "L'historique des interventions.",
             "maintenanceInstanceId, maintenanceTypeId, maintenanceTypeName, deviceId, houseId, date, cost, provider, notes, createdAt");
         AppendDictionary(sb, "memberships.csv", "Les maisons d'autres utilisateurs auxquelles vous avez accès. Les noms et emails des autres membres ne sont pas exportés (Art. 15(4)).",
             "houseId, houseName, role, canLogMaintenance, canViewCosts, since");
