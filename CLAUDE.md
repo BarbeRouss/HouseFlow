@@ -25,6 +25,7 @@
 - **Checklist obligatoire avant push (TOUT doit passer) :**
   1. `dotnet test` (backend)
   2. `dotnet build src/HouseFlow.Web` (build du frontend Blazor WebAssembly — compile aussi la CSS Tailwind via le target MSBuild `BuildTailwindCss`, plus besoin d'un `npm run build:css` séparé)
+  2bis. `node --check src/HouseFlow.Web/wwwroot/js/*.js` (syntaxe des fichiers JS, aussi contrôlée par la CI dans `Web Checks (Blazor)`)
   3. `bash scripts/verify-e2e.sh` (E2E Playwright — démarre l'API + le frontend Blazor si nécessaire)
 - **Ne JAMAIS push sans avoir exécuté les 3 étapes.** Un hook PreToolUse bloque le push si l'étape 3 (E2E) n'a pas été faite dans la dernière minute.
 - Les tests E2E détectent des régressions invisibles aux tests unitaires (routing, intégration API, flows UI complets).
