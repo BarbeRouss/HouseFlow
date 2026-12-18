@@ -36,7 +36,7 @@ public class MaintenanceService : IMaintenanceService
             .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id)
             .Select(t => new MaintenanceSnapshot(
                 t.Id, t.Name, t.IntervalMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear,
-                t.DeviceId, t.CreatedAt, t.BaselineDueDate,
+                t.DeviceId, t.CreatedAt,
                 t.Interventions.Max(i => (DateOnly?)i.Date),
                 t.Notes))
             .ToListAsync();
@@ -72,27 +72,13 @@ public class MaintenanceService : IMaintenanceService
 
         // Absent = unchanged; an explicit null = « Sans période ».
         var interval = request.IntervalMonths.IsSet ? request.IntervalMonths.Value : maintenance.IntervalMonths;
-        var wasWithoutPeriod = maintenance.IntervalMonths is null;
-        var hasRecords = await _context.Interventions.AnyAsync(i => i.MaintenanceId == maintenanceId);
-        Intervention? newRecord = null;
 
         if (interval is null)
         {
             // « Sans période »: whatever the request carries that belongs to a period is refused (400); what was
-            // stored for the previous period (mode, anchor, baseline due date) is dropped, the history stays.
+            // stored for the previous period (mode, anchor) is dropped below, the history stays.
             MaintenanceSchedule.Validate(null, request.ScheduleMode ?? ScheduleMode.AfterLastTime,
                 request.AnchorDay, request.AnchorMonth, request.AnchorYear);
-            MaintenanceFactory.EnsureNoLastInterventionChoice(request.LastIntervention);
-            maintenance.BaselineDueDate = null;
-        }
-        else if (request.LastIntervention is not null || wasWithoutPeriod && !hasRecords)
-        {
-            // R2 « Dernière intervention », only for a type with a period and no record yet (400 otherwise). Leaving
-            // « Sans période » without a choice behaves like « Je ne sais pas » counted from today, never from the
-            // creation date (the type would be overdue at once).
-            if (hasRecords)
-                throw new InvalidOperationException("lastIntervention is only allowed for a maintenance type without any record.");
-            newRecord = MaintenanceFactory.ApplyLastIntervention(maintenance, request.LastIntervention, _calculator, DateTime.UtcNow);
         }
 
         // Schedule: what the request omits keeps its stored value, and the merged state is what gets validated.
@@ -118,7 +104,6 @@ public class MaintenanceService : IMaintenanceService
         // Memo: absent (null) keeps the stored one, an empty or blank string clears it.
         if (request.Notes != null) maintenance.Notes = MaintenanceFactory.NormalizeNotes(request.Notes);
         maintenance.UpdatedAt = DateTime.UtcNow;
-        if (newRecord != null) _context.Interventions.Add(newRecord);
 
         await _context.SaveChangesAsync();
 
@@ -177,11 +162,11 @@ public class MaintenanceService : IMaintenanceService
             .Where(t => t.Id == maintenanceId)
             .Select(t => new MaintenanceSnapshot(
                 t.Id, t.Name, t.IntervalMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear,
-                t.DeviceId, t.CreatedAt, t.BaselineDueDate,
+                t.DeviceId, t.CreatedAt,
                 t.Interventions.Max(i => (DateOnly?)i.Date),
                 t.Notes))
             .FirstAsync();
-        var nextDue = snapshot.HasPeriod ? _calculator.CalculateNextDueDate(snapshot) : (DateOnly?)null;
+        var nextDue = _calculator.CalculateNextDueDate(snapshot);
 
         var created = ToDto(instance, maintenance.Name, hideCosts: !canViewCosts);
         return new InterventionCreatedDto(
@@ -322,7 +307,8 @@ public class MaintenanceService : IMaintenanceService
             let d = t.Device!
             let h = d.House!
             where h.UserId == userId || h.Members.Any(m => m.UserId == userId)
-            // « Sans période »: no due date, no status — never a task to handle nor counted.
+            // « Sans période »: no due date, no status — never a task to handle nor counted. (« À renseigner » is
+            // filtered below, once the last record is known.)
             where t.IntervalMonths != null
             select new
             {
@@ -334,7 +320,6 @@ public class MaintenanceService : IMaintenanceService
                 t.AnchorMonth,
                 t.AnchorYear,
                 t.CreatedAt,
-                t.BaselineDueDate,
                 t.Notes,
                 LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date),
                 DeviceId = d.Id,
@@ -352,11 +337,14 @@ public class MaintenanceService : IMaintenanceService
         var today = _calculator.Today;
 
         return rows
-            .Select(r =>
+            .Select(r => (Row: r, Snapshot: new MaintenanceSnapshot(r.Id, r.Name, r.IntervalMonths,
+                r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.DeviceId, r.CreatedAt, r.LastInterventionDate)))
+            // « À renseigner »: no due date yet, so not a task (nextDueDate is never null in a DueDate).
+            .Where(x => x.Snapshot.HasDueDate)
+            .Select(x =>
             {
-                var snapshot = new MaintenanceSnapshot(r.Id, r.Name, r.IntervalMonths,
-                    r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.DeviceId, r.CreatedAt, r.BaselineDueDate, r.LastInterventionDate);
-                var nextDueDate = _calculator.CalculateNextDueDate(snapshot);
+                var (r, snapshot) = x;
+                var nextDueDate = _calculator.CalculateNextDueDate(snapshot)!.Value;
                 var access = r.IsOwner
                     ? new HouseAccessInfo(HouseRole.Owner, true, true)
                     : new HouseAccessInfo(r.MemberRole, r.MemberCanViewCosts ?? false, r.MemberCanLog ?? false);

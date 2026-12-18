@@ -111,7 +111,7 @@ test.describe('App icon by global status', () => {
     const s = await registerUser(request);
     const houseId = await createHouse(request, s);
     const stove = await createDevice(request, s, houseId, { name: 'Poêle à bois', type: 'Poêle à Bois' });
-    await createType(request, s, stove, { name: 'Ramonage', lastIntervention: monthsAgo(24) });
+    await createType(request, s, stove, { name: 'Ramonage', lastInterventionDate: monthsAgo(24) });
     await openAs(page, s, '/fr/dashboard');
 
     await expect(page.locator('header [data-testid="app-icon"]')).toHaveAttribute('data-status', 'late');

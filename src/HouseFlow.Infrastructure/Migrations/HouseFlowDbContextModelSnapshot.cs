@@ -16,7 +16,7 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218173602_ConvertBusinessDatesToDate";
+    public override string LastMigrationId => "20261218195820_DropBaselineDueDate";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -381,9 +381,6 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<int?>("AnchorYear")
                     .HasColumnType("integer");
-
-                b.Property<DateOnly?>("BaselineDueDate")
-                    .HasColumnType("date");
 
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");

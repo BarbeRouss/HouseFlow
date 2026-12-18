@@ -16,20 +16,16 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
     public DateOnly Today => _businessDate.Today;
 
-    public DateOnly CalculateNextDueDate(MaintenanceSnapshot snapshot)
+    public DateOnly? CalculateNextDueDate(MaintenanceSnapshot snapshot)
     {
+        // « Sans période » and « À renseigner »: no due date, the application never guesses one.
+        if (!snapshot.HasDueDate) return null;
+
         var schedule = snapshot.Schedule;
-        if (snapshot.LastInterventionDate is { } last)
-            return schedule.NextDue(last);
-
-        // The creation instant is UTC: its day is the UTC day, the only calendar the server has of its own.
-        var createdOn = DateOnly.FromDateTime(snapshot.CreatedAt);
-        var baseline = snapshot.BaselineDueDate ?? NoHistoryBaseline(createdOn, olderThanKnown: false);
-        return schedule.NoHistoryDue(baseline, createdOn);
+        return snapshot.LastInterventionDate is { } last
+            ? schedule.NextDue(last)
+            : schedule.FirstOccurrenceOnOrAfter(Today); // « À date fixe » without record: the grid from today
     }
-
-    public DateOnly NoHistoryBaseline(DateOnly createdOn, bool olderThanKnown) =>
-        olderThanKnown ? createdOn : createdOn.AddDays(IMaintenanceCalculatorService.UnknownHistoryDelayDays);
 
     public string CalculateStatus(DateOnly nextDueDate, DateOnly today, MaintenanceSchedule schedule)
     {
@@ -48,10 +44,10 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
         foreach (var snapshot in maintenances)
         {
-            // « Sans période »: no status, counted nowhere (neither in the total nor in the score).
-            if (!snapshot.HasPeriod) continue;
+            // « Sans période » and « À renseigner »: no status, counted nowhere (neither in the total nor in the score).
+            if (CalculateNextDueDate(snapshot) is not { } due) continue;
             total++;
-            switch (CalculateStatus(CalculateNextDueDate(snapshot), today, snapshot.Schedule))
+            switch (CalculateStatus(due, today, snapshot.Schedule))
             {
                 case MaintenanceStatuses.Overdue: overdue++; break;
                 case MaintenanceStatuses.Pending: pending++; break;
@@ -70,8 +66,8 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
     public MaintenanceWithStatusDto CalculateMaintenanceWithStatus(MaintenanceSnapshot snapshot)
     {
-        // « Sans période »: neutral status, no due date.
-        var nextDueDate = snapshot.HasPeriod ? CalculateNextDueDate(snapshot) : (DateOnly?)null;
+        // « Sans période » and « À renseigner »: neutral status, no due date.
+        var nextDueDate = CalculateNextDueDate(snapshot);
 
         return new MaintenanceWithStatusDto(
             snapshot.Id,
@@ -92,7 +88,7 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
     public MaintenanceWithStatusDto? MostUrgent(IEnumerable<MaintenanceSnapshot> maintenances) =>
         maintenances
-            .Where(t => t.HasPeriod)
+            .Where(t => t.HasDueDate)
             .Select(CalculateMaintenanceWithStatus)
             .OrderBy(t => t.NextDueDate)
             .FirstOrDefault();

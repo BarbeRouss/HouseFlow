@@ -17,12 +17,12 @@ public static class DeviceCatalog
     /// <summary>A catalogue type and its suggested maintenance (name key + interval in months).</summary>
     public sealed record Entry(string Id, string Value, string LabelKey, string TaskKey, int Months)
     {
-        /// <summary>Request creating the suggested maintenance (P06), with the « Dernière intervention » choice (R2).</summary>
-        public CreateMaintenanceRequest MaintenanceRequest(Func<string, string> translate, LastIntervention? last) => new()
+        /// <summary>Request creating the suggested maintenance (P06), with the optional date of the last intervention (<c>yyyy-MM-dd</c>).</summary>
+        public CreateMaintenanceRequest MaintenanceRequest(Func<string, string> translate, string? lastInterventionDate) => new()
         {
             Name = translate(TaskKey),
             IntervalMonths = Months,
-            LastIntervention = last,
+            LastInterventionDate = lastInterventionDate,
         };
     }
 

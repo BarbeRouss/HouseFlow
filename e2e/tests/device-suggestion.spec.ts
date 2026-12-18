@@ -83,7 +83,7 @@ test.describe('Suggested maintenance on the device page (P10)', () => {
     const houseId = await createHouse(request, owner);
     const other = await createDevice(request, owner, houseId, { name: 'Appareil libre', type: 'Autre' });
     const serviced = await createDevice(request, owner, houseId, { name: 'Chaudière', type: 'Chaudière Gaz' });
-    await createType(request, owner, serviced, { name: 'Entretien annuel', lastIntervention: monthsAgo(3) });
+    await createType(request, owner, serviced, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(3) });
     const empty = await createDevice(request, owner, houseId, { name: 'Détecteur', type: 'Détecteur de Fumée' });
 
     await openAs(page, owner, `/fr/devices/${other}`);

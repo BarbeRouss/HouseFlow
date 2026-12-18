@@ -10,17 +10,16 @@ export const API_URL = process.env.API_URL || `http://localhost:${process.env.AP
 
 export type Session = { token: string; refreshCookie: string; userId: string };
 
-export type LastIntervention =
-  | { kind: 'Unknown' }
-  | { kind: 'Older' }
-  | { kind: 'Month'; year: number; month: number };
-
-/** « Dernière intervention » n months ago (month precision): the API records it on the 1st of that month. */
-export function monthsAgo(n: number): LastIntervention {
+/**
+ * « Date de la dernière intervention » n months ago, as the `lastInterventionDate` the API takes (yyyy-MM-dd): the 1st of that
+ * month, so the API records the intervention there. Without it (`lastInterventionDate` omitted) a type is created without any
+ * intervention: « À renseigner » (no due date) in « Après la dernière fois », the grid from today in « À date fixe » (#478).
+ */
+export function monthsAgo(n: number): string {
   const d = new Date();
   d.setDate(1);
   d.setMonth(d.getMonth() - n);
-  return { kind: 'Month', year: d.getFullYear(), month: d.getMonth() + 1 };
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 }
 
 /** yyyy-mm-dd, n days from now (a date n >= 1 days ahead of the UTC day is always in the future, whatever the time zone of the browser). */
@@ -67,16 +66,27 @@ export async function createType(
   s: Session,
   deviceId: string,
   type: {
-    name: string; intervalMonths?: number | null; lastIntervention?: LastIntervention; notes?: string;
+    name: string; intervalMonths?: number | null; lastInterventionDate?: string; notes?: string;
     scheduleMode?: 'AfterLastTime' | 'FixedDate'; anchorDay?: number; anchorMonth?: number; anchorYear?: number;
   },
 ): Promise<string> {
   const res = await request.post(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
     headers: auth(s.token),
-    data: { intervalMonths: 12, lastIntervention: { kind: 'Unknown' }, ...type },
+    data: { intervalMonths: 12, ...type },
   });
   expect(res.ok(), `create maintenance type: HTTP ${res.status()}`).toBeTruthy();
   return (await res.json()).id;
+}
+
+/** The maintenance types of a device as the API returns them (name, nextDueDate — null when « À renseigner » —, status…). */
+export async function listMaintenances(
+  request: APIRequestContext,
+  s: Session,
+  deviceId: string,
+): Promise<Array<{ id: string; name: string; nextDueDate: string | null; status: string; lastInterventionDate: string | null }>> {
+  const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, { headers: auth(s.token) });
+  expect(res.ok(), `list maintenance types: HTTP ${res.status()}`).toBeTruthy();
+  return res.json();
 }
 
 export async function logRecord(

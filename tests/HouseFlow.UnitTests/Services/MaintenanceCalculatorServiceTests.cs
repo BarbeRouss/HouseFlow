@@ -63,48 +63,45 @@ public class MaintenanceCalculatorServiceTests
 
     #endregion
 
-    #region CalculateNextDueDate (R2: no history)
+    #region CalculateNextDueDate (R2: no intervention — the application never guesses a date)
 
     [Fact]
-    public void CalculateNextDueDate_NoHistory_UsesStoredBaseline()
+    public void CalculateNextDueDate_AfterLastTimeWithoutIntervention_IsNull_ToFill()
     {
-        var snapshot = Snapshot(12, createdAt: Date(2026, 1, 10), baseline: Date(2026, 1, 10), last: null);
-        _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 1, 10));
+        // « À renseigner »: whatever the creation date, there is no due date (no creation + 30 days any more).
+        var snapshot = Snapshot(12, createdAt: Date(2026, 6, 1), last: null);
+
+        _sut.CalculateNextDueDate(snapshot).Should().BeNull();
+        snapshot.NeedsFirstIntervention.Should().BeTrue();
+        snapshot.HasDueDate.Should().BeFalse();
     }
 
     [Fact]
-    public void CalculateNextDueDate_NoHistoryNoBaseline_IsCreationPlus30Days()
+    public void CalculateNextDueDate_NoPeriod_IsNull_NotToFill()
     {
-        // Rows created before BaselineDueDate existed: « Je ne sais pas » rule.
-        var snapshot = Snapshot(12, createdAt: Date(2026, 6, 1), baseline: null, last: null);
-        _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 7, 1));
+        var snapshot = Snapshot(null, last: null);
+
+        _sut.CalculateNextDueDate(snapshot).Should().BeNull();
+        snapshot.NeedsFirstIntervention.Should().BeFalse();
+        snapshot.HasDueDate.Should().BeFalse();
     }
 
     [Fact]
-    public void CalculateNextDueDate_NoHistoryNoBaseline_CountsFromTheUtcDayOfCreation()
+    public void CalculateNextDueDate_FixedDateWithoutIntervention_IsTheGridFromToday()
     {
-        // The creation is an instant in UTC: its day is the UTC one, whatever the time of day (no zone conversion).
-        var snapshot = Snapshot(12, baseline: null, last: null) with { CreatedAt = Instant(2026, 3, 10, 23, 30) };
-        _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 4, 9));
+        // Every month on the 9th, today 15 June: 9 July. Not « to fill »: the grid gives a date.
+        var snapshot = Snapshot(1, last: null) with { ScheduleMode = ScheduleMode.FixedDate, AnchorDay = 9 };
+
+        _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 7, 9));
+        snapshot.NeedsFirstIntervention.Should().BeFalse();
+        snapshot.HasDueDate.Should().BeTrue();
     }
 
     [Fact]
-    public void CalculateNextDueDate_WithHistory_IgnoresBaseline()
+    public void CalculateNextDueDate_WithIntervention_IsLastPlusPeriod()
     {
-        var snapshot = Snapshot(12, createdAt: Date(2026, 1, 1), baseline: Date(2026, 1, 1), last: Date(2026, 3, 1));
+        var snapshot = Snapshot(12, createdAt: Date(2026, 1, 1), last: Date(2026, 3, 1));
         _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2027, 3, 1));
-    }
-
-    [Fact]
-    public void NoHistoryBaseline_Unknown_IsCreationDatePlus30Days()
-    {
-        _sut.NoHistoryBaseline(Date(2026, 3, 10), olderThanKnown: false).Should().Be(Date(2026, 4, 9));
-    }
-
-    [Fact]
-    public void NoHistoryBaseline_Older_IsCreationDate()
-    {
-        _sut.NoHistoryBaseline(Date(2026, 3, 10), olderThanKnown: true).Should().Be(Date(2026, 3, 10));
     }
 
     #endregion
@@ -228,32 +225,49 @@ public class MaintenanceCalculatorServiceTests
             Snapshot(12, last: Today.AddMonths(-1)),       // up to date
             Snapshot(1, last: Today.AddMonths(-1).AddDays(2)), // due in 2 days → pending
             Snapshot(1, last: Today.AddMonths(-3)),      // overdue
-            Snapshot(12, createdAt: Today, baseline: Today.AddDays(30), last: null) // unknown → pending
+            Snapshot(12, last: null), // « À renseigner »: counted nowhere
+            Snapshot(null, last: null) // « Sans période »: counted nowhere
         });
 
         result.Status.Should().Be("overdue");
         result.Overdue.Should().Be(1);
-        result.Pending.Should().Be(2);
+        result.Pending.Should().Be(1);
         result.UpToDate.Should().Be(1);
-        result.Total.Should().Be(4);
-        result.Score.Should().Be(25);
+        result.Total.Should().Be(3); // « À renseigner » and « Sans période » are in no counter
+        result.Score.Should().Be(33);
     }
 
     [Fact]
-    public void Summarize_PendingOnly_StatusPending()
+    public void Summarize_OnlyToFillTypes_HasNoStatus_NoCounter_AndFullScore()
     {
-        var result = _sut.Summarize(new[] { Snapshot(12, createdAt: Today, baseline: Today.AddDays(30), last: null) });
+        var result = _sut.Summarize(new[] { Snapshot(12, last: null), Snapshot(6, last: null) });
+
+        result.Status.Should().Be("none");
+        result.Total.Should().Be(0);
+        result.UpToDate.Should().Be(0);
+        result.Score.Should().Be(100);
+    }
+
+    [Fact]
+    public void Summarize_FixedDateWithoutIntervention_IsCounted_FromTheGrid()
+    {
+        // Every month on the 16th, today 15 June: due tomorrow → pending (it has a date, unlike « À renseigner »).
+        var fixedType = Snapshot(1, last: null) with { ScheduleMode = ScheduleMode.FixedDate, AnchorDay = 16 };
+
+        var result = _sut.Summarize(new[] { fixedType });
+
         result.Status.Should().Be("pending");
+        result.Total.Should().Be(1);
     }
 
     [Fact]
-    public void Summarize_OlderThanKnown_IsPendingOnCreationDayThenOverdue()
+    public void Summarize_OneInterventionAfterSeveralMissedDates_CatchesUp_WithoutBacklog()
     {
-        var created = Snapshot(12, createdAt: Today, baseline: Today, last: null);
-        _sut.Summarize(new[] { created }).Status.Should().Be("pending");
+        // Every month on the 9th, last done 12 June, today 15 June: the 9 June is covered, the next date is 9 July.
+        var snapshot = Snapshot(1, last: Date(2026, 6, 12)) with { ScheduleMode = ScheduleMode.FixedDate, AnchorDay = 9 };
 
-        var createdYesterday = Snapshot(12, createdAt: Today.AddDays(-1), baseline: Today.AddDays(-1), last: null);
-        _sut.Summarize(new[] { createdYesterday }).Status.Should().Be("overdue");
+        _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 7, 9));
+        _sut.Summarize(new[] { snapshot }).Overdue.Should().Be(0);
     }
 
     #endregion
@@ -261,14 +275,25 @@ public class MaintenanceCalculatorServiceTests
     #region CalculateMaintenanceWithStatus
 
     [Fact]
-    public void CalculateMaintenanceWithStatus_NoInstance_NextDueDateNeverNull()
+    public void CalculateMaintenanceWithStatus_NoInstance_AfterLastTime_HasNoDueDateNorStatus()
     {
-        var snapshot = Snapshot(12, createdAt: Today, baseline: null, last: null);
+        var snapshot = Snapshot(12, createdAt: Today, last: null);
 
         var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
         result.LastInterventionDate.Should().BeNull();
-        result.NextDueDate.Should().Be(Today.AddDays(30));
+        result.NextDueDate.Should().BeNull();
+        result.Status.Should().Be("none");
+    }
+
+    [Fact]
+    public void CalculateMaintenanceWithStatus_NoInstance_FixedDate_StartsOnTheGridFromToday()
+    {
+        var snapshot = Snapshot(1, last: null) with { ScheduleMode = ScheduleMode.FixedDate, AnchorDay = 15 };
+
+        var result = _sut.CalculateMaintenanceWithStatus(snapshot);
+
+        result.NextDueDate.Should().Be(Today); // today is on the grid: today itself, not overdue
         result.Status.Should().Be("pending");
     }
 
@@ -277,7 +302,7 @@ public class MaintenanceCalculatorServiceTests
     {
         var id = Guid.NewGuid();
         var deviceId = Guid.NewGuid();
-        var snapshot = new MaintenanceSnapshot(id, "Filter", 24, ScheduleMode.AfterLastTime, null, null, null, deviceId, Instant(2020, 1, 1), null, Date(2025, 1, 10));
+        var snapshot = new MaintenanceSnapshot(id, "Filter", 24, ScheduleMode.AfterLastTime, null, null, null, deviceId, Instant(2020, 1, 1), Date(2025, 1, 10));
 
         var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
@@ -345,16 +370,16 @@ public class MaintenanceCalculatorServiceTests
     #endregion
 
     private static MaintenanceSnapshot Snapshot(
-        int? intervalMonths, DateOnly? createdAt = null, DateOnly? baseline = null, DateOnly? last = null) =>
+        int? intervalMonths, DateOnly? createdAt = null, DateOnly? last = null) =>
         new(Guid.NewGuid(), "Type", intervalMonths, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(),
-            (createdAt ?? Date(2020, 1, 1)).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), baseline, last);
+            (createdAt ?? Date(2020, 1, 1)).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), last);
 
     #region Cycle de vie d'un entretien mensuel (#292)
 
     private string MonthlyStatusOn(DateOnly lastDone, DateOnly today)
     {
         var snapshot = Snapshot(1, createdAt: Date(2026, 1, 1), last: lastDone);
-        return _sut.CalculateStatus(_sut.CalculateNextDueDate(snapshot), today, new MaintenanceSchedule(1));
+        return _sut.CalculateStatus(_sut.CalculateNextDueDate(snapshot)!.Value, today, new MaintenanceSchedule(1));
     }
 
     [Fact]

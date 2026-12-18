@@ -55,7 +55,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.5.0
+  version: 0.6.0
   contact:
     name: HouseFlow Team
 
@@ -537,9 +537,7 @@ paths:
               maintenance:
                 name: "Entretien annuel"
                 intervalMonths: 12
-                lastIntervention:
-                  kind: "Date"
-                  date: "2026-03-14"
+                lastInterventionDate: "2026-03-14"
       responses:
         '201':
           description: Appareil créé
@@ -669,7 +667,8 @@ paths:
       x-summary-en: Add a maintenance type
       description: |
         Définit un nouveau type d'entretien récurrent pour un appareil (propriétaire ou
-        collaborateur RW). `lastIntervention` applique la règle R2 (voir `LastIntervention`).
+        collaborateur RW). Sans `lastInterventionDate`, l'entretien est créé sans intervention : « À renseigner »
+        (pas d'échéance) en `AfterLastTime`, première date de la grille à partir de `today` en `FixedDate`.
       tags: [Maintenances]
       parameters:
         - $ref: '#/components/parameters/today'
@@ -688,8 +687,6 @@ paths:
                 value:
                   name: "Entretien annuel"
                   intervalMonths: 12
-                  lastIntervention:
-                    kind: "Unknown"
                   notes: "Penser à acheter un nouveau filtre"
               noPeriod:
                 summary: Intervention ponctuelle, sans période
@@ -706,7 +703,7 @@ paths:
         '400':
           description: |
             Données invalides (`intervalMonths` hors de 1 à 120, mois futur, `intervalMonths` nul avec
-            ancrage / `FixedDate` / `lastIntervention`…)
+            ancrage / `FixedDate` / `lastInterventionDate`…)
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -740,9 +737,8 @@ paths:
             example:
               items:
                 - intervalMonths: 12
-                  lastIntervention:
-                    kind: "Date"
-                    date: "2026-03-14"
+                  lastInterventionDate: "2026-03-14"
+                - intervalMonths: 12
       responses:
         '200':
           description: Échéance et statut de chaque élément, dans l'ordre de la requête
@@ -753,7 +749,7 @@ paths:
         '400':
           description: |
             Données invalides (mêmes règles que la création : `intervalMonths` hors de 1 à 120, ancrage
-            incohérent avec `scheduleMode`, `lastIntervention` future…) ou aucun / plus de 50 éléments
+            incohérent avec `scheduleMode`, `lastInterventionDate` future…) ou aucun / plus de 50 éléments
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -775,10 +771,9 @@ paths:
 
         Passer à « Sans période » (`intervalMonths: null`) remet `scheduleMode` à `AfterLastTime` et efface `anchorDay`,
         `anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de « Sans période » à une
-        période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastIntervention`
-        (même schéma qu'à la création) applique la règle « jamais réalisé » — omis, l'échéance est dans
-        30 jours à partir de ce passage (« Je ne sais pas »). `lastIntervention` n'est accepté que pour un type
-        avec période et sans aucun enregistrement (400 sinon).
+        période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, l'entretien est
+        « À renseigner » (`AfterLastTime`, pas d'échéance) ou suit la grille à partir de `today` (`FixedDate`).
+        Pour dater une intervention, utiliser `POST /maintenances/{maintenanceId}/interventions`.
       tags: [Maintenances]
       parameters:
         - $ref: '#/components/parameters/today'
@@ -810,7 +805,7 @@ paths:
         '400':
           description: |
             Données invalides (`intervalMonths` hors de 1 à 120, `intervalMonths` nul avec
-            ancrage / `FixedDate`, `lastIntervention` sur un type qui a des enregistrements…)
+            ancrage / `FixedDate`…)
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -2432,10 +2427,11 @@ components:
         - up_to_date : À jour (`nextDueDate > aujourd'hui + fenêtre`)
         La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
         3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois.
-        - none : aucun type d'entretien avec période (maison / appareil), ou entretien sans période
-          (`intervalMonths` nul, qui n'a ni échéance ni statut)
+        - none : aucun type d'entretien avec échéance (maison / appareil), ou entretien sans échéance : « Sans période »
+          (`intervalMonths` nul) ou « À renseigner » (avec période, `AfterLastTime`, sans aucune intervention) ; ces
+          entretiens n'ont ni échéance ni statut
         Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent ; les entretiens sans
-        période sont ignorés (ni dans les compteurs, ni dans le score).
+        échéance sont ignorés (ni dans les compteurs, ni dans le score).
 
     HouseRole:
       type: string
@@ -2494,7 +2490,7 @@ components:
               description: Nombre d'entretiens à jour (« {upToDateCount}/{maintenancesCount} à jour »)
             maintenancesCount:
               type: integer
-              description: Nombre total de types d'entretien avec période de la maison (les entretiens « Sans période » n'y sont pas comptés)
+              description: Nombre total de types d'entretien avec échéance de la maison (les entretiens « Sans période » et « À renseigner » n'y sont pas comptés)
             status:
               $ref: '#/components/schemas/MaintenanceStatus'
             userRole:
@@ -2662,7 +2658,7 @@ components:
             maintenancesCount:
               type: integer
               description: |
-                Nombre de types d'entretien définis, y compris « Sans période ». Ces derniers n'ont pas de statut :
+                Nombre de types d'entretien définis, y compris « Sans période » et « À renseigner ». Ces derniers n'ont pas de statut :
                 ils ne sont dans aucun des compteurs `upToDateCount` / `pendingCount` / `overdueCount` (le total de
                 « {upToDateCount}/… à jour » est donc leur somme).
             nextDueDate:
@@ -2719,12 +2715,17 @@ components:
           description: |
             Nombre de mois calendaires entre deux échéances (1, 3, 6, 12, 24 ou tout n de 1 à 120 ; 12 = 1 an).
             `null` = « Sans période » : aucune échéance ni statut. `scheduleMode`, `anchorDay`, `anchorMonth`,
-            `anchorYear`, `FixedDate` et `lastIntervention` sont alors refusés (400).
-        lastIntervention:
-          allOf:
-            - $ref: '#/components/schemas/LastIntervention'
+            `anchorYear`, `FixedDate` et `lastInterventionDate` sont alors refusés (400).
+        lastInterventionDate:
+          type: string
+          format: date
           nullable: true
-          description: Dernière intervention connue (R2). Omis = `Unknown`.
+          description: |
+            Date de la dernière intervention connue (jour calendaire `yyyy-MM-dd`, voir Conventions). Présente : une
+            intervention est créée à cette date, sans note, et l'échéance en découle. Omise ou `null` : aucune
+            intervention (l'application ne devine jamais de date) : l'entretien est « À renseigner » en
+            `AfterLastTime`, ou suit la grille à partir de `today` en `FixedDate`. Entre 1900-01-01 et `today`
+            de l'appelant (400 sinon).
         scheduleMode:
           allOf:
             - $ref: '#/components/schemas/ScheduleMode'
@@ -2758,42 +2759,6 @@ components:
             Mémo de l'entretien pour la prochaine échéance (texte libre, ex. « acheter un nouveau filtre »),
             distinct de la note d'une intervention. Rogné aux extrémités ; vide ou blanc = aucun mémo.
             Plus de 2000 caractères : 400.
-
-    LastIntervention:
-      type: object
-      description: |
-        Choix « Dernière intervention » à la création d'un appareil ou d'un type (R2) :
-        - `Date` (+ `date`) : un enregistrement est créé à la date exacte donnée, sans note ; l'échéance en
-          découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (`today` de l'appelant) :
-          une date future ou antérieure à 1900 est refusée (400). C'est le choix proposé par l'interface.
-        - `Unknown` (« Je ne sais pas ») : aucun enregistrement, échéance = création + 30 jours.
-        - `Month` (+ `year`, `month`) : un enregistrement est créé au 1er du mois choisi, avec la
-          note « Date approximative (mois) » ; l'échéance en découle. Mois futur refusé (400). Conservé
-          pour les clients existants, non proposé par l'interface.
-        - `Older` : aucun enregistrement, échéance = date de création. Conservé pour les clients existants,
-          non proposé par l'interface.
-
-        `date` n'a d'effet que pour `Date` ; `year` et `month` que pour `Month` (ignorés pour les autres kinds).
-        Ajouter la valeur `Date` et le champ `date` à une requête est rétrocompatible (ADR-003).
-      required: [kind]
-      properties:
-        kind:
-          type: string
-          enum: [Unknown, Older, Month, Date]
-        date:
-          type: string
-          format: date
-          nullable: true
-          description: Jour calendaire `yyyy-MM-dd` de la dernière intervention (kind `Date`, voir Conventions)
-        year:
-          type: integer
-          minimum: 1900
-          nullable: true
-        month:
-          type: integer
-          minimum: 1
-          maximum: 12
-          nullable: true
 
     UpdateMaintenanceRequest:
       type: object
@@ -2848,14 +2813,6 @@ components:
             `null` = inchangé (en JSON, absent et `null` sont indiscernables) ; chaîne vide ou blanche =
             mémo effacé ; sinon rogné aux extrémités et enregistré. Plus de 2000 caractères : 400.
             Jamais effacé automatiquement quand un entretien est enregistré comme réalisé.
-        lastIntervention:
-          allOf:
-            - $ref: '#/components/schemas/LastIntervention'
-          nullable: true
-          description: |
-            Dernière intervention connue (R2), pour un type **avec période et sans aucun enregistrement** : fixe
-            l'échéance de départ (voir `LastIntervention`). Omis = inchangé. Refusé (400) si le type a déjà
-            des enregistrements ou si la période obtenue est nulle (« Sans période »).
 
     ScheduleMode:
       type: string
@@ -2864,6 +2821,7 @@ components:
         Mode de planification de l'échéance. Omis = `AfterLastTime` à la création, valeur existante à la
         modification.
         - `AfterLastTime` (« Après la dernière fois », défaut) : échéance = dernière intervention + période.
+          Sans aucune intervention : pas d'échéance, l'entretien est « À renseigner » (voir `MaintenanceStatus`).
           Aucun ancrage (`anchorDay` / `anchorMonth` / `anchorYear` refusés, 400).
         - `FixedDate` (« À date fixe ») : l'échéance revient à une date fixe du calendrier, quelle que soit la
           date réelle de la dernière intervention. Règles (400 sinon) : `intervalMonths` non nul ;
@@ -2875,9 +2833,10 @@ components:
           `intervalMonths` mois à partir du mois `anchorMonth` (et de l'année `anchorYear` quand elle est requise) ;
           un jour absent du mois (31 en avril) donne le dernier jour du mois.
           Un entretien **couvre l'occurrence la plus proche de sa date** (la prochaine en cas d'égalité) et
-          l'échéance est l'occurrence suivante ; les occurrences manquées ne sont pas rattrapées. Sans
-          historique : date de création (« Plus ancien »), ou première occurrence à partir de création + 30 jours
-          (« Je ne sais pas »).
+          l'échéance est l'occurrence suivante ; les occurrences manquées ne sont pas rattrapées (une seule
+          intervention remet à jour). Sans intervention : première occurrence à partir de `today` (aujourd'hui
+          inclus) ; une date passée saisie à la création ne fait que fixer la grille, elle ne rend pas l'entretien
+          en retard.
           Repasser en `AfterLastTime` efface l'ancrage (jour, mois, année).
     Maintenance:
       type: object
@@ -2935,7 +2894,7 @@ components:
       type: object
       description: |
         Les champs de `CreateMaintenanceRequest` qui décident de l'échéance, avec la même validation
-        (`name` et `notes` n'y entrent pas). `lastIntervention` omis = `Unknown`.
+        (`name` et `notes` n'y entrent pas). `lastInterventionDate` omis = aucune intervention.
       required: [intervalMonths]
       properties:
         intervalMonths:
@@ -2943,10 +2902,11 @@ components:
           minimum: 1
           maximum: 120
           description: "Nombre de mois calendaires entre deux échéances. Obligatoire : un entretien « Sans période » n'a pas d'échéance à prévisualiser."
-        lastIntervention:
-          allOf:
-            - $ref: '#/components/schemas/LastIntervention'
+        lastInterventionDate:
+          type: string
+          format: date
           nullable: true
+          description: Date de la dernière intervention (comme à la création) ; omise ou `null` = aucune intervention.
         scheduleMode:
           allOf:
             - $ref: '#/components/schemas/ScheduleMode'
@@ -2984,11 +2944,16 @@ components:
         nextDueDate:
           type: string
           format: date
-          description: Échéance qu'aurait l'entretien créé aujourd'hui (jour calendaire `yyyy-MM-dd`, voir Conventions).
+          nullable: true
+          description: |
+            Échéance qu'aurait l'entretien créé aujourd'hui (jour calendaire `yyyy-MM-dd`, voir Conventions).
+            `null` = « À renseigner » : `AfterLastTime` sans `lastInterventionDate`.
         status:
           type: string
-          enum: [up_to_date, pending, overdue]
-          description: Statut R1 de cette échéance à la date `today` de l'appelant (voir `MaintenanceStatus`).
+          enum: [up_to_date, pending, overdue, none]
+          description: |
+            Statut R1 de cette échéance à la date `today` de l'appelant (voir `MaintenanceStatus`) ;
+            `none` quand `nextDueDate` est nul (« À renseigner »).
 
     MaintenanceWithStatus:
       description: Type d'entretien avec son statut actuel
@@ -2999,7 +2964,7 @@ components:
             status:
               type: string
               enum: [up_to_date, pending, overdue, none]
-              description: '`none` pour un type `Sans période` (`intervalMonths` nul) : ni échéance ni statut'
+              description: '`none` pour un type `Sans période` (`intervalMonths` nul) ou « À renseigner » (sans intervention, `AfterLastTime`) : ni échéance ni statut'
             lastInterventionDate:
               type: string
               format: date
@@ -3010,9 +2975,10 @@ components:
               format: date
               nullable: true
               description: |
-                Jour calendaire `yyyy-MM-dd` (voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois ; sans
-                historique, création + 30 jours (« Je ne sais pas ») ou date de création
-                (« Plus ancien »). Nulle **seulement** si `intervalMonths` est nul (« Sans période »).
+                Jour calendaire `yyyy-MM-dd` (voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois
+                (`AfterLastTime`) ou date suivante de la grille (`FixedDate`) ; sans intervention en `FixedDate`, première
+                date de la grille à partir de `today`. Nulle si `intervalMonths` est nul (« Sans période ») ou si l'entretien
+                est « À renseigner » (`AfterLastTime` sans aucune intervention) : l'application ne devine jamais de date.
 
     # ==========================================================================
     # MAINTENANCE INSTANCES
@@ -3115,7 +3081,7 @@ components:
               nullable: true
               description: |
                 Prochaine échéance de l'entretien après cet enregistrement (R2, jour calendaire `yyyy-MM-dd`) ;
-                null pour un entretien « Sans période ». Affichée par « Prochain : … » après « C'est fait ».
+                null pour un entretien « Sans période » ou « À renseigner » (sans échéance). Affichée par « Prochain : … » après « C'est fait ».
 
     InterventionsResponse:
       type: object
@@ -3162,7 +3128,7 @@ components:
         nextDueDate:
           type: string
           format: date
-          description: Jamais nulle (R2). Jour calendaire `yyyy-MM-dd` (voir Conventions)
+          description: Jamais nulle (les entretiens sans échéance ne sont pas listés). Jour calendaire `yyyy-MM-dd` (voir Conventions)
         lastInterventionDate:
           type: string
           format: date

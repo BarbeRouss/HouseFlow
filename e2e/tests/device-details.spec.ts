@@ -12,8 +12,8 @@ test.describe('Device page (P10)', () => {
     const deviceId = await createDevice(request, s, houseId, {
       name: 'Chaudière gaz', type: 'Chaudière Gaz', brand: 'Viessmann', model: 'Vitodens 200', installDate: '2019-05-01',
     });
-    const typeId = await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(11) });
-    await createType(request, s, deviceId, { name: 'Contrôle pression', intervalMonths: 6, lastIntervention: monthsAgo(1) });
+    const typeId = await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(11) });
+    await createType(request, s, deviceId, { name: 'Contrôle pression', intervalMonths: 6, lastInterventionDate: monthsAgo(1) });
     await logRecord(request, s, typeId, { date: isoDaysAgo(30), provider: 'Chauffage Martin', cost: 120 });
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
@@ -134,7 +134,7 @@ test.describe('Device page (P10)', () => {
     const owner = await registerUser(request, 'Owner', 'Lilas');
     const houseId = await createHouse(request, owner);
     const deviceId = await createDevice(request, owner, houseId, { name: 'Chaudière gaz', type: 'Chaudière Gaz' });
-    const typeId = await createType(request, owner, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(24) });
+    const typeId = await createType(request, owner, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
     await logRecord(request, owner, typeId, { date: isoDaysAgo(400), provider: 'Chauffage Martin' });
 
     const invitation = await createInvitationViaApi(request, owner.token, houseId, 'CollaboratorRO');
@@ -154,7 +154,7 @@ test.describe('Device page (P10)', () => {
     const owner = await registerUser(request, 'Owner', 'Studio');
     const houseId = await createHouse(request, owner, 'Studio');
     const deviceId = await createDevice(request, owner, houseId, { name: 'Chauffe-eau', type: 'Chauffe-eau' });
-    await createType(request, owner, deviceId, { name: 'Détartrage', intervalMonths: 24, lastIntervention: monthsAgo(30) });
+    await createType(request, owner, deviceId, { name: 'Détartrage', intervalMonths: 24, lastInterventionDate: monthsAgo(30) });
 
     const invitation = await createInvitationViaApi(request, owner.token, houseId, 'Tenant');
     const tenant = await registerViaApi(request, { firstName: 'Ten', lastName: 'Ant', email: invitation.email }, invitation.token);

@@ -25,10 +25,10 @@ public class MaintenanceFixedDateScheduleTests
         new(intervalMonths, ScheduleMode.FixedDate, day, month, year);
 
     private static MaintenanceSnapshot Snapshot(
-        MaintenanceSchedule schedule, DateOnly createdAt, DateOnly? baseline = null, DateOnly? last = null) =>
+        MaintenanceSchedule schedule, DateOnly createdAt, DateOnly? last = null) =>
         new(Guid.NewGuid(), "Type", schedule.IntervalMonths,
             schedule.Mode, schedule.AnchorDay, schedule.AnchorMonth, schedule.AnchorYear, Guid.NewGuid(),
-            createdAt.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), baseline, last);
+            createdAt.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), last);
 
     #region Next due date after a record
 
@@ -132,17 +132,15 @@ public class MaintenanceFixedDateScheduleTests
     }
 
     [Fact]
-    public void YearGrid_NeverDone_FollowsTheGrid()
+    public void YearGrid_NeverDone_FollowsTheGridFromToday()
     {
+        // Today is 2026-06-15; the grid only places the dates, the creation date plays no part.
         var created = Date(2026, 6, 1);
-        var unknown = _sut.NoHistoryBaseline(created, olderThanKnown: false); // creation + 30 days = 2026-07-01
-        var older = _sut.NoHistoryBaseline(created, olderThanKnown: true);
         var everyTwoYears = FixedFrom(24, 1, 10, 2027);
         var every18Months = FixedFrom(18, 15, 1, 2026);
 
-        _sut.CalculateNextDueDate(Snapshot(everyTwoYears, created, unknown)).Should().Be(Date(2027, 10, 1));
-        _sut.CalculateNextDueDate(Snapshot(every18Months, created, unknown)).Should().Be(Date(2027, 7, 15));
-        _sut.CalculateNextDueDate(Snapshot(everyTwoYears, created, older)).Should().Be(Date(2026, 6, 1)); // « Plus ancien »: overdue at once
+        _sut.CalculateNextDueDate(Snapshot(everyTwoYears, created)).Should().Be(Date(2027, 10, 1));
+        _sut.CalculateNextDueDate(Snapshot(every18Months, created)).Should().Be(Date(2027, 7, 15));
     }
 
     [Fact]
@@ -162,43 +160,95 @@ public class MaintenanceFixedDateScheduleTests
 
     #endregion
 
-    #region No history
+    #region No intervention (#478: the application never guesses a date)
 
-    [Fact]
-    public void NeverDone_Older_IsOverdueRightAway_OnTheCreationDay()
+    // First grid date on or after today (today included).
+    [Theory]
+    [InlineData(2026, 12, 18, 2027, 1, 9)]   // every month on the 9th, 18 December → 9 January (not « in 53 days »)
+    [InlineData(2026, 12, 9, 2026, 12, 9)]   // today is on the grid: today itself
+    [InlineData(2026, 12, 8, 2026, 12, 9)]
+    [InlineData(2026, 12, 10, 2027, 1, 9)]
+    [InlineData(2027, 1, 9, 2027, 1, 9)]
+    public void Monthly_OnTheNinth_NoIntervention_IsTheFirstGridDateFromToday(int y, int m, int d, int ey, int em, int ed)
     {
-        var created = Date(2026, 6, 10);
-        var snapshot = Snapshot(Fixed(1, 1), created, baseline: _sut.NoHistoryBaseline(created, olderThanKnown: true));
+        Fixed(1, 9).FirstOccurrenceOnOrAfter(Date(y, m, d)).Should().Be(Date(ey, em, ed));
+    }
 
-        _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 6, 10));
+    [Theory]
+    [InlineData(2027, 2, 1, 2027, 2, 28)]    // 31st falls back on the last day of a short month
+    [InlineData(2028, 2, 1, 2028, 2, 29)]    // …a leap year
+    [InlineData(2026, 4, 1, 2026, 4, 30)]
+    [InlineData(2026, 4, 30, 2026, 4, 30)]
+    [InlineData(2026, 5, 1, 2026, 5, 31)]
+    public void Monthly_OnThe31st_NoIntervention_FallsBackOnTheLastDayOfShortMonths(int y, int m, int d, int ey, int em, int ed)
+    {
+        Fixed(1, 31).FirstOccurrenceOnOrAfter(Date(y, m, d)).Should().Be(Date(ey, em, ed));
+    }
+
+    [Theory]
+    [InlineData(2026, 12, 18, 2027, 2, 28)]  // 29 February is brought back to the 28th in non-leap years
+    [InlineData(2027, 2, 28, 2027, 2, 28)]
+    [InlineData(2027, 3, 1, 2028, 2, 29)]    // …and kept in a leap year
+    public void Yearly_On29February_NoIntervention_IsTheFirstGridDateFromToday(int y, int m, int d, int ey, int em, int ed)
+    {
+        Fixed(12, 29, 2).FirstOccurrenceOnOrAfter(Date(y, m, d)).Should().Be(Date(ey, em, ed));
+    }
+
+    [Theory]
+    [InlineData(2026, 6, 15, 2027, 10, 1)]   // every 2 years from 1 October 2027
+    [InlineData(2027, 10, 1, 2027, 10, 1)]
+    [InlineData(2027, 10, 2, 2029, 10, 1)]
+    public void TwoYearGrid_NoIntervention_IsTheFirstGridDateFromToday(int y, int m, int d, int ey, int em, int ed)
+    {
+        FixedFrom(24, 1, 10, 2027).FirstOccurrenceOnOrAfter(Date(y, m, d)).Should().Be(Date(ey, em, ed));
+    }
+
+    [Theory]
+    [InlineData(2026, 6, 15, 2027, 7, 15)]   // « Autre »: every 18 months from 15 January 2026 → 15 Jan 2026, 15 Jul 2027, 15 Jan 2029…
+    [InlineData(2027, 7, 16, 2029, 1, 15)]
+    public void OtherInterval_NoIntervention_IsTheFirstGridDateFromToday(int y, int m, int d, int ey, int em, int ed)
+    {
+        FixedFrom(18, 15, 1, 2026).FirstOccurrenceOnOrAfter(Date(y, m, d)).Should().Be(Date(ey, em, ed));
     }
 
     [Fact]
-    public void NeverDone_Unknown_IsDueOnTheFirstOccurrenceFromCreationPlus30Days()
+    public void NeverDone_PastReferenceDate_OnlyPlacesTheGrid_ItDoesNotMakeTheTypeLate()
     {
-        var created = Date(2026, 6, 1); // + 30 days = Jul 1
-        var baseline = _sut.NoHistoryBaseline(created, olderThanKnown: false);
+        // Every month on the 9th created on 18 December whatever the reference date typed: first date is 9 January.
+        var sut = new MaintenanceCalculatorService(new FixedBusinessDate(Date(2026, 12, 18)));
+        var snapshot = Snapshot(Fixed(1, 9), Date(2026, 12, 18));
 
-        _sut.CalculateNextDueDate(Snapshot(Fixed(1, 15), created, baseline)).Should().Be(Date(2026, 7, 15));
-        _sut.CalculateNextDueDate(Snapshot(Fixed(1, 1), created, baseline)).Should().Be(Date(2026, 7, 1)); // on the grid: kept
-        _sut.CalculateNextDueDate(Snapshot(Fixed(12, 1, 10), created, baseline)).Should().Be(Date(2026, 10, 1));
+        sut.CalculateNextDueDate(snapshot).Should().Be(Date(2027, 1, 9));
+        sut.CalculateMaintenanceWithStatus(snapshot).Status.Should().Be("up_to_date");
     }
 
     [Fact]
-    public void NeverDone_LegacyRowWithoutBaseline_UsesCreationPlus30DaysToo()
+    public void NeverDone_OnTheGridToday_IsDueToday_NotLate()
     {
-        var created = Date(2026, 6, 1);
+        var sut = new MaintenanceCalculatorService(new FixedBusinessDate(Date(2026, 12, 9)));
+        var result = sut.CalculateMaintenanceWithStatus(Snapshot(Fixed(1, 9), Date(2026, 12, 1)));
 
-        _sut.CalculateNextDueDate(Snapshot(Fixed(1, 15), created, baseline: null)).Should().Be(Date(2026, 7, 15));
+        result.NextDueDate.Should().Be(Date(2026, 12, 9));
+        result.Status.Should().Be("pending");
     }
 
     [Fact]
-    public void AfterLastTime_NeverDone_IsUnchanged()
+    public void NeverDone_PeriodEndOfGrid_OneRecordCatchesUpAllMissedDates()
     {
-        var created = Date(2026, 6, 1);
-        var schedule = new MaintenanceSchedule(1);
+        // Several dates missed (Jul–Sep): a single record covers the nearest one, the next date follows, no backlog.
+        var sut = new MaintenanceCalculatorService(new FixedBusinessDate(Date(2026, 10, 3)));
+        var snapshot = Snapshot(Fixed(1, 1), Date(2026, 1, 1), last: Date(2026, 10, 3));
 
-        _sut.CalculateNextDueDate(Snapshot(schedule, created, baseline: Date(2026, 7, 1))).Should().Be(Date(2026, 7, 1));
+        sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 11, 1));
+        sut.Summarize(new[] { snapshot }).Overdue.Should().Be(0);
+    }
+
+    [Fact]
+    public void AfterLastTime_NeverDone_HasNoDueDate()
+    {
+        var snapshot = Snapshot(new MaintenanceSchedule(1), Date(2026, 6, 1));
+
+        _sut.CalculateNextDueDate(snapshot).Should().BeNull();
     }
 
     #endregion

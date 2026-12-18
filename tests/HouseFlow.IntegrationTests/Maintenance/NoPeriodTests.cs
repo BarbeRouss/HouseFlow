@@ -100,16 +100,18 @@ public class NoPeriodTests
     }
 
     [Fact]
-    public async Task List_NextDueDate_StaysNonNullForTypesWithAPeriod()
+    public async Task List_NextDueDate_IsNonNullForATypeWithAPeriodAndARecord_NullOtherwise()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         await CreateNoPeriodAsync(client, deviceId);
-        await CreateTypeAsync(client, deviceId, new { name = "Annuel", intervalMonths = 12 });
+        await CreateTypeAsync(client, deviceId, new { name = "Annuel", intervalMonths = 12, lastInterventionDate = Today.AddMonths(-1).ToString("yyyy-MM-dd") });
+        await CreateTypeAsync(client, deviceId, new { name = "À renseigner", intervalMonths = 12 });
 
         var types = await ListTypesAsync(client, deviceId);
 
         types.Single(t => t.Name == "Annuel").NextDueDate.Should().NotBeNull();
         types.Single(t => t.Name == "Piles").NextDueDate.Should().BeNull();
+        types.Single(t => t.Name == "À renseigner").NextDueDate.Should().BeNull("a period without any record is « À renseigner »");
     }
 
     public static IEnumerable<object[]> ForbiddenWithNoPeriod() => new[]
@@ -118,9 +120,7 @@ public class NoPeriodTests
         new object[] { "anchor day", new { name = "X", intervalMonths = (int?)null, anchorDay = 1 } },
         new object[] { "anchor month", new { name = "X", intervalMonths = (int?)null, anchorMonth = 10 } },
         new object[] { "anchor year", new { name = "X", intervalMonths = (int?)null, anchorYear = 2027 } },
-        new object[] { "last maintenance older", new { name = "X", intervalMonths = (int?)null, lastIntervention = new { kind = "Older" } } },
-        new object[] { "last maintenance date", new { name = "X", intervalMonths = (int?)null, lastIntervention = new { kind = "Date", date = "2025-03-14" } } },
-        new object[] { "last maintenance month", new { name = "X", intervalMonths = (int?)null, lastIntervention = new { kind = "Month", year = 2025, month = 3 } } },
+        new object[] { "last intervention date", new { name = "X", intervalMonths = (int?)null, lastInterventionDate = "2025-03-14" } },
     };
 
     [Theory]
@@ -133,6 +133,21 @@ public class NoPeriodTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ListTypesAsync(client, deviceId)).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Create_NullInterval_WithTheRemovedLastInterventionProperty_IgnoresIt()
+    {
+        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
+
+        // `lastIntervention` no longer exists: it is not read, so it cannot trigger the « no period » refusal either.
+        var response = await CreateTypeAsync(client, deviceId,
+            new { name = "Piles", intervalMonths = (int?)null, lastIntervention = new { kind = "Date", date = "2025-03-14" } });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var type = (await ListTypesAsync(client, deviceId)).Single();
+        type.LastInterventionDate.Should().BeNull();
+        type.Status.Should().Be("none");
     }
 
     #endregion
@@ -166,7 +181,7 @@ public class NoPeriodTests
     [InlineData("scheduleMode")]
     [InlineData("anchorDay")]
     [InlineData("anchorYear")]
-    [InlineData("lastIntervention")]
+    [InlineData("anchorMonth")]
     public async Task Update_ToNullInterval_WithWhatBelongsToAPeriod_Is400_AndStoresNothing(string field)
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
@@ -177,7 +192,7 @@ public class NoPeriodTests
             "scheduleMode" => new { intervalMonths = (int?)null, scheduleMode = "FixedDate", anchorDay = 1 },
             "anchorDay" => new { intervalMonths = (int?)null, anchorDay = 1 },
             "anchorYear" => new { intervalMonths = (int?)null, anchorYear = 2027 },
-            _ => new { intervalMonths = (int?)null, lastIntervention = new { kind = "Older" } },
+            _ => new { intervalMonths = (int?)null, anchorMonth = 10 },
         };
 
         var response = await UpdateTypeAsync(client, created!.Id, body);
@@ -201,7 +216,7 @@ public class NoPeriodTests
     }
 
     [Fact]
-    public async Task Update_NoPeriodToInterval_WithoutRecord_IsDueInThirtyDays_NotOverdue()
+    public async Task Update_NoPeriodToInterval_WithoutRecord_IsToRenseigner()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
@@ -211,9 +226,28 @@ public class NoPeriodTests
         var read = (await ListTypesAsync(client, deviceId)).Single();
         read.IntervalMonths.Should().Be(12);
         read.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
+        read.NextDueDate.Should().BeNull("no record and no guessed date: « À renseigner »");
+        read.Status.Should().Be("none");
+        var history = await client.GetFromJsonAsync<InterventionsResponseDto>($"/api/v1/devices/{deviceId}/interventions", JsonOptions);
+        history!.Interventions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Update_NoPeriodToFixedDate_WithoutRecord_IsDueOnTheFirstGridDateFromToday()
+    {
+        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
+        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
+        var today = Today;
+        var anchorDay = today.Day <= 28 ? today.Day : 28;
+        var onTheDay = new DateOnly(today.Year, today.Month, anchorDay);
+        var expected = onTheDay >= today ? onTheDay : onTheDay.AddMonths(1);
+
+        (await UpdateTypeAsync(client, maintenanceId, new { intervalMonths = 1, scheduleMode = "FixedDate", anchorDay }))
+            .StatusCode.Should().Be(HttpStatusCode.OK);
+
+        var read = (await ListTypesAsync(client, deviceId)).Single();
+        read.NextDueDate.Should().Be(expected);
         read.Status.Should().NotBe("overdue");
-        read.NextDueDate.Should().NotBeNull();
-        read.NextDueDate!.Value.DayNumber.Should().BeInRange(Today.AddDays(29).DayNumber, Today.AddDays(31).DayNumber);
     }
 
     [Fact]
@@ -232,43 +266,36 @@ public class NoPeriodTests
     }
 
     [Fact]
-    public async Task Update_NoPeriodToInterval_WithARecord_RefusesALastInterventionChoice()
+    public async Task Update_NoPeriodToInterval_WithTheRemovedLastInterventionProperty_IgnoresIt()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
-        await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = TodayText });
+
+        // `lastIntervention` is gone from PUT /maintenances/{id}: no record is created, no 400 is tied to it.
+        var response = await UpdateTypeAsync(client, maintenanceId,
+            new { intervalMonths = 12, lastIntervention = new { kind = "Month", year = 2026, month = 2 } });
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var read = (await ListTypesAsync(client, deviceId)).Single();
+        read.IntervalMonths.Should().Be(12);
+        read.LastInterventionDate.Should().BeNull();
+        read.NextDueDate.Should().BeNull();
+        var history = await client.GetFromJsonAsync<InterventionsResponseDto>($"/api/v1/devices/{deviceId}/interventions", JsonOptions);
+        history!.Interventions.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Update_NoPeriodToInterval_WithARecordAndTheRemovedProperty_StillIgnoresIt()
+    {
+        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
+        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
+        var done = Today.AddMonths(-1);
+        await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = done.ToString("yyyy-MM-dd") });
 
         var response = await UpdateTypeAsync(client, maintenanceId, new { intervalMonths = 12, lastIntervention = new { kind = "Older" } });
 
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await ListTypesAsync(client, deviceId)).Single().IntervalMonths.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task Update_NoPeriodToInterval_Older_IsDueFromTheCreationDay()
-    {
-        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
-
-        (await UpdateTypeAsync(client, maintenanceId, new { intervalMonths = 12, lastIntervention = new { kind = "Older" } }))
-            .StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var read = (await ListTypesAsync(client, deviceId)).Single();
-        read.NextDueDate!.Value.Should().Be(Today);
-    }
-
-    [Fact]
-    public async Task Update_NoPeriodToInterval_MonthChoice_CreatesTheApproximateRecord()
-    {
-        var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
-
-        (await UpdateTypeAsync(client, maintenanceId, new { intervalMonths = 12, lastIntervention = new { kind = "Month", year = 2026, month = 2 } }))
-            .StatusCode.Should().Be(HttpStatusCode.OK);
-
-        var read = (await ListTypesAsync(client, deviceId)).Single();
-        read.LastInterventionDate.Should().Be(new DateOnly(2026, 2, 1));
-        read.NextDueDate.Should().Be(new DateOnly(2027, 2, 1));
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await ListTypesAsync(client, deviceId)).Single().NextDueDate.Should().Be(done.AddMonths(12));
     }
 
     #endregion
@@ -306,6 +333,28 @@ public class NoPeriodTests
 
         var upcoming = await client.GetFromJsonAsync<DueDatesResponseDto>("/api/v1/due-dates", JsonOptions);
         upcoming!.DueDates.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ToRenseignerTypes_AreIgnoredLikeNoPeriodOnes_ByHouseDeviceAndDashboard()
+    {
+        var (client, houseId, deviceId) = await CreateClientWithDeviceAsync();
+        await CreateNoPeriodAsync(client, deviceId, "Piles");
+        (await CreateTypeAsync(client, deviceId, new { name = "À renseigner", intervalMonths = 12 })).StatusCode.Should().Be(HttpStatusCode.Created);
+
+        var house = await client.GetFromJsonAsync<HouseDetailDto>($"/api/v1/houses/{houseId}", JsonOptions);
+        house!.Status.Should().Be("none");
+        house.MaintenancesCount.Should().Be(0);
+        house.PendingCount.Should().Be(0);
+        house.OverdueCount.Should().Be(0);
+        house.UpToDateCount.Should().Be(0);
+        house.Devices.Single().NextDueDate.Should().BeNull();
+
+        var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
+        dashboard!.TotalCount.Should().Be(0);
+        dashboard.Tasks.Should().BeEmpty();
+        dashboard.NextTask.Should().BeNull();
+        (await client.GetFromJsonAsync<DueDatesResponseDto>("/api/v1/due-dates", JsonOptions))!.DueDates.Should().BeEmpty();
     }
 
     [Fact]

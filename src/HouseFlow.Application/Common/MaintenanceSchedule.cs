@@ -18,7 +18,7 @@ namespace HouseFlow.Application.Common;
 /// (<c>min(anchorDay, days in month)</c>), never chained with AddMonths, so an anchor on the 31st does not drift.
 /// The only implementation of these rules (ADR-004): the front end asks <c>POST /maintenances/preview</c> instead of copying them.<br/>
 /// <b>IntervalMonths = null</b> (« Sans période »): no period, so no due date and no status — <see cref="NextDue"/>,
-/// <see cref="PeriodDaysAfter"/> and <see cref="NoHistoryDue"/> throw; callers check <see cref="HasPeriod"/> first.
+/// <see cref="PeriodDaysAfter"/> and <see cref="FirstOccurrenceOnOrAfter"/> throw; callers check <see cref="HasPeriod"/> first.
 /// </remarks>
 public readonly record struct MaintenanceSchedule(
     int? IntervalMonths,
@@ -65,13 +65,14 @@ public readonly record struct MaintenanceSchedule(
     }
 
     /// <summary>
-    /// R2 without history, fixed-date mode: the first grid occurrence on or after the stored baseline — except a baseline
-    /// that is the creation day itself (« Plus ancien »), which stays as is: already overdue.
+    /// R2 without any record, fixed-date mode: the first grid occurrence on or after <paramref name="today"/> (today
+    /// included). The application never guesses a date: a past date typed at creation only places the grid, it does not
+    /// make the type overdue.
     /// </summary>
-    public DateOnly NoHistoryDue(DateOnly baseline, DateOnly createdOn)
+    public DateOnly FirstOccurrenceOnOrAfter(DateOnly today)
     {
         EnsureHasPeriod();
-        return !IsFixedDate || baseline <= createdOn ? baseline : FirstOccurrenceOnOrAfter(baseline);
+        return OccurrenceAfter(today.AddDays(-1));
     }
 
     /// <summary>
@@ -185,6 +186,4 @@ public readonly record struct MaintenanceSchedule(
         var occurrence = Occurrence(MonthIndexOnOrBefore(date));
         return occurrence > date ? occurrence : Occurrence(MonthIndexOnOrBefore(date) + Step);
     }
-
-    private DateOnly FirstOccurrenceOnOrAfter(DateOnly date) => OccurrenceAfter(date.AddDays(-1));
 }

@@ -18,18 +18,15 @@ public class MaintenanceNoPeriodTests
     // « Today » is 2026-06-15, as sent by the caller.
     private readonly MaintenanceCalculatorService _sut = new(new FixedBusinessDate(new DateOnly(2026, 6, 15)));
 
-    // The services stamp CreatedAt / baselines with the system clock: their tests use the system's UTC day as « today » too.
+    // The services stamp CreatedAt with the system clock: their tests use the system's UTC day as « today » too.
     private readonly MaintenanceCalculatorService _real = new(new FixedBusinessDate(DateOnly.FromDateTime(DateTime.UtcNow)));
-
-    private static readonly LastInterventionDto Older = new(null, LastInterventionKind.Older, null, null);
-    private static readonly LastInterventionDto Unknown = new(null, LastInterventionKind.Unknown, null, null);
 
     private static DateOnly Date(int y, int m, int d) => new(y, m, d);
 
     private static MaintenanceSnapshot Snapshot(
-        int? intervalMonths, DateOnly? last = null, DateOnly? baseline = null, string name = "Type") =>
+        int? intervalMonths, DateOnly? last = null, string name = "Type") =>
         new(Guid.NewGuid(), name, intervalMonths, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(),
-            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), baseline, last);
+            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), last);
 
     #region Schedule
 
@@ -47,11 +44,11 @@ public class MaintenanceNoPeriodTests
 
         var next = () => schedule.NextDue(Date(2026, 3, 1));
         var window = () => schedule.PeriodDaysAfter(Date(2026, 3, 1));
-        var noHistory = () => schedule.NoHistoryDue(Date(2026, 3, 1), Date(2026, 1, 1));
+        var firstDue = () => schedule.FirstOccurrenceOnOrAfter(Date(2026, 3, 1));
 
         next.Should().Throw<InvalidOperationException>();
         window.Should().Throw<InvalidOperationException>();
-        noHistory.Should().Throw<InvalidOperationException>();
+        firstDue.Should().Throw<InvalidOperationException>();
     }
 
     [Fact]
@@ -100,11 +97,10 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public void CalculateNextDueDate_NoPeriod_Throws()
+    public void CalculateNextDueDate_NoPeriod_IsNull_WhateverTheHistory()
     {
-        var next = () => _sut.CalculateNextDueDate(Snapshot(null, last: Date(2026, 1, 1)));
-
-        next.Should().Throw<InvalidOperationException>();
+        _sut.CalculateNextDueDate(Snapshot(null, last: Date(2026, 1, 1))).Should().BeNull();
+        _sut.CalculateNextDueDate(Snapshot(null)).Should().BeNull();
     }
 
     [Fact]
@@ -183,7 +179,7 @@ public class MaintenanceNoPeriodTests
 
     private async Task<MaintenanceDto> CreateAsync(
         int? intervalMonths, string name = "Piles", ScheduleMode? mode = null,
-        int? anchorDay = null, int? anchorMonth = null, LastInterventionDto? last = null)
+        int? anchorDay = null, int? anchorMonth = null, DateOnly? last = null)
     {
         if (_deviceId == Guid.Empty) await SeedDeviceAsync();
         return await CreateService().CreateMaintenanceAsync(_deviceId,
@@ -192,10 +188,10 @@ public class MaintenanceNoPeriodTests
 
     private async Task<MaintenanceDto?> UpdateAsync(
         Guid maintenanceId, Optional<int?> intervalMonths = default, ScheduleMode? mode = null,
-        int? anchorDay = null, int? anchorMonth = null, LastInterventionDto? last = null) =>
+        int? anchorDay = null, int? anchorMonth = null) =>
         await CreateService().UpdateMaintenanceAsync(maintenanceId,
             new UpdateMaintenanceRequestDto(Name: null, IntervalMonths: intervalMonths,
-                ScheduleMode: mode, AnchorDay: anchorDay, AnchorMonth: anchorMonth, LastIntervention: last), _ownerId);
+                ScheduleMode: mode, AnchorDay: anchorDay, AnchorMonth: anchorMonth), _ownerId);
 
     /// <summary>An explicit null interval in an update: « Sans période » (<c>default</c> leaves the interval unchanged).</summary>
     private static readonly Optional<int?> NoPeriod = Optional<int?>.Of(null);
@@ -209,14 +205,12 @@ public class MaintenanceNoPeriodTests
         await CreateService().CreateInterventionAsync(maintenanceId, new CreateInterventionRequestDto(date: date, cost: null, provider: null, notes: null), _ownerId);
 
     [Fact]
-    public async Task Create_NoPeriod_StoresNoBaseline_NoRecord_AndReadsBackWithoutDueDate()
+    public async Task Create_NoPeriod_StoresNoRecord_AndReadsBackWithoutDueDate()
     {
         var created = await CreateAsync(null);
 
         created.IntervalMonths.Should().BeNull();
         created.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
-        var stored = await StoredAsync(created.Id);
-        stored.BaselineDueDate.Should().BeNull();
         (await _context.Interventions.CountAsync()).Should().Be(0);
 
         var read = await ReadAsync(created.Id);
@@ -230,16 +224,8 @@ public class MaintenanceNoPeriodTests
     {
         (await FluentActions.Awaiting(() => CreateAsync(null, mode: ScheduleMode.FixedDate, anchorDay: 1)).Should().ThrowAsync<InvalidOperationException>()).Which.Message.Should().Contain("intervalMonths");
         await FluentActions.Awaiting(() => CreateAsync(null, anchorDay: 1)).Should().ThrowAsync<InvalidOperationException>();
-        await FluentActions.Awaiting(() => CreateAsync(null, last: Older)).Should().ThrowAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(() => CreateAsync(null, last: _real.Today.AddDays(-5))).Should().ThrowAsync<InvalidOperationException>();
         (await _context.Maintenances.CountAsync()).Should().Be(0);
-    }
-
-    [Fact]
-    public async Task Create_NoPeriod_ToleratesTheDefaultUnknownChoice()
-    {
-        var created = await CreateAsync(null, last: Unknown);
-
-        (await StoredAsync(created.Id)).BaselineDueDate.Should().BeNull();
     }
 
     [Fact]
@@ -256,7 +242,7 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task Update_PeriodToNone_ResetsModeAnchorIntervalAndBaseline_KeepsTheHistory()
+    public async Task Update_PeriodToNone_ResetsModeAnchorAndInterval_KeepsTheHistory()
     {
         var created = await CreateAsync(12, mode: ScheduleMode.FixedDate, anchorDay: 1, anchorMonth: 10);
         await LogAsync(created.Id, Date(2026, 5, 1));
@@ -269,7 +255,6 @@ public class MaintenanceNoPeriodTests
         stored.AnchorDay.Should().BeNull();
         stored.AnchorMonth.Should().BeNull();
         stored.IntervalMonths.Should().BeNull();
-        stored.BaselineDueDate.Should().BeNull();
         (await _context.Interventions.CountAsync(i => i.MaintenanceId == created.Id)).Should().Be(1);
         var read = await ReadAsync(created.Id);
         read.Status.Should().Be(MaintenanceStatuses.None);
@@ -295,7 +280,6 @@ public class MaintenanceNoPeriodTests
 
         await FluentActions.Awaiting(() => UpdateAsync(created.Id, NoPeriod, mode: ScheduleMode.FixedDate, anchorDay: 1)).Should().ThrowAsync<InvalidOperationException>();
         await FluentActions.Awaiting(() => UpdateAsync(created.Id, NoPeriod, anchorDay: 3)).Should().ThrowAsync<InvalidOperationException>();
-        await FluentActions.Awaiting(() => UpdateAsync(created.Id, NoPeriod, last: Older)).Should().ThrowAsync<InvalidOperationException>();
 
         (await StoredAsync(created.Id)).IntervalMonths.Should().Be(12);
     }
@@ -316,7 +300,7 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task Update_NoneToPeriod_WithoutRecord_DefaultsToIDontKnow_FromTheDayOfTheSwitch()
+    public async Task Update_NoneToPeriod_WithoutRecord_IsToFill_NoDueDateGuessed()
     {
         var created = await CreateAsync(null);
 
@@ -324,10 +308,9 @@ public class MaintenanceNoPeriodTests
 
         var stored = await StoredAsync(created.Id);
         stored.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
-        stored.BaselineDueDate.Should().Be(_real.Today.AddDays(30)); // not creation + 30: it would be overdue at once
         var read = await ReadAsync(created.Id);
-        read.NextDueDate.Should().Be(_real.Today.AddDays(30));
-        read.Status.Should().NotBe(MaintenanceStatuses.Overdue);
+        read.NextDueDate.Should().BeNull(); // « À renseigner »: neither creation + 30 days nor a date of the switch
+        read.Status.Should().Be(MaintenanceStatuses.None);
     }
 
     [Fact]
@@ -342,77 +325,35 @@ public class MaintenanceNoPeriodTests
         var read = await ReadAsync(created.Id);
         read.NextDueDate.Should().Be(done.AddMonths(6));
         read.Status.Should().Be(MaintenanceStatuses.UpToDate);
-        (await StoredAsync(created.Id)).BaselineDueDate.Should().BeNull();
     }
 
     [Fact]
-    public async Task Update_NoneToPeriod_WithRecords_RefusesALastInterventionChoice()
-    {
-        var created = await CreateAsync(null);
-        await LogAsync(created.Id, Date(2026, 3, 10));
-
-        await FluentActions.Awaiting(() => UpdateAsync(created.Id, 12, last: Older))
-            .Should().ThrowAsync<InvalidOperationException>();
-
-        (await StoredAsync(created.Id)).IntervalMonths.Should().BeNull();
-    }
-
-    [Fact]
-    public async Task Update_NoneToPeriod_Older_IsDueFromTheCreationDay()
-    {
-        var created = await CreateAsync(null);
-
-        await UpdateAsync(created.Id, 12, last: Older);
-
-        var stored = await StoredAsync(created.Id);
-        stored.BaselineDueDate.Should().Be(DateOnly.FromDateTime(stored.CreatedAt));
-    }
-
-    [Fact]
-    public async Task Update_NoneToPeriod_MonthChoice_CreatesTheApproximateRecord()
-    {
-        var created = await CreateAsync(null);
-
-        await UpdateAsync(created.Id, 12, last: new LastInterventionDto(null, LastInterventionKind.Month, 2, 2026));
-
-        var record = await _context.Interventions.SingleAsync(i => i.MaintenanceId == created.Id);
-        record.Date.Should().Be(Date(2026, 2, 1));
-        record.Notes.Should().Be(MaintenanceFactoryNote);
-        (await ReadAsync(created.Id)).NextDueDate.Should().Be(Date(2027, 2, 1));
-    }
-
-    private const string MaintenanceFactoryNote = "Date approximative (mois)";
-
-    private static LastInterventionDto OnDay(DateOnly day) => new(day, LastInterventionKind.Date, null, null);
-
-    [Fact]
-    public async Task Create_DateChoice_CreatesTheRecordOnTheExactDay_WithoutNote_AndNoBaseline()
+    public async Task Create_WithLastInterventionDate_CreatesTheRecordOnTheExactDay_WithoutNote()
     {
         var day = _real.Today.AddMonths(-3).AddDays(-4);
 
-        var created = await CreateAsync(12, last: OnDay(day));
+        var created = await CreateAsync(12, last: day);
 
         var record = await _context.Interventions.SingleAsync(i => i.MaintenanceId == created.Id);
         record.Date.Should().Be(day);
         record.Notes.Should().BeNull();
-        (await StoredAsync(created.Id)).BaselineDueDate.Should().BeNull();
         (await ReadAsync(created.Id)).NextDueDate.Should().Be(day.AddMonths(12));
     }
 
     [Fact]
-    public async Task Create_DateChoice_FixedDate_DueIsTheNextGridOccurrenceAfterTheDay()
+    public async Task Create_LastInterventionDate_FixedDate_DueIsTheNextGridOccurrenceAfterTheDay()
     {
         var day = Date(2025, 5, 10); // nearest to the 1 May occurrence, which it covers
 
-        var created = await CreateAsync(1, mode: ScheduleMode.FixedDate, anchorDay: 1, last: OnDay(day));
+        var created = await CreateAsync(1, mode: ScheduleMode.FixedDate, anchorDay: 1, last: day);
 
         (await ReadAsync(created.Id)).NextDueDate.Should().Be(Date(2025, 6, 1));
     }
 
     [Fact]
-    public async Task Create_DateChoice_OldEnough_IsOverdueByTheUsualRule()
+    public async Task Create_LastInterventionDate_OldEnough_IsOverdueByTheUsualRule()
     {
-        var created = await CreateAsync(12, last: OnDay(Date(2020, 1, 10)));
+        var created = await CreateAsync(12, last: Date(2020, 1, 10));
 
         var read = await ReadAsync(created.Id);
         read.NextDueDate.Should().Be(Date(2021, 1, 10));
@@ -420,42 +361,27 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task Create_DateChoice_Today_IsAccepted()
+    public async Task Create_LastInterventionDate_Today_IsAccepted()
     {
-        var created = await CreateAsync(12, last: OnDay(_real.Today));
+        var created = await CreateAsync(12, last: _real.Today);
 
         (await _context.Interventions.SingleAsync(i => i.MaintenanceId == created.Id)).Date.Should().Be(_real.Today);
     }
 
     [Fact]
-    public async Task Create_DateChoice_InTheFutureMissingOrBefore1900_IsRefused()
+    public async Task Create_LastInterventionDate_InTheFutureOrBefore1900_IsRefused()
     {
-        await FluentActions.Awaiting(() => CreateAsync(12, last: OnDay(_real.Today.AddDays(1))))
+        await FluentActions.Awaiting(() => CreateAsync(12, last: _real.Today.AddDays(1)))
             .Should().ThrowAsync<InvalidOperationException>();
-        await FluentActions.Awaiting(() => CreateAsync(12, last: new LastInterventionDto(null, LastInterventionKind.Date, null, null)))
-            .Should().ThrowAsync<InvalidOperationException>();
-        await FluentActions.Awaiting(() => CreateAsync(12, last: OnDay(Date(1899, 12, 31))))
+        await FluentActions.Awaiting(() => CreateAsync(12, last: Date(1899, 12, 31)))
             .Should().ThrowAsync<InvalidOperationException>();
     }
 
     [Fact]
-    public async Task Create_DateChoice_WithoutPeriod_IsRefused()
+    public async Task Create_LastInterventionDate_WithoutPeriod_IsRefused()
     {
-        await FluentActions.Awaiting(() => CreateAsync(null, last: OnDay(_real.Today.AddDays(-5))))
+        await FluentActions.Awaiting(() => CreateAsync(null, last: _real.Today.AddDays(-5)))
             .Should().ThrowAsync<InvalidOperationException>();
-    }
-
-    [Fact]
-    public async Task Update_NoneToPeriod_DateChoice_CreatesTheRecordOnTheExactDay()
-    {
-        var created = await CreateAsync(null);
-        var day = _real.Today.AddDays(-20);
-
-        await UpdateAsync(created.Id, 12, last: OnDay(day));
-
-        var record = await _context.Interventions.SingleAsync(i => i.MaintenanceId == created.Id);
-        record.Date.Should().Be(day);
-        record.Notes.Should().BeNull();
     }
 
     [Fact]
@@ -467,40 +393,39 @@ public class MaintenanceNoPeriodTests
 
         var read = await ReadAsync(created.Id);
         read.ScheduleMode.Should().Be(ScheduleMode.FixedDate);
-        var from = _real.Today.AddDays(30); // « Je ne sais pas »: first occurrence on or after today + 30 days
-        read.NextDueDate.Should().Be(from.Day == 1 ? from : new DateOnly(from.Year, from.Month, 1).AddMonths(1));
+        var today = _real.Today; // no intervention: the first grid date on or after today (today included)
+        read.NextDueDate.Should().Be(today.Day == 1 ? today : new DateOnly(today.Year, today.Month, 1).AddMonths(1));
     }
 
     [Fact]
-    public async Task Update_PeriodToPeriod_WithoutLastIntervention_KeepsTheStoredBaseline()
+    public async Task Create_AfterLastTime_WithoutDate_HasNoRecord_AndIsToFill()
     {
-        var created = await CreateAsync(12, last: Older);
-        var before = (await StoredAsync(created.Id)).BaselineDueDate;
+        var created = await CreateAsync(12);
+
+        (await _context.Interventions.CountAsync()).Should().Be(0);
+        var read = await ReadAsync(created.Id);
+        read.NextDueDate.Should().BeNull();
+        read.Status.Should().Be(MaintenanceStatuses.None);
+    }
+
+    [Fact]
+    public async Task Create_FixedDate_WithoutDate_StartsOnTheGridFromToday()
+    {
+        var created = await CreateAsync(1, mode: ScheduleMode.FixedDate, anchorDay: _real.Today.Day);
+
+        (await _context.Interventions.CountAsync()).Should().Be(0);
+        (await ReadAsync(created.Id)).NextDueDate.Should().Be(_real.Today); // today is on the grid: not late, not skipped
+    }
+
+    [Fact]
+    public async Task Update_PeriodToPeriod_KeepsTheRecords_AndNeverCreatesOne()
+    {
+        var created = await CreateAsync(12, last: _real.Today.AddMonths(-2));
 
         await UpdateAsync(created.Id, 6);
 
-        (await StoredAsync(created.Id)).BaselineDueDate.Should().Be(before);
-    }
-
-    [Fact]
-    public async Task Update_PeriodTypeWithRecords_RefusesALastInterventionChoice()
-    {
-        var created = await CreateAsync(12);
-        await LogAsync(created.Id, Date(2026, 3, 10));
-
-        await FluentActions.Awaiting(() => UpdateAsync(created.Id, default, last: Unknown))
-            .Should().ThrowAsync<InvalidOperationException>();
-    }
-
-    [Fact]
-    public async Task Update_PeriodTypeWithoutRecord_AcceptsALastInterventionChoice()
-    {
-        var created = await CreateAsync(12);
-
-        await UpdateAsync(created.Id, default, last: Older);
-
-        var stored = await StoredAsync(created.Id);
-        stored.BaselineDueDate.Should().Be(DateOnly.FromDateTime(stored.CreatedAt));
+        (await _context.Interventions.CountAsync(i => i.MaintenanceId == created.Id)).Should().Be(1);
+        (await ReadAsync(created.Id)).NextDueDate.Should().Be(_real.Today.AddMonths(-2).AddMonths(6));
     }
 
     [Fact]
@@ -513,6 +438,10 @@ public class MaintenanceNoPeriodTests
 
         var upcoming = await service.GetDueDatesAsync(_ownerId);
         var dashboard = await service.GetDashboardAsync(_ownerId);
+
+        await CreateAsync(12, name: "À renseigner"); // a period but no intervention yet: no due date, so not a task
+        upcoming = await service.GetDueDatesAsync(_ownerId);
+        dashboard = await service.GetDashboardAsync(_ownerId);
 
         upcoming.DueDates.Select(t => t.MaintenanceId).Should().Equal(annual.Id);
         dashboard.TotalCount.Should().Be(1);

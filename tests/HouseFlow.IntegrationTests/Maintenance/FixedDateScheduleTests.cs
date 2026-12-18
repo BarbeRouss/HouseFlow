@@ -39,7 +39,7 @@ public class FixedDateScheduleTests
     }
 
     private static object Body(string name, int? intervalMonths, string? mode = null, int? anchorDay = null, int? anchorMonth = null,
-        object? lastIntervention = null, int? anchorYear = null) => new
+        string? lastInterventionDate = null, int? anchorYear = null) => new
         {
             name,
             intervalMonths,
@@ -47,10 +47,10 @@ public class FixedDateScheduleTests
             anchorDay,
             anchorMonth,
             anchorYear,
-            lastIntervention,
+            lastInterventionDate,
         };
 
-    private static object Month(int year, int month) => new { kind = "Month", year, month };
+    private static string Day(int year, int month, int day) => new DateOnly(year, month, day).ToString("yyyy-MM-dd");
 
     private static Task<HttpResponseMessage> CreateTypeAsync(HttpClient client, Guid deviceId, object body) =>
         client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", body);
@@ -119,7 +119,7 @@ public class FixedDateScheduleTests
         // Every 2 years from 1 October 2027; the record of 1 March 2026 covers 1 October 2025 (151 days away,
         // against 579 for 2027) → the next due date is 1 October 2027.
         var created = await (await CreateTypeAsync(client, deviceId,
-                Body("Circuit", 24, "FixedDate", 1, 10, anchorYear: 2027, lastIntervention: Month(2026, 3))))
+                Body("Circuit", 24, "FixedDate", 1, 10, anchorYear: 2027, lastInterventionDate: Day(2026, 3, 1))))
             .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         created!.AnchorYear.Should().Be(2027);
@@ -139,7 +139,7 @@ public class FixedDateScheduleTests
         // Every 18 months from 15 January 2026: occurrences 2026-01-15, 2027-07-15, 2029-01-15… The record of
         // 1 March 2026 covers 2026-01-15 → next due date 2027-07-15.
         var created = await (await CreateTypeAsync(client, deviceId,
-                Body("Filtre", 18, "FixedDate", 15, 1, anchorYear: 2026, lastIntervention: Month(2026, 3))))
+                Body("Filtre", 18, "FixedDate", 15, 1, anchorYear: 2026, lastInterventionDate: Day(2026, 3, 1))))
             .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var read = await GetTypeAsync(client, deviceId, created!.Id);
@@ -236,7 +236,7 @@ public class FixedDateScheduleTests
         var recordMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-3);
         var expectedDue = recordMonth.AddMonths(1);
         var created = await (await CreateTypeAsync(client, deviceId,
-                Body("Relevé", 1, "FixedDate", anchorDay: 1, lastIntervention: Month(recordMonth.Year, recordMonth.Month))))
+                Body("Relevé", 1, "FixedDate", anchorDay: 1, lastInterventionDate: Day(recordMonth.Year, recordMonth.Month, 1))))
             .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var fromList = await GetTypeAsync(client, deviceId, created!.Id);
@@ -284,7 +284,7 @@ public class FixedDateScheduleTests
     public async Task AfterLastTime_TypesAreUnchanged()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var created = await (await CreateTypeAsync(client, deviceId, Body("Mensuel", 1, lastIntervention: Month(2026, 3))))
+        var created = await (await CreateTypeAsync(client, deviceId, Body("Mensuel", 1, lastInterventionDate: Day(2026, 3, 1))))
             .Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var read = await GetTypeAsync(client, deviceId, created!.Id);
@@ -304,8 +304,8 @@ public class FixedDateScheduleTests
     public async Task Update_SwitchesBetweenModes_AndRecomputesFromTheExistingHistory()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        // Record on 2026-03-01 (« mois » choice).
-        var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", 12, lastIntervention: Month(2026, 3))))
+        // Record on 2026-03-01 (last intervention date given at creation).
+        var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", 12, lastInterventionDate: Day(2026, 3, 1))))
             .Content.ReadAsJsonAsync<MaintenanceDto>();
         (await GetTypeAsync(client, deviceId, created!.Id)).NextDueDate.Should().Be(new DateOnly(2027, 3, 1));
 

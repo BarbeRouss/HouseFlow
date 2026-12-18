@@ -668,11 +668,11 @@ public class RbacPermissionTests
     public async Task Dashboard_TaskCanLogInterventions_FollowsRole()
     {
         var ctx = await SetupFullHouseAsync();
-        // Make the task due so it is listed: « Plus ancien » type created now is due today.
+        // Make the task due so it is listed: last done two years ago, a 12-month type is overdue.
         var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
             new CreateDeviceRequestDto(maintenance: new DeviceMaintenanceRequestDto(
                 intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastIntervention: new LastInterventionDto(null, LastInterventionKind.Older, null, null),
+                lastInterventionDate: Today.AddYears(-2),
                 notes: null, name: "Ramonage"),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
@@ -691,7 +691,7 @@ public class RbacPermissionTests
         var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
             new CreateDeviceRequestDto(maintenance: new DeviceMaintenanceRequestDto(
                 intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastIntervention: new LastInterventionDto(null, LastInterventionKind.Older, null, null),
+                lastInterventionDate: Today.AddYears(-2),
                 notes: null, name: "Ramonage"),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();

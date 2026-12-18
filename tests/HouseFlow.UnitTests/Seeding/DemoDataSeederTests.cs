@@ -33,7 +33,7 @@ public class DemoDataSeederTests
     private static DemoDataSeeder NewSeeder(HouseFlowDbContext context, DateTimeOffset now, string? demoMode = "true")
     {
         var clock = new FixedTimeProvider(now);
-        return new DemoDataSeeder(context, Config(demoMode), clock, new MaintenanceCalculatorService(new FixedBusinessDate(BusinessDates.UtcDay(now))), NullLogger<DemoDataSeeder>.Instance);
+        return new DemoDataSeeder(context, Config(demoMode), clock, NullLogger<DemoDataSeeder>.Instance);
     }
 
     private static async Task<HouseFlowDbContext> SeededAsync(DateTimeOffset now)
@@ -122,21 +122,21 @@ public class DemoDataSeederTests
     }
 
     [Fact]
-    public async Task Seed_StatusesAreComputedByTheApplication_2Overdue_3Pending_3UpToDate()
+    public async Task Seed_StatusesAreComputedByTheApplication_2Overdue_2Pending_3UpToDate_1ToFill()
     {
         await using var context = await SeededAsync(SeedA);
         var calculator = new MaintenanceCalculatorService(new FixedBusinessDate(BusinessDates.UtcDay(SeedA)));
 
         var all = await SnapshotsAsync(context);
         var summary = calculator.Summarize(all);
-        summary.Should().Be(new MaintenanceStatusSummary(8, 3, 3, 2, MaintenanceStatuses.Overdue, 38));
+        summary.Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43)); // « À renseigner » is counted nowhere
 
         var namur = await context.Houses.SingleAsync(h => h.Name == "Maison de Namur");
         var spa = await context.Houses.SingleAsync(h => h.Name == "Chalet de Spa");
         calculator.Summarize(await SnapshotsAsync(context, namur.Id)).Should().Match<MaintenanceStatusSummary>(
             s => s.Status == MaintenanceStatuses.Pending && s.Pending == 2 && s.UpToDate == 2 && s.Overdue == 0);
         calculator.Summarize(await SnapshotsAsync(context, spa.Id)).Should().Match<MaintenanceStatusSummary>(
-            s => s.Status == MaintenanceStatuses.Overdue && s.Overdue == 2 && s.Pending == 1 && s.UpToDate == 1);
+            s => s.Status == MaintenanceStatuses.Overdue && s.Overdue == 2 && s.Pending == 0 && s.UpToDate == 1);
 
         var statuses = all.Where(t => t.HasPeriod).ToDictionary(
             t => t.Name,
@@ -149,7 +149,7 @@ public class DemoDataSeederTests
             ["Contrôle du circuit"] = MaintenanceStatuses.UpToDate,
             ["Ramonage"] = MaintenanceStatuses.Overdue,
             ["Groupe de sécurité"] = MaintenanceStatuses.Overdue,
-            ["Nettoyage des filtres"] = MaintenanceStatuses.Pending,
+            ["Nettoyage des filtres"] = MaintenanceStatuses.None, // no record: « À renseigner », no due date
             ["Contrôle de pression"] = MaintenanceStatuses.UpToDate,
         });
 
@@ -169,22 +169,18 @@ public class DemoDataSeederTests
         var calculator = new MaintenanceCalculatorService(new FixedBusinessDate(today));
         var all = await SnapshotsAsync(context);
 
-        DateOnly Due(string name) => calculator.CalculateNextDueDate(all.Single(t => t.Name == name));
+        DateOnly? Due(string name) => calculator.CalculateNextDueDate(all.Single(t => t.Name == name));
 
         Due("Entretien annuel").Should().Be(today.AddDays(12));
         Due("Test").Should().Be(today.AddDays(26));
-        Due("Nettoyage des filtres").Should().Be(today.AddDays(30));
+        Due("Nettoyage des filtres").Should().BeNull(); // « À renseigner »: the seed day guesses nothing
         Due("Ramonage").Should().Be(today.AddDays(-8));
         Due("Groupe de sécurité").Should().Be(today.AddDays(-60));
         Due("Nettoyage des bouches").Should().Be(today.AddMonths(4));
         Due("Contrôle du circuit").Should().Be(today.AddMonths(19));
         Due("Contrôle de pression").Should().Be(today.AddMonths(5));
 
-        calculator.Summarize(all).Should().Be(new MaintenanceStatusSummary(8, 3, 3, 2, MaintenanceStatuses.Overdue, 38));
-
-        // The no-history baseline is D + 30 whatever the seed day.
-        (await context.Maintenances.SingleAsync(t => t.Name == "Nettoyage des filtres")).BaselineDueDate
-            .Should().Be(today.AddDays(30));
+        calculator.Summarize(all).Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43));
     }
 
     public static TheoryData<DateTimeOffset> SeedDays => new()
@@ -264,7 +260,7 @@ public class DemoDataSeederTests
         rows.AddRange((await c.Devices.ToListAsync()).Select(d =>
             $"device|{d.Id}|{d.HouseId}|{d.Name}|{d.Type}|{d.Brand}|{d.Model}|{d.CreatedAt:O}"));
         rows.AddRange((await c.Maintenances.ToListAsync()).Select(t =>
-            $"type|{t.Id}|{t.DeviceId}|{t.Name}|{t.IntervalMonths}|{t.Notes}|{t.BaselineDueDate:O}|{t.CreatedAt:O}"));
+            $"type|{t.Id}|{t.DeviceId}|{t.Name}|{t.IntervalMonths}|{t.Notes}|{t.CreatedAt:O}"));
         rows.AddRange((await c.Interventions.ToListAsync()).Select(i =>
             $"record|{i.Id}|{i.MaintenanceId}|{i.Date:O}|{i.Cost}|{i.Provider}|{i.Notes}|{i.CreatedAt:O}"));
         rows.Sort(StringComparer.Ordinal);

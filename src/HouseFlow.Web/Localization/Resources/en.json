@@ -161,6 +161,7 @@
     "noPeriod": "No period",
     "lastDone": "Last: {date}",
     "neverRecorded": "Never recorded",
+    "toFill": "To fill in",
     "providerPlaceholder": "Company name",
     "providerHint": "Enter a company or business name, without personal contact details.",
     "notesSensitiveDataHint": "Do not enter sensitive data (health, etc.).",
@@ -612,11 +613,9 @@
     "moreLabel": "and {count} {count, plural, one {other member} other {other members}}"
   },
   "lastIntervention": {
-    "label": "Last intervention",
-    "unknown": "I don't know",
-    "precise": "Exact date",
+    "label": "Date of last intervention",
+    "optional": "· optional",
     "date": "Date of last intervention",
-    "chooseDate": "Choose the date",
     "dateFuture": "The date can't be in the future",
     "dateTooOld": "The date can't be before 1900"
   },

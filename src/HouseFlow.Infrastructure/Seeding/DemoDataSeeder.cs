@@ -21,8 +21,8 @@ namespace HouseFlow.Infrastructure.Seeding;
 ///   round. Calendar months are not reversible at month ends: a gap may then vary by one day, a status never.</item>
 ///   <item><b>No randomness</b>: every id is a constant; the only non-deterministic value is the BCrypt salt of the
 ///   password hash.</item>
-///   <item><b>Computed statuses</b>: nothing status-related is stored; the application computes it on read. Only the
-///   R2 baseline of the type created with « Je ne sais pas » is stored, as the creation flow does.</item>
+///   <item><b>Computed statuses</b>: nothing status-related is stored; the application computes it on read. A type
+///   without record (« À renseigner ») has no due date.</item>
 ///   <item><b>Idempotent</b>: nothing is created or modified when the demo account already exists.</item>
 /// </list>
 /// </summary>
@@ -40,20 +40,17 @@ public class DemoDataSeeder
     private readonly HouseFlowDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly TimeProvider _timeProvider;
-    private readonly IMaintenanceCalculatorService _calculator;
     private readonly ILogger<DemoDataSeeder> _logger;
 
     public DemoDataSeeder(
         HouseFlowDbContext context,
         IConfiguration configuration,
         TimeProvider timeProvider,
-        IMaintenanceCalculatorService calculator,
         ILogger<DemoDataSeeder> logger)
     {
         _context = context;
         _configuration = configuration;
         _timeProvider = timeProvider;
-        _calculator = calculator;
         _logger = logger;
     }
 
@@ -122,10 +119,9 @@ public class DemoDataSeeder
             AddType(6, "Groupe de sécurité", 24, now, notes: null,
                 new Record(LastFor(-60, 24), null, null, null))); // due D − 60 → En retard (60 jours)
 
-        // « Je ne sais pas »: no record, R2 baseline = creation + 30 days (D + 30 → À faire).
+        // No record, « Après la dernière fois »: « À renseigner » (no due date, no status) until its first record.
         AddDevice(7, SpaHouseId, "Climatisation", "Climatisation", null, null, now,
-            AddType(7, "Nettoyage des filtres", 12, now, notes: null,
-                baseline: _calculator.NoHistoryBaseline(today, olderThanKnown: false)));
+            AddType(7, "Nettoyage des filtres", 12, now, notes: null));
 
         AddDevice(8, SpaHouseId, "Pompe hydrophore", "Pompe hydrophore", "Grundfos", "JP", now,
             AddType(8, "Contrôle de pression", 6, now, notes: null,
@@ -175,11 +171,7 @@ public class DemoDataSeeder
     }
 
     private Maintenance AddType(
-        int n, string name, int? intervalMonths, DateTime now, string? notes, params Record[] records) =>
-        AddType(n, name, intervalMonths, now, notes, baseline: null, records);
-
-    private Maintenance AddType(
-        int n, string name, int? intervalMonths, DateTime now, string? notes, DateOnly? baseline, params Record[] records)
+        int n, string name, int? intervalMonths, DateTime now, string? notes, params Record[] records)
     {
         var type = new Maintenance
         {
@@ -187,7 +179,6 @@ public class DemoDataSeeder
             Name = name,
             IntervalMonths = intervalMonths,
             Notes = notes,
-            BaselineDueDate = baseline,
             CreatedAt = now
         };
         for (var i = 0; i < records.Length; i++)

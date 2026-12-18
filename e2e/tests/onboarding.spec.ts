@@ -23,7 +23,7 @@ test.describe('User Flow 1: Onboarding (First Time Experience)', () => {
     const setup = new SetupPage(page);
     await setup.createHouse();
 
-    // One chip, « Je ne sais pas » by default → singular label, one preview line.
+    // One chip, no date of the last intervention by default (optional) → singular label, one preview line (« À renseigner »).
     await setup.chip('woodStove').click();
     await expect(setup.createTasks).toHaveText(/Créer mon entretien/);
     await expect(setup.previewRows).toHaveCount(1);

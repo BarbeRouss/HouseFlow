@@ -17,7 +17,7 @@ async function seedDashboard(request: Parameters<typeof registerUser>[0]) {
   const s = await registerUser(request, 'Robust', 'User');
   const houseId = await createHouse(request, s, 'Maison robuste');
   const deviceId = await createDevice(request, s, houseId, { name: 'Chaudière', type: 'Chaudière Gaz' });
-  await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(14) });
+  await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(14) });
   return { s, houseId, deviceId };
 }
 

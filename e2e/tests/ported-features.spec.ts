@@ -1,5 +1,6 @@
 import { test, expect, addRefreshCookie, refreshCookieFrom, createHouseViaApi, createInvitationViaApi } from '../fixtures/auth';
 import { HousePage } from '../pages/house-page';
+import { isoDaysAgo } from '../fixtures/maintenance-seed';
 
 const API_URL = process.env.API_URL || `http://localhost:${process.env.API_PORT || 5203}`;
 const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000';
@@ -27,7 +28,8 @@ test.describe('Dashboard upcoming tasks', () => {
     // Add a device to the house (M2 → lands on its page, P10).
     await new HousePage(page).addDevice({ type: 'other', name: 'VMC Dashboard' });
 
-    // Add a maintenance (M4) — « Je ne sais pas » ⇒ due in 30 days, inside the annual 10 % window ⇒ to handle.
+    // Add a maintenance (M4) and encode an intervention made about 11 months ago (M3) ⇒ due in about a month, inside the annual 10 %
+    // window ⇒ to handle. (Without any intervention it would be « À renseigner »: no due date, not listed on the dashboard.)
     await expect(page).toHaveURL(/\/fr\/devices\/[a-f0-9-]+$/);
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
@@ -35,9 +37,14 @@ test.describe('Dashboard upcoming tasks', () => {
     await modal.getByTestId('type-freq').selectOption('12');
     await Promise.all([
       page.waitForResponse(r => /\/devices\/[a-f0-9-]+\/maintenances(\?.*)?$/.test(r.url()) && r.request().method() === 'POST'),
-      modal.getByTestId('type-save').click(),
+      modal.getByTestId('type-save-intervention').click(),
     ]);
     await expect(modal).toBeHidden({ timeout: 10000 });
+    const record = page.getByTestId('record-modal');
+    await expect(record).toBeVisible();
+    await record.getByTestId('record-date').fill(isoDaysAgo(340));
+    await record.getByTestId('record-save').click();
+    await expect(record).toBeHidden({ timeout: 10000 });
 
     // P07 lists it in « À faire prochainement ».
     await page.goto(`${FRONTEND_URL}/fr/dashboard`);

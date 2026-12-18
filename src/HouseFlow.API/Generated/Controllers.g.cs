@@ -280,7 +280,8 @@ namespace HouseFlow.API.Generated
         /// </summary>
         /// <remarks>
         /// Définit un nouveau type d'entretien récurrent pour un appareil (propriétaire ou
-        /// <br/>collaborateur RW). `lastIntervention` applique la règle R2 (voir `LastIntervention`).
+        /// <br/>collaborateur RW). Sans `lastInterventionDate`, l'entretien est créé sans intervention : « À renseigner »
+        /// <br/>(pas d'échéance) en `AfterLastTime`, première date de la grille à partir de `today` en `FixedDate`.
         /// </remarks>
         /// <param name="deviceId">ID de l'appareil (UUID)</param>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
@@ -324,10 +325,9 @@ namespace HouseFlow.API.Generated
         /// <br/>
         /// <br/>Passer à « Sans période » (`intervalMonths: null`) remet `scheduleMode` à `AfterLastTime` et efface `anchorDay`,
         /// <br/>`anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de « Sans période » à une
-        /// <br/>période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastIntervention`
-        /// <br/>(même schéma qu'à la création) applique la règle « jamais réalisé » — omis, l'échéance est dans
-        /// <br/>30 jours à partir de ce passage (« Je ne sais pas »). `lastIntervention` n'est accepté que pour un type
-        /// <br/>avec période et sans aucun enregistrement (400 sinon).
+        /// <br/>période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, l'entretien est
+        /// <br/>« À renseigner » (`AfterLastTime`, pas d'échéance) ou suit la grille à partir de `today` (`FixedDate`).
+        /// <br/>Pour dater une intervention, utiliser `POST /maintenances/{maintenanceId}/interventions`.
         /// </remarks>
         /// <param name="maintenanceId">ID du type d'entretien (UUID)</param>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.

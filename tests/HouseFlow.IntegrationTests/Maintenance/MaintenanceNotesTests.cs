@@ -120,7 +120,7 @@ public class MaintenanceNotesTests
             new CreateDeviceRequestDto(
                 maintenance: new DeviceMaintenanceRequestDto(
                     intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                    lastIntervention: new LastInterventionDto(null, LastInterventionKind.Unknown, null, null),
+                    lastInterventionDate: null,
                     notes: "Penser au filtre", name: "Entretien annuel"),
                 name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null));
 
@@ -208,10 +208,10 @@ public class MaintenanceNotesTests
     public async Task Memo_IsOnDueDates_AndOnTheDashboard_TasksAndNextTask()
     {
         var (client, deviceId) = await CreateClientWithDeviceAsync();
-        // « Plus ancien »: due today, so the type is a task to handle.
+        // Last done two years ago: overdue, so the type is a task to handle.
         var due = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
             new CreateMaintenanceRequestDto("En retard", 12,
-                LastIntervention: new LastInterventionDto(null, LastInterventionKind.Older, null, null), Notes: "Mémo de la tâche due"));
+                LastInterventionDate: Today.AddYears(-2), Notes: "Mémo de la tâche due"));
         var dueType = await due.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         var upcoming = await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>();
@@ -224,7 +224,7 @@ public class MaintenanceNotesTests
         var (client2, deviceId2) = await CreateClientWithDeviceAsync();
         var upToDate = await client2.PostAsJsonAsync($"/api/v1/devices/{deviceId2}/maintenances",
             new CreateMaintenanceRequestDto("À jour", 12,
-                LastIntervention: new LastInterventionDto(null, LastInterventionKind.Month, DateTime.UtcNow.Month, DateTime.UtcNow.Year), Notes: "Mémo de la prochaine"));
+                LastInterventionDate: Today, Notes: "Mémo de la prochaine"));
         upToDate.StatusCode.Should().Be(HttpStatusCode.Created);
         var dashboard2 = await (await client2.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
         dashboard2!.Tasks.Should().BeEmpty();
