@@ -79,7 +79,7 @@ public class RbacPermissionTests
         // 3. Create a maintenance type
         var mtResponse = await ownerClient.PostAsJsonAsync(
             $"/api/v1/devices/{device!.Id}/maintenances",
-            new CreateMaintenanceRequestDto("Entretien annuel", Periodicity.Annual, null));
+            new CreateMaintenanceRequestDto("Entretien annuel", 12));
         mtResponse.StatusCode.Should().Be(HttpStatusCode.Created);
         var maintenance = await mtResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
@@ -338,7 +338,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.OwnerClient.PostAsJsonAsync(
             $"/api/v1/devices/{ctx.DeviceId}/maintenances",
-            new CreateMaintenanceRequestDto("Ramonage Owner", Periodicity.Annual, null));
+            new CreateMaintenanceRequestDto("Ramonage Owner", 12));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -348,7 +348,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabRWClient.PostAsJsonAsync(
             $"/api/v1/devices/{ctx.DeviceId}/maintenances",
-            new CreateMaintenanceRequestDto("Ramonage CollabRW", Periodicity.Annual, null));
+            new CreateMaintenanceRequestDto("Ramonage CollabRW", 12));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -358,7 +358,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabROClient.PostAsJsonAsync(
             $"/api/v1/devices/{ctx.DeviceId}/maintenances",
-            new CreateMaintenanceRequestDto("Tentative RO", Periodicity.Annual, null));
+            new CreateMaintenanceRequestDto("Tentative RO", 12));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -368,7 +368,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.TenantClient.PostAsJsonAsync(
             $"/api/v1/devices/{ctx.DeviceId}/maintenances",
-            new CreateMaintenanceRequestDto("Tentative Tenant", Periodicity.Annual, null));
+            new CreateMaintenanceRequestDto("Tentative Tenant", 12));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -672,9 +672,9 @@ public class RbacPermissionTests
         // Make the task due so it is listed: « Plus ancien » type created now is due today.
         var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
             new CreateDeviceRequestDto(maintenance: new DeviceMaintenanceRequestDto(
-                customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
                 lastIntervention: new LastInterventionDto(null, LastInterventionKind.Older, null, null),
-                notes: null, name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                notes: null, name: "Ramonage"),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
 
@@ -691,9 +691,9 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var device = await (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/devices",
             new CreateDeviceRequestDto(maintenance: new DeviceMaintenanceRequestDto(
-                customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
                 lastIntervention: new LastInterventionDto(null, LastInterventionKind.Older, null, null),
-                notes: null, name: "Ramonage", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                notes: null, name: "Ramonage"),
                 name: "Poêle", type: "Poêle à Bois", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
 
@@ -931,7 +931,7 @@ public class RbacPermissionTests
     {
         var ctx = await SetupFullHouseAsync();
         var url = $"/api/v1/maintenances/{ctx.MaintenanceId}";
-        UpdateMaintenanceRequestDto Memo(string notes) => new(Name: null, Periodicity: null, CustomDays: null, Notes: notes);
+        UpdateMaintenanceRequestDto Memo(string notes) => new(Name: null, Notes: notes);
 
         (await ctx.OwnerClient.PutAsJsonAsync(url, Memo("Acheter un filtre"))).StatusCode.Should().Be(HttpStatusCode.OK);
         (await ctx.CollabRWClient.PutAsJsonAsync(url, Memo("Acheter deux filtres"))).StatusCode.Should().Be(HttpStatusCode.OK);

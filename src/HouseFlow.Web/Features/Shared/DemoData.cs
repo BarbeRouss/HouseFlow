@@ -59,7 +59,7 @@ public static class DemoData
         HouseName = house,
         Status = StatusRules.Compute(due, today, 12) == DueStatus.Overdue ? "overdue" : "pending",
         NextDueDate = due.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-        Periodicity = PeriodicityRules.Annual,
+        IntervalMonths = 12,
         CanLogInterventions = true,
         Notes = memo,
     };

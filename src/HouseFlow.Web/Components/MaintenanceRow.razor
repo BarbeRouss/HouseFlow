@@ -14,7 +14,7 @@
     still opens the menu there. P10 → + « Modifier l'entretien », « Supprimer l'entretien ».
     R5: forbidden entries hidden; read-only → neither button nor menu.
   - Row click → P10 (P07 only).
-  - « Sans période »: no status, no due date. A neutral « Sans période » pill replaces the periodicity words and the due
+  - « Sans période »: no status, no due date. A neutral « Sans période » pill replaces the interval words and the due
     cell reads « Dernier : {date} » / « Jamais enregistré » in muted text (P10 only: P07 never lists them).
   Needs a <MaintenanceActions> ancestor, except in Preview (P01 DemoData: no link, no menu, no
   action — the caller also wraps it in `inert`).
@@ -46,7 +46,7 @@
         <span class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
             @if (!IsDashboard && !Item.HasPeriod)
             {
-                @* « Sans période »: a neutral badge stands where the periodicity words would be. *@
+                @* « Sans période »: a neutral badge stands where the interval words would be. *@
                 <StatusBadge Text="@T("maintenance.noPeriod")" Class="shrink-0 py-0.5 text-xs" />
             }
             else
@@ -172,10 +172,12 @@
         {
             if (IsDashboard)
                 return string.IsNullOrEmpty(Item.HouseName) ? Item.DeviceName : $"{Item.DeviceName} · {Item.HouseName}";
+            // « Sans période » shows its badge instead of this subtitle.
+            if (Item.IntervalMonths is not { } months) return "";
             if (Item.IsFixedDate)
-                return PeriodicityRules.FixedDateLabel(Item.Periodicity, Item.AnchorDay, Item.AnchorMonth, Locale, (k, a) => T(k, a),
-                    Item.AnchorYear, Item.CustomMonths);
-            var (key, count) = PeriodicityRules.Words(Item.Periodicity, Item.CustomMonths, Item.CustomDays);
+                return IntervalRules.FixedDateLabel(months, Item.AnchorDay, Item.AnchorMonth, Locale, (k, a) => T(k, a),
+                    Item.AnchorYear);
+            var (key, count) = IntervalRules.Words(months);
             return T(key, new { count });
         }
     }

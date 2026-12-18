@@ -205,7 +205,7 @@ public class UserAccountServiceTests
         context.SetAuditContext(user.Id, user.Email, "203.0.113.7", "Mozilla/5.0");
 
         var device = new Device { Id = Guid.NewGuid(), Name = "Chaudière", Type = "boiler", HouseId = house.Id, CreatedAt = DateTime.UtcNow };
-        var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", Periodicity = Periodicity.Annual, DeviceId = device.Id, CreatedAt = DateTime.UtcNow };
+        var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", IntervalMonths = 12, DeviceId = device.Id, CreatedAt = DateTime.UtcNow };
         var instance = new Intervention { Id = Guid.NewGuid(), Date = DateTime.UtcNow.AddDays(-5), Cost = 120m, Provider = "Plombier", MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow };
 
         context.Users.Add(user);
@@ -427,7 +427,7 @@ public class UserAccountServiceTests
         var house = NewHouse(user.Id, "Ma maison");
         var sharedHouse = NewHouse(otherOwner.Id, "Maison partagée");
         var device = new Device { Id = Guid.NewGuid(), Name = "Chaudière", Type = "boiler", Brand = "Vaillant", Model = "X1", InstallDate = DateTime.UtcNow.AddYears(-2), HouseId = house.Id, CreatedAt = DateTime.UtcNow.AddDays(-19) };
-        var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", Periodicity = Periodicity.Custom, CustomDays = 180, DeviceId = device.Id, CreatedAt = DateTime.UtcNow.AddDays(-18) };
+        var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", IntervalMonths = 6, DeviceId = device.Id, CreatedAt = DateTime.UtcNow.AddDays(-18) };
         var instance = new Intervention { Id = Guid.NewGuid(), Date = DateTime.UtcNow.AddDays(-10), Cost = 99.90m, Provider = "Plombier Durand", Notes = "RAS", MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow.AddDays(-10) };
 
         context.Users.AddRange(user, otherOwner);
@@ -459,8 +459,7 @@ public class UserAccountServiceTests
         var exportedDevice = exportedHouse.Devices.Should().ContainSingle().Subject;
         exportedDevice.Brand.Should().Be("Vaillant");
         var exportedType = exportedDevice.Maintenances.Should().ContainSingle().Subject;
-        exportedType.Periodicity.Should().Be("Custom");
-        exportedType.CustomDays.Should().Be(180);
+        exportedType.IntervalMonths.Should().Be(6);
         exportedType.Status.Should().NotBeNullOrEmpty();
         exportedType.Interventions.Should().ContainSingle().Which.Cost.Should().Be(99.90m);
 
@@ -615,7 +614,7 @@ public class UserAccountServiceTests
         // propriétaire qui ouvre son export (OWASP CSV injection).
         var instance = new HouseFlow.Application.DTOs.ExportInterventionDto(
             Guid.NewGuid(), DateTime.UtcNow, 10m, "=cmd|'/c calc'!A1", "+HYPERLINK(\"http://evil\")", DateTime.UtcNow);
-        var type = new HouseFlow.Application.DTOs.ExportMaintenanceDto(Guid.NewGuid(), "Entretien", "Annual", null, "pending", [instance]);
+        var type = new HouseFlow.Application.DTOs.ExportMaintenanceDto(Guid.NewGuid(), "Entretien", 12, "pending", [instance]);
         var device = new HouseFlow.Application.DTOs.ExportDeviceDto(Guid.NewGuid(), "-Chaudière", "GasBoiler", null, null, null, DateTime.UtcNow, [type]);
         var house = new HouseFlow.Application.DTOs.ExportHouseDto(Guid.NewGuid(), "@Maison", null, null, null, null, DateTime.UtcNow, [device]);
 

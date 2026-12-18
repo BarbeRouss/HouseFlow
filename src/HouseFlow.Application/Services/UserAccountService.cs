@@ -509,15 +509,13 @@ public class UserAccountService : IUserAccountService
                     .Select(t => new ExportMaintenanceDto(
                         t.Id,
                         t.Name,
-                        t.Periodicity.ToString(),
-                        t.CustomDays,
+                        t.IntervalMonths,
                         _calculator.CalculateMaintenanceWithStatus(MaintenanceSnapshot.From(t)).Status,
                         t.Interventions
                             .OrderBy(i => i.Date)
                             .Select(i => new ExportInterventionDto(
                                 i.Id, i.Date, i.Cost, i.Provider, i.Notes, i.CreatedAt))
                             .ToList(),
-                        t.CustomMonths,
                         t.ScheduleMode.ToString(),
                         t.AnchorDay,
                         t.AnchorMonth,

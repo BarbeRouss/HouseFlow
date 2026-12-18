@@ -60,7 +60,7 @@ public sealed class ApiService
     public Task<List<MaintenanceWithStatus>> GetMaintenancesAsync(string deviceId) =>
         GetAsync<List<MaintenanceWithStatus>>($"/api/v1/devices/{deviceId}/maintenances");
 
-    /// <summary>M4 edit (partial). Changing the periodicity recalculates the next due date.</summary>
+    /// <summary>M4 edit (partial). Changing the interval recalculates the next due date.</summary>
     public Task<MaintenanceDto> UpdateMaintenanceAsync(string maintenanceId, UpdateMaintenanceRequest req) =>
         PutAsync<MaintenanceDto>($"/api/v1/maintenances/{maintenanceId}", req);
 

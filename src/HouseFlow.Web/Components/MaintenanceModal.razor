@@ -5,11 +5,10 @@
 @* M4 · Type d'entretien — create (P10 « Ajouter un entretien ») or edit (C3 menu « Modifier
    l'entretien »). Title + device name as subtitle. Order: Nom → une phrase à compléter → « Prochaine échéance » → lien « + Ajouter un mémo ».
    The phrase is two native selects (accessible, native pickers on mobile): « Tous les 1 an ▾ » (1 mois / 3 mois / 6 mois / 1 an (default) /
-   2 ans / Autre… / Sans période) and « après la dernière intervention ▾ » / « à date fixe ▾ » (hidden for « Sans période »; « Autre… » once
-   its interval is entered in months; a legacy interval in days stays « après la dernière intervention »). « Autre… » → « Tous les [n]
+   2 ans / Autre… / Sans période) and « après la dernière intervention ▾ » / « à date fixe ▾ » (hidden for « Sans période »). « Autre… » → « Tous les [n]
    [mois|ans] » under the phrase. « À date fixe » (#463) → the day of the month alone for 1 mois, one native date field for every other
    frequency (empty at first; 3 mois, 6 mois and 1 an only keep its day and month, 2 ans and Autre also its year — see
-   PeriodicityRules.ToAnchor), then the phrase read back (« le 1er octobre, tous les 1 an »). Input errors show under their field on save.
+   IntervalRules.ToAnchor), then the phrase read back (« le 1er octobre, tous les 1 an »). Input errors show under their field on save.
    No « Dernière intervention » here (it stays in P06): a created type is due creation + 30 days (the API's « Je ne sais pas » rule), and
    the second button « … et encoder une intervention » opens M3 for it once created. Changing the frequency in edit mode lets the API
    recalculate the due date from the latest record. The memo (and its « données sensibles » warning) shows behind the link, open in edit
@@ -46,12 +45,12 @@
         </div>
         @if (!_none && _freq == Other)
         {
-            <div class="mt-3 flex items-center gap-2" data-testid="type-custom">
+            <div class="mt-3 flex items-center gap-2" data-testid="type-other">
                 <span class="text-base text-foreground sm:text-[15px]">@T("typeModal.every")</span>
-                <input type="number" inputmode="numeric" min="1" max="@(_unitYears ? 10 : 120)" class="hf-input hf-input-compact w-20"
-                       aria-label="@T("typeModal.count")" data-testid="type-custom-count"
-                       value="@_customCount" @oninput="OnCustomCountChanged" />
-                <select class="hf-input hf-input-compact w-28" aria-label="@T("typeModal.unit")" data-testid="type-custom-unit"
+                <input type="number" inputmode="numeric" min="1" max="@(_unitYears ? IntervalRules.MaxMonths / 12 : IntervalRules.MaxMonths)" class="hf-input hf-input-compact w-20"
+                       aria-label="@T("typeModal.count")" data-testid="type-other-count"
+                       value="@_otherCount" @oninput="OnOtherCountChanged" />
+                <select class="hf-input hf-input-compact w-28" aria-label="@T("typeModal.unit")" data-testid="type-other-unit"
                         value="@(_unitYears ? "years" : "months")" @onchange="OnUnitChanged">
                     <option value="months">@T("typeModal.unitMonths")</option>
                     <option value="years">@T("typeModal.unitYears")</option>
@@ -82,8 +81,8 @@
                                class="hf-input hf-input-compact min-h-11 w-full"
                                aria-label="@T("typeModal.anchorDate")"
                                aria-invalid="@(DateError is null ? "false" : "true")"
-                               min="@PeriodicityRules.MinAnchorDate.ToString("yyyy-MM-dd", Invariant)"
-                               max="@PeriodicityRules.MaxAnchorDate(ParisClock.Today).ToString("yyyy-MM-dd", Invariant)"
+                               min="@IntervalRules.MinAnchorDate.ToString("yyyy-MM-dd", Invariant)"
+                               max="@IntervalRules.MaxAnchorDate(ParisClock.Today).ToString("yyyy-MM-dd", Invariant)"
                                data-testid="type-anchor-date"
                                value="@(_anchorDate?.ToString("yyyy-MM-dd", Invariant) ?? "")"
                                @onchange="OnDateChanged" />
@@ -183,7 +182,7 @@
     private bool _wasOpen;
     private string _name = "";
     private string _freq = "12";
-    private int? _customCount;
+    private int? _otherCount;
     private bool _unitYears;
     private string? _error;
     private bool _busy;
@@ -202,8 +201,8 @@
     /// </summary>
     private bool _dateTouched;
 
-    /// <summary>The anchor stored on the edited type, with the periodicity it belongs to (null in creation).</summary>
-    private (string Key, int Day, int Month, int? Year)? _stored;
+    /// <summary>The anchor stored on the edited type, with the interval it belongs to (null in creation).</summary>
+    private (int? Key, int Day, int Month, int? Year)? _stored;
     private bool _showAnchorErrors;
     private string _notes = "";
     private bool _memoOpen;
@@ -247,9 +246,9 @@
         _none = value == NoPeriod;
         if (!_none) _freq = value;
         // « Autre » opens on a valid « 1 mois »: the schedule choice shows at once and the form can be saved untouched.
-        if (!_none && _freq == Other && _customCount is null)
+        if (!_none && _freq == Other && _otherCount is null)
         {
-            _customCount = 1;
+            _otherCount = 1;
             _unitYears = false;
         }
         // « Aucune » has no schedule at all: no mode, no anchor.
@@ -261,31 +260,20 @@
     }
 
     /// <summary>
-    /// « Planification » is offered for every frequency but « Aucune »; « Autre » needs its interval in months first (a
-    /// legacy interval in days has no calendar grid and stays « Après la dernière fois »).
+    /// « Planification » is offered for every frequency but « Aucune »; « Autre » needs its interval in months first.
     /// </summary>
-    private bool HasGrid => !_none && (_freq != Other || CustomMonths is >= 1);
+    private bool HasGrid => !_none && (_freq != Other || OtherMonths is >= 1);
 
     /// <summary>« À date fixe » is in force: chosen, and the frequency has a grid.</summary>
     private bool Fixed => _fixed && HasGrid;
 
-    private int? CustomMonths => _customCount is > 0 and var n ? n * (_unitYears ? 12 : 1) : null;
+    private int? OtherMonths => _otherCount is > 0 and var n ? n * (_unitYears ? 12 : 1) : null;
 
     /// <summary>Chosen period in months (null while « Autre » is incomplete).</summary>
-    private int? FrequencyMonths => _freq == Other ? CustomMonths : int.Parse(_freq);
+    private int? FrequencyMonths => _freq == Other ? OtherMonths : int.Parse(_freq);
 
     /// <summary>« À date fixe » for every frequency but 1 mois (which asks the day alone): a date picker gives day, month and, for 2 ans and Autre, year.</summary>
     private bool NeedsDate => Fixed && _freq != "1";
-
-    private string FixedPeriodicity => _freq switch
-    {
-        "1" => PeriodicityRules.Monthly,
-        "3" => PeriodicityRules.Quarterly,
-        "6" => PeriodicityRules.Semestrial,
-        "24" => PeriodicityRules.Biennial,
-        Other => PeriodicityRules.Custom,
-        _ => PeriodicityRules.Annual,
-    };
 
     /// <summary>Translation key of the anchor-day problem of a 1 mois grid (empty or outside 1-31), else null.</summary>
     private string? DayErrorKey
@@ -307,7 +295,7 @@
             if (_anchorDate is not { } date) return "typeModal.anchorDateRequired";
             // A stored anchor that was not touched is the API's own: never refused here.
             if (UsesStoredAnchor) return null;
-            return date < PeriodicityRules.MinAnchorDate || date > PeriodicityRules.MaxAnchorDate(ParisClock.Today)
+            return date < IntervalRules.MinAnchorDate || date > IntervalRules.MaxAnchorDate(ParisClock.Today)
                 ? "typeModal.anchorDateRange" : null;
         }
     }
@@ -319,8 +307,8 @@
 
     private string? DateError => _showAnchorErrors ? DateErrorKey : null;
 
-    /// <summary>Periodicity and interval the stored anchor of the edited type belongs to.</summary>
-    private string StoredKey => $"{FixedPeriodicity}:{(FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null)}";
+    /// <summary>The interval the stored anchor of the edited type belongs to (null while « Autre » is incomplete).</summary>
+    private int? StoredKey => FrequencyMonths;
 
     /// <summary>Edited type, date field not changed, same frequency: the stored anchor is sent as it is.</summary>
     private bool UsesStoredAnchor => !_dateTouched && _stored is { } stored && stored.Key == StoredKey;
@@ -332,10 +320,11 @@
         {
             if (!Fixed) return (null, null, null);
             if (!NeedsDate) return (_anchorDay, null, null);
+            if (FrequencyMonths is not { } months) return (null, null, null);
             if (UsesStoredAnchor && _stored is { } s)
-                return (s.Day, s.Month, PeriodicityRules.UsesAnchorYear(FixedPeriodicity) ? s.Year : null);
+                return (s.Day, s.Month, IntervalRules.UsesAnchorYear(months) ? s.Year : null);
             if (_anchorDate is not { } date) return (null, null, null);
-            var (day, month, year) = PeriodicityRules.ToAnchor(date, FixedPeriodicity);
+            var (day, month, year) = IntervalRules.ToAnchor(date, months);
             return (day, month, year);
         }
     }
@@ -373,8 +362,9 @@
         {
             if (AnchorError is not null) return null;
             var (day, month, year) = Anchor;
-            due = InitialDueRules.FirstDueFixedDate(InitialDueRules.KindUnknown, null, FixedPeriodicity,
-                day, month, today, year, FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null);
+            if (FrequencyMonths is not { } fixedMonths) return null;
+            due = InitialDueRules.FirstDueFixedDate(InitialDueRules.KindUnknown, null, fixedMonths,
+                day, month, today, year);
         }
         else
         {
@@ -390,7 +380,7 @@
     private bool IsValid =>
         !string.IsNullOrWhiteSpace(_name) && _name.Trim().Length <= 100
         && !MemoTooLong
-        && (_none || _freq != Other || CustomMonths is >= 1 and <= 120)
+        && (_none || _freq != Other || OtherMonths is >= 1 and <= IntervalRules.MaxMonths)
         && (IsEdit || !string.IsNullOrEmpty(DeviceId));
 
     protected override void OnParametersSet()
@@ -406,7 +396,7 @@
         _busyLog = false;
         _memoOpen = !string.IsNullOrEmpty(Item?.Notes);
         _focusMemo = false;
-        _customCount = null;
+        _otherCount = null;
         _unitYears = false;
         _fixed = false;
         _none = false;
@@ -431,10 +421,10 @@
                 _fixed = true;
                 _anchorDay = item.AnchorDay;
             }
-            var months = PeriodicityRules.Months(item.Periodicity, item.CustomMonths);
-            if (months is 1 or 3 or 6 or 12 or 24)
+            var months = item.IntervalMonths;
+            if (IntervalRules.IsPreset(months))
             {
-                _freq = months.Value.ToString();
+                _freq = months!.Value.ToString();
             }
             else
             {
@@ -442,22 +432,23 @@
                 if (months is { } m)
                 {
                     _unitYears = m % 12 == 0;
-                    _customCount = _unitYears ? m / 12 : m;
+                    _otherCount = _unitYears ? m / 12 : m;
                 }
             }
             // The date field reopens on the reference date of the grid (every frequency but 1 mois, which has the day alone).
             if (item.IsFixedDate && item.AnchorDay is { } day && _freq != "1")
             {
                 var month = item.AnchorMonth ?? 1;
-                _stored = ($"{FixedPeriodicity}:{(FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null)}", day, month, item.AnchorYear);
-                _anchorDate = PeriodicityRules.ToDate(day, month, item.AnchorYear, FixedPeriodicity, ParisClock.Today, CustomMonths);
+                _stored = (FrequencyMonths, day, month, item.AnchorYear);
+                if (FrequencyMonths is { } storedMonths)
+                    _anchorDate = IntervalRules.ToDate(day, month, item.AnchorYear, storedMonths, ParisClock.Today);
             }
         }
         else if (Suggestion is { } suggestion)
         {
             // Pre-filled only: nothing is created before « Ajouter ». « Après la dernière fois » stays the schedule.
             _name = T(suggestion.TaskKey);
-            if (suggestion.Months is 1 or 3 or 6 or 12 or 24)
+            if (IntervalRules.IsPreset(suggestion.Months))
             {
                 _freq = suggestion.Months.ToString();
             }
@@ -465,7 +456,7 @@
             {
                 _freq = Other;
                 _unitYears = suggestion.Months % 12 == 0;
-                _customCount = _unitYears ? suggestion.Months / 12 : suggestion.Months;
+                _otherCount = _unitYears ? suggestion.Months / 12 : suggestion.Months;
             }
         }
         else
@@ -480,21 +471,11 @@
     private void OnDayChanged(ChangeEventArgs e) =>
         _anchorDay = int.TryParse(e.Value?.ToString(), out var d) ? d : null;
 
-    private void OnCustomCountChanged(ChangeEventArgs e) =>
-        _customCount = int.TryParse(e.Value?.ToString(), out var n) ? n : null;
+    private void OnOtherCountChanged(ChangeEventArgs e) =>
+        _otherCount = int.TryParse(e.Value?.ToString(), out var n) ? n : null;
 
     private void OnUnitChanged(ChangeEventArgs e) =>
         _unitYears = e.Value?.ToString() == "years";
-
-    private (string Periodicity, int? CustomMonths) Periodicity() => _none ? (PeriodicityRules.None, null) : _freq switch
-    {
-        "1" => (PeriodicityRules.Monthly, null),
-        "3" => (PeriodicityRules.Quarterly, null),
-        "6" => (PeriodicityRules.Semestrial, null),
-        "24" => (PeriodicityRules.Biennial, null),
-        Other => (PeriodicityRules.Custom, CustomMonths),
-        _ => (PeriodicityRules.Annual, null),
-    };
 
     /// <summary>« le 1er octobre, tous les 1 an »: the phrase read back for an « À date fixe » type whose anchor is valid; null otherwise.</summary>
     private string? FixedSummary()
@@ -529,7 +510,8 @@
         _busy = true;
         _busyLog = logIntervention;
         _error = null;
-        var (periodicity, customMonths) = Periodicity();
+        // Null = « Sans période »; the form is valid, so a chosen frequency always has its months.
+        int? intervalMonths = _none ? null : FrequencyMonths;
         var (anchorDay, anchorMonth, anchorYear) = Anchor;
         try
         {
@@ -539,8 +521,8 @@
                 await Api.UpdateMaintenanceAsync(item.TypeId, new UpdateMaintenanceRequest
                 {
                     Name = _name.Trim(),
-                    Periodicity = periodicity,
-                    CustomMonths = customMonths,
+                    // Always sent (an explicit null is « Sans période », an absent field would leave the interval unchanged).
+                    IntervalMonths = intervalMonths,
                     // Always sent: a switch back to « Après la dernière fois » must clear the anchor.
                     ScheduleMode = Mode,
                     AnchorDay = anchorDay,
@@ -556,8 +538,7 @@
                 created = await Api.CreateMaintenanceAsync(DeviceId!, new CreateMaintenanceRequest
                 {
                     Name = _name.Trim(),
-                    Periodicity = periodicity,
-                    CustomMonths = customMonths,
+                    IntervalMonths = intervalMonths,
                     ScheduleMode = Mode,
                     AnchorDay = anchorDay,
                     AnchorMonth = anchorMonth,

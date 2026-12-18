@@ -21,7 +21,7 @@ test.describe('Home (P07)', () => {
     const boiler = await createDevice(request, s, houseId, { name: 'Chaudière gaz', type: 'Chaudière Gaz' });
     await createType(request, s, stove, { name: 'Ramonage', lastIntervention: monthsAgo(24) }); // overdue
     await createType(request, s, boiler, { name: 'Entretien annuel', lastIntervention: { kind: 'Unknown' } }); // due in 30 d
-    await createType(request, s, boiler, { name: 'Contrôle pression', periodicity: 'Semestrial', lastIntervention: monthsAgo(1) }); // up to date
+    await createType(request, s, boiler, { name: 'Contrôle pression', intervalMonths: 6, lastIntervention: monthsAgo(1) }); // up to date
     await openAs(page, s, '/fr/dashboard');
 
     await expect(page.getByTestId('dashboard-greeting')).toHaveText('Bonjour Maint');

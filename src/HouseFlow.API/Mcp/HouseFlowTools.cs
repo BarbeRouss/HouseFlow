@@ -111,7 +111,7 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "get_device", Title = "Get device", ReadOnly = true, Destructive = false), Description(
-        "Details of one device: its maintenances (what must be done and how often) and their next due dates. " +
+        "Details of one device: its maintenances (what must be done and how often: intervalMonths is the number of months between two due dates, null for a one-off maintenance without period) and their next due dates. " +
         "Use a device id from list_devices.")]
     public async Task<object> GetDevice(
         [Description("Id of the device.")] Guid deviceId,

@@ -13,7 +13,7 @@ test.describe('Device page (P10)', () => {
       name: 'Chaudière gaz', type: 'Chaudière Gaz', brand: 'Viessmann', model: 'Vitodens 200', installDate: '2019-05-01',
     });
     const typeId = await createType(request, s, deviceId, { name: 'Entretien annuel', lastIntervention: monthsAgo(11) });
-    await createType(request, s, deviceId, { name: 'Contrôle pression', periodicity: 'Semestrial', lastIntervention: monthsAgo(1) });
+    await createType(request, s, deviceId, { name: 'Contrôle pression', intervalMonths: 6, lastIntervention: monthsAgo(1) });
     await logRecord(request, s, typeId, { date: isoDaysAgo(30), provider: 'Chauffage Martin', cost: 120 });
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
@@ -25,7 +25,7 @@ test.describe('Device page (P10)', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Entretiens' })).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Historique' })).toBeVisible();
 
-    // C3 rows sorted by due date, subtitle = periodicity in words.
+    // C3 rows sorted by due date, subtitle = interval in words.
     const rows = page.getByTestId('maintenance-row');
     await expect(rows).toHaveCount(2);
     await expect(rows.nth(0).getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 6 mois');
@@ -116,7 +116,7 @@ test.describe('Device page (P10)', () => {
     const s = await registerUser(request);
     const houseId = await createHouse(request, s);
     const deviceId = await createDevice(request, s, houseId, { name: 'VMC salle de bain', type: 'VMC' });
-    await createType(request, s, deviceId, { name: 'Nettoyage des bouches', periodicity: 'Semestrial' });
+    await createType(request, s, deviceId, { name: 'Nettoyage des bouches', intervalMonths: 6 });
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
     await page.getByTestId('device-menu').click();
@@ -154,7 +154,7 @@ test.describe('Device page (P10)', () => {
     const owner = await registerUser(request, 'Owner', 'Studio');
     const houseId = await createHouse(request, owner, 'Studio');
     const deviceId = await createDevice(request, owner, houseId, { name: 'Chauffe-eau', type: 'Chauffe-eau' });
-    await createType(request, owner, deviceId, { name: 'Détartrage', periodicity: 'Biennial', lastIntervention: monthsAgo(30) });
+    await createType(request, owner, deviceId, { name: 'Détartrage', intervalMonths: 24, lastIntervention: monthsAgo(30) });
 
     const invitation = await createInvitationViaApi(request, owner.token, houseId, 'Tenant');
     const tenant = await registerViaApi(request, { firstName: 'Ten', lastName: 'Ant', email: invitation.email }, invitation.token);

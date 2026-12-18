@@ -4,12 +4,16 @@ public class Maintenance
 {
     public Guid Id { get; set; }
     public required string Name { get; set; }
-    public Periodicity Periodicity { get; set; }
-    /// <summary>Legacy custom interval in days (Periodicity = Custom). Mutually exclusive with <see cref="CustomMonths"/>.</summary>
-    public int? CustomDays { get; set; }
 
-    /// <summary>Custom interval in calendar months (Periodicity = Custom) — « Tous les n mois / ans » (n ans = 12n mois).</summary>
-    public int? CustomMonths { get; set; }
+    /// <summary>Upper bound of <see cref="IntervalMonths"/> (10 years).</summary>
+    public const int MaxIntervalMonths = 120;
+
+    /// <summary>
+    /// Number of calendar months between two due dates (1, 3, 6, 12, 24 or any n up to <see cref="MaxIntervalMonths"/>).
+    /// Null = « Sans période »: a one-off intervention with no rhythm — no due date, no status (R1/R2 do not apply).
+    /// The labels of the UI (« 1 an », « Autre : 7 mois »…) are only a presentation of this number.
+    /// </summary>
+    public int? IntervalMonths { get; set; }
 
     /// <summary>
     /// How the next due date is derived: « Après la dernière fois » (last record + period, the default) or
@@ -21,15 +25,16 @@ public class Maintenance
     public int? AnchorDay { get; set; }
 
     /// <summary>
-    /// Month (1-12) of the fixed-date grid for every periodicity but monthly (the grid then repeats every 3, 6, 12 or
-    /// 24 months, or every <see cref="CustomMonths"/>, from it); null for monthly and in <see cref="ScheduleMode.AfterLastTime"/>.
+    /// Month (1-12) of the fixed-date grid for every interval but one month (the grid then repeats every
+    /// <see cref="IntervalMonths"/> months from it); null for a monthly interval and in <see cref="ScheduleMode.AfterLastTime"/>.
     /// </summary>
     public int? AnchorMonth { get; set; }
 
     /// <summary>
-    /// Year (2000-2100) of the first occurrence of the fixed-date grid, for biennial and custom types: it fixes
-    /// which years the occurrences fall in (« every 2 years from 2027 » is not « from 2028 »). Null for the other
-    /// periodicities and in <see cref="ScheduleMode.AfterLastTime"/>.
+    /// Year (2000-2100) of the first occurrence of the fixed-date grid, only when 12 is not a multiple of
+    /// <see cref="IntervalMonths"/> (24, 7…): it fixes which years the occurrences fall in (« every 2 years from 2027 »
+    /// is not « from 2028 »). Null for the other intervals (the month alone places the grid) and in
+    /// <see cref="ScheduleMode.AfterLastTime"/>.
     /// </summary>
     public int? AnchorYear { get; set; }
 
@@ -54,20 +59,6 @@ public class Maintenance
     public Guid DeviceId { get; set; }
     public Device? Device { get; set; }
     public ICollection<Intervention> Interventions { get; set; } = new List<Intervention>();
-}
-
-public enum Periodicity
-{
-    Annual,
-    Semestrial,
-    Quarterly,
-    Monthly,
-    Custom,
-    // Appended (stored as int): 24 months.
-    Biennial,
-    // Appended (stored as int = 6): « Sans période » — a one-off intervention with no rhythm: no due date, no status
-    // (R1/R2 do not apply). Every switch on Periodicity must handle it explicitly, never fall into a default.
-    None
 }
 
 public enum ScheduleMode

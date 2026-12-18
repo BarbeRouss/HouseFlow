@@ -526,9 +526,9 @@ namespace HouseFlow.Contracts
     /// <br/>- pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
     /// <br/>- up_to_date : À jour (`nextDueDate &gt; aujourd'hui + fenêtre`)
     /// <br/>La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
-    /// <br/>3 à 4 jours en mensuel, 9-10 en trimestriel, 18 en semestriel, 37 en annuel.
+    /// <br/>3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois.
     /// <br/>- none : aucun type d'entretien avec période (maison / appareil), ou entretien sans période
-    /// <br/>  (`periodicity = None`, qui n'a ni échéance ni statut)
+    /// <br/>  (`intervalMonths` nul, qui n'a ni échéance ni statut)
     /// <br/>Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent ; les entretiens sans
     /// <br/>période sont ignorés (ni dans les compteurs, ni dans le score).
     /// <br/>
@@ -1080,12 +1080,10 @@ namespace HouseFlow.Contracts
     public partial class CreateMaintenanceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @customDays, int? @customMonths, LastIntervention? @lastIntervention, string @name, string? @notes, Periodicity @periodicity, ScheduleMode? @scheduleMode)
+        public CreateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @intervalMonths, LastIntervention? @lastIntervention, string @name, string? @notes, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
-            this.Periodicity = @periodicity;
-            this.CustomDays = @customDays;
-            this.CustomMonths = @customMonths;
+            this.IntervalMonths = @intervalMonths;
             this.LastIntervention = @lastIntervention;
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
@@ -1099,24 +1097,15 @@ namespace HouseFlow.Contracts
         [System.ComponentModel.DataAnnotations.StringLength(200, MinimumLength = 1)]
         public string Name { get; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("periodicity")]
-        [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Periodicity>))]
-        public Periodicity Periodicity { get; }
-
         /// <summary>
-        /// Intervalle en jours (Custom, historique) — exclusif de `customMonths`
+        /// Nombre de mois calendaires entre deux échéances (1, 3, 6, 12, 24 ou tout n de 1 à 120 ; 12 = 1 an).
+        /// <br/>`null` = « Sans période » : aucune échéance ni statut. `scheduleMode`, `anchorDay`, `anchorMonth`,
+        /// <br/>`anchorYear`, `FixedDate` et `lastIntervention` sont alors refusés (400).
+        /// <br/>
         /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("customDays")]
-        [System.ComponentModel.DataAnnotations.Range(1, 3650)]
-        public int? CustomDays { get; }
-
-        /// <summary>
-        /// Intervalle en mois (Custom, « Tous les n mois / ans », n ans = 12n)
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("customMonths")]
+        [System.Text.Json.Serialization.JsonPropertyName("intervalMonths")]
         [System.ComponentModel.DataAnnotations.Range(1, 120)]
-        public int? CustomMonths { get; }
+        public int? IntervalMonths { get; }
 
         /// <summary>
         /// Dernière intervention connue (R2). Omis = `Unknown`.
@@ -1136,15 +1125,16 @@ namespace HouseFlow.Contracts
         public int? AnchorDay { get; }
 
         /// <summary>
-        /// Mois de départ de la grille (`FixedDate`, hors `Monthly`) — ex. 10 pour « chaque 1er octobre »
+        /// Mois de départ de la grille (`FixedDate`, intervalle de plus d'un mois) — ex. 10 pour « chaque 1er octobre »
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
         [System.ComponentModel.DataAnnotations.Range(1, 12)]
         public int? AnchorMonth { get; }
 
         /// <summary>
-        /// Année de la première échéance de la grille (`FixedDate` avec `Biennial` ou `Custom` seulement,
-        /// <br/>obligatoire alors ; refusée sinon, 400) — ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
+        /// Année de la première échéance de la grille (`FixedDate` seulement, quand 12 n'est pas un multiple de
+        /// <br/>`intervalMonths` : 24, 7… ; obligatoire alors). Sinon le mois suffit à placer la grille : l'année envoyée est
+        /// <br/>ignorée (non enregistrée). Ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
@@ -1240,12 +1230,10 @@ namespace HouseFlow.Contracts
     public partial class UpdateMaintenanceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @customDays, int? @customMonths, LastIntervention? @lastIntervention, string? @name, string? @notes, Periodicity? @periodicity, ScheduleMode? @scheduleMode)
+        public UpdateMaintenanceRequest(int? @anchorDay, int? @anchorMonth, int? @anchorYear, int? @intervalMonths, LastIntervention? @lastIntervention, string? @name, string? @notes, ScheduleMode? @scheduleMode)
         {
             this.Name = @name;
-            this.Periodicity = @periodicity;
-            this.CustomDays = @customDays;
-            this.CustomMonths = @customMonths;
+            this.IntervalMonths = @intervalMonths;
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
@@ -1258,17 +1246,14 @@ namespace HouseFlow.Contracts
         [System.ComponentModel.DataAnnotations.StringLength(200, MinimumLength = 1)]
         public string? Name { get; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("periodicity")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Periodicity>))]
-        public Periodicity? Periodicity { get; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("customDays")]
-        [System.ComponentModel.DataAnnotations.Range(1, 3650)]
-        public int? CustomDays { get; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("customMonths")]
+        /// <summary>
+        /// Nombre de mois calendaires entre deux échéances. **Omis = inchangé** ; **`null` explicite = « Sans période »**
+        /// <br/>(ici, contrairement aux autres champs, l'absence et `null` sont distingués).
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("intervalMonths")]
         [System.ComponentModel.DataAnnotations.Range(1, 120)]
-        public int? CustomMonths { get; }
+        public int? IntervalMonths { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("scheduleMode")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<ScheduleMode>))]
@@ -1282,15 +1267,16 @@ namespace HouseFlow.Contracts
         public int? AnchorDay { get; }
 
         /// <summary>
-        /// Mois de départ de la grille (`FixedDate`, hors `Monthly`) — ex. 10 pour « chaque 1er octobre »
+        /// Mois de départ de la grille (`FixedDate`, intervalle de plus d'un mois) — ex. 10 pour « chaque 1er octobre »
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("anchorMonth")]
         [System.ComponentModel.DataAnnotations.Range(1, 12)]
         public int? AnchorMonth { get; }
 
         /// <summary>
-        /// Année de la première échéance de la grille (`FixedDate` avec `Biennial` ou `Custom` seulement,
-        /// <br/>obligatoire alors ; refusée sinon, 400) — ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
+        /// Année de la première échéance de la grille (`FixedDate` seulement, quand 12 n'est pas un multiple de
+        /// <br/>`intervalMonths` : 24, 7… ; obligatoire alors). Sinon le mois suffit à placer la grille : l'année envoyée est
+        /// <br/>ignorée (non enregistrée). Ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
@@ -1311,7 +1297,7 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// Dernière intervention connue (R2), pour un type **avec période et sans aucun enregistrement** : fixe
         /// <br/>l'échéance de départ (voir `LastIntervention`). Omis = inchangé. Refusé (400) si le type a déjà
-        /// <br/>des enregistrements ou si la période obtenue est `None`.
+        /// <br/>des enregistrements ou si la période obtenue est nulle (« Sans période »).
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("lastIntervention")]
@@ -1334,16 +1320,14 @@ namespace HouseFlow.Contracts
     /// <br/>- `AfterLastTime` (« Après la dernière fois », défaut) : échéance = dernière intervention + période.
     /// <br/>  Aucun ancrage (`anchorDay` / `anchorMonth` / `anchorYear` refusés, 400).
     /// <br/>- `FixedDate` (« À date fixe ») : l'échéance revient à une date fixe du calendrier, quelle que soit la
-    /// <br/>  date réelle de la dernière intervention. Règles (400 sinon) : périodicité `Monthly`, `Quarterly`,
-    /// <br/>  `Semestrial`, `Annual`, `Biennial` ou `Custom` avec `customMonths` (`Custom` en `customDays` refusée) ;
-    /// <br/>  `customDays` refusé, `customMonths` refusé sauf en `Custom` (où il est obligatoire) ;
-    /// <br/>  `anchorDay` obligatoire ; `anchorMonth` obligatoire sauf en `Monthly` (où il est refusé) ;
-    /// <br/>  `anchorYear` (année de la première échéance) obligatoire en `Biennial` et `Custom`, refusée ailleurs ;
-    /// <br/>  le 30 février est refusé, le 29 février accepté (ramené au 28 les années non bissextiles).
-    /// <br/>  Les occurrences tombent le `anchorDay` de chaque mois (`Monthly`), de chaque 3, 6 ou 12 mois à
-    /// <br/>  partir de `anchorMonth` (`Quarterly`, `Semestrial`, `Annual`), ou de chaque 24 mois (`Biennial`) /
-    /// <br/>  `customMonths` mois (`Custom`) à partir du mois `anchorMonth` de l'année `anchorYear` ; un jour absent
-    /// <br/>  du mois (31 en avril) donne le dernier jour du mois.
+    /// <br/>  date réelle de la dernière intervention. Règles (400 sinon) : `intervalMonths` non nul ;
+    /// <br/>  `anchorDay` obligatoire ; `anchorMonth` obligatoire si `intervalMonths` &gt; 1 (refusé si `intervalMonths` = 1) ;
+    /// <br/>  `anchorYear` (année de la première échéance) obligatoire si 12 n'est pas un multiple de `intervalMonths`
+    /// <br/>  (24, 7…), ignoré sinon ; le 30 février est refusé, le 29 février accepté (ramené au 28 les années non
+    /// <br/>  bissextiles).
+    /// <br/>  Les occurrences tombent le `anchorDay` de chaque mois (`intervalMonths` = 1), ou de chaque
+    /// <br/>  `intervalMonths` mois à partir du mois `anchorMonth` (et de l'année `anchorYear` quand elle est requise) ;
+    /// <br/>  un jour absent du mois (31 en avril) donne le dernier jour du mois.
     /// <br/>  Un entretien **couvre l'occurrence la plus proche de sa date** (la prochaine en cas d'égalité) et
     /// <br/>  l'échéance est l'occurrence suivante ; les occurrences manquées ne sont pas rattrapées. Sans
     /// <br/>  historique : date de création (« Plus ancien »), ou première occurrence à partir de création + 30 jours
@@ -1363,55 +1347,15 @@ namespace HouseFlow.Contracts
 
     }
 
-    /// <summary>
-    /// Calcul en mois calendaires depuis la date de la dernière intervention (mode `AfterLastTime`) :
-    /// <br/>- Annual : 1 an ; Semestrial : 6 mois ; Quarterly : 3 mois ; Monthly : 1 mois ;
-    /// <br/>  Biennial : 2 ans
-    /// <br/>- Custom : `customMonths` mois, ou `customDays` jours (historique)
-    /// <br/>- None : « Sans période » — aucune échéance ni statut (suivi de la dernière intervention).
-    /// <br/>  `scheduleMode` vaut `AfterLastTime` ; `customDays`, `customMonths`, `anchorDay`, `anchorMonth`, `anchorYear`,
-    /// <br/>  `FixedDate` et `lastIntervention` sont refusés (400). Ignoré par le statut des appareils et des maisons,
-    /// <br/>  par `/dashboard` et `/due-dates`.
-    /// <br/>
-    /// </summary>
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public enum Periodicity
-    {
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Annual")]
-        Annual = 0,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Semestrial")]
-        Semestrial = 1,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Quarterly")]
-        Quarterly = 2,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Monthly")]
-        Monthly = 3,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Biennial")]
-        Biennial = 4,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"Custom")]
-        Custom = 5,
-
-        [System.Runtime.Serialization.EnumMember(Value = @"None")]
-        None = 6,
-
-    }
-
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class Maintenance
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public Maintenance(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, string? @name, string? @notes, Periodicity? @periodicity, MaintenanceScheduleMode? @scheduleMode)
+        public Maintenance(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, System.Guid? @deviceId, System.Guid? @id, int? @intervalMonths, string? @name, string? @notes, MaintenanceScheduleMode? @scheduleMode)
         {
             this.Id = @id;
             this.Name = @name;
-            this.Periodicity = @periodicity;
-            this.CustomDays = @customDays;
-            this.CustomMonths = @customMonths;
+            this.IntervalMonths = @intervalMonths;
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
@@ -1427,15 +1371,12 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("name")]
         public string? Name { get; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("periodicity")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Periodicity>))]
-        public Periodicity? Periodicity { get; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("customDays")]
-        public int? CustomDays { get; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("customMonths")]
-        public int? CustomMonths { get; }
+        /// <summary>
+        /// Nombre de mois calendaires entre deux échéances ; `null` = « Sans période » (aucune échéance ni statut).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("intervalMonths")]
+        [System.ComponentModel.DataAnnotations.Range(1, 120)]
+        public int? IntervalMonths { get; }
 
         /// <summary>
         /// Voir `ScheduleMode`. Toujours renseigné en lecture.
@@ -1451,7 +1392,7 @@ namespace HouseFlow.Contracts
         public int? AnchorMonth { get; }
 
         /// <summary>
-        /// Année de la première échéance (`FixedDate` avec `Biennial` ou `Custom`), null sinon.
+        /// Année de la première échéance (`FixedDate` quand 12 n'est pas un multiple de `intervalMonths`), null sinon.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
         public int? AnchorYear { get; }
@@ -1487,8 +1428,8 @@ namespace HouseFlow.Contracts
     public partial class MaintenanceWithStatus : Maintenance
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @customDays, int? @customMonths, System.Guid? @deviceId, System.Guid? @id, System.DateTime? @lastInterventionDate, string? @name, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, MaintenanceScheduleMode? @scheduleMode, MaintenanceWithStatusStatus? @status)
-            : base(anchorDay, anchorMonth, anchorYear, createdAt, customDays, customMonths, deviceId, id, name, notes, periodicity, scheduleMode)
+        public MaintenanceWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, System.Guid? @deviceId, System.Guid? @id, int? @intervalMonths, System.DateTime? @lastInterventionDate, string? @name, System.DateTime? @nextDueDate, string? @notes, MaintenanceScheduleMode? @scheduleMode, MaintenanceWithStatusStatus? @status)
+            : base(anchorDay, anchorMonth, anchorYear, createdAt, deviceId, id, intervalMonths, name, notes, scheduleMode)
         {
             this.Status = @status;
             this.LastInterventionDate = @lastInterventionDate;
@@ -1496,7 +1437,7 @@ namespace HouseFlow.Contracts
         }
 
         /// <summary>
-        /// `none` pour un type `Sans période` (`periodicity = None`) : ni échéance ni statut
+        /// `none` pour un type `Sans période` (`intervalMonths` nul) : ni échéance ni statut
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceWithStatusStatus>))]
@@ -1509,9 +1450,9 @@ namespace HouseFlow.Contracts
         public System.DateTime? LastInterventionDate { get; }
 
         /// <summary>
-        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernière intervention + périodicité ; sans
+        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois ; sans
         /// <br/>historique, création + 30 jours (« Je ne sais pas ») ou date de création
-        /// <br/>(« Plus ancien »). Nulle **seulement** si `periodicity = None` (« Sans période »).
+        /// <br/>(« Plus ancien »). Nulle **seulement** si `intervalMonths` est nul (« Sans période »).
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
@@ -1724,7 +1665,7 @@ namespace HouseFlow.Contracts
     public partial class DueDate
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DueDate(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogInterventions, Capabilities? @capabilities, int? @customDays, int? @customMonths, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, System.DateTime? @lastInterventionDate, System.Guid? @maintenanceId, string? @maintenanceName, System.DateTime? @nextDueDate, string? @notes, Periodicity? @periodicity, DueDateScheduleMode? @scheduleMode, DueDateStatus? @status)
+        public DueDate(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogInterventions, Capabilities? @capabilities, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, int? @intervalMonths, System.DateTime? @lastInterventionDate, System.Guid? @maintenanceId, string? @maintenanceName, System.DateTime? @nextDueDate, string? @notes, DueDateScheduleMode? @scheduleMode, DueDateStatus? @status)
         {
             this.MaintenanceId = @maintenanceId;
             this.MaintenanceName = @maintenanceName;
@@ -1736,9 +1677,7 @@ namespace HouseFlow.Contracts
             this.Status = @status;
             this.NextDueDate = @nextDueDate;
             this.LastInterventionDate = @lastInterventionDate;
-            this.Periodicity = @periodicity;
-            this.CustomDays = @customDays;
-            this.CustomMonths = @customMonths;
+            this.IntervalMonths = @intervalMonths;
             this.ScheduleMode = @scheduleMode;
             this.AnchorDay = @anchorDay;
             this.AnchorMonth = @anchorMonth;
@@ -1788,15 +1727,12 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("lastInterventionDate")]
         public System.DateTime? LastInterventionDate { get; }
 
-        [System.Text.Json.Serialization.JsonPropertyName("periodicity")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<Periodicity>))]
-        public Periodicity? Periodicity { get; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("customDays")]
-        public int? CustomDays { get; }
-
-        [System.Text.Json.Serialization.JsonPropertyName("customMonths")]
-        public int? CustomMonths { get; }
+        /// <summary>
+        /// Nombre de mois calendaires entre deux échéances (jamais nul dans une échéance à traiter).
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("intervalMonths")]
+        [System.ComponentModel.DataAnnotations.Range(1, 120)]
+        public int? IntervalMonths { get; }
 
         /// <summary>
         /// Voir `ScheduleMode`
@@ -1812,7 +1748,7 @@ namespace HouseFlow.Contracts
         public int? AnchorMonth { get; }
 
         /// <summary>
-        /// Année de la première échéance (`FixedDate` avec `Biennial` ou `Custom`), null sinon.
+        /// Année de la première échéance (`FixedDate` quand 12 n'est pas un multiple de `intervalMonths`), null sinon.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("anchorYear")]
         public int? AnchorYear { get; }

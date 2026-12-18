@@ -63,7 +63,7 @@ public class ApiReferenceModelTests
         new ApiSchemaDoc { Type = "string", Format = "uuid" }.TypeLabel().Should().Be("string (uuid)");
         new ApiSchemaDoc { Type = "integer", Nullable = true }.TypeLabel().Should().Be("integer?");
         new ApiSchemaDoc { Type = "array", Items = new ApiSchemaDoc { Name = "House", Type = "object" } }.TypeLabel().Should().Be("House[]");
-        new ApiSchemaDoc { Ref = "Periodicity" }.TypeLabel().Should().Be("Periodicity");
+        new ApiSchemaDoc { Ref = "ScheduleMode" }.TypeLabel().Should().Be("ScheduleMode");
         new ApiSchemaDoc { Type = "object", AdditionalProperties = new ApiSchemaDoc { Type = "string" } }.TypeLabel().Should().Be("map<string, string>");
         new ApiSchemaDoc { Properties = [] }.TypeLabel().Should().Be("object");
     }

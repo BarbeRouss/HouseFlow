@@ -264,7 +264,7 @@ public class McpServerTests
         var api = _fixture.CreateApiClient();
         api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user.AccessToken);
         var response = await api.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            new HouseFlow.Application.DTOs.CreateMaintenanceRequestDto("Entretien annuel", HouseFlow.Core.Entities.Periodicity.Annual, null));
+            new HouseFlow.Application.DTOs.CreateMaintenanceRequestDto("Entretien annuel", 12));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadAsJsonAsync<HouseFlow.Application.DTOs.MaintenanceDto>())!.Id;
     }

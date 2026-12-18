@@ -85,9 +85,9 @@ public class ApiConsistencyTests
                 new CreateDeviceRequestDto(maintenance: null, name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null)))
             .Content.ReadAsJsonAsync<DeviceDto>();
 
-        // A custom periodicity without its interval is refused by the service (InvalidOperationException).
+        // A fixed date without interval (« Sans période ») is refused by the service (InvalidOperationException).
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{device!.Id}/maintenances",
-            new CreateMaintenanceRequestDto("Sur mesure", Core.Entities.Periodicity.Custom, null));
+            new CreateMaintenanceRequestDto("Sur mesure", null, ScheduleMode: Core.Entities.ScheduleMode.FixedDate, AnchorDay: 1));
 
         await ShouldBeProblemAsync(response, HttpStatusCode.BadRequest, ErrorCodes.ValidationFailed);
     }

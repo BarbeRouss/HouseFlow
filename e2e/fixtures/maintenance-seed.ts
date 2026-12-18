@@ -67,13 +67,13 @@ export async function createType(
   s: Session,
   deviceId: string,
   type: {
-    name: string; periodicity?: string; customMonths?: number; lastIntervention?: LastIntervention; notes?: string;
+    name: string; intervalMonths?: number | null; lastIntervention?: LastIntervention; notes?: string;
     scheduleMode?: 'AfterLastTime' | 'FixedDate'; anchorDay?: number; anchorMonth?: number; anchorYear?: number;
   },
 ): Promise<string> {
   const res = await request.post(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
     headers: auth(s.token),
-    data: { periodicity: 'Annual', lastIntervention: { kind: 'Unknown' }, ...type },
+    data: { intervalMonths: 12, lastIntervention: { kind: 'Unknown' }, ...type },
   });
   expect(res.ok(), `create maintenance type: HTTP ${res.status()}`).toBeTruthy();
   return (await res.json()).id;

@@ -1,6 +1,5 @@
 using HouseFlow.Application.Common;
 using HouseFlow.Application.DTOs;
-using HouseFlow.Core.Entities;
 
 namespace HouseFlow.Application.Interfaces;
 
@@ -18,9 +17,6 @@ public interface IMaintenanceCalculatorService
     /// <summary>Today's date in Europe/Paris (UTC-midnight value).</summary>
     DateTime Today { get; }
 
-    /// <summary>Last maintenance date + periodicity, in calendar months (or days for legacy custom intervals).</summary>
-    DateTime CalculateNextDueDate(DateTime lastDate, Periodicity periodicity, int? customDays, int? customMonths = null);
-
     /// <summary>
     /// R2 next due date of a type with a period: from the last record when there is one, else the stored
     /// no-history baseline, else (legacy rows) creation date + 30 days. Throws for a « Sans période » type
@@ -30,9 +26,6 @@ public interface IMaintenanceCalculatorService
 
     /// <summary>R1 status of a due date: overdue / pending / up_to_date. The "pending" window is 10 % of the type's period.</summary>
     string CalculateStatus(DateTime nextDueDate, DateTime today, MaintenanceSchedule schedule);
-
-    /// <summary>R1 status for an « Après la dernière fois » type (period only).</summary>
-    string CalculateStatus(DateTime nextDueDate, DateTime today, Periodicity periodicity, int? customDays, int? customMonths = null);
 
     /// <summary>
     /// Counts and most urgent status of a set of types (device, house, dashboard). « Sans période » types are

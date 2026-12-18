@@ -41,7 +41,7 @@ public class InterventionsTests
         var device = await deviceResponse.Content.ReadAsJsonAsync<DeviceDto>();
 
         // Create a maintenance type
-        var typeRequest = new CreateMaintenanceRequestDto("Entretien Annuel", Periodicity.Annual, null);
+        var typeRequest = new CreateMaintenanceRequestDto("Entretien Annuel", 12);
         var typeResponse = await client.PostAsJsonAsync($"/api/v1/devices/{device!.Id}/maintenances", typeRequest);
         var maintenance = await typeResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
@@ -102,7 +102,7 @@ public class InterventionsTests
 
         afterType.LastInterventionDate.Should().NotBeNull();
         afterType.NextDueDate.Should().NotBe(default);
-        // For annual periodicity, next due should be ~1 year from now
+        // For a 12-month interval, next due should be ~1 year from now
         afterType.NextDueDate.Should().BeAfter(DateTime.UtcNow.AddMonths(11));
     }
 

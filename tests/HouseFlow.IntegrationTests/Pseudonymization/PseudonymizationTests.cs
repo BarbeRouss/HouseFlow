@@ -258,7 +258,7 @@ public class PseudonymizationTests
                  })
         {
             var device = new Device { Id = Guid.NewGuid(), HouseId = houseId, Name = "Chaudière", Type = "Heating", CreatedAt = now };
-            var type = new HouseFlow.Core.Entities.Maintenance { Id = Guid.NewGuid(), DeviceId = device.Id, Name = "Entretien annuel", Periodicity = Periodicity.Annual, CreatedAt = now, Notes = "Demander à M. Durand de passer" };
+            var type = new HouseFlow.Core.Entities.Maintenance { Id = Guid.NewGuid(), DeviceId = device.Id, Name = "Entretien annuel", IntervalMonths = 12, CreatedAt = now, Notes = "Demander à M. Durand de passer" };
             context.Devices.Add(device);
             context.Maintenances.Add(type);
             context.Interventions.Add(new Intervention

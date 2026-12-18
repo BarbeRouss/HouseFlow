@@ -8,10 +8,10 @@ public static class MaintenanceOrder
     /// first, never recorded last, ties by name.
     /// </summary>
     public static List<T> Sort<T>(
-        IEnumerable<T> items, Func<T, string?> periodicity, Func<T, string?> nextDueDate, Func<T, string?> lastDone, Func<T, string> name) => items
-        .OrderBy(i => PeriodicityRules.HasPeriod(periodicity(i)) ? 0 : 1)
-        .ThenBy(i => PeriodicityRules.HasPeriod(periodicity(i)) ? DateFormatter.ParseDate(nextDueDate(i)) ?? DateOnly.MaxValue : DateOnly.MinValue)
-        .ThenByDescending(i => PeriodicityRules.HasPeriod(periodicity(i)) ? DateOnly.MinValue : DateFormatter.ParseDate(lastDone(i)) ?? DateOnly.MinValue)
+        IEnumerable<T> items, Func<T, int?> intervalMonths, Func<T, string?> nextDueDate, Func<T, string?> lastDone, Func<T, string> name) => items
+        .OrderBy(i => IntervalRules.HasPeriod(intervalMonths(i)) ? 0 : 1)
+        .ThenBy(i => IntervalRules.HasPeriod(intervalMonths(i)) ? DateFormatter.ParseDate(nextDueDate(i)) ?? DateOnly.MaxValue : DateOnly.MinValue)
+        .ThenByDescending(i => IntervalRules.HasPeriod(intervalMonths(i)) ? DateOnly.MinValue : DateFormatter.ParseDate(lastDone(i)) ?? DateOnly.MinValue)
         .ThenBy(i => name(i), StringComparer.CurrentCultureIgnoreCase)
         .ToList();
 }

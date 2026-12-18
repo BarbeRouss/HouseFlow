@@ -35,7 +35,7 @@ public class MaintenanceService : IMaintenanceService
             .Where(t => t.DeviceId == deviceId)
             .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id)
             .Select(t => new MaintenanceSnapshot(
-                t.Id, t.Name, t.Periodicity, t.CustomDays, t.CustomMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear,
+                t.Id, t.Name, t.IntervalMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear,
                 t.DeviceId, t.CreatedAt, t.BaselineDueDate,
                 t.Interventions.Max(i => (DateTime?)i.Date),
                 t.Notes))
@@ -70,17 +70,18 @@ public class MaintenanceService : IMaintenanceService
 
         await _memberService.EnsureAccessAsync(maintenance.Device.HouseId, userId, HousePermissions.Editors);
 
-        var periodicity = request.Periodicity ?? maintenance.Periodicity;
-        var wasWithoutPeriod = maintenance.Periodicity == Periodicity.None;
+        // Absent = unchanged; an explicit null = « Sans période ».
+        var interval = request.IntervalMonths.IsSet ? request.IntervalMonths.Value : maintenance.IntervalMonths;
+        var wasWithoutPeriod = maintenance.IntervalMonths is null;
         var hasRecords = await _context.Interventions.AnyAsync(i => i.MaintenanceId == maintenanceId);
         Intervention? newRecord = null;
 
-        if (periodicity == Periodicity.None)
+        if (interval is null)
         {
             // « Sans période »: whatever the request carries that belongs to a period is refused (400); what was
-            // stored for the previous period (mode, anchor, interval, baseline due date) is dropped, the history stays.
-            MaintenanceSchedule.Validate(Periodicity.None, request.CustomDays, request.CustomMonths,
-                request.ScheduleMode ?? ScheduleMode.AfterLastTime, request.AnchorDay, request.AnchorMonth, request.AnchorYear);
+            // stored for the previous period (mode, anchor, baseline due date) is dropped, the history stays.
+            MaintenanceSchedule.Validate(null, request.ScheduleMode ?? ScheduleMode.AfterLastTime,
+                request.AnchorDay, request.AnchorMonth, request.AnchorYear);
             MaintenanceFactory.EnsureNoLastInterventionChoice(request.LastIntervention);
             maintenance.BaselineDueDate = null;
         }
@@ -94,31 +95,22 @@ public class MaintenanceService : IMaintenanceService
             newRecord = MaintenanceFactory.ApplyLastIntervention(maintenance, request.LastIntervention, _calculator, DateTime.UtcNow);
         }
 
-        // A new interval in the request replaces the stored one (months win over days when both are sent).
-        var (customDays, customMonths) = request.CustomMonths is not null || request.CustomDays is not null
-            ? (request.CustomMonths is null ? request.CustomDays : null, request.CustomMonths)
-            : (maintenance.CustomDays, maintenance.CustomMonths);
-        (customDays, customMonths) = MaintenanceFactory.NormalizeCustomInterval(periodicity, customDays, customMonths);
-
         // Schedule: what the request omits keeps its stored value, and the merged state is what gets validated.
-        // Going back to « Après la dernière fois » clears the anchor, like a non-Custom periodicity clears the interval.
-        var mode = periodicity == Periodicity.None ? ScheduleMode.AfterLastTime : request.ScheduleMode ?? maintenance.ScheduleMode;
+        // Going back to « Après la dernière fois » clears the anchor.
+        var mode = interval is null ? ScheduleMode.AfterLastTime : request.ScheduleMode ?? maintenance.ScheduleMode;
         var anchorDay = mode == ScheduleMode.FixedDate ? request.AnchorDay ?? maintenance.AnchorDay : null;
         var anchorMonth = mode == ScheduleMode.FixedDate ? request.AnchorMonth ?? maintenance.AnchorMonth : null;
-        if (mode == ScheduleMode.FixedDate && periodicity == Periodicity.Monthly && request.AnchorMonth is null)
-            anchorMonth = null; // a monthly grid has no month: a stored one (from a previous quarterly/annual grid) is dropped
+        if (mode == ScheduleMode.FixedDate && interval == 1 && request.AnchorMonth is null)
+            anchorMonth = null; // a monthly grid has no month: a stored one (from a previous longer grid) is dropped
         var anchorYear = mode == ScheduleMode.FixedDate ? request.AnchorYear ?? maintenance.AnchorYear : null;
-        if (mode == ScheduleMode.FixedDate && !MaintenanceSchedule.UsesAnchorYear(periodicity) && request.AnchorYear is null)
-            anchorYear = null; // only a biennial or custom grid has a year: a stored one (from a previous such grid) is dropped
+        // A year the interval does not need (12 is a multiple of it), stored or sent, is not kept.
+        anchorYear = MaintenanceSchedule.NormalizeAnchorYear(interval, mode, anchorYear);
         if (mode == ScheduleMode.AfterLastTime && (request.AnchorDay is not null || request.AnchorMonth is not null || request.AnchorYear is not null))
             throw new InvalidOperationException("anchorDay, anchorMonth and anchorYear are only allowed when scheduleMode is FixedDate.");
-        MaintenanceFactory.EnsureNoIntervalInFixedDate(mode, periodicity, request.CustomDays, request.CustomMonths);
-        MaintenanceSchedule.Validate(periodicity, customDays, customMonths, mode, anchorDay, anchorMonth, anchorYear);
+        MaintenanceSchedule.Validate(interval, mode, anchorDay, anchorMonth, anchorYear);
 
         if (request.Name != null) maintenance.Name = request.Name;
-        maintenance.Periodicity = periodicity;
-        maintenance.CustomDays = customDays;
-        maintenance.CustomMonths = customMonths;
+        maintenance.IntervalMonths = interval;
         maintenance.ScheduleMode = mode;
         maintenance.AnchorDay = anchorDay;
         maintenance.AnchorMonth = anchorMonth;
@@ -130,7 +122,7 @@ public class MaintenanceService : IMaintenanceService
 
         await _context.SaveChangesAsync();
 
-        // The next due date is derived on read from the last record: changing the periodicity recalculates it (M4).
+        // The next due date is derived on read from the last record: changing the interval recalculates it (M4).
         return ToDto(maintenance);
     }
 
@@ -316,14 +308,12 @@ public class MaintenanceService : IMaintenanceService
             let h = d.House!
             where h.UserId == userId || h.Members.Any(m => m.UserId == userId)
             // « Sans période »: no due date, no status — never a task to handle nor counted.
-            where t.Periodicity != Periodicity.None
+            where t.IntervalMonths != null
             select new
             {
                 t.Id,
                 t.Name,
-                t.Periodicity,
-                t.CustomDays,
-                t.CustomMonths,
+                t.IntervalMonths,
                 t.ScheduleMode,
                 t.AnchorDay,
                 t.AnchorMonth,
@@ -349,7 +339,7 @@ public class MaintenanceService : IMaintenanceService
         return rows
             .Select(r =>
             {
-                var snapshot = new MaintenanceSnapshot(r.Id, r.Name, r.Periodicity, r.CustomDays, r.CustomMonths,
+                var snapshot = new MaintenanceSnapshot(r.Id, r.Name, r.IntervalMonths,
                     r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.DeviceId, r.CreatedAt, r.BaselineDueDate, r.LastInterventionDate);
                 var nextDueDate = _calculator.CalculateNextDueDate(snapshot);
                 var access = r.IsOwner
@@ -367,13 +357,11 @@ public class MaintenanceService : IMaintenanceService
                     _calculator.CalculateStatus(nextDueDate, today, snapshot.Schedule),
                     nextDueDate,
                     r.LastInterventionDate,
-                    r.Periodicity.ToString(),
+                    r.IntervalMonths,
                     r.ScheduleMode.ToString(),
                     r.AnchorDay,
                     r.AnchorMonth,
                     r.AnchorYear,
-                    r.CustomDays,
-                    r.CustomMonths,
                     HousePermissions.CanLogInterventions(access),
                     HousePermissions.Capabilities(access),
                     r.Notes);
@@ -399,9 +387,7 @@ public class MaintenanceService : IMaintenanceService
     private static MaintenanceDto ToDto(Maintenance type) => new(
         type.Id,
         type.Name,
-        type.Periodicity,
-        type.CustomDays,
-        type.CustomMonths,
+        type.IntervalMonths,
         type.ScheduleMode,
         type.AnchorDay,
         type.AnchorMonth,
