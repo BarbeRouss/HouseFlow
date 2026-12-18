@@ -276,6 +276,18 @@ jobs:
           cache: 'npm'
           cache-dependency-path: src/HouseFlow.Web/package-lock.json
 
+      # wwwroot/js/*.js are loaded by index.html without a bundler: nothing else
+      # parses them before the preview is deployed (issue #474). Check every
+      # file (no stop at the first error); node --check prints file:line.
+      - name: Check JS syntax
+        run: |
+          shopt -s nullglob
+          rc=0
+          for f in src/HouseFlow.Web/wwwroot/js/*.js; do
+            node --check "$f" || rc=1
+          done
+          exit $rc
+
       # Tailwind CSS is compiled by the BuildTailwindCss MSBuild target in
       # HouseFlow.Web.csproj as part of the build below (Node is on PATH via
       # setup-node above), so no separate npm build step is needed.
