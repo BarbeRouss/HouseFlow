@@ -93,11 +93,9 @@ public record ExportDeviceDto(
 public record ExportMaintenanceDto(
     Guid Id,
     string Name,
-    string Periodicity,
-    int? CustomDays,
+    int? IntervalMonths,
     string Status,
     IReadOnlyList<ExportInterventionDto> Interventions,
-    int? CustomMonths = null,
     string ScheduleMode = "AfterLastTime",
     int? AnchorDay = null,
     int? AnchorMonth = null,

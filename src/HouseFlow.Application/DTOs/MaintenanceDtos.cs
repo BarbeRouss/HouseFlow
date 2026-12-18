@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 using HouseFlow.Application.Common;
 using HouseFlow.Core.Entities;
 
@@ -9,15 +10,9 @@ public record CreateMaintenanceRequestDto(
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Name must be between 1 and 200 characters")]
     string Name,
 
-    [Required(ErrorMessage = "Periodicity is required")]
-    [EnumDataType(typeof(Periodicity), ErrorMessage = "Invalid periodicity")]
-    Periodicity Periodicity,
-
-    [Range(1, 3650, ErrorMessage = "Custom days must be between 1 and 3650 (10 years)")]
-    int? CustomDays,
-
-    [Range(1, 120, ErrorMessage = "Custom months must be between 1 and 120 (10 years)")]
-    int? CustomMonths = null,
+    /// <summary>Calendar months between two due dates (1..120); null = « Sans période ».</summary>
+    [Range(1, Maintenance.MaxIntervalMonths, ErrorMessage = "Interval months must be between 1 and 120 (10 years)")]
+    int? IntervalMonths,
 
     /// <summary>R2 « Dernière intervention » choice; null = Unknown.</summary>
     LastInterventionDto? LastIntervention = null,
@@ -44,14 +39,13 @@ public record UpdateMaintenanceRequestDto(
     [StringLength(200, MinimumLength = 1, ErrorMessage = "Name must be between 1 and 200 characters")]
     string? Name,
 
-    [EnumDataType(typeof(Periodicity), ErrorMessage = "Invalid periodicity")]
-    Periodicity? Periodicity,
-
-    [Range(1, 3650, ErrorMessage = "Custom days must be between 1 and 3650 (10 years)")]
-    int? CustomDays,
-
-    [Range(1, 120, ErrorMessage = "Custom months must be between 1 and 120 (10 years)")]
-    int? CustomMonths = null,
+    /// <summary>
+    /// Calendar months between two due dates (1..120). Absent = unchanged; an explicit <c>null</c> = « Sans période »
+    /// (range checked by <see cref="MaintenanceSchedule.Validate"/>, a data annotation cannot see through
+    /// <see cref="Optional{T}"/>).
+    /// </summary>
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    Optional<int?> IntervalMonths = default,
 
     [EnumDataType(typeof(ScheduleMode), ErrorMessage = "Invalid schedule mode")]
     ScheduleMode? ScheduleMode = null,
@@ -70,7 +64,7 @@ public record UpdateMaintenanceRequestDto(
     string? Notes = null,
 
     /// <summary>
-    /// R2 « Dernière intervention » choice, only taken into account when the merged periodicity has a period and the
+    /// R2 « Dernière intervention » choice, only taken into account when the merged interval is not null and the
     /// type has no record yet (400 otherwise); null = not provided.
     /// </summary>
     LastInterventionDto? LastIntervention = null
@@ -79,9 +73,7 @@ public record UpdateMaintenanceRequestDto(
 public record MaintenanceDto(
     Guid Id,
     string Name,
-    Periodicity Periodicity,
-    int? CustomDays,
-    int? CustomMonths,
+    int? IntervalMonths,
     ScheduleMode ScheduleMode,
     int? AnchorDay,
     int? AnchorMonth,
@@ -95,9 +87,7 @@ public record MaintenanceDto(
 public record MaintenanceWithStatusDto(
     Guid Id,
     string Name,
-    Periodicity Periodicity,
-    int? CustomDays,
-    int? CustomMonths,
+    int? IntervalMonths,
     ScheduleMode ScheduleMode,
     int? AnchorDay,
     int? AnchorMonth,
@@ -106,7 +96,7 @@ public record MaintenanceWithStatusDto(
     DateTime CreatedAt,
     string Status, // up_to_date, pending, overdue (R1); none for a « Sans période » type
     DateTime? LastInterventionDate,
-    DateTime? NextDueDate, // R2 — null only for a « Sans période » type (Periodicity.None)
+    DateTime? NextDueDate, // R2 — null only for a « Sans période » type (IntervalMonths null)
     // Memo for the next occurrence, not the intervention notes.
     string? Notes = null
 );
@@ -155,13 +145,11 @@ public record DueDateDto(
     string Status, // pending, overdue (up_to_date only for DashboardDto.NextTask)
     DateTime NextDueDate,
     DateTime? LastInterventionDate,
-    string Periodicity,
+    int? IntervalMonths,
     string ScheduleMode,
     int? AnchorDay,
     int? AnchorMonth,
     int? AnchorYear,
-    int? CustomDays = null,
-    int? CustomMonths = null,
     bool CanLogInterventions = false,
     // The caller's R5 rights on the task's house (e.g. CanViewCosts for M3 opened from P07).
     CapabilitiesDto? Capabilities = null,

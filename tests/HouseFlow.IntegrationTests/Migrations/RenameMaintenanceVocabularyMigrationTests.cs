@@ -9,13 +9,15 @@ namespace HouseFlow.IntegrationTests.Migrations;
 
 /// <summary>
 /// The <c>RenameMaintenanceVocabulary</c> migration (#465) renames tables, columns, keys and indexes; it must never
-/// drop and recreate them. A database at the previous migration level, holding data, is migrated to the latest one
-/// and every row is still there, with the same ids.
+/// drop and recreate them. A database at the previous migration level, holding data, is migrated to this migration
+/// and every row is still there, with the same ids. (Migrating on to the latest level is not done here: later
+/// migrations reshape the maintenance columns, and have their own test.)
 /// </summary>
 [Collection("Integration")]
 public class RenameMaintenanceVocabularyMigrationTests
 {
     private const string PreviousMigration = "20261211142542_AddMaintenanceTypeAnchorYear";
+    private const string RenameMigration = "20261218081912_RenameMaintenanceVocabulary";
     private const string DatabaseName = "houseflow_rename_vocabulary_test";
 
     private readonly IntegrationTestFixture _fixture;
@@ -69,13 +71,16 @@ public class RenameMaintenanceVocabularyMigrationTests
                     VALUES ('{interventionId}', '2026-05-01T00:00:00Z', 120.50, 'Plombier', 'RAS', '{maintenanceId}', now());
                     """);
 
-                await context.Database.MigrateAsync();
+                await context.GetService<IMigrator>().MigrateAsync(RenameMigration);
             }
 
             await using var verify = new HouseFlowDbContext(options);
-            (await verify.Database.GetPendingMigrationsAsync()).Should().BeEmpty();
+            // The model is at the latest level, the database at the rename one: project the columns the rename level has.
+            (await verify.Database.GetAppliedMigrationsAsync()).Last().Should().Be(RenameMigration);
 
-            var maintenance = await verify.Maintenances.AsNoTracking().SingleAsync();
+            var maintenance = await verify.Maintenances.AsNoTracking()
+                .Select(m => new { m.Id, m.Name, m.DeviceId })
+                .SingleAsync();
             maintenance.Id.Should().Be(maintenanceId);
             maintenance.Name.Should().Be("Entretien annuel");
             maintenance.DeviceId.Should().Be(deviceId);
@@ -90,8 +95,8 @@ public class RenameMaintenanceVocabularyMigrationTests
             (await verify.HouseMembers.AsNoTracking().SingleAsync()).CanLogInterventions.Should().BeFalse();
 
             // The relation still works end to end, and the old names are gone.
-            (await verify.Maintenances.Include(m => m.Interventions).SingleAsync()).Interventions
-                .Should().ContainSingle().Which.Id.Should().Be(interventionId);
+            (await verify.Maintenances.Select(m => m.Interventions.Select(i => i.Id).ToList()).SingleAsync())
+                .Should().ContainSingle().Which.Should().Be(interventionId);
             await using var connection2 = new NpgsqlConnection(target.ConnectionString);
             await connection2.OpenAsync();
             (await ScalarAsync(connection2, """

@@ -41,10 +41,8 @@ public class DeviceService : IDeviceService
                 d.InstallDate,
                 d.CreatedAt,
                 MaintenancesCount = d.Maintenances.Count,
-                Periodicity = (Periodicity?)t.Periodicity,
                 TypeName = t.Name,
-                t.CustomDays,
-                t.CustomMonths,
+                t.IntervalMonths,
                 ScheduleMode = (ScheduleMode?)t.ScheduleMode,
                 t.AnchorDay,
                 t.AnchorMonth,
@@ -61,9 +59,9 @@ public class DeviceService : IDeviceService
             {
                 var first = g.First();
                 var snapshots = g
-                    .Where(r => r.Periodicity != null)
+                    .Where(r => r.TypeCreatedAt != null)
                     .Select(r => new MaintenanceSnapshot(
-                        Guid.Empty, r.TypeName ?? string.Empty, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
+                        Guid.Empty, r.TypeName ?? string.Empty, r.IntervalMonths,
                         r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, Guid.Empty,
                         r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastInterventionDate))
                     .ToList();
@@ -137,9 +135,7 @@ public class DeviceService : IDeviceService
             {
                 t.Id,
                 t.Name,
-                t.Periodicity,
-                t.CustomDays,
-                t.CustomMonths,
+                t.IntervalMonths,
                 t.ScheduleMode,
                 t.AnchorDay,
                 t.AnchorMonth,
@@ -152,7 +148,7 @@ public class DeviceService : IDeviceService
         ).ToListAsync();
 
         var snapshots = typeRows
-            .Select(r => new MaintenanceSnapshot(r.Id, r.Name, r.Periodicity, r.CustomDays, r.CustomMonths,
+            .Select(r => new MaintenanceSnapshot(r.Id, r.Name, r.IntervalMonths,
                 r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, deviceId,
                 r.CreatedAt, r.BaselineDueDate, r.LastInterventionDate, r.Notes))
             .ToList();

@@ -84,7 +84,7 @@ test.describe('Maintenance memo (#416)', () => {
 
   test('« C\'est fait » does not clear the memo', async ({ page, request }) => {
     const { s, deviceId } = await seed(request);
-    await createType(request, s, deviceId, { name: 'Contrôle pression', periodicity: 'Semestrial', lastIntervention: monthsAgo(12), notes: 'Racheter un manomètre' });
+    await createType(request, s, deviceId, { name: 'Contrôle pression', intervalMonths: 6, lastIntervention: monthsAgo(12), notes: 'Racheter un manomètre' });
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
     const r = row(page, 'Contrôle pression');

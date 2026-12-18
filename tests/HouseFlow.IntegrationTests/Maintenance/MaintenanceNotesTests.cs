@@ -45,14 +45,14 @@ public class MaintenanceNotesTests
     private static async Task<MaintenanceDto> CreateTypeAsync(HttpClient client, Guid deviceId, string? notes)
     {
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            new CreateMaintenanceRequestDto("Ramonage", Periodicity.Annual, null, Notes: notes));
+            new CreateMaintenanceRequestDto("Ramonage", 12, Notes: notes));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         return (await response.Content.ReadAsJsonAsync<MaintenanceDto>())!;
     }
 
     private static async Task<HttpResponseMessage> UpdateNotesAsync(HttpClient client, Guid maintenanceId, string? notes) =>
         await client.PutAsJsonAsync($"/api/v1/maintenances/{maintenanceId}",
-            new UpdateMaintenanceRequestDto(Name: null, Periodicity: null, CustomDays: null, Notes: notes));
+            new UpdateMaintenanceRequestDto(Name: null, Notes: notes));
 
     private static async Task<MaintenanceWithStatusDto> ListedAsync(HttpClient client, Guid deviceId, Guid maintenanceId)
     {
@@ -106,7 +106,7 @@ public class MaintenanceNotesTests
         ok.Notes.Should().HaveLength(2000);
 
         var tooLong = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            new CreateMaintenanceRequestDto("Trop long", Periodicity.Annual, null, Notes: new string('a', 2001)));
+            new CreateMaintenanceRequestDto("Trop long", 12, Notes: new string('a', 2001)));
         tooLong.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -119,9 +119,9 @@ public class MaintenanceNotesTests
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices",
             new CreateDeviceRequestDto(
                 maintenance: new DeviceMaintenanceRequestDto(
-                    customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                    intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
                     lastIntervention: new LastInterventionDto(null, LastInterventionKind.Unknown, null, null),
-                    notes: "Penser au filtre", name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                    notes: "Penser au filtre", name: "Entretien annuel"),
                 name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null));
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -155,7 +155,7 @@ public class MaintenanceNotesTests
 
         // Another field only: the memo (absent or null in the body) is untouched.
         var response = await client.PutAsJsonAsync($"/api/v1/maintenances/{type.Id}",
-            new UpdateMaintenanceRequestDto(Name: "Ramonage annuel", Periodicity: null, CustomDays: null));
+            new UpdateMaintenanceRequestDto(Name: "Ramonage annuel"));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         (await response.Content.ReadAsJsonAsync<MaintenanceDto>())!.Notes.Should().Be("À garder");
@@ -210,7 +210,7 @@ public class MaintenanceNotesTests
         var (client, deviceId) = await CreateClientWithDeviceAsync();
         // « Plus ancien »: due today, so the type is a task to handle.
         var due = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            new CreateMaintenanceRequestDto("En retard", Periodicity.Annual, null,
+            new CreateMaintenanceRequestDto("En retard", 12,
                 LastIntervention: new LastInterventionDto(null, LastInterventionKind.Older, null, null), Notes: "Mémo de la tâche due"));
         var dueType = await due.Content.ReadAsJsonAsync<MaintenanceDto>();
 
@@ -223,7 +223,7 @@ public class MaintenanceNotesTests
         // Nothing to handle: the dashboard shows the next up-to-date task, memo included.
         var (client2, deviceId2) = await CreateClientWithDeviceAsync();
         var upToDate = await client2.PostAsJsonAsync($"/api/v1/devices/{deviceId2}/maintenances",
-            new CreateMaintenanceRequestDto("À jour", Periodicity.Annual, null,
+            new CreateMaintenanceRequestDto("À jour", 12,
                 LastIntervention: new LastInterventionDto(null, LastInterventionKind.Month, DateTime.UtcNow.Month, DateTime.UtcNow.Year), Notes: "Mémo de la prochaine"));
         upToDate.StatusCode.Should().Be(HttpStatusCode.Created);
         var dashboard2 = await (await client2.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();

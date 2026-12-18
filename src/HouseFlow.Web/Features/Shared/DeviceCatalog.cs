@@ -14,26 +14,14 @@ namespace HouseFlow.Web.Features.Shared;
 /// </summary>
 public static class DeviceCatalog
 {
-    /// <summary>A catalogue type and its suggested maintenance (name key + periodicity in months).</summary>
+    /// <summary>A catalogue type and its suggested maintenance (name key + interval in months).</summary>
     public sealed record Entry(string Id, string Value, string LabelKey, string TaskKey, int Months)
     {
-        /// <summary>API periodicity of the suggested maintenance (12 → Annual, 6 → Semestrial, 24 → Biennial).</summary>
-        public string Periodicity => Months switch
-        {
-            12 => Periodicities.Annual,
-            6 => Periodicities.Semestrial,
-            24 => Periodicities.Biennial,
-            3 => Periodicities.Quarterly,
-            1 => Periodicities.Monthly,
-            _ => Periodicities.Custom,
-        };
-
         /// <summary>Request creating the suggested maintenance (P06), with the « Dernière intervention » choice (R2).</summary>
         public CreateMaintenanceRequest MaintenanceRequest(Func<string, string> translate, LastIntervention? last) => new()
         {
             Name = translate(TaskKey),
-            Periodicity = Periodicity,
-            CustomMonths = Periodicity == Periodicities.Custom ? Months : null,
+            IntervalMonths = Months,
             LastIntervention = last,
         };
     }

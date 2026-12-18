@@ -27,22 +27,21 @@ public sealed record MaintenanceRowItem
     public string? Status { get; init; }
     public string? NextDueDate { get; init; }
     public string? LastInterventionDate { get; init; }
-    public string Periodicity { get; init; } = PeriodicityRules.Annual;
-    public int? CustomMonths { get; init; }
-    public int? CustomDays { get; init; }
+    /// <summary>Calendar months between two due dates; null = « Sans période ».</summary>
+    public int? IntervalMonths { get; init; } = 12;
     /// <summary>AfterLastTime (default) | FixedDate — see <see cref="ScheduleModes"/>.</summary>
     public string ScheduleMode { get; init; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; init; }
     public int? AnchorMonth { get; init; }
-    /// <summary>Year of the first occurrence of a 2 ans / Autre « À date fixe » grid; null otherwise.</summary>
+    /// <summary>Year of the first occurrence of a « À date fixe » grid whose interval does not divide 12 months (2 ans, Autre); null otherwise.</summary>
     public int? AnchorYear { get; init; }
     /// <summary>Memo for the next occurrence (not the intervention notes); null = none.</summary>
     public string? Notes { get; init; }
 
-    public bool IsFixedDate => PeriodicityRules.IsFixedDate(ScheduleMode);
+    public bool IsFixedDate => IntervalRules.IsFixedDate(ScheduleMode);
 
     /// <summary>False for « Sans période »: no due date, no status, never « En retard ».</summary>
-    public bool HasPeriod => PeriodicityRules.HasPeriod(Periodicity);
+    public bool HasPeriod => IntervalRules.HasPeriod(IntervalMonths);
 
     /// <summary>« C'est fait », M3 create / edit (owner, RW, tenant with the right).</summary>
     public bool CanLog { get; init; }
@@ -56,10 +55,7 @@ public sealed record MaintenanceRowItem
     /// <summary>Provider and cost fields in M3.</summary>
     public bool CanViewCosts { get; init; } = true;
 
-    public DueStatus? DueStatus => StatusRules.ForMaintenance(Periodicity, Status, NextDueDate, PeriodMonths);
-
-    /// <summary>Period in months (a legacy day-based custom period is rounded to whole months), for the status window.</summary>
-    private int PeriodMonths => PeriodicityRules.Months(Periodicity, CustomMonths) ?? Math.Max(1, (CustomDays ?? 365) / 30);
+    public DueStatus? DueStatus => StatusRules.ForMaintenance(IntervalMonths, Status, NextDueDate);
 
     /// <summary>P07 row: rights from the task's <see cref="DueDate.Capabilities"/> (none → read-only).</summary>
     public static MaintenanceRowItem From(DueDate t) => new()
@@ -73,9 +69,7 @@ public sealed record MaintenanceRowItem
         Status = t.Status,
         NextDueDate = t.NextDueDate,
         LastInterventionDate = t.LastInterventionDate,
-        Periodicity = t.Periodicity,
-        CustomMonths = t.CustomMonths,
-        CustomDays = t.CustomDays,
+        IntervalMonths = t.IntervalMonths,
         ScheduleMode = t.ScheduleMode,
         AnchorDay = t.AnchorDay,
         AnchorMonth = t.AnchorMonth,
@@ -98,9 +92,7 @@ public sealed record MaintenanceRowItem
         Status = t.Status,
         NextDueDate = t.NextDueDate,
         LastInterventionDate = t.LastInterventionDate,
-        Periodicity = t.Periodicity,
-        CustomMonths = t.CustomMonths,
-        CustomDays = t.CustomDays,
+        IntervalMonths = t.IntervalMonths,
         ScheduleMode = t.ScheduleMode,
         AnchorDay = t.AnchorDay,
         AnchorMonth = t.AnchorMonth,
@@ -117,7 +109,7 @@ public sealed record MaintenanceRowItem
     /// « Sans période » ones — most recently done first, never recorded last, ties by name.
     /// </summary>
     public static List<MaintenanceRowItem> Sort(IEnumerable<MaintenanceRowItem> items) =>
-        MaintenanceOrder.Sort(items, i => i.Periodicity, i => i.NextDueDate, i => i.LastInterventionDate, i => i.Name);
+        MaintenanceOrder.Sort(items, i => i.IntervalMonths, i => i.NextDueDate, i => i.LastInterventionDate, i => i.Name);
 
     /// <summary>
     /// R2 next due date once a record dated <paramref name="done"/> exists: counted from the latest
@@ -127,6 +119,6 @@ public sealed record MaintenanceRowItem
     {
         var last = DateFormatter.ParseDate(LastInterventionDate);
         var from = last is { } l && l > done ? l : done;
-        return PeriodicityRules.NextDue(from, Periodicity, CustomMonths, CustomDays, ScheduleMode, AnchorDay, AnchorMonth, AnchorYear);
+        return IntervalRules.NextDue(from, IntervalMonths, ScheduleMode, AnchorDay, AnchorMonth, AnchorYear);
     }
 }

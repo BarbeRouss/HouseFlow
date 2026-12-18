@@ -44,10 +44,10 @@ public static class StatusRules
 
     /// <summary>
     /// Status of a maintenance row: the API one, else computed from the due date. Null for a « Sans période » maintenance
-    /// (<see cref="PeriodicityRules.None"/>): it has no status, whatever the API or a stale date says.
+    /// (no interval): it has no status, whatever the API or a stale date says.
     /// </summary>
-    public static DueStatus? ForMaintenance(string? periodicity, string? apiStatus, string? nextDueDate, int periodMonths) =>
-        !PeriodicityRules.HasPeriod(periodicity) ? null : FromApi(apiStatus) ?? Compute(nextDueDate, periodMonths);
+    public static DueStatus? ForMaintenance(int? intervalMonths, string? apiStatus, string? nextDueDate) =>
+        intervalMonths is not { } months ? null : FromApi(apiStatus) ?? Compute(nextDueDate, months);
 
     /// <summary>Maps the API status strings (<c>overdue</c>, <c>pending</c>, <c>up_to_date</c>).</summary>
     public static DueStatus? FromApi(string? status) => status?.Trim().ToLowerInvariant() switch

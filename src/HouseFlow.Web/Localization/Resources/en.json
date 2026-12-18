@@ -174,7 +174,6 @@
     "add": "Add maintenance",
     "everyYears": "{count, plural, one {Every year} other {Every {count} years}}",
     "everyMonths": "{count, plural, one {Every month} other {Every {count} months}}",
-    "everyDays": "{count, plural, one {Every day} other {Every {count} days}}",
     "fixedBadge": "On a fixed date",
     "fixedMonthly": "On the {day} of every month",
     "fixedYearly": "Every year on {month} {day}",

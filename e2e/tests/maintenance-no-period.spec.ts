@@ -56,9 +56,9 @@ test.describe('Maintenance without period (#420)', () => {
 
   test('listed after the maintenances with a due date, recorded ones first, and editable back to a period', async ({ page, request }) => {
     const { s, deviceId } = await seed(request);
-    await createType(request, s, deviceId, { name: 'Test annuel', periodicity: 'Annual', lastIntervention: monthsAgo(11) });
-    await createType(request, s, deviceId, { name: 'Zéro mémoire', periodicity: 'None' });
-    await createType(request, s, deviceId, { name: 'Ampoule', periodicity: 'None' });
+    await createType(request, s, deviceId, { name: 'Test annuel', intervalMonths: 12, lastIntervention: monthsAgo(11) });
+    await createType(request, s, deviceId, { name: 'Zéro mémoire', intervalMonths: null });
+    await createType(request, s, deviceId, { name: 'Ampoule', intervalMonths: null });
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
     // With a due date first, then « Sans période » (never recorded: by name).
@@ -91,7 +91,7 @@ test.describe('Maintenance without period (#420)', () => {
 
   test('a house with only « Sans période » maintenances has no status; the home page lists nothing to handle', async ({ page, request }) => {
     const { s, houseId, deviceId } = await seed(request);
-    await createType(request, s, deviceId, { name: 'Piles', periodicity: 'None' });
+    await createType(request, s, deviceId, { name: 'Piles', intervalMonths: null });
 
     await openAs(page, s, `/fr/houses/${houseId}`);
     const device = page.getByTestId('device-row');

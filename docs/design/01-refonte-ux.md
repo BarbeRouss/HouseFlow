@@ -23,7 +23,7 @@
 - Toujours afficher pastille + libellé texte, jamais la couleur seule.
 
 **R2 · Échéance suivante**
-- Après un enregistrement : `nextDueDate = date de réalisation + périodicité`.
+- Après un enregistrement : `nextDueDate = date de réalisation + intervalle`.
 - Dernier entretien saisi à la création (mois + année) : un enregistrement est créé au **1er du mois choisi**, avec la note « Date approximative (mois) ».
 - « Je ne sais pas » : aucun enregistrement, `nextDueDate = createdAt + 30 j`.
 - « Plus ancien » : aucun enregistrement, `nextDueDate = createdAt`.
@@ -185,7 +185,7 @@ Le collaborateur RW ouvre M5 en mode restreint : liste des membres en lecture se
   - Liste des appareils, triée par statut. « Ajouter » → M2.
 - [ ] **P10 Appareil** `/devices/{id}`
   - Fil d'Ariane « Maisons › {maison} › {appareil} » (« ‹ {maison} » sous 640 px).
-  - Lignes C3 des entretiens, avec la périodicité en toutes lettres.
+  - Lignes C3 des entretiens, avec l'intervalle en toutes lettres.
   - Historique avec les colonnes date · entretien · prestataire · coût, et un total. Clic sur une ligne → M3.
   - Supprimer le bloc « statistiques » en dégradé.
   - Menu ⋯ : M2 / M6.

@@ -329,7 +329,7 @@
     /// <summary>"Tous les ans" / "Tous les 6 mois" (card subtitle when unchecked).</summary>
     private string Frequency(int months)
     {
-        var (key, count) = PeriodicityRules.Words(PeriodicityRules.Custom, months, null);
+        var (key, count) = IntervalRules.Words(months);
         return T(key, new { count });
     }
 
@@ -353,8 +353,8 @@
             // the remaining rows only.
             foreach (var row in _rows.ToList())
             {
-                // The catalogue entry with the edited frequency builds the request (Annual /
-                // Semestrial / Quarterly / Biennial); the edited name replaces the default one.
+                // The catalogue entry with the edited frequency builds the request (its
+                // interval in months); the edited name replaces the default one.
                 var name = DisplayName(row);
                 var entry = row.Entry with { Months = row.Months };
                 await Api.CreateDeviceAsync(_house.Id, new CreateDeviceRequest

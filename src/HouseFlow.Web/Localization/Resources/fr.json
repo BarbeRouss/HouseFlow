@@ -174,7 +174,6 @@
     "add": "Ajouter un entretien",
     "everyYears": "{count, plural, one {Tous les ans} other {Tous les {count} ans}}",
     "everyMonths": "{count, plural, one {Tous les mois} other {Tous les {count} mois}}",
-    "everyDays": "{count, plural, one {Tous les jours} other {Tous les {count} jours}}",
     "fixedBadge": "À date fixe",
     "fixedMonthly": "Le {day} de chaque mois",
     "fixedYearly": "Chaque année le {day} {month}",

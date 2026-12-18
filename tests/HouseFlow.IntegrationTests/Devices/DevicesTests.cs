@@ -183,9 +183,9 @@ public class DevicesTests
         var nextMonth = DateTime.UtcNow.AddMonths(2);
         var request = new CreateDeviceRequestDto(
             maintenance: new DeviceMaintenanceRequestDto(
-                customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
                 lastIntervention: new LastInterventionDto(null, LastInterventionKind.Month, nextMonth.Month, nextMonth.Year),
-                notes: null, name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                notes: null, name: "Entretien annuel"),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
@@ -202,9 +202,9 @@ public class DevicesTests
         var day = ParisClock.Today().AddMonths(-1).AddDays(-2);
         var request = new CreateDeviceRequestDto(
             maintenance: new DeviceMaintenanceRequestDto(
-                customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
                 lastIntervention: new LastInterventionDto(day, LastInterventionKind.Date, null, null),
-                notes: null, name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                notes: null, name: "Entretien annuel"),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
@@ -223,9 +223,9 @@ public class DevicesTests
         var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
         var request = new CreateDeviceRequestDto(
             maintenance: new DeviceMaintenanceRequestDto(
-                customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
                 lastIntervention: new LastInterventionDto(ParisClock.Today().AddDays(1), LastInterventionKind.Date, null, null),
-                notes: null, name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+                notes: null, name: "Entretien annuel"),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);

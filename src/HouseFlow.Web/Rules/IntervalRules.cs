@@ -1,90 +1,54 @@
+using HouseFlow.Web.Api;
+
 namespace HouseFlow.Web.Rules;
 
 /// <summary>
-/// Maintenance periodicity (M4, P10 subtitles, R2 next due date). Mirrors the API values
-/// (Annual | Semestrial | Quarterly | Monthly | Biennial | Custom with customMonths, legacy
-/// customDays | None = « Sans période », no due date nor status) and the backend <c>MaintenanceCalculatorService.CalculateNextDueDate</c>.
+/// Maintenance interval (M4, P10 subtitles, R2 next due date): the number of calendar months between two due dates, as the
+/// API carries it (<c>intervalMonths</c>; null = « Sans période », no due date nor status). The frequencies of the UI
+/// (1 mois, 3 mois, 6 mois, 1 an, 2 ans, Autre, Aucune) are only a presentation of that number. Mirrors the backend
+/// <c>MaintenanceSchedule</c> (same unit cases).
 /// </summary>
-public static class PeriodicityRules
+public static class IntervalRules
 {
-    public const string Annual = "Annual";
-    public const string Semestrial = "Semestrial";
-    public const string Quarterly = "Quarterly";
-    public const string Monthly = "Monthly";
-    public const string Biennial = "Biennial";
-    public const string Custom = "Custom";
-
-    /// <summary>« Sans période »: a one-off intervention, no rhythm, hence no due date and no status.</summary>
-    public const string None = "None";
+    /// <summary>Upper bound of the interval accepted by the API (10 years).</summary>
+    public const int MaxMonths = 120;
 
     /// <summary>False for « Sans période »: nothing is due, nothing is overdue.</summary>
-    public static bool HasPeriod(string? periodicity) => periodicity != None;
+    public static bool HasPeriod(int? intervalMonths) => intervalMonths is not null;
 
-    /// <summary>Period length in months; null for a legacy day-based custom period.</summary>
-    public static int? Months(string? periodicity, int? customMonths) => periodicity switch
-    {
-        Annual => 12,
-        Biennial => 24,
-        Semestrial => 6,
-        Quarterly => 3,
-        Monthly => 1,
-        Custom => customMonths,
-        None => null,
-        _ => 12,
-    };
+    /// <summary>True for the intervals of the frequency select (1 mois, 3 mois, 6 mois, 1 an, 2 ans); any other is « Autre ».</summary>
+    public static bool IsPreset(int? intervalMonths) => intervalMonths is 1 or 3 or 6 or 12 or 24;
 
-    public const string AfterLastTime = "AfterLastTime";
-    public const string FixedDate = "FixedDate";
-
-    public static bool IsFixedDate(string? scheduleMode) => scheduleMode == FixedDate;
+    public static bool IsFixedDate(string? scheduleMode) => scheduleMode == ScheduleModes.FixedDate;
 
     /// <summary>
-    /// Months between two occurrences of the « À date fixe » grid (1, 3, 6, 12, 24, or <paramref name="customMonths"/> for
-    /// Custom); null when the periodicity has none (« Sans période », or a legacy Custom interval in days).
-    /// </summary>
-    public static int? GridMonths(string? periodicity, int? customMonths = null) => periodicity switch
-    {
-        Monthly => 1,
-        Quarterly => 3,
-        Semestrial => 6,
-        Annual => 12,
-        Biennial => 24,
-        Custom when customMonths is >= 1 => customMonths,
-        _ => null,
-    };
-
-    /// <summary>
-    /// True when the « À date fixe » grid needs the year of its first occurrence (2 ans, Autre): the month alone does
+    /// True when the « À date fixe » grid needs the year of its first occurrence (2 ans, 7 mois…): the month alone does
     /// not place occurrences that are not a divisor of 12 months apart. Mirrors <c>MaintenanceSchedule.UsesAnchorYear</c>.
     /// </summary>
-    public static bool UsesAnchorYear(string? periodicity) => periodicity is Biennial or Custom;
+    public static bool UsesAnchorYear(int intervalMonths) => 12 % intervalMonths != 0;
 
     /// <summary>
     /// R2: next due date after a record made on <paramref name="done"/>. « Après la dernière fois » (default): the
-    /// date + the period. « À date fixe »: the occurrence after the one the record covers — the occurrence nearest to
+    /// date + the interval. « À date fixe »: the occurrence after the one the record covers — the occurrence nearest to
     /// its date, the upcoming one on a tie. Mirrors <c>MaintenanceSchedule.NextDue</c> on the backend (same unit cases).
     /// </summary>
     public static DateOnly NextDue(
-        DateOnly done, string? periodicity, int? customMonths, int? customDays,
-        string? scheduleMode = null, int? anchorDay = null, int? anchorMonth = null, int? anchorYear = null)
+        DateOnly done, int? intervalMonths, string? scheduleMode = null,
+        int? anchorDay = null, int? anchorMonth = null, int? anchorYear = null)
     {
-        if (!HasPeriod(periodicity))
+        if (intervalMonths is not { } step)
             throw new InvalidOperationException("A maintenance without period has no due date.");
-        if (IsFixedDate(scheduleMode) && GridMonths(periodicity, customMonths) is { } step)
-        {
-            var previous = LastOccurrenceOnOrBefore(done, step, anchorDay, anchorMonth, anchorYear);
-            var next = OccurrenceAfter(done, step, anchorDay, anchorMonth, anchorYear);
-            var covered = done.DayNumber - previous.DayNumber < next.DayNumber - done.DayNumber ? previous : next;
-            return OccurrenceAfter(covered, step, anchorDay, anchorMonth, anchorYear);
-        }
-        if (Months(periodicity, customMonths) is { } m) return done.AddMonths(m);
-        return done.AddDays(customDays is > 0 ? customDays.Value : 365);
+        if (!IsFixedDate(scheduleMode)) return done.AddMonths(step);
+        var previous = LastOccurrenceOnOrBefore(done, step, anchorDay, anchorMonth, anchorYear);
+        var next = OccurrenceAfter(done, step, anchorDay, anchorMonth, anchorYear);
+        var covered = done.DayNumber - previous.DayNumber < next.DayNumber - done.DayNumber ? previous : next;
+        return OccurrenceAfter(covered, step, anchorDay, anchorMonth, anchorYear);
     }
 
     /// <summary>First grid occurrence on or after <paramref name="date"/> (« Je ne sais pas »: from creation + 30 days).</summary>
     public static DateOnly FirstOccurrenceOnOrAfter(
-        DateOnly date, string? periodicity, int? anchorDay, int? anchorMonth, int? anchorYear = null, int? customMonths = null) =>
-        GridMonths(periodicity, customMonths) is { } step ? OccurrenceAfter(date.AddDays(-1), step, anchorDay, anchorMonth, anchorYear) : date;
+        DateOnly date, int intervalMonths, int? anchorDay, int? anchorMonth, int? anchorYear = null) =>
+        OccurrenceAfter(date.AddDays(-1), intervalMonths, anchorDay, anchorMonth, anchorYear);
 
     /// <summary>Earliest reference date of the « À date fixe » picker: the API takes an anchor year from 2000.</summary>
     public static readonly DateOnly MinAnchorDate = new(2000, 1, 1);
@@ -93,23 +57,22 @@ public static class PeriodicityRules
     public static DateOnly MaxAnchorDate(DateOnly today) => today.AddYears(10);
 
     /// <summary>
-    /// The « À date fixe » anchor (day, month, year) a reference date stands for, for a frequency picked with the date picker
+    /// The « À date fixe » anchor (day, month, year) a reference date stands for, for an interval picked with the date picker
     /// (everything but 1 mois, which asks the day alone): 3 / 6 / 12 months only keep the day and the month (the year does not
-    /// change the grid); 2 ans and Autre also keep the year, which sets the phase (« every 2 years from 2027 »).
+    /// change the grid); 2 ans and Autre also keep the year when it sets the phase (« every 2 years from 2027 »).
     /// </summary>
-    public static (int Day, int Month, int? Year) ToAnchor(DateOnly date, string? periodicity) =>
-        (date.Day, date.Month, UsesAnchorYear(periodicity) ? date.Year : null);
+    public static (int Day, int Month, int? Year) ToAnchor(DateOnly date, int intervalMonths) =>
+        (date.Day, date.Month, UsesAnchorYear(intervalMonths) ? date.Year : null);
 
     /// <summary>
     /// The reference date shown when an existing type is edited. 3 / 6 / 12 months: the next grid occurrence from
     /// <paramref name="today"/> (the stored anchor has no year). 2 ans / Autre: the stored first occurrence, its day brought back
     /// to the last day of a shorter month (29 February of a non-leap year → 28 February).
     /// </summary>
-    public static DateOnly ToDate(
-        int day, int month, int? year, string? periodicity, DateOnly today, int? customMonths = null) =>
-        UsesAnchorYear(periodicity) && year is { } y
+    public static DateOnly ToDate(int day, int month, int? year, int intervalMonths, DateOnly today) =>
+        UsesAnchorYear(intervalMonths) && year is { } y
             ? new DateOnly(y, month, Math.Min(day, DateTime.DaysInMonth(y, month)))
-            : FirstOccurrenceOnOrAfter(today, periodicity, day, month, year, customMonths);
+            : FirstOccurrenceOnOrAfter(today, intervalMonths, day, month, year);
 
     // Occurrences sit on month indexes (year * 12 + month - 1) congruent to the anchor modulo the step. With an anchor
     // year the first occurrence itself is the reference (any step); without one the month alone places the grid, which
@@ -154,23 +117,23 @@ public static class PeriodicityRules
     /// occurrence: « Tous les 2 ans, à partir du 1er octobre 2027 » (key <c>fixedEveryFrom</c>).
     /// </summary>
     public static string FixedDateLabel(
-        string? periodicity, int? anchorDay, int? anchorMonth, string? locale, Func<string, object?, string> t,
-        int? anchorYear = null, int? customMonths = null)
+        int intervalMonths, int? anchorDay, int? anchorMonth, string? locale, Func<string, object?, string> t,
+        int? anchorYear = null)
     {
         var day = OrdinalDay(anchorDay ?? 1, locale);
         var month = anchorMonth is >= 1 and <= 12
             ? new DateOnly(2001, anchorMonth.Value, 1).ToString("MMMM", DateFormatter.Culture(locale))
             : "";
-        if (UsesAnchorYear(periodicity) && anchorYear is { } year)
+        if (UsesAnchorYear(intervalMonths) && anchorYear is { } year)
         {
-            var (key, count) = Words(periodicity, customMonths, null);
+            var (key, count) = Words(intervalMonths);
             return t("maintenance.fixedEveryFrom", new { period = t(key, new { count }), day, month, year = year.ToString() });
         }
-        return periodicity switch
+        return intervalMonths switch
         {
-            Monthly => t("maintenance.fixedMonthly", new { day }),
-            Annual => t("maintenance.fixedYearly", new { day, month }),
-            _ => t("maintenance.fixedEvery", new { count = GridMonths(periodicity, customMonths) ?? 0, day, month }),
+            1 => t("maintenance.fixedMonthly", new { day }),
+            12 => t("maintenance.fixedYearly", new { day, month }),
+            _ => t("maintenance.fixedEvery", new { count = intervalMonths, day, month }),
         };
     }
 
@@ -185,12 +148,8 @@ public static class PeriodicityRules
     /// <summary>
     /// "Tous les ans" / "Tous les 6 mois" / "Tous les 2 ans": translation key + count.
     /// Whole years are said in years (24 months → "Tous les 2 ans").
-    /// Keys: <c>maintenance.everyYears</c>, <c>maintenance.everyMonths</c>, <c>maintenance.everyDays</c>.
+    /// Keys: <c>maintenance.everyYears</c>, <c>maintenance.everyMonths</c>.
     /// </summary>
-    public static (string Key, int Count) Words(string? periodicity, int? customMonths, int? customDays)
-    {
-        if (Months(periodicity, customMonths) is { } m)
-            return m % 12 == 0 ? ("maintenance.everyYears", m / 12) : ("maintenance.everyMonths", m);
-        return ("maintenance.everyDays", customDays ?? 0);
-    }
+    public static (string Key, int Count) Words(int intervalMonths) =>
+        intervalMonths % 12 == 0 ? ("maintenance.everyYears", intervalMonths / 12) : ("maintenance.everyMonths", intervalMonths);
 }

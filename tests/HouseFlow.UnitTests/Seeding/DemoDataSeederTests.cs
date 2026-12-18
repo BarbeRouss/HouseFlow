@@ -83,17 +83,17 @@ public class DemoDataSeederTests
         devices.Single(d => d.Name == "Chaudière").Should().Match<Device>(d => d.Brand == "Viessmann" && d.Model == "Vitodens 100");
         devices.Single(d => d.Name == "Détecteur de fumée").Brand.Should().BeNull();
 
-        // Periodicities, memo.
+        // Intervals, memo.
         var types = await context.Maintenances.ToListAsync();
-        types.Single(t => t.Name == "Entretien annuel").Periodicity.Should().Be(Periodicity.Annual);
-        types.Single(t => t.Name == "Nettoyage des bouches").Periodicity.Should().Be(Periodicity.Semestrial);
-        types.Single(t => t.Name == "Contrôle du circuit").Periodicity.Should().Be(Periodicity.Biennial);
-        types.Single(t => t.Name == "Groupe de sécurité").Periodicity.Should().Be(Periodicity.Biennial);
+        types.Single(t => t.Name == "Entretien annuel").IntervalMonths.Should().Be(12);
+        types.Single(t => t.Name == "Nettoyage des bouches").IntervalMonths.Should().Be(6);
+        types.Single(t => t.Name == "Contrôle du circuit").IntervalMonths.Should().Be(24);
+        types.Single(t => t.Name == "Groupe de sécurité").IntervalMonths.Should().Be(24);
         // « À date fixe » every 2 years: the grid starts on the day of the last visit (5 months ago).
         types.Single(t => t.Name == "Contrôle du circuit").Should().Match<Maintenance>(t =>
             t.ScheduleMode == ScheduleMode.FixedDate && t.AnchorYear != null && t.AnchorMonth != null && t.AnchorDay != null);
         types.Single(t => t.Name == "Groupe de sécurité").ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
-        types.Single(t => t.Name == "Remplacement de la batterie").Periodicity.Should().Be(Periodicity.None);
+        types.Single(t => t.Name == "Remplacement de la batterie").IntervalMonths.Should().BeNull();
         types.Single(t => t.Name == "Ramonage").Notes.Should().Be("Prévoir le ramoneur avant la saison de chauffe");
         types.Where(t => t.Name != "Ramonage").Should().OnlyContain(t => t.Notes == null);
     }
@@ -264,7 +264,7 @@ public class DemoDataSeederTests
         rows.AddRange((await c.Devices.ToListAsync()).Select(d =>
             $"device|{d.Id}|{d.HouseId}|{d.Name}|{d.Type}|{d.Brand}|{d.Model}|{d.CreatedAt:O}"));
         rows.AddRange((await c.Maintenances.ToListAsync()).Select(t =>
-            $"type|{t.Id}|{t.DeviceId}|{t.Name}|{t.Periodicity}|{t.Notes}|{t.BaselineDueDate:O}|{t.CreatedAt:O}"));
+            $"type|{t.Id}|{t.DeviceId}|{t.Name}|{t.IntervalMonths}|{t.Notes}|{t.BaselineDueDate:O}|{t.CreatedAt:O}"));
         rows.AddRange((await c.Interventions.ToListAsync()).Select(i =>
             $"record|{i.Id}|{i.MaintenanceId}|{i.Date:O}|{i.Cost}|{i.Provider}|{i.Notes}|{i.CreatedAt:O}"));
         rows.Sort(StringComparer.Ordinal);

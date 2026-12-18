@@ -45,8 +45,7 @@ public class MaintenancesTests
 
     private static CreateMaintenanceRequestDto CreateValidMaintenanceRequest(string? name = null) => new(
         Name: name ?? $"Entretien {Guid.NewGuid().ToString("N")[..8]}",
-        Periodicity: Periodicity.Annual,
-        CustomDays: null
+        IntervalMonths: 12
     );
 
     #region Create Maintenance Type Tests
@@ -68,7 +67,7 @@ public class MaintenancesTests
         maintenance.Should().NotBeNull();
         maintenance!.Id.Should().NotBeEmpty();
         maintenance.Name.Should().Be("Revision Annuelle");
-        maintenance.Periodicity.Should().Be(Periodicity.Annual);
+        maintenance.IntervalMonths.Should().Be(12);
         maintenance.DeviceId.Should().Be(deviceId);
     }
 
@@ -112,8 +111,7 @@ public class MaintenancesTests
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var request = new CreateMaintenanceRequestDto(
             Name: "",
-            Periodicity: Periodicity.Annual,
-            CustomDays: null
+            IntervalMonths: 12
         );
 
         // Act
@@ -123,16 +121,15 @@ public class MaintenancesTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    [Fact]
-    public async Task CreateMaintenance_WithCustomPeriodicityNoCustomDays_Returns400BadRequest()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(121)]
+    public async Task CreateMaintenance_WithIntervalMonthsOutOfRange_Returns400BadRequest(int intervalMonths)
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-        var request = new CreateMaintenanceRequestDto(
-            Name: "Custom Sans Jours",
-            Periodicity: Periodicity.Custom,
-            CustomDays: null // Custom periodicity requires an explicit number of days
-        );
+        var request = new CreateMaintenanceRequestDto(Name: "Hors bornes", IntervalMonths: intervalMonths); // 1..120 months
 
         // Act
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", request);
@@ -144,14 +141,13 @@ public class MaintenancesTests
     #endregion
 
     [Fact]
-    public async Task CreateMaintenance_WithCustomPeriodicity_UsesCustomDays()
+    public async Task CreateMaintenance_WithIntervalMonths_UsesIntervalMonths()
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var request = new CreateMaintenanceRequestDto(
-            Name: "Entretien Custom",
-            Periodicity: Periodicity.Custom,
-            CustomDays: 45
+            Name: "Entretien 18 mois",
+            IntervalMonths: 18
         );
 
         // Create maintenance type
@@ -159,7 +155,8 @@ public class MaintenancesTests
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log maintenance today
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: null, notes: null);
+        var logDate = DateTime.UtcNow;
+        var logRequest = new CreateInterventionRequestDto(date: logDate, cost: 100m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
@@ -169,31 +166,30 @@ public class MaintenancesTests
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var type = types!.First(t => t.Id == createdType.Id);
-        type.Periodicity.Should().Be(Periodicity.Custom);
-        type.CustomDays.Should().Be(45);
+        type.IntervalMonths.Should().Be(18);
         type.NextDueDate.Should().NotBe(default);
-        // Next due should be 45 days from now (Custom periodicity)
-        type.NextDueDate!.Value.Date.Should().Be(DateTime.UtcNow.AddDays(45).Date);
-        type.Status.Should().Be("up_to_date"); // 45 days > 30 days threshold
+        // Next due should be 18 calendar months after the record
+        type.NextDueDate!.Value.Date.Should().Be(logDate.Date.AddMonths(18));
+        type.Status.Should().Be("up_to_date");
     }
 
     [Fact]
-    public async Task CreateMaintenance_WithCustomPeriodicity_CalculatesOverdueCorrectly()
+    public async Task CreateMaintenance_WithIntervalMonths_CalculatesOverdueCorrectly()
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
         var request = new CreateMaintenanceRequestDto(
-            Name: "Entretien Custom Court",
-            Periodicity: Periodicity.Custom,
-            CustomDays: 15
+            Name: "Entretien 2 mois",
+            IntervalMonths: 2
         );
 
         // Create maintenance type
         var createResponse = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", request);
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
-        // Log maintenance 20 days ago (should be overdue with 15-day custom period)
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-20), cost: 100m, provider: null, notes: null);
+        // Log maintenance 3 months ago (should be overdue with a 2-month interval)
+        var logDate = DateTime.UtcNow.AddMonths(-3);
+        var logRequest = new CreateInterventionRequestDto(date: logDate, cost: 100m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
@@ -203,7 +199,7 @@ public class MaintenancesTests
         // Assert
         var type = types!.First(t => t.Id == createdType.Id);
         type.Status.Should().Be("overdue");
-        type.NextDueDate!.Value.Date.Should().Be(DateTime.UtcNow.AddDays(-5).Date); // 20 - 15 = 5 days ago
+        type.NextDueDate!.Value.Date.Should().Be(logDate.Date.AddMonths(2));
     }
 
     #region Get Maintenance Types Tests
@@ -261,8 +257,8 @@ public class MaintenancesTests
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
-        // Create maintenance type with short periodicity (monthly)
-        var createRequest = new CreateMaintenanceRequestDto("Entretien Mensuel", Periodicity.Monthly, null);
+        // Create maintenance type with a short interval (1 month)
+        var createRequest = new CreateMaintenanceRequestDto("Entretien Mensuel", 1);
         var createResponse = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", createRequest);
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
@@ -289,8 +285,8 @@ public class MaintenancesTests
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
-        // Create maintenance type with monthly periodicity
-        var createRequest = new CreateMaintenanceRequestDto("Entretien Mensuel Overdue", Periodicity.Monthly, null);
+        // Create maintenance type with a 1-month interval
+        var createRequest = new CreateMaintenanceRequestDto("Entretien Mensuel Overdue", 1);
         var createResponse = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", createRequest);
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
@@ -325,8 +321,7 @@ public class MaintenancesTests
 
         var updateRequest = new UpdateMaintenanceRequestDto(
             Name: "New Name",
-            Periodicity: Periodicity.Semestrial,
-            CustomDays: null
+            IntervalMonths: 6
         );
 
         // Act
@@ -338,11 +333,13 @@ public class MaintenancesTests
         var updatedType = await response.Content.ReadAsJsonAsync<MaintenanceDto>();
         updatedType.Should().NotBeNull();
         updatedType!.Name.Should().Be("New Name");
-        updatedType.Periodicity.Should().Be(Periodicity.Semestrial);
+        updatedType.IntervalMonths.Should().Be(6);
     }
 
-    [Fact]
-    public async Task UpdateMaintenance_ToCustomPeriodicityWithoutCustomDays_Returns400BadRequest()
+    [Theory]
+    [InlineData(0)]
+    [InlineData(121)]
+    public async Task UpdateMaintenance_ToIntervalMonthsOutOfRange_Returns400BadRequest(int intervalMonths)
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
@@ -350,8 +347,8 @@ public class MaintenancesTests
         var createResponse = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", createRequest);
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
-        // Switch to Custom periodicity without providing CustomDays
-        var updateRequest = new UpdateMaintenanceRequestDto(Name: null, Periodicity: Periodicity.Custom, CustomDays: null);
+        // Switch to an interval outside 1..120 months
+        var updateRequest = new UpdateMaintenanceRequestDto(Name: null, IntervalMonths: intervalMonths);
 
         // Act
         var response = await client.PutAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}", updateRequest);
@@ -361,13 +358,13 @@ public class MaintenancesTests
     }
 
     [Fact]
-    public async Task UpdateMaintenance_ChangePeriodicity_RecalculatesNextDue()
+    public async Task UpdateMaintenance_ChangeIntervalMonths_RecalculatesNextDue()
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
-        // Create with annual periodicity
-        var createRequest = new CreateMaintenanceRequestDto("Entretien Annual", Periodicity.Annual, null);
+        // Create with a 12-month interval
+        var createRequest = new CreateMaintenanceRequestDto("Entretien Annual", 12);
         var createResponse = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", createRequest);
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
@@ -381,8 +378,8 @@ public class MaintenancesTests
         var beforeType = beforeTypes!.First(t => t.Id == createdType.Id);
         var beforeNextDue = beforeType.NextDueDate!.Value;
 
-        // Update to monthly periodicity
-        var updateRequest = new UpdateMaintenanceRequestDto(Name: null, Periodicity: Periodicity.Monthly, CustomDays: null);
+        // Update to a 1-month interval
+        var updateRequest = new UpdateMaintenanceRequestDto(Name: null, IntervalMonths: 1);
         await client.PutAsJsonAsync($"/api/v1/maintenances/{createdType.Id}", updateRequest);
 
         // Act - Get updated next due date
@@ -390,7 +387,7 @@ public class MaintenancesTests
         var afterTypes = await afterResponse.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
         var afterType = afterTypes!.First(t => t.Id == createdType.Id);
 
-        // Assert - Next due should be recalculated (monthly = ~30 days, not ~365 days)
+        // Assert - Next due should be recalculated (1 month, not 12)
         afterType.NextDueDate.Should().NotBe(default);
         afterType.NextDueDate!.Value.Should().BeBefore(beforeNextDue);
     }
@@ -406,7 +403,7 @@ public class MaintenancesTests
         // Create User 2
         var (client2, _, _) = await CreateAuthenticatedClientWithDeviceAsync();
 
-        var updateRequest = new UpdateMaintenanceRequestDto(Name: "Hacked Name", Periodicity: null, CustomDays: null);
+        var updateRequest = new UpdateMaintenanceRequestDto(Name: "Hacked Name");
 
         // Act - User 2 tries to update User 1's maintenance type
         var response = await client2.PutAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}", updateRequest);

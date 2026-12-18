@@ -86,24 +86,24 @@ public class DemoDataSeeder
         // ── Maison de Namur ──────────────────────────────────────────────────────────────────────
         var boilerLast = LastFor(12, 12); // due D + 12 → À faire
         AddDevice(1, NamurHouseId, "Chaudière", "Chaudière Gaz", "Viessmann", "Vitodens 100", now,
-            AddType(1, "Entretien annuel", Periodicity.Annual, now, notes: null,
+            AddType(1, "Entretien annuel", 12, now, notes: null,
                 new Record(boilerLast, 135m, "Chauffage Delvaux", "Remplacement du joint de brûleur"),
                 new Record(boilerLast.AddYears(-1), 125m, "Chauffage Delvaux", null),
                 new Record(boilerLast.AddYears(-2), null, null, null)));
 
         AddDevice(2, NamurHouseId, "Détecteur de fumée", "Détecteur de Fumée", null, null, now,
-            AddType(2, "Test", Periodicity.Annual, now, notes: null,
+            AddType(2, "Test", 12, now, notes: null,
                 new Record(LastFor(26, 12), null, null, "Pile changée"))); // due D + 26 → À faire
 
         var ventLast = today.AddMonths(-2); // due D + 4 months → À jour
         AddDevice(3, NamurHouseId, "VMC", "VMC", "Aldes", "InspirAIR", now,
-            AddType(3, "Nettoyage des bouches", Periodicity.Semestrial, now, notes: null,
+            AddType(3, "Nettoyage des bouches", 6, now, notes: null,
                 new Record(ventLast, 45m, "Aéro Services", null),
                 new Record(ventLast.AddMonths(-6), null, null, null)));
 
         // « À date fixe », tous les 2 ans à partir du jour de la dernière visite: the record covers its own occurrence.
         var circuitLast = today.AddMonths(-5);
-        var circuit = AddType(4, "Contrôle du circuit", Periodicity.Biennial, now, notes: null,
+        var circuit = AddType(4, "Contrôle du circuit", 24, now, notes: null,
             new Record(circuitLast, 210m, "Froid & Confort", "Pression et fluide vérifiés")); // due D + 19 months → À jour
         circuit.ScheduleMode = ScheduleMode.FixedDate;
         circuit.AnchorDay = circuitLast.Day;
@@ -114,25 +114,25 @@ public class DemoDataSeeder
         // ── Chalet de Spa ────────────────────────────────────────────────────────────────────────
         var stoveLast = LastFor(-8, 12); // due D − 8 → En retard (8 jours)
         AddDevice(5, SpaHouseId, "Poêle à bois", "Poêle à Bois", "Invicta", "Ardenne", now,
-            AddType(5, "Ramonage", Periodicity.Annual, now, "Prévoir le ramoneur avant la saison de chauffe",
+            AddType(5, "Ramonage", 12, now, "Prévoir le ramoneur avant la saison de chauffe",
                 new Record(stoveLast, 80m, "Ramonage Ardennais", null),
                 new Record(stoveLast.AddYears(-1), null, null, null)));
 
         AddDevice(6, SpaHouseId, "Chauffe-eau", "Chauffe-eau", "Atlantic", "Zénéo", now,
-            AddType(6, "Groupe de sécurité", Periodicity.Biennial, now, notes: null,
+            AddType(6, "Groupe de sécurité", 24, now, notes: null,
                 new Record(LastFor(-60, 24), null, null, null))); // due D − 60 → En retard (60 jours)
 
         // « Je ne sais pas »: no record, R2 baseline = creation + 30 days (D + 30 → À faire).
         AddDevice(7, SpaHouseId, "Climatisation", "Climatisation", null, null, now,
-            AddType(7, "Nettoyage des filtres", Periodicity.Annual, now, notes: null,
+            AddType(7, "Nettoyage des filtres", 12, now, notes: null,
                 baseline: _calculator.NoHistoryBaseline(now, olderThanKnown: false)));
 
         AddDevice(8, SpaHouseId, "Pompe hydrophore", "Pompe hydrophore", "Grundfos", "JP", now,
-            AddType(8, "Contrôle de pression", Periodicity.Semestrial, now, notes: null,
+            AddType(8, "Contrôle de pression", 6, now, notes: null,
                 new Record(today.AddMonths(-1), null, null, "Pressostat réglé à 2,5 bar"))); // due D + 5 months → À jour
 
         AddDevice(9, SpaHouseId, "Alarme", "Alarme", null, null, now,
-            AddType(9, "Remplacement de la batterie", Periodicity.None, now, notes: null,
+            AddType(9, "Remplacement de la batterie", null, now, notes: null,
                 new Record(today.AddMonths(-3), 30m, "Sécurité Ardenne", null))); // no period: no due date, no status
 
         await _context.SaveChangesAsync(cancellationToken); // one transaction
@@ -175,17 +175,17 @@ public class DemoDataSeeder
     }
 
     private Maintenance AddType(
-        int n, string name, Periodicity periodicity, DateTime now, string? notes, params Record[] records) =>
-        AddType(n, name, periodicity, now, notes, baseline: null, records);
+        int n, string name, int? intervalMonths, DateTime now, string? notes, params Record[] records) =>
+        AddType(n, name, intervalMonths, now, notes, baseline: null, records);
 
     private Maintenance AddType(
-        int n, string name, Periodicity periodicity, DateTime now, string? notes, DateTime? baseline, params Record[] records)
+        int n, string name, int? intervalMonths, DateTime now, string? notes, DateTime? baseline, params Record[] records)
     {
         var type = new Maintenance
         {
             Id = Fixed(0x400, n),
             Name = name,
-            Periodicity = periodicity,
+            IntervalMonths = intervalMonths,
             Notes = notes,
             BaselineDueDate = baseline,
             CreatedAt = now

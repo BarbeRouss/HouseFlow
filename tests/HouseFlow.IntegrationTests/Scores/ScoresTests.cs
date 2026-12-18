@@ -46,9 +46,9 @@ public class ScoresTests
         return device!.Id;
     }
 
-    private async Task<Guid> CreateMaintenanceAsync(HttpClient client, Guid deviceId, Periodicity periodicity = Periodicity.Annual)
+    private async Task<Guid> CreateMaintenanceAsync(HttpClient client, Guid deviceId, int intervalMonths = 12)
     {
-        var request = new CreateMaintenanceRequestDto($"Entretien {Guid.NewGuid().ToString("N")[..8]}", periodicity, null);
+        var request = new CreateMaintenanceRequestDto($"Entretien {Guid.NewGuid().ToString("N")[..8]}", intervalMonths);
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", request);
         var type = await response.Content.ReadAsJsonAsync<MaintenanceDto>();
         return type!.Id;
@@ -73,11 +73,11 @@ public class ScoresTests
         var device2Id = await CreateDeviceAsync(client, houseId, "Device 2");
 
         // Device 1: 1 maintenance type, up to date (100%)
-        var type1Id = await CreateMaintenanceAsync(client, device1Id, Periodicity.Annual);
+        var type1Id = await CreateMaintenanceAsync(client, device1Id, 12);
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow); // logged today = up_to_date
 
         // Device 2: 1 maintenance type, overdue (0%)
-        var type2Id = await CreateMaintenanceAsync(client, device2Id, Periodicity.Monthly);
+        var type2Id = await CreateMaintenanceAsync(client, device2Id, 1);
         await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60)); // 60 days ago with monthly = overdue
 
         // Act
@@ -128,8 +128,8 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 2 maintenance types, both up to date
-        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Semestrial);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, 12);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, 6);
 
         // Log maintenance today for both
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
@@ -153,13 +153,13 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 2 maintenance types
-        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, 12);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, 1);
 
         // Type 1: up to date (logged today)
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
 
-        // Type 2: overdue (logged 60 days ago with monthly periodicity)
+        // Type 2: overdue (logged 60 days ago with a 1-month interval)
         await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
 
         // Act
@@ -180,13 +180,13 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 2 maintenance types
-        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, 12);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, 1);
 
         // Type 1: up to date (logged today)
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
 
-        // Type 2: pending (logged 25 days ago with monthly periodicity - due in ~5 days)
+        // Type 2: pending (logged 25 days ago with a 1-month interval - due in ~5 days)
         await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-28));
 
         // Act
@@ -237,12 +237,12 @@ public class ScoresTests
 
         // House 1: 1 device with 1 type, up to date (100%)
         var device1Id = await CreateDeviceAsync(client, houseId1);
-        var type1Id = await CreateMaintenanceAsync(client, device1Id, Periodicity.Annual);
+        var type1Id = await CreateMaintenanceAsync(client, device1Id, 12);
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
 
         // House 2: 1 device with 1 type, overdue (0%)
         var device2Id = await CreateDeviceAsync(client, houseId2);
-        var type2Id = await CreateMaintenanceAsync(client, device2Id, Periodicity.Monthly);
+        var type2Id = await CreateMaintenanceAsync(client, device2Id, 1);
         await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
 
         // Act
@@ -297,9 +297,9 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 3 maintenance types
-        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
-        var type3Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, 12);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, 1);
+        var type3Id = await CreateMaintenanceAsync(client, deviceId, 12);
 
         // Type 1: up to date
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
@@ -327,9 +327,9 @@ public class ScoresTests
         var deviceId = await CreateDeviceAsync(client, houseId);
 
         // Create 3 maintenance types
-        var type1Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Annual);
-        var type2Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
-        var type3Id = await CreateMaintenanceAsync(client, deviceId, Periodicity.Monthly);
+        var type1Id = await CreateMaintenanceAsync(client, deviceId, 12);
+        var type2Id = await CreateMaintenanceAsync(client, deviceId, 1);
+        var type3Id = await CreateMaintenanceAsync(client, deviceId, 1);
 
         // Type 1: up to date
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
@@ -360,12 +360,12 @@ public class ScoresTests
         var device2Id = await CreateDeviceAsync(client, houseId, "Device 2");
 
         // Device 1: 1 pending type
-        var type1Id = await CreateMaintenanceAsync(client, device1Id, Periodicity.Monthly);
+        var type1Id = await CreateMaintenanceAsync(client, device1Id, 1);
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow.AddDays(-28)); // pending
 
         // Device 2: 2 pending types (never maintained = pending)
-        await CreateMaintenanceAsync(client, device2Id, Periodicity.Annual);
-        await CreateMaintenanceAsync(client, device2Id, Periodicity.Biennial);
+        await CreateMaintenanceAsync(client, device2Id, 12);
+        await CreateMaintenanceAsync(client, device2Id, 24);
 
         // Act
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");
@@ -388,12 +388,12 @@ public class ScoresTests
         var device2Id = await CreateDeviceAsync(client, houseId, "Device 2");
 
         // Device 1: 1 overdue type
-        var type1Id = await CreateMaintenanceAsync(client, device1Id, Periodicity.Monthly);
+        var type1Id = await CreateMaintenanceAsync(client, device1Id, 1);
         await CreateInterventionAsync(client, type1Id, DateTime.UtcNow.AddDays(-60)); // overdue
 
         // Device 2: 2 overdue types
-        var type2Id = await CreateMaintenanceAsync(client, device2Id, Periodicity.Monthly);
-        var type3Id = await CreateMaintenanceAsync(client, device2Id, Periodicity.Monthly);
+        var type2Id = await CreateMaintenanceAsync(client, device2Id, 1);
+        var type3Id = await CreateMaintenanceAsync(client, device2Id, 1);
         await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-45)); // overdue
         await CreateInterventionAsync(client, type3Id, DateTime.UtcNow.AddDays(-50)); // overdue
 

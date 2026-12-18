@@ -50,7 +50,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.2.0
+  version: 0.3.0
   contact:
     name: HouseFlow Team
 
@@ -523,7 +523,7 @@ paths:
               installDate: "2019-03-15"
               maintenance:
                 name: "Entretien annuel"
-                periodicity: "Annual"
+                intervalMonths: 12
                 lastIntervention:
                   kind: "Date"
                   date: "2026-03-14"
@@ -668,7 +668,7 @@ paths:
                 summary: Entretien annuel
                 value:
                   name: "Entretien annuel"
-                  periodicity: "Annual"
+                  intervalMonths: 12
                   lastIntervention:
                     kind: "Unknown"
                   notes: "Penser à acheter un nouveau filtre"
@@ -676,7 +676,7 @@ paths:
                 summary: Intervention ponctuelle, sans période
                 value:
                   name: "Changement des piles"
-                  periodicity: "None"
+                  intervalMonths: null
       responses:
         '201':
           description: Type d'entretien créé
@@ -686,7 +686,7 @@ paths:
                 $ref: '#/components/schemas/Maintenance'
         '400':
           description: |
-            Données invalides (Custom sans intervalle, mois futur, `None` avec `customDays` / `customMonths` /
+            Données invalides (`intervalMonths` hors de 1 à 120, mois futur, `intervalMonths` nul avec
             ancrage / `FixedDate` / `lastIntervention`…)
         '403':
           $ref: '#/components/responses/Forbidden'
@@ -702,15 +702,15 @@ paths:
       summary: Modifier un type d'entretien
       x-summary-en: Update a maintenance type
       description: |
-        Mise à jour partielle. Changer la périodicité recalcule l'échéance depuis le dernier
-        enregistrement (l'échéance est toujours dérivée, jamais stockée). Passer à une
-        périodicité non `Custom` efface `customDays` / `customMonths`, et à une périodicité sans année
-        (hors `Biennial` / `Custom`) efface `anchorYear`. `scheduleMode`, `anchorDay`,
+        Mise à jour partielle. Changer `intervalMonths` recalcule l'échéance depuis le dernier
+        enregistrement (l'échéance est toujours dérivée, jamais stockée). `intervalMonths` omis = inchangé ;
+        `null` explicite = « Sans période ». Un `anchorYear` que le nouvel intervalle n'utilise pas (12 est un
+        multiple de l'intervalle) est ignoré, jamais conservé. `scheduleMode`, `anchorDay`,
         `anchorMonth` et `anchorYear` : voir `ScheduleMode` (validation de l'état fusionné ; 400 si incohérent).
         `notes` (mémo) : omis ou `null` = inchangé, `""` = effacé.
 
-        Passer à `None` (« Sans période ») remet `scheduleMode` à `AfterLastTime` et efface `customDays`,
-        `customMonths`, `anchorDay`, `anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de `None` à une
+        Passer à « Sans période » (`intervalMonths: null`) remet `scheduleMode` à `AfterLastTime` et efface `anchorDay`,
+        `anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de « Sans période » à une
         période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastIntervention`
         (même schéma qu'à la création) applique la règle « jamais réalisé » — omis, l'échéance est dans
         30 jours à partir de ce passage (« Je ne sais pas »). `lastIntervention` n'est accepté que pour un type
@@ -743,7 +743,7 @@ paths:
                 $ref: '#/components/schemas/Maintenance'
         '400':
           description: |
-            Données invalides (passage à Custom sans intervalle, `None` avec `customDays` / `customMonths` /
+            Données invalides (`intervalMonths` hors de 1 à 120, `intervalMonths` nul avec
             ancrage / `FixedDate`, `lastIntervention` sur un type qui a des enregistrements…)
         '403':
           $ref: '#/components/responses/Forbidden'
@@ -781,7 +781,7 @@ paths:
       description: |
         Enregistre une intervention (propriétaire, collaborateur RW, locataire).
         Met automatiquement à jour le statut du type et calcule la prochaine échéance (R2 :
-        date de réalisation + périodicité). La date ne peut pas être postérieure à la date du
+        date de réalisation + intervalle). La date ne peut pas être postérieure à la date du
         jour à Europe/Paris.
       tags: [Interventions]
       security:
@@ -2343,9 +2343,9 @@ components:
         - pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
         - up_to_date : À jour (`nextDueDate > aujourd'hui + fenêtre`)
         La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
-        3 à 4 jours en mensuel, 9-10 en trimestriel, 18 en semestriel, 37 en annuel.
+        3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois.
         - none : aucun type d'entretien avec période (maison / appareil), ou entretien sans période
-          (`periodicity = None`, qui n'a ni échéance ni statut)
+          (`intervalMonths` nul, qui n'a ni échéance ni statut)
         Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent ; les entretiens sans
         période sont ignorés (ni dans les compteurs, ni dans le score).
 
@@ -2617,26 +2617,21 @@ components:
     # ==========================================================================
     CreateMaintenanceRequest:
       type: object
-      required: [name, periodicity]
+      required: [name, intervalMonths]
       properties:
         name:
           type: string
           minLength: 1
           maxLength: 200
-        periodicity:
-          $ref: '#/components/schemas/Periodicity'
-        customDays:
-          type: integer
-          minimum: 1
-          maximum: 3650
-          nullable: true
-          description: Intervalle en jours (Custom, historique) — exclusif de `customMonths`
-        customMonths:
+        intervalMonths:
           type: integer
           minimum: 1
           maximum: 120
           nullable: true
-          description: Intervalle en mois (Custom, « Tous les n mois / ans », n ans = 12n)
+          description: |
+            Nombre de mois calendaires entre deux échéances (1, 3, 6, 12, 24 ou tout n de 1 à 120 ; 12 = 1 an).
+            `null` = « Sans période » : aucune échéance ni statut. `scheduleMode`, `anchorDay`, `anchorMonth`,
+            `anchorYear`, `FixedDate` et `lastIntervention` sont alors refusés (400).
         lastIntervention:
           allOf:
             - $ref: '#/components/schemas/LastIntervention'
@@ -2657,15 +2652,16 @@ components:
           minimum: 1
           maximum: 12
           nullable: true
-          description: Mois de départ de la grille (`FixedDate`, hors `Monthly`) — ex. 10 pour « chaque 1er octobre »
+          description: Mois de départ de la grille (`FixedDate`, intervalle de plus d'un mois) — ex. 10 pour « chaque 1er octobre »
         anchorYear:
           type: integer
           minimum: 2000
           maximum: 2100
           nullable: true
           description: |
-            Année de la première échéance de la grille (`FixedDate` avec `Biennial` ou `Custom` seulement,
-            obligatoire alors ; refusée sinon, 400) — ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
+            Année de la première échéance de la grille (`FixedDate` seulement, quand 12 n'est pas un multiple de
+            `intervalMonths` : 24, 7… ; obligatoire alors). Sinon le mois suffit à placer la grille : l'année envoyée est
+            ignorée (non enregistrée). Ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
         notes:
           type: string
           maxLength: 2000
@@ -2722,20 +2718,14 @@ components:
           minLength: 1
           maxLength: 200
           nullable: true
-        periodicity:
-          allOf:
-            - $ref: '#/components/schemas/Periodicity'
-          nullable: true
-        customDays:
-          type: integer
-          minimum: 1
-          maximum: 3650
-          nullable: true
-        customMonths:
+        intervalMonths:
           type: integer
           minimum: 1
           maximum: 120
           nullable: true
+          description: |
+            Nombre de mois calendaires entre deux échéances. **Omis = inchangé** ; **`null` explicite = « Sans période »**
+            (ici, contrairement aux autres champs, l'absence et `null` sont distingués).
         scheduleMode:
           allOf:
             - $ref: '#/components/schemas/ScheduleMode'
@@ -2751,15 +2741,16 @@ components:
           minimum: 1
           maximum: 12
           nullable: true
-          description: Mois de départ de la grille (`FixedDate`, hors `Monthly`) — ex. 10 pour « chaque 1er octobre »
+          description: Mois de départ de la grille (`FixedDate`, intervalle de plus d'un mois) — ex. 10 pour « chaque 1er octobre »
         anchorYear:
           type: integer
           minimum: 2000
           maximum: 2100
           nullable: true
           description: |
-            Année de la première échéance de la grille (`FixedDate` avec `Biennial` ou `Custom` seulement,
-            obligatoire alors ; refusée sinon, 400) — ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
+            Année de la première échéance de la grille (`FixedDate` seulement, quand 12 n'est pas un multiple de
+            `intervalMonths` : 24, 7… ; obligatoire alors). Sinon le mois suffit à placer la grille : l'année envoyée est
+            ignorée (non enregistrée). Ex. 2027 pour « le 1er octobre tous les 2 ans à partir de 2027 ».
         notes:
           type: string
           maxLength: 2000
@@ -2776,7 +2767,7 @@ components:
           description: |
             Dernière intervention connue (R2), pour un type **avec période et sans aucun enregistrement** : fixe
             l'échéance de départ (voir `LastIntervention`). Omis = inchangé. Refusé (400) si le type a déjà
-            des enregistrements ou si la période obtenue est `None`.
+            des enregistrements ou si la période obtenue est nulle (« Sans période »).
 
     ScheduleMode:
       type: string
@@ -2787,34 +2778,19 @@ components:
         - `AfterLastTime` (« Après la dernière fois », défaut) : échéance = dernière intervention + période.
           Aucun ancrage (`anchorDay` / `anchorMonth` / `anchorYear` refusés, 400).
         - `FixedDate` (« À date fixe ») : l'échéance revient à une date fixe du calendrier, quelle que soit la
-          date réelle de la dernière intervention. Règles (400 sinon) : périodicité `Monthly`, `Quarterly`,
-          `Semestrial`, `Annual`, `Biennial` ou `Custom` avec `customMonths` (`Custom` en `customDays` refusée) ;
-          `customDays` refusé, `customMonths` refusé sauf en `Custom` (où il est obligatoire) ;
-          `anchorDay` obligatoire ; `anchorMonth` obligatoire sauf en `Monthly` (où il est refusé) ;
-          `anchorYear` (année de la première échéance) obligatoire en `Biennial` et `Custom`, refusée ailleurs ;
-          le 30 février est refusé, le 29 février accepté (ramené au 28 les années non bissextiles).
-          Les occurrences tombent le `anchorDay` de chaque mois (`Monthly`), de chaque 3, 6 ou 12 mois à
-          partir de `anchorMonth` (`Quarterly`, `Semestrial`, `Annual`), ou de chaque 24 mois (`Biennial`) /
-          `customMonths` mois (`Custom`) à partir du mois `anchorMonth` de l'année `anchorYear` ; un jour absent
-          du mois (31 en avril) donne le dernier jour du mois.
+          date réelle de la dernière intervention. Règles (400 sinon) : `intervalMonths` non nul ;
+          `anchorDay` obligatoire ; `anchorMonth` obligatoire si `intervalMonths` > 1 (refusé si `intervalMonths` = 1) ;
+          `anchorYear` (année de la première échéance) obligatoire si 12 n'est pas un multiple de `intervalMonths`
+          (24, 7…), ignoré sinon ; le 30 février est refusé, le 29 février accepté (ramené au 28 les années non
+          bissextiles).
+          Les occurrences tombent le `anchorDay` de chaque mois (`intervalMonths` = 1), ou de chaque
+          `intervalMonths` mois à partir du mois `anchorMonth` (et de l'année `anchorYear` quand elle est requise) ;
+          un jour absent du mois (31 en avril) donne le dernier jour du mois.
           Un entretien **couvre l'occurrence la plus proche de sa date** (la prochaine en cas d'égalité) et
           l'échéance est l'occurrence suivante ; les occurrences manquées ne sont pas rattrapées. Sans
           historique : date de création (« Plus ancien »), ou première occurrence à partir de création + 30 jours
           (« Je ne sais pas »).
           Repasser en `AfterLastTime` efface l'ancrage (jour, mois, année).
-    Periodicity:
-      type: string
-      enum: [Annual, Semestrial, Quarterly, Monthly, Biennial, Custom, None]
-      description: |
-        Calcul en mois calendaires depuis la date de la dernière intervention (mode `AfterLastTime`) :
-        - Annual : 1 an ; Semestrial : 6 mois ; Quarterly : 3 mois ; Monthly : 1 mois ;
-          Biennial : 2 ans
-        - Custom : `customMonths` mois, ou `customDays` jours (historique)
-        - None : « Sans période » — aucune échéance ni statut (suivi de la dernière intervention).
-          `scheduleMode` vaut `AfterLastTime` ; `customDays`, `customMonths`, `anchorDay`, `anchorMonth`, `anchorYear`,
-          `FixedDate` et `lastIntervention` sont refusés (400). Ignoré par le statut des appareils et des maisons,
-          par `/dashboard` et `/due-dates`.
-
     Maintenance:
       type: object
       properties:
@@ -2823,14 +2799,12 @@ components:
           format: uuid
         name:
           type: string
-        periodicity:
-          $ref: '#/components/schemas/Periodicity'
-        customDays:
+        intervalMonths:
           type: integer
+          minimum: 1
+          maximum: 120
           nullable: true
-        customMonths:
-          type: integer
-          nullable: true
+          description: Nombre de mois calendaires entre deux échéances ; `null` = « Sans période » (aucune échéance ni statut).
         scheduleMode:
           type: string
           enum: [AfterLastTime, FixedDate]
@@ -2844,7 +2818,7 @@ components:
         anchorYear:
           type: integer
           nullable: true
-          description: Année de la première échéance (`FixedDate` avec `Biennial` ou `Custom`), null sinon.
+          description: Année de la première échéance (`FixedDate` quand 12 n'est pas un multiple de `intervalMonths`), null sinon.
         deviceId:
           type: string
           format: uuid
@@ -2866,7 +2840,7 @@ components:
             status:
               type: string
               enum: [up_to_date, pending, overdue, none]
-              description: '`none` pour un type `Sans période` (`periodicity = None`) : ni échéance ni statut'
+              description: '`none` pour un type `Sans période` (`intervalMonths` nul) : ni échéance ni statut'
             lastInterventionDate:
               type: string
               format: date-time
@@ -2877,9 +2851,9 @@ components:
               format: date-time
               nullable: true
               description: |
-                Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernière intervention + périodicité ; sans
+                Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois ; sans
                 historique, création + 30 jours (« Je ne sais pas ») ou date de création
-                (« Plus ancien »). Nulle **seulement** si `periodicity = None` (« Sans période »).
+                (« Plus ancien »). Nulle **seulement** si `intervalMonths` est nul (« Sans période »).
 
     # ==========================================================================
     # MAINTENANCE INSTANCES
@@ -3021,14 +2995,12 @@ components:
           format: date-time
           nullable: true
           description: Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
-        periodicity:
-          $ref: '#/components/schemas/Periodicity'
-        customDays:
+        intervalMonths:
           type: integer
+          minimum: 1
+          maximum: 120
           nullable: true
-        customMonths:
-          type: integer
-          nullable: true
+          description: Nombre de mois calendaires entre deux échéances (jamais nul dans une échéance à traiter).
         scheduleMode:
           type: string
           enum: [AfterLastTime, FixedDate]
@@ -3042,7 +3014,7 @@ components:
         anchorYear:
           type: integer
           nullable: true
-          description: Année de la première échéance (`FixedDate` avec `Biennial` ou `Custom`), null sinon.
+          description: Année de la première échéance (`FixedDate` quand 12 n'est pas un multiple de `intervalMonths`), null sinon.
         notes:
           type: string
           nullable: true

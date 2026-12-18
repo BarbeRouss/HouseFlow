@@ -9,6 +9,7 @@ Référence pour tout nouveau code, outil MCP ou texte : un terme veut dire la m
 |---|---|---|---|---|
 | La tâche récurrente attachée à un appareil | **entretien** | **maintenance** | `Maintenance` (table `Maintenances`) ; routes `/devices/{deviceId}/maintenances`, `/maintenances/{maintenanceId}` ; champ `maintenanceId` | « Ajouter un entretien », « Nom de l'entretien », « Entretiens » (fiche appareil) |
 | Une réalisation enregistrée d'un entretien | **intervention** | **intervention** | `Intervention` (table `Interventions`) ; routes `/maintenances/{maintenanceId}/interventions`, `/interventions/{interventionId}`, `/devices/{deviceId}/interventions` ; champs `lastIntervention`, `lastInterventionDate`, `canLogInterventions` ; outils MCP `list_interventions`, `log_intervention`, `update_intervention` | « Dernière intervention », « Historique des interventions », « Intervention enregistrée » |
+| Le nombre de mois entre deux échéances d'un entretien | **intervalle** (affiché comme une **fréquence** : « 1 mois », « 1 an », « Autre : 7 mois ») | **interval** (**frequency**) | `Maintenance.IntervalMonths` (colonne `IntervalMonths`, entier nullable) ; champ `intervalMonths` (1 à 120, `null` = « Sans période ») ; les libellés de fréquence ne sont pas stockés, l'interface les déduit du nombre de mois | « Tous les 6 mois », « Tous les 2 ans », « Sans période » |
 | La date à laquelle l'entretien doit être refait | **échéance** | **due date** | `DueDate` ; route `/due-dates` (réponse `dueDates`) ; champ `nextDueDate` ; outil MCP `list_due_dates` | « Prochaine échéance : 12 oct. 2027 » |
 
 Règle : on ne dit plus « dernier entretien » ni « prochain entretien » ; « intervention » ne désigne que ce qui a été fait
@@ -55,7 +56,7 @@ pas relevée.
 User
  └── House (nom, adresse, couleur)
       └── Device (nom, type, marque, modèle, date installation)
-           └── Maintenance (nom, périodicité, mode de planification, ancrage)
+           └── Maintenance (nom, intervalle en mois, mode de planification, ancrage)
                 └── Intervention (date, coût, prestataire, notes, statut)
 ```
 
@@ -68,14 +69,14 @@ identifie la maison partout où elle apparaît : cartes, page de la maison, invi
 
 ### Types d'appareils (catalogue)
 
-Chaque type du catalogue propose un entretien suggéré et sa périodicité. Créer un appareil (M2) ne crée
+Chaque type du catalogue propose un entretien suggéré et son intervalle. Créer un appareil (M2) ne crée
 aucun entretien : la fiche de l'appareil (P10), tant qu'il n'a aucun entretien, propose l'entretien suggéré
 (nom et fréquence) avec un bouton « Ajouter » qui ouvre le formulaire d'entretien (M4) prérempli ; rien n'est
 créé avant son enregistrement. La suggestion n'est proposée qu'à ceux qui peuvent créer un entretien
 (propriétaire, collaborateur RW) et disparaît dès qu'un entretien existe. La configuration initiale (P06)
 crée, elle, l'entretien des équipements cochés :
 
-| Type | Entretien suggéré | Périodicité |
+| Type | Entretien suggéré | Intervalle |
 |------|---------------------|-------------|
 | Chaudière gaz | Entretien annuel | 1 an |
 | Détecteur de fumée | Test | 1 an |
@@ -90,9 +91,13 @@ crée, elle, l'entretien des équipements cochés :
 
 Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît.
 
-### Périodicités
+### Intervalle et fréquence
 
-- Mensuel, Trimestriel, Semestriel, Annuel, Tous les 2 ans, Personnalisé (« tous les n mois / ans »)
+- Un entretien a **un seul intervalle** : un nombre entier de mois calendaires entre deux échéances, de 1 à 120 (`intervalMonths`),
+  ou aucun (« Sans période »). Il n'y a pas d'autre représentation : 12 mois, c'est « 1 an », et rien d'autre ne le dit.
+- Les fréquences de l'interface (1 mois, 3 mois, 6 mois, 1 an, 2 ans, Autre, Aucune) ne sont qu'une **présentation** de ce nombre,
+  calculée côté interface : 1, 3, 6, 12 et 24 ont leur libellé, tout autre nombre s'affiche « Autre : n mois » (ou « n ans » s'il est
+  un multiple de 12).
 - Dans le formulaire d'un type d'entretien, la **Fréquence** est choisie d'abord, sur **une seule ligne** (contrôle
   segmenté de sept choix, libellés courts, sans retour à la ligne ni troncature dès 320 px) : 1 mois, 3 mois, 6 mois,
   1 an (défaut), 2 ans, Autre, Aucune (« Sans période »). Le **mode de planification** s'affiche dessous. À l'édition,
@@ -113,8 +118,7 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
 ### Mode de planification (échéance)
 
 Deux modes, au choix pour chaque type d'entretien dont la fréquence est 1 mois, 3 mois, 6 mois, 1 an, 2 ans ou Autre
-(en mois ou en ans ; seule « Sans période » n'a pas de planification, et un ancien intervalle « Autre » en jours reste
-« Après la dernière fois ») :
+(en mois ou en ans ; seule « Sans période » n'a pas de planification) :
 
 - **Après la dernière fois** (défaut) : échéance = date de la dernière intervention + période. Faire l'entretien
   plus tôt ou plus tard décale le suivant. Convient à un filtre, un détartrage.
@@ -123,26 +127,28 @@ Deux modes, au choix pour chaque type d'entretien dont la fréquence est 1 mois,
 
 Règles de « À date fixe » :
 
-- Périodicités : mensuelle, trimestrielle, semestrielle, annuelle, tous les 2 ans, personnalisée (« tous les n mois /
-  ans »). Seule « Sans période » n'a pas de grille : la passer depuis « À date fixe » remet « Après la dernière fois »
+- Intervalles : tout nombre de mois de 1 à 120 (1 mois, 3 mois, 6 mois, 1 an, 2 ans, « Autre : tous les n mois / ans »). Seule
+  « Sans période » n'a pas de grille : la passer depuis « À date fixe » remet « Après la dernière fois »
   et efface l'ancrage. Passer d'une fréquence à une autre en restant en « À date fixe » conserve le mode (le jour du
-  mois seul en mensuel, une date pour toutes les autres fréquences : la date saisie est gardée quand elle reste
+  mois seul pour 1 mois, une date pour toutes les autres fréquences : la date saisie est gardée quand elle reste
   valable ; de mensuel vers les autres le champ date est vide, vers mensuel le jour de la date est repris).
 - Ancrage : **mensuel** : le **jour du mois** (1–31) seul. **Toutes les autres fréquences** (3 mois, 6 mois, 1 an,
   2 ans, Autre) : une **date** choisie avec un sélecteur de date (champ natif, vide à l'ouverture, obligatoire :
   « Choisissez la date »), de 2000-01-01 à aujourd'hui + 10 ans (le passé est autorisé ; borne du contrat API sur
   l'année d'ancrage, 2000–2100). Cette date est l'échéance de référence. Pour 3 mois, 6 mois et 1 an seuls le jour et le
-  mois comptent (le 1er octobre 2026 ou 2027 donnent la même grille ; trimestriel ancré en janvier : janvier, avril,
-  juillet, octobre) ; pour « 2 ans » et « Autre » l'année compte aussi, car le mois seul ne dit pas quelle année tombe
+  mois comptent (le 1er octobre 2026 ou 2027 donnent la même grille ; 3 mois ancrés en janvier : janvier, avril,
+  juillet, octobre) ; pour « 2 ans » et les « Autre » dont l'intervalle ne divise pas 12 (7 mois, 18 mois…) l'année compte aussi, car le mois seul ne dit pas quelle année tombe
   l'échéance (« tous les 2 ans à partir de 2027 » n'est pas « à partir de 2028 »). L'API reçoit toujours le jour, le mois
-  et, pour 2 ans / Autre, l'année (`anchorDay`, `anchorMonth`, `anchorYear`) : le sélecteur est une présentation de
-  l'ancrage. À l'édition, le champ s'ouvre sur la prochaine occurrence de la grille (3 mois, 6 mois, 1 an) ou sur la
+  (sauf pour 1 mois) et, quand 12 n'est pas un multiple de l'intervalle (24, 7…), l'année (`anchorDay`, `anchorMonth`,
+  `anchorYear`) : le sélecteur est une présentation de l'ancrage. **L'année d'ancrage est requise si et seulement si 12 n'est
+  pas un multiple de l'intervalle** ; une année envoyée pour un intervalle qui divise 12 est ignorée (non enregistrée). À l'édition, le champ s'ouvre sur la prochaine occurrence de la grille (3 mois, 6 mois, 1 an) ou sur la
   date de référence enregistrée (2 ans, Autre) ; tant que la date n'est pas modifiée, l'ancrage enregistré est renvoyé tel
-  quel (un ancrage au 31 n'est pas ramené au 30). Les occurrences sont « première échéance + k × période » : tous les 24
-  mois pour « 2 ans », tous les n mois pour « Autre » (le jour et le mois sont obligatoires, même pour n = 12).
+  quel (un ancrage au 31 n'est pas ramené au 30). Les occurrences sont « première échéance + k × période » : tous les n
+  mois (24 pour « 2 ans »). Le jour est obligatoire pour tout intervalle, le mois dès que l'intervalle dépasse 1 mois, même
+  pour « Autre » de 12 mois.
 - Un entretien **couvre l'occurrence de la grille la plus proche de sa date** (la prochaine à égalité) ; l'échéance
   est l'occurrence suivante. Elle ne dépend que de la date de la dernière intervention : modifier ou supprimer un
-  enregistrement la recalcule. Mensuel au 1er : fait le 29/09 ou le 05/10 → échéance le 01/11. Annuel au
+  enregistrement la recalcule. 1 mois au 1er : fait le 29/09 ou le 05/10 → échéance le 01/11. 1 an au
   1er octobre : fait le 15/06 → échéance le 01/10 de l'année suivante ; fait le 15/03 (plus de six mois avant) → il
   couvre le 1er octobre précédent, l'échéance reste le 01/10 de cette année.
   « 2 ans » à partir du 1er octobre 2027 : fait le 20/09/2027 → échéance le 01/10/2029 ; « Autre » tous les 18 mois à
@@ -165,7 +171,7 @@ Règles de « À date fixe » :
 ### Statuts d'entretien
 
 - **En retard** : échéance dépassée
-- **À faire** : échéance dans la fenêtre « à faire », soit 10 % de la période de l'entretien (3 à 4 jours en mensuel, 9-10 en trimestriel, 18 en semestriel, 37 en annuel ; minimum 1 jour)
+- **À faire** : échéance dans la fenêtre « à faire », soit 10 % de la période de l'entretien (3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois ; minimum 1 jour)
 - **À jour** : échéance au-delà de cette fenêtre
 
 Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent. Le jour de

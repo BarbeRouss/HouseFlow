@@ -39,12 +39,12 @@ public class MaintenanceNotesTests
     {
         await SeedDeviceAsync();
         return await CreateService().CreateMaintenanceAsync(_deviceId,
-            new CreateMaintenanceRequestDto("Ramonage", Periodicity.Annual, null, Notes: notes), _ownerId);
+            new CreateMaintenanceRequestDto("Ramonage", 12, Notes: notes), _ownerId);
     }
 
     private Task<MaintenanceDto?> UpdateAsync(Guid maintenanceId, string? notes) =>
         CreateService().UpdateMaintenanceAsync(maintenanceId,
-            new UpdateMaintenanceRequestDto(Name: null, Periodicity: null, CustomDays: null, Notes: notes), _ownerId);
+            new UpdateMaintenanceRequestDto(Name: null, Notes: notes), _ownerId);
 
     private Task<string?> StoredAsync(Guid maintenanceId) =>
         _context.Maintenances.Where(t => t.Id == maintenanceId).Select(t => t.Notes).SingleAsync();
@@ -94,7 +94,7 @@ public class MaintenanceNotesTests
         var type = await CreateAsync("À garder");
 
         var updated = await CreateService().UpdateMaintenanceAsync(type.Id,
-            new UpdateMaintenanceRequestDto(Name: "Ramonage annuel", Periodicity: null, CustomDays: null), _ownerId);
+            new UpdateMaintenanceRequestDto(Name: "Ramonage annuel"), _ownerId);
 
         updated!.Name.Should().Be("Ramonage annuel");
         updated.Notes.Should().Be("À garder");
@@ -136,7 +136,7 @@ public class MaintenanceNotesTests
     [Fact]
     public void CalculatorStatusDto_CarriesTheSnapshotMemo()
     {
-        var snapshot = new MaintenanceSnapshot(Guid.NewGuid(), "Filtre", Periodicity.Annual, null, null, ScheduleMode.AfterLastTime,
+        var snapshot = new MaintenanceSnapshot(Guid.NewGuid(), "Filtre", 12, ScheduleMode.AfterLastTime,
             null, null, null, Guid.NewGuid(), DateTime.UtcNow, null, null, Notes: "Acheter un filtre");
 
         new MaintenanceCalculatorService().CalculateMaintenanceWithStatus(snapshot).Notes.Should().Be("Acheter un filtre");

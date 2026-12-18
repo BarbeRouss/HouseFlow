@@ -1,3 +1,5 @@
+using HouseFlow.Web.Api;
+
 namespace HouseFlow.Web.Rules;
 
 /// <summary>
@@ -22,17 +24,16 @@ public static class InitialDueRules
 
     /// <summary>
     /// Same as <see cref="FirstDue"/> for an « À date fixe » type: a record on the exact day is followed by the next
-    /// grid occurrence (<see cref="PeriodicityRules.NextDue"/>; overdue when the date is old enough), and « Je ne sais
+    /// grid occurrence (<see cref="IntervalRules.NextDue"/>; overdue when the date is old enough), and « Je ne sais
     /// pas » is due on the first occurrence on or after today + 30 days.
     /// </summary>
     public static DateOnly FirstDueFixedDate(
-        string? kind, DateOnly? lastDate, string periodicity, int? anchorDay, int? anchorMonth, DateOnly today,
-        int? anchorYear = null, int? customMonths = null) =>
+        string? kind, DateOnly? lastDate, int intervalMonths, int? anchorDay, int? anchorMonth, DateOnly today,
+        int? anchorYear = null) =>
         kind == KindDate && lastDate is { } d
-            ? PeriodicityRules.NextDue(d, periodicity, customMonths, null,
-                PeriodicityRules.FixedDate, anchorDay, anchorMonth, anchorYear)
-            : PeriodicityRules.FirstOccurrenceOnOrAfter(
-                today.AddDays(UnknownGraceDays), periodicity, anchorDay, anchorMonth, anchorYear, customMonths);
+            ? IntervalRules.NextDue(d, intervalMonths, ScheduleModes.FixedDate, anchorDay, anchorMonth, anchorYear)
+            : IntervalRules.FirstOccurrenceOnOrAfter(
+                today.AddDays(UnknownGraceDays), intervalMonths, anchorDay, anchorMonth, anchorYear);
 
     /// <summary>
     /// Preview wording (P06 schedule, M2/M4 « Prochain : … »): R4, like every due date —

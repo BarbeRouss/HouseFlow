@@ -15,82 +15,56 @@ public class MaintenanceCalculatorServiceTests
 
     private static DateTime Date(int y, int m, int d) => new(y, m, d, 0, 0, 0, DateTimeKind.Utc);
 
-    #region CalculateNextDueDate (R2: last date + periodicity)
+    #region CalculateNextDueDate (R2: last date + interval)
 
     [Fact]
     public void CalculateNextDueDate_Annual_AddsOneYear()
     {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Annual, null).Should().Be(Date(2025, 3, 15));
+        new MaintenanceSchedule(12).NextDue(Date(2024, 3, 15)).Should().Be(Date(2025, 3, 15));
     }
 
     [Fact]
-    public void CalculateNextDueDate_Biennial_AddsTwoYears()
+    public void CalculateNextDueDate_24Months_AddsTwoYears()
     {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Biennial, null).Should().Be(Date(2026, 3, 15));
+        new MaintenanceSchedule(24).NextDue(Date(2024, 3, 15)).Should().Be(Date(2026, 3, 15));
     }
 
     [Fact]
-    public void CalculateNextDueDate_Semestrial_AddsSixMonths()
+    public void CalculateNextDueDate_6Months_AddsSixMonths()
     {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Semestrial, null).Should().Be(Date(2024, 9, 15));
+        new MaintenanceSchedule(6).NextDue(Date(2024, 3, 15)).Should().Be(Date(2024, 9, 15));
     }
 
     [Fact]
-    public void CalculateNextDueDate_Quarterly_AddsThreeMonths()
+    public void CalculateNextDueDate_3Months_AddsThreeMonths()
     {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Quarterly, null).Should().Be(Date(2024, 6, 15));
+        new MaintenanceSchedule(3).NextDue(Date(2024, 3, 15)).Should().Be(Date(2024, 6, 15));
     }
 
     [Fact]
     public void CalculateNextDueDate_Monthly_AddsOneMonth()
     {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Monthly, null).Should().Be(Date(2024, 4, 15));
+        new MaintenanceSchedule(1).NextDue(Date(2024, 3, 15)).Should().Be(Date(2024, 4, 15));
     }
 
     [Fact]
-    public void CalculateNextDueDate_CustomMonths_AddsCalendarMonths()
+    public void CalculateNextDueDate_18Months_AddsCalendarMonths()
     {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Custom, null, customMonths: 18)
+        new MaintenanceSchedule(18).NextDue(Date(2024, 3, 15))
             .Should().Be(Date(2025, 9, 15));
-    }
-
-    [Fact]
-    public void CalculateNextDueDate_CustomMonths_WinsOverCustomDays()
-    {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Custom, 10, customMonths: 2)
-            .Should().Be(Date(2024, 5, 15));
-    }
-
-    [Fact]
-    public void CalculateNextDueDate_CustomDays_AddsSpecifiedDays()
-    {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Custom, 45).Should().Be(Date(2024, 4, 29));
-    }
-
-    [Fact]
-    public void CalculateNextDueDate_CustomWithoutInterval_ThrowsArgumentException()
-    {
-        var act = () => _sut.CalculateNextDueDate(Date(2024, 3, 15), Periodicity.Custom, null);
-        act.Should().Throw<ArgumentException>().WithParameterName("customDays");
     }
 
     [Fact]
     public void CalculateNextDueDate_LeapYear_Feb29_AnnualGoesToFeb28()
     {
-        _sut.CalculateNextDueDate(Date(2024, 2, 29), Periodicity.Annual, null).Should().Be(Date(2025, 2, 28));
-    }
-
-    [Fact]
-    public void CalculateNextDueDate_UnknownPeriodicity_DefaultsToOneYear()
-    {
-        _sut.CalculateNextDueDate(Date(2024, 3, 15), (Periodicity)999, null).Should().Be(Date(2025, 3, 15));
+        new MaintenanceSchedule(12).NextDue(Date(2024, 2, 29)).Should().Be(Date(2025, 2, 28));
     }
 
     [Fact]
     public void CalculateNextDueDate_IgnoresTimeOfDay()
     {
         var lastDate = new DateTime(2024, 3, 15, 22, 30, 0, DateTimeKind.Utc);
-        _sut.CalculateNextDueDate(lastDate, Periodicity.Annual, null).Should().Be(Date(2025, 3, 15));
+        new MaintenanceSchedule(12).NextDue(lastDate).Should().Be(Date(2025, 3, 15));
     }
 
     #endregion
@@ -100,7 +74,7 @@ public class MaintenanceCalculatorServiceTests
     [Fact]
     public void CalculateNextDueDate_NoHistory_UsesStoredBaseline()
     {
-        var snapshot = Snapshot(Periodicity.Annual, createdAt: Date(2026, 1, 10), baseline: Date(2026, 1, 10), last: null);
+        var snapshot = Snapshot(12, createdAt: Date(2026, 1, 10), baseline: Date(2026, 1, 10), last: null);
         _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 1, 10));
     }
 
@@ -108,14 +82,14 @@ public class MaintenanceCalculatorServiceTests
     public void CalculateNextDueDate_NoHistoryNoBaseline_IsCreationPlus30Days()
     {
         // Rows created before BaselineDueDate existed: « Je ne sais pas » rule.
-        var snapshot = Snapshot(Periodicity.Annual, createdAt: new DateTime(2026, 6, 1, 9, 0, 0, DateTimeKind.Utc), baseline: null, last: null);
+        var snapshot = Snapshot(12, createdAt: new DateTime(2026, 6, 1, 9, 0, 0, DateTimeKind.Utc), baseline: null, last: null);
         _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 7, 1));
     }
 
     [Fact]
     public void CalculateNextDueDate_WithHistory_IgnoresBaseline()
     {
-        var snapshot = Snapshot(Periodicity.Annual, createdAt: Date(2026, 1, 1), baseline: Date(2026, 1, 1), last: Date(2026, 3, 1));
+        var snapshot = Snapshot(12, createdAt: Date(2026, 1, 1), baseline: Date(2026, 1, 1), last: Date(2026, 3, 1));
         _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2027, 3, 1));
     }
 
@@ -138,8 +112,8 @@ public class MaintenanceCalculatorServiceTests
 
     #region CalculateStatus (R1)
 
-    private string StatusOf(DateTime due, DateTime today, Periodicity periodicity = Periodicity.Annual, int? customDays = null, int? customMonths = null)
-        => _sut.CalculateStatus(due, today, periodicity, customDays, customMonths);
+    private string StatusOf(DateTime due, DateTime today, int intervalMonths = 12)
+        => _sut.CalculateStatus(due, today, new MaintenanceSchedule(intervalMonths));
 
     [Fact]
     public void CalculateStatus_Yesterday_IsOverdue()
@@ -154,18 +128,18 @@ public class MaintenanceCalculatorServiceTests
     }
 
     [Theory]
-    [InlineData(Periodicity.Annual, 36, "pending")]      // 10 % de 365 j = 37 j
-    [InlineData(Periodicity.Annual, 37, "pending")]
-    [InlineData(Periodicity.Annual, 38, "up_to_date")]
-    [InlineData(Periodicity.Quarterly, 10, "pending")]   // 10 % de 92 j (1er mars → 1er juin) = 10 j
-    [InlineData(Periodicity.Quarterly, 11, "up_to_date")]
-    [InlineData(Periodicity.Monthly, 4, "pending")]      // 10 % de ~31 j = 4 j
-    [InlineData(Periodicity.Monthly, 5, "up_to_date")]
-    public void CalculateStatus_WindowIsTenPercentOfPeriod(Periodicity periodicity, int daysAway, string expected)
+    [InlineData(12, 36, "pending")]      // 10 % de 365 j = 37 j
+    [InlineData(12, 37, "pending")]
+    [InlineData(12, 38, "up_to_date")]
+    [InlineData(3, 10, "pending")]   // 10 % de 92 j (1er mars → 1er juin) = 10 j
+    [InlineData(3, 11, "up_to_date")]
+    [InlineData(1, 4, "pending")]      // 10 % de ~31 j = 4 j
+    [InlineData(1, 5, "up_to_date")]
+    public void CalculateStatus_WindowIsTenPercentOfPeriod(int intervalMonths, int daysAway, string expected)
     {
         // Échéance fixée au 1er mars 2027 : mois de 31 j, trimestre de 92 j, année de 365 j.
         var due = Date(2027, 3, 1);
-        StatusOf(due, due.AddDays(-daysAway), periodicity).Should().Be(expected);
+        StatusOf(due, due.AddDays(-daysAway), intervalMonths).Should().Be(expected);
     }
 
     [Fact]
@@ -196,8 +170,8 @@ public class MaintenanceCalculatorServiceTests
     {
         var result = _sut.Summarize(new[]
         {
-            Snapshot(Periodicity.Annual, last: Today.AddMonths(-1)),
-            Snapshot(Periodicity.Annual, last: Today.AddMonths(-2)),
+            Snapshot(12, last: Today.AddMonths(-1)),
+            Snapshot(12, last: Today.AddMonths(-2)),
         });
 
         result.Status.Should().Be("up_to_date");
@@ -211,10 +185,10 @@ public class MaintenanceCalculatorServiceTests
     {
         var result = _sut.Summarize(new[]
         {
-            Snapshot(Periodicity.Annual, last: Today.AddMonths(-1)),       // up to date
-            Snapshot(Periodicity.Monthly, last: Today.AddMonths(-1).AddDays(2)), // due in 2 days → pending
-            Snapshot(Periodicity.Monthly, last: Today.AddMonths(-3)),      // overdue
-            Snapshot(Periodicity.Annual, createdAt: Today, baseline: Today.AddDays(30), last: null) // unknown → pending
+            Snapshot(12, last: Today.AddMonths(-1)),       // up to date
+            Snapshot(1, last: Today.AddMonths(-1).AddDays(2)), // due in 2 days → pending
+            Snapshot(1, last: Today.AddMonths(-3)),      // overdue
+            Snapshot(12, createdAt: Today, baseline: Today.AddDays(30), last: null) // unknown → pending
         });
 
         result.Status.Should().Be("overdue");
@@ -228,17 +202,17 @@ public class MaintenanceCalculatorServiceTests
     [Fact]
     public void Summarize_PendingOnly_StatusPending()
     {
-        var result = _sut.Summarize(new[] { Snapshot(Periodicity.Annual, createdAt: Today, baseline: Today.AddDays(30), last: null) });
+        var result = _sut.Summarize(new[] { Snapshot(12, createdAt: Today, baseline: Today.AddDays(30), last: null) });
         result.Status.Should().Be("pending");
     }
 
     [Fact]
     public void Summarize_OlderThanKnown_IsPendingOnCreationDayThenOverdue()
     {
-        var created = Snapshot(Periodicity.Annual, createdAt: Today, baseline: Today, last: null);
+        var created = Snapshot(12, createdAt: Today, baseline: Today, last: null);
         _sut.Summarize(new[] { created }).Status.Should().Be("pending");
 
-        var createdYesterday = Snapshot(Periodicity.Annual, createdAt: Today.AddDays(-1), baseline: Today.AddDays(-1), last: null);
+        var createdYesterday = Snapshot(12, createdAt: Today.AddDays(-1), baseline: Today.AddDays(-1), last: null);
         _sut.Summarize(new[] { createdYesterday }).Status.Should().Be("overdue");
     }
 
@@ -249,7 +223,7 @@ public class MaintenanceCalculatorServiceTests
     [Fact]
     public void CalculateMaintenanceWithStatus_NoInstance_NextDueDateNeverNull()
     {
-        var snapshot = Snapshot(Periodicity.Annual, createdAt: Today, baseline: null, last: null);
+        var snapshot = Snapshot(12, createdAt: Today, baseline: null, last: null);
 
         var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
@@ -263,14 +237,14 @@ public class MaintenanceCalculatorServiceTests
     {
         var id = Guid.NewGuid();
         var deviceId = Guid.NewGuid();
-        var snapshot = new MaintenanceSnapshot(id, "Filter", Periodicity.Custom, null, 24, ScheduleMode.AfterLastTime, null, null, null, deviceId, Date(2020, 1, 1), null, Date(2025, 1, 10));
+        var snapshot = new MaintenanceSnapshot(id, "Filter", 24, ScheduleMode.AfterLastTime, null, null, null, deviceId, Date(2020, 1, 1), null, Date(2025, 1, 10));
 
         var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
         result.Id.Should().Be(id);
         result.Name.Should().Be("Filter");
         result.DeviceId.Should().Be(deviceId);
-        result.CustomMonths.Should().Be(24);
+        result.IntervalMonths.Should().Be(24);
         result.LastInterventionDate.Should().Be(Date(2025, 1, 10));
         result.NextDueDate.Should().Be(Date(2027, 1, 10));
         result.Status.Should().Be("up_to_date");
@@ -279,7 +253,7 @@ public class MaintenanceCalculatorServiceTests
     [Fact]
     public void CalculateMaintenanceWithStatus_OverdueInstance()
     {
-        var result = _sut.CalculateMaintenanceWithStatus(Snapshot(Periodicity.Monthly, last: Today.AddMonths(-3)));
+        var result = _sut.CalculateMaintenanceWithStatus(Snapshot(1, last: Today.AddMonths(-3)));
         result.Status.Should().Be("overdue");
     }
 
@@ -290,7 +264,7 @@ public class MaintenanceCalculatorServiceTests
         {
             Id = Guid.NewGuid(),
             Name = "Test",
-            Periodicity = Periodicity.Annual,
+            IntervalMonths = 12,
             CreatedAt = Date(2020, 1, 1),
             Interventions =
             {
@@ -310,9 +284,9 @@ public class MaintenanceCalculatorServiceTests
     [Fact]
     public void MostUrgent_ReturnsEarliestNextDueDate()
     {
-        var upToDate = Snapshot(Periodicity.Annual, last: Today.AddMonths(-1)) with { Name = "Entretien annuel" };
-        var overdue = Snapshot(Periodicity.Monthly, last: Today.AddMonths(-3)) with { Name = "Ramonage" };
-        var due = Snapshot(Periodicity.Annual, last: Today.AddMonths(-12).AddDays(10)) with { Name = "Test" };
+        var upToDate = Snapshot(12, last: Today.AddMonths(-1)) with { Name = "Entretien annuel" };
+        var overdue = Snapshot(1, last: Today.AddMonths(-3)) with { Name = "Ramonage" };
+        var due = Snapshot(12, last: Today.AddMonths(-12).AddDays(10)) with { Name = "Test" };
 
         var result = _sut.MostUrgent(new[] { upToDate, due, overdue });
 
@@ -331,21 +305,21 @@ public class MaintenanceCalculatorServiceTests
     #endregion
 
     private static MaintenanceSnapshot Snapshot(
-        Periodicity periodicity, DateTime? createdAt = null, DateTime? baseline = null, DateTime? last = null) =>
-        new(Guid.NewGuid(), "Type", periodicity, null, null, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(), createdAt ?? Date(2020, 1, 1), baseline, last);
+        int? intervalMonths, DateTime? createdAt = null, DateTime? baseline = null, DateTime? last = null) =>
+        new(Guid.NewGuid(), "Type", intervalMonths, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(), createdAt ?? Date(2020, 1, 1), baseline, last);
 
     #region Cycle de vie d'un entretien mensuel (#292)
 
     private string MonthlyStatusOn(DateTime lastDone, DateTime today)
     {
-        var snapshot = Snapshot(Periodicity.Monthly, createdAt: Date(2026, 1, 1), last: lastDone);
-        return _sut.CalculateStatus(_sut.CalculateNextDueDate(snapshot), today, Periodicity.Monthly, null);
+        var snapshot = Snapshot(1, createdAt: Date(2026, 1, 1), last: lastDone);
+        return _sut.CalculateStatus(_sut.CalculateNextDueDate(snapshot), today, new MaintenanceSchedule(1));
     }
 
     [Fact]
     public void Monthly_DoneOnSept29_IsDueOct29()
     {
-        _sut.CalculateNextDueDate(Date(2026, 9, 29), Periodicity.Monthly, null).Should().Be(Date(2026, 10, 29));
+        new MaintenanceSchedule(1).NextDue(Date(2026, 9, 29)).Should().Be(Date(2026, 10, 29));
     }
 
     [Theory]

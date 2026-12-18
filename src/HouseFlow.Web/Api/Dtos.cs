@@ -243,10 +243,8 @@ public sealed class MaintenanceWithStatus
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
-    /// <summary>Annual | Semestrial | Quarterly | Monthly | Biennial | Custom | None (see <see cref="Periodicities"/>).</summary>
-    public string Periodicity { get; set; } = "";
-    public int? CustomDays { get; set; }
-    public int? CustomMonths { get; set; }
+    /// <summary>Calendar months between two due dates (1..120); null = « Sans période ».</summary>
+    public int? IntervalMonths { get; set; }
     /// <summary>AfterLastTime | FixedDate (see <see cref="ScheduleModes"/>).</summary>
     public string ScheduleMode { get; set; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; set; }
@@ -256,7 +254,7 @@ public sealed class MaintenanceWithStatus
     public string? CreatedAt { get; set; }
     public string Status { get; set; } = "up_to_date"; // up_to_date | pending | overdue | none (« Sans période »)
     public string? LastInterventionDate { get; set; }
-    /// <summary>R2 next due date; null only for a « Sans période » type (<see cref="Periodicities.None"/>).</summary>
+    /// <summary>R2 next due date; null only for a « Sans période » type (<see cref="MaintenanceDto.IntervalMonths"/> null).</summary>
     public string? NextDueDate { get; set; }
     /// <summary>Memo for the next occurrence (not the intervention notes); null = none.</summary>
     public string? Notes { get; set; }
@@ -298,20 +296,6 @@ public sealed class DeviceDto
 
 // ---------- Maintenance ----------
 
-/// <summary>Periodicity values accepted by the API.</summary>
-public static class Periodicities
-{
-    public const string Annual = "Annual";          // 1 an
-    public const string Semestrial = "Semestrial";  // 6 mois
-    public const string Quarterly = "Quarterly";    // 3 mois
-    public const string Monthly = "Monthly";
-    public const string Biennial = "Biennial";      // 2 ans
-    /// <summary>« Tous les n mois / ans »: set CustomMonths (n years = 12n months).</summary>
-    public const string Custom = "Custom";
-    /// <summary>« Sans période »: no due date, no status.</summary>
-    public const string None = "None";
-}
-
 /// <summary>How a type's due date is planned (<c>scheduleMode</c>).</summary>
 public static class ScheduleModes
 {
@@ -349,10 +333,8 @@ public sealed class LastIntervention
 public sealed class CreateMaintenanceRequest
 {
     public string Name { get; set; } = "";
-    public string Periodicity { get; set; } = "Annual";
-    public int? CustomDays { get; set; }
-    /// <summary>Custom periodicity in months (1..120).</summary>
-    public int? CustomMonths { get; set; }
+    /// <summary>Calendar months between two due dates (1..120); null = « Sans période ».</summary>
+    public int? IntervalMonths { get; set; } = 12;
     /// <summary>Null = AfterLastTime.</summary>
     public string? ScheduleMode { get; set; }
     /// <summary>FixedDate: day of the month (1-31).</summary>
@@ -367,13 +349,12 @@ public sealed class CreateMaintenanceRequest
     public string? Notes { get; set; }
 }
 
-/// <summary>Partial update (M4): null fields are kept. Changing the periodicity recalculates the due date.</summary>
+/// <summary>Partial update (M4): null fields are kept, except <see cref="IntervalMonths"/>. Changing the interval recalculates the due date.</summary>
 public sealed class UpdateMaintenanceRequest
 {
     public string? Name { get; set; }
-    public string? Periodicity { get; set; }
-    public int? CustomDays { get; set; }
-    public int? CustomMonths { get; set; }
+    /// <summary>Always sent (the API tells an explicit null, « Sans période », from an absent field): the interval the form stands for.</summary>
+    public int? IntervalMonths { get; set; }
     public string? ScheduleMode { get; set; }
     public int? AnchorDay { get; set; }
     public int? AnchorMonth { get; set; }
@@ -388,9 +369,8 @@ public sealed class MaintenanceDto
 {
     public string Id { get; set; } = "";
     public string Name { get; set; } = "";
-    public string Periodicity { get; set; } = "";
-    public int? CustomDays { get; set; }
-    public int? CustomMonths { get; set; }
+    /// <summary>Calendar months between two due dates; null = « Sans période ».</summary>
+    public int? IntervalMonths { get; set; }
     /// <summary>AfterLastTime | FixedDate (see <see cref="ScheduleModes"/>).</summary>
     public string ScheduleMode { get; set; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; set; }
@@ -452,9 +432,8 @@ public sealed class DueDate
     /// <summary>Never null since the redesign (R2).</summary>
     public string? NextDueDate { get; set; }
     public string? LastInterventionDate { get; set; }
-    public string Periodicity { get; set; } = "";
-    public int? CustomDays { get; set; }
-    public int? CustomMonths { get; set; }
+    /// <summary>Calendar months between two due dates; null = « Sans période ».</summary>
+    public int? IntervalMonths { get; set; }
     /// <summary>AfterLastTime | FixedDate (see <see cref="ScheduleModes"/>).</summary>
     public string ScheduleMode { get; set; } = ScheduleModes.AfterLastTime;
     public int? AnchorDay { get; set; }

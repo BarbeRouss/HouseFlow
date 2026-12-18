@@ -9,7 +9,7 @@
 
 @* P10 · Appareil (specs/ux P10). Breadcrumb « Maisons › {maison} › {appareil} » (< 640: « ‹ {maison} »);
    header: 72 px type tile · H1 + « {marque} {modèle} · installé(e) en {année} » · framed ⋯ (M2 edit,
-   M6 delete → P09); « Entretiens »: C3 rows, P10 variant (status dot, periodicity in words, ⋯ always
+   M6 delete → P09); « Entretiens »: C3 rows, P10 variant (status dot, interval in words, ⋯ always
    visible), sorted by due date + « Ajouter » action link (M4); « Historique »: every record, newest
    first, in a table (date · entretien · prestataire · coût, header on `surface-soft`, ≥ 640; under
    640 the date and provider move under the title), « Total : x € » (hidden when 0); row → M3 edit.
@@ -288,7 +288,7 @@
     /// <summary>« tous les ans » / « tous les 6 mois » (suggestion card).</summary>
     private string SuggestionFrequency(DeviceCatalog.Entry entry)
     {
-        var (key, count) = PeriodicityRules.Words(PeriodicityRules.Custom, entry.Months, null);
+        var (key, count) = IntervalRules.Words(entry.Months);
         return T(key, new { count }).ToLower(DateFormatter.Culture(Locale));
     }
 

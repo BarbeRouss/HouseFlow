@@ -267,15 +267,15 @@ namespace HouseFlow.API.Generated
         /// Modifier un type d'entretien
         /// </summary>
         /// <remarks>
-        /// Mise à jour partielle. Changer la périodicité recalcule l'échéance depuis le dernier
-        /// <br/>enregistrement (l'échéance est toujours dérivée, jamais stockée). Passer à une
-        /// <br/>périodicité non `Custom` efface `customDays` / `customMonths`, et à une périodicité sans année
-        /// <br/>(hors `Biennial` / `Custom`) efface `anchorYear`. `scheduleMode`, `anchorDay`,
+        /// Mise à jour partielle. Changer `intervalMonths` recalcule l'échéance depuis le dernier
+        /// <br/>enregistrement (l'échéance est toujours dérivée, jamais stockée). `intervalMonths` omis = inchangé ;
+        /// <br/>`null` explicite = « Sans période ». Un `anchorYear` que le nouvel intervalle n'utilise pas (12 est un
+        /// <br/>multiple de l'intervalle) est ignoré, jamais conservé. `scheduleMode`, `anchorDay`,
         /// <br/>`anchorMonth` et `anchorYear` : voir `ScheduleMode` (validation de l'état fusionné ; 400 si incohérent).
         /// <br/>`notes` (mémo) : omis ou `null` = inchangé, `""` = effacé.
         /// <br/>
-        /// <br/>Passer à `None` (« Sans période ») remet `scheduleMode` à `AfterLastTime` et efface `customDays`,
-        /// <br/>`customMonths`, `anchorDay`, `anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de `None` à une
+        /// <br/>Passer à « Sans période » (`intervalMonths: null`) remet `scheduleMode` à `AfterLastTime` et efface `anchorDay`,
+        /// <br/>`anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de « Sans période » à une
         /// <br/>période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastIntervention`
         /// <br/>(même schéma qu'à la création) applique la règle « jamais réalisé » — omis, l'échéance est dans
         /// <br/>30 jours à partir de ce passage (« Je ne sais pas »). `lastIntervention` n'est accepté que pour un type
@@ -338,7 +338,7 @@ namespace HouseFlow.API.Generated
         /// <remarks>
         /// Enregistre une intervention (propriétaire, collaborateur RW, locataire).
         /// <br/>Met automatiquement à jour le statut du type et calcule la prochaine échéance (R2 :
-        /// <br/>date de réalisation + périodicité). La date ne peut pas être postérieure à la date du
+        /// <br/>date de réalisation + intervalle). La date ne peut pas être postérieure à la date du
         /// <br/>jour à Europe/Paris.
         /// </remarks>
         /// <param name="maintenanceId">ID du type d'entretien (UUID)</param>

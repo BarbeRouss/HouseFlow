@@ -94,14 +94,14 @@ public static class CsvExportWriter
     private static string BuildMaintenancesCsv(UserDataExportDto e)
     {
         var sb = new StringBuilder();
-        WriteRow(sb, "maintenanceId", "deviceId", "deviceName", "houseId", "name", "periodicity", "customDays", "customMonths", "scheduleMode", "anchorDay", "anchorMonth", "anchorYear", "status", "notes");
+        WriteRow(sb, "maintenanceId", "deviceId", "deviceName", "houseId", "name", "intervalMonths", "scheduleMode", "anchorDay", "anchorMonth", "anchorYear", "status", "notes");
         foreach (var h in e.Houses)
         {
             foreach (var d in h.Devices)
             {
                 foreach (var t in d.Maintenances)
                 {
-                    WriteRow(sb, F(t.Id), F(d.Id), d.Name, F(h.Id), t.Name, t.Periodicity, F(t.CustomDays), F(t.CustomMonths), t.ScheduleMode, F(t.AnchorDay), F(t.AnchorMonth), F(t.AnchorYear), t.Status, t.Notes);
+                    WriteRow(sb, F(t.Id), F(d.Id), d.Name, F(h.Id), t.Name, F(t.IntervalMonths), t.ScheduleMode, F(t.AnchorDay), F(t.AnchorMonth), F(t.AnchorYear), t.Status, t.Notes);
                 }
             }
         }
@@ -230,7 +230,7 @@ public static class CsvExportWriter
         AppendDictionary(sb, "devices.csv", "Les appareils de ces maisons.",
             "deviceId, houseId, houseName, name, type, brand, model, installDate, createdAt");
         AppendDictionary(sb, "maintenances.csv", "Les entretiens récurrents définis par appareil. « status » est calculé par HouseFlow (donnée dérivée, hors portabilité).",
-            "maintenanceId, deviceId, deviceName, houseId, name, periodicity, customDays, customMonths, scheduleMode, anchorDay, anchorMonth, anchorYear, status, notes (mémo libre saisi par l'utilisateur)");
+            "maintenanceId, deviceId, deviceName, houseId, name, intervalMonths, scheduleMode, anchorDay, anchorMonth, anchorYear, status, notes (mémo libre saisi par l'utilisateur)");
         AppendDictionary(sb, "interventions.csv", "L'historique des interventions.",
             "interventionId, maintenanceId, maintenanceName, deviceId, houseId, date, cost, provider, notes, createdAt");
         AppendDictionary(sb, "memberships.csv", "Les maisons d'autres utilisateurs auxquelles vous avez accès. Les noms et emails des autres membres ne sont pas exportés (Art. 15(4)).",

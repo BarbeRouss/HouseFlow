@@ -46,7 +46,7 @@ public class HouseService : IHouseService
                 from t in d.Maintenances
                 select new
                 {
-                    t.Periodicity, t.CustomDays, t.CustomMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear, t.CreatedAt, t.BaselineDueDate,
+                    t.IntervalMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear, t.CreatedAt, t.BaselineDueDate,
                     LastDate = t.Interventions.Max(i => (DateTime?)i.Date)
                 }
             ).DefaultIfEmpty()
@@ -65,9 +65,7 @@ public class HouseService : IHouseService
                     : h.Members.Where(m => m.UserId == userId).Select(m => (HouseRole?)m.Role).FirstOrDefault(),
                 DeviceCount = h.Devices.Count,
                 MembersCount = 1 + h.Members.Count(m => m.UserId != h.UserId),
-                Periodicity = (Periodicity?)mt.Periodicity,
-                mt.CustomDays,
-                mt.CustomMonths,
+                mt.IntervalMonths,
                 ScheduleMode = (ScheduleMode?)mt.ScheduleMode,
                 mt.AnchorDay,
                 mt.AnchorMonth,
@@ -92,8 +90,8 @@ public class HouseService : IHouseService
             {
                 var first = g.First();
                 var summary = _calculator.Summarize(g
-                    .Where(r => r.Periodicity != null)
-                    .Select(r => Snapshot(null, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
+                    .Where(r => r.TypeCreatedAt != null)
+                    .Select(r => Snapshot(null, r.IntervalMonths,
                         r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastInterventionDate)));
 
                 return new HouseSummaryDto(
@@ -165,10 +163,8 @@ public class HouseService : IHouseService
                 d.InstallDate,
                 d.CreatedAt,
                 MaintenancesCount = d.Maintenances.Count,
-                Periodicity = (Periodicity?)t.Periodicity,
                 TypeName = t.Name,
-                t.CustomDays,
-                t.CustomMonths,
+                t.IntervalMonths,
                 ScheduleMode = (ScheduleMode?)t.ScheduleMode,
                 t.AnchorDay,
                 t.AnchorMonth,
@@ -182,8 +178,8 @@ public class HouseService : IHouseService
         var snapshotsByDevice = deviceRows
             .GroupBy(r => r.Id)
             .Select(g => (Device: g.First(), Snapshots: g
-                .Where(r => r.Periodicity != null)
-                .Select(r => Snapshot(r.TypeName, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
+                .Where(r => r.TypeCreatedAt != null)
+                .Select(r => Snapshot(r.TypeName, r.IntervalMonths,
                     r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastInterventionDate))
                 .ToList()))
             .ToList();
@@ -244,9 +240,9 @@ public class HouseService : IHouseService
     /// the name feeds the device's most urgent maintenance (C4 subtitle).
     /// </summary>
     private static MaintenanceSnapshot Snapshot(
-        string? name, Periodicity periodicity, int? customDays, int? customMonths, ScheduleMode scheduleMode,
+        string? name, int? intervalMonths, ScheduleMode scheduleMode,
         int? anchorDay, int? anchorMonth, int? anchorYear, DateTime createdAt, DateTime? baselineDueDate, DateTime? lastInterventionDate) =>
-        new(Guid.Empty, name ?? string.Empty, periodicity, customDays, customMonths, scheduleMode, anchorDay, anchorMonth, anchorYear,
+        new(Guid.Empty, name ?? string.Empty, intervalMonths, scheduleMode, anchorDay, anchorMonth, anchorYear,
             Guid.Empty, createdAt,
             baselineDueDate, lastInterventionDate);
 

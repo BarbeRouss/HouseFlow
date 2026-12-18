@@ -17,9 +17,6 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
     public DateTime Today => ParisClock.Today(_timeProvider);
 
-    public DateTime CalculateNextDueDate(DateTime lastDate, Periodicity periodicity, int? customDays, int? customMonths = null) =>
-        new MaintenanceSchedule(periodicity, customDays, customMonths).NextDue(lastDate);
-
     public DateTime CalculateNextDueDate(MaintenanceSnapshot snapshot)
     {
         var schedule = snapshot.Schedule;
@@ -37,9 +34,6 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
         var createdOn = ParisClock.DateOf(createdAtUtc);
         return olderThanKnown ? createdOn : createdOn.AddDays(IMaintenanceCalculatorService.UnknownHistoryDelayDays);
     }
-
-    public string CalculateStatus(DateTime nextDueDate, DateTime today, Periodicity periodicity, int? customDays, int? customMonths = null) =>
-        CalculateStatus(nextDueDate, today, new MaintenanceSchedule(periodicity, customDays, customMonths));
 
     public string CalculateStatus(DateTime nextDueDate, DateTime today, MaintenanceSchedule schedule)
     {
@@ -86,9 +80,7 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
         return new MaintenanceWithStatusDto(
             snapshot.Id,
             snapshot.Name,
-            snapshot.Periodicity,
-            snapshot.CustomDays,
-            snapshot.CustomMonths,
+            snapshot.IntervalMonths,
             snapshot.ScheduleMode,
             snapshot.AnchorDay,
             snapshot.AnchorMonth,

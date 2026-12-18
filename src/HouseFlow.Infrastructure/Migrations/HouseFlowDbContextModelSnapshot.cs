@@ -16,7 +16,7 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218081912_RenameMaintenanceVocabulary";
+    public override string LastMigrationId => "20261218161612_ReplacePeriodicityWithIntervalMonths";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -388,14 +388,11 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("timestamp with time zone");
 
-                b.Property<int?>("CustomDays")
-                    .HasColumnType("integer");
-
-                b.Property<int?>("CustomMonths")
-                    .HasColumnType("integer");
-
                 b.Property<Guid>("DeviceId")
                     .HasColumnType("uuid");
+
+                b.Property<int?>("IntervalMonths")
+                    .HasColumnType("integer");
 
                 b.Property<string>("Name")
                     .IsRequired()
@@ -405,9 +402,6 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Notes")
                     .HasMaxLength(2000)
                     .HasColumnType("character varying(2000)");
-
-                b.Property<int>("Periodicity")
-                    .HasColumnType("integer");
 
                 b.Property<int>("ScheduleMode")
                     .HasColumnType("integer");

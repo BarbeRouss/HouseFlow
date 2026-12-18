@@ -18,36 +18,29 @@ internal static class MaintenanceFactory
         Guid deviceId, CreateMaintenanceRequestDto request, IMaintenanceCalculatorService calculator)
     {
         var mode = request.ScheduleMode ?? ScheduleMode.AfterLastTime;
-        if (request.Periodicity == Periodicity.None)
-        {
-            // « Sans période »: nothing of a period is accepted (400), and there is no last maintenance to choose.
-            MaintenanceSchedule.Validate(Periodicity.None, request.CustomDays, request.CustomMonths, mode, request.AnchorDay, request.AnchorMonth, request.AnchorYear);
-            EnsureNoLastInterventionChoice(request.LastIntervention);
-        }
-
-        var (customDays, customMonths) = NormalizeCustomInterval(request.Periodicity, request.CustomDays, request.CustomMonths);
-        EnsureNoIntervalInFixedDate(mode, request.Periodicity, request.CustomDays, request.CustomMonths);
-        MaintenanceSchedule.Validate(request.Periodicity, customDays, customMonths, mode, request.AnchorDay, request.AnchorMonth, request.AnchorYear);
+        // An anchor year the interval does not need (12 is a multiple of it) is tolerated and not stored.
+        var anchorYear = MaintenanceSchedule.NormalizeAnchorYear(request.IntervalMonths, mode, request.AnchorYear);
+        // « Sans période »: nothing of a period is accepted (400), and there is no last maintenance to choose.
+        MaintenanceSchedule.Validate(request.IntervalMonths, mode, request.AnchorDay, request.AnchorMonth, anchorYear);
+        if (request.IntervalMonths is null) EnsureNoLastInterventionChoice(request.LastIntervention);
 
         var now = DateTime.UtcNow;
         var type = new Maintenance
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
-            Periodicity = request.Periodicity,
-            CustomDays = customDays,
-            CustomMonths = customMonths,
+            IntervalMonths = request.IntervalMonths,
             ScheduleMode = mode,
             AnchorDay = request.AnchorDay,
             AnchorMonth = request.AnchorMonth,
-            AnchorYear = request.AnchorYear,
+            AnchorYear = anchorYear,
             Notes = NormalizeNotes(request.Notes),
             DeviceId = deviceId,
             CreatedAt = now
         };
 
         // « Sans période »: no due date, hence no baseline nor first record.
-        return (type, request.Periodicity == Periodicity.None ? null : ApplyLastIntervention(type, request.LastIntervention, calculator, now));
+        return (type, request.IntervalMonths is null ? null : ApplyLastIntervention(type, request.LastIntervention, calculator, now));
     }
 
     /// <summary>
@@ -97,15 +90,13 @@ internal static class MaintenanceFactory
     public static void EnsureNoLastInterventionChoice(LastInterventionDto? choice)
     {
         if (choice is not null && choice.Kind != LastInterventionKind.Unknown)
-            throw new InvalidOperationException("lastIntervention is not allowed when periodicity is None.");
+            throw new InvalidOperationException("lastIntervention is not allowed when intervalMonths is null.");
     }
 
     /// <summary>Maps the device-creation body (generated contract) onto the maintenance-type request.</summary>
     public static CreateMaintenanceRequestDto FromDeviceRequest(DeviceMaintenanceRequestDto request) => new(
         request.Name,
-        Enum.Parse<Periodicity>(request.Periodicity.ToString()),
-        request.CustomDays,
-        request.CustomMonths,
+        request.IntervalMonths,
         request.LastIntervention,
         request.ScheduleMode is { } mode ? Enum.Parse<ScheduleMode>(mode.ToString()) : null,
         request.AnchorDay,
@@ -115,31 +106,6 @@ internal static class MaintenanceFactory
 
     /// <summary>Memo storage rule: trimmed, and a blank memo is no memo (null).</summary>
     public static string? NormalizeNotes(string? notes) => string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
-
-    /// <summary>
-    /// Custom periodicity needs exactly one interval (months preferred); any other periodicity carries none.
-    /// </summary>
-    public static (int? CustomDays, int? CustomMonths) NormalizeCustomInterval(Periodicity periodicity, int? customDays, int? customMonths)
-    {
-        if (periodicity != Periodicity.Custom) return (null, null);
-        if (customMonths is { } months) return (null, months);
-        if (customDays is { } days) return (days, null);
-        throw new InvalidOperationException("CustomMonths (or CustomDays) is required when periodicity is Custom.");
-    }
-
-    /// <summary>
-    /// A fixed-date schedule follows the calendar grid of its periodicity: an interval sent in the request is
-    /// refused (400) rather than silently dropped by <see cref="NormalizeCustomInterval"/>. Only the Custom grid
-    /// has an interval of its own (<c>customMonths</c>); <c>customDays</c> (legacy) never has one.
-    /// </summary>
-    public static void EnsureNoIntervalInFixedDate(ScheduleMode mode, Periodicity periodicity, int? customDays, int? customMonths)
-    {
-        if (mode != ScheduleMode.FixedDate) return;
-        if (customDays is not null)
-            throw new InvalidOperationException("customDays is not allowed when scheduleMode is FixedDate.");
-        if (customMonths is not null && periodicity != Periodicity.Custom)
-            throw new InvalidOperationException("customMonths is only allowed for a Custom periodicity when scheduleMode is FixedDate.");
-    }
 
     private static DateTime ExactDate(LastInterventionDto choice, DateTime today)
     {

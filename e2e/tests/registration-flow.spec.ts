@@ -99,7 +99,7 @@ test.describe('Registration and setup', () => {
     const types = await (await request.get(`${API_URL}/api/v1/devices/${devices[0].id}/maintenances`, { headers })).json();
     expect(types).toHaveLength(1);
     expect(types[0].name).toBe('Révision du brûleur');
-    expect(types[0].periodicity).toBe('Semestrial');
+    expect(types[0].intervalMonths).toBe(6);
   });
 
   test('"Passer" on P05 goes to the dashboard without creating a house', async ({ page }) => {

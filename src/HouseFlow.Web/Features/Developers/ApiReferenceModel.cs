@@ -99,7 +99,7 @@ public sealed class ApiSchemaDoc
 
     public bool IsRequired(string property) => Required?.Contains(property) == true;
 
-    /// <summary>Short type as written in the table: <c>string (uuid)</c>, <c>House[]</c>, <c>object</c>, <c>Periodicity</c>.</summary>
+    /// <summary>Short type as written in the table: <c>string (uuid)</c>, <c>House[]</c>, <c>object</c>, <c>ScheduleMode</c>.</summary>
     public string TypeLabel()
     {
         var label =
