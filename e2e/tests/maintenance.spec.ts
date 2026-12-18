@@ -323,7 +323,8 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(page.getByTestId('toast-recorded')).toContainText('Détartrage');
     await expect(page.getByTestId('history-row')).toHaveCount(1);
     // Last done 10 days ago, every 6 months → due in about 5 months (not the +30 days of a type with no intervention).
-    await expect(row(page, 'Détartrage')).toContainText(/Dernier : /);
+    // (« Dernier : … » is only shown for « Sans période »; a periodic type shows its due date.)
+    await expect(row(page, 'Détartrage')).toContainText(/À jour/);
     await expect(row(page, 'Détartrage')).not.toContainText(/dans 30 j/);
   });
 

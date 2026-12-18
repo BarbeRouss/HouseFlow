@@ -95,7 +95,7 @@
                             <div class="flex sm:mr-auto">@FooterStart</div>
                         }
                         @* With a secondary action the three buttons stack (primary on top, then the secondary, then « Annuler »; the DOM order,
-                           « Annuler » → secondary → primary, stays the tab order): the long labels never wrap nor truncate down to 320 px. *@
+                           « Annuler » → secondary → primary, stays the tab order): the long secondary label wraps on two lines under 640 px instead of being cut. *@
                         <div class="flex gap-2.5 @(SecondaryLabel is null ? "sm:ml-auto" : "flex-col-reverse sm:flex-1")">
                             <button type="button" class="hf-btn max-sm:flex-1 max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base hf-btn-outline sm:border-transparent sm:bg-transparent" data-modal-cancel disabled="@Busy" @onclick="RequestClose">
                                 @(CancelLabel ?? T("common.cancel"))
@@ -103,7 +103,7 @@
                             @if (SecondaryLabel is not null)
                             {
                                 <button type="button"
-                                        class="hf-btn hf-btn-outline max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base sm:px-[18px]"
+                                        class="hf-btn hf-btn-outline max-sm:h-auto max-sm:min-h-[50px] max-sm:whitespace-normal max-sm:py-2.5 max-sm:text-center max-sm:leading-snug max-sm:rounded-xl max-sm:text-base sm:px-[18px]"
                                         disabled="@(SubmitDisabled || Busy)" data-testid="@SecondaryTestId"
                                         @onclick="OnSecondaryClick">
                                     <BusyLabel Busy="Busy && SecondaryBusy">@SecondaryLabel</BusyLabel>
