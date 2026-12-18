@@ -25,15 +25,13 @@ test.describe('Maintenance without period (#420)', () => {
     await page.getByTestId('add-maintenance-type').first().click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Piles du détecteur');
-    // Schedule mode, anchor and « Dernière intervention » are about a period: shown until « Sans période » is chosen.
-    await expect(modal.getByTestId('type-mode-FixedDate')).toBeVisible();
-    await expect(modal.getByTestId('type-last')).toBeVisible();
-    await modal.getByTestId('type-freq-none').click();
-    await expect(modal.getByTestId('type-freq-none')).toHaveAttribute('aria-checked', 'true');
-    await expect(modal.getByTestId('type-mode-FixedDate')).toHaveCount(0);
-    await expect(modal.getByTestId('type-mode-AfterLastTime')).toHaveCount(0);
+    // The schedule mode, the anchor and « Prochaine échéance » are about a period: shown until « Sans période » is chosen.
+    await expect(modal.getByTestId('type-mode')).toBeVisible();
+    await expect(modal.getByTestId('type-next-due')).toBeVisible();
+    await modal.getByTestId('type-freq').selectOption('none');
+    await expect(modal.getByTestId('type-freq')).toHaveValue('none');
+    await expect(modal.getByTestId('type-mode')).toHaveCount(0);
     await expect(modal.getByTestId('type-anchor')).toHaveCount(0);
-    await expect(modal.getByTestId('type-last')).toHaveCount(0);
     await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
     await modal.getByTestId('type-save').click();
 
@@ -82,9 +80,9 @@ test.describe('Maintenance without period (#420)', () => {
     await row(page, 'Ampoule').getByTestId('maintenance-row-menu').click();
     await page.getByTestId('menu-edit-type').click();
     const modal = page.getByTestId('type-modal');
-    await expect(modal.getByTestId('type-freq-none')).toHaveAttribute('aria-checked', 'true');
-    await modal.getByTestId('type-freq-12').click();
-    await expect(modal.getByTestId('type-last')).toBeVisible(); // never recorded: « Dernière intervention » is asked
+    await expect(modal.getByTestId('type-freq')).toHaveValue('none');
+    await modal.getByTestId('type-freq').selectOption('12');
+    await expect(modal.getByTestId('type-next-due')).toBeVisible(); // never recorded: starts like a created type (+ 30 days)
     await modal.getByTestId('type-save').click();
     await expect(row(page, 'Ampoule')).not.toContainText('Sans période');
     await expect(row(page, 'Ampoule').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');

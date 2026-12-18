@@ -32,7 +32,12 @@ test.describe('Maintenance memo (#416)', () => {
 
     // Add the memo in M4.
     let modal = await openEdit(page, 'Ramonage');
+    // No memo yet: the field and its warning stay behind « + Ajouter un mémo ».
+    await expect(modal.getByTestId('type-memo')).toHaveCount(0);
+    await expect(modal).not.toContainText('données sensibles');
+    await modal.getByTestId('type-memo-add').click();
     const memo = modal.getByTestId('type-memo');
+    await expect(memo).toBeFocused();
     await expect(memo).toHaveValue('');
     await expect(memo).toHaveAttribute('placeholder', 'Ex. : acheter un nouveau filtre');
     await expect(modal).toContainText('N\'indiquez pas de données sensibles');
@@ -60,6 +65,8 @@ test.describe('Maintenance memo (#416)', () => {
     // Clear it from M4: the memo disappears from the device page and the home page.
     await openAs(page, s, `/fr/devices/${deviceId}`);
     modal = await openEdit(page, 'Ramonage');
+    // A type that has a memo opens with the field unfolded.
+    await expect(modal.getByTestId('type-memo-add')).toHaveCount(0);
     await expect(modal.getByTestId('type-memo')).toHaveValue('Acheter un nouveau filtre\nDemander le contrôle de la hotte');
     await modal.getByTestId('type-memo').fill('');
     await modal.getByTestId('type-save').click();
@@ -92,6 +99,7 @@ test.describe('Maintenance memo (#416)', () => {
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
     const modal = await openEdit(page, 'Ramonage');
+    await modal.getByTestId('type-memo-add').click();
     await modal.getByTestId('type-memo').fill('a'.repeat(2001));
     await expect(modal.getByTestId('type-memo-error')).toContainText('2000');
     await expect(modal.getByTestId('type-save')).toBeDisabled();

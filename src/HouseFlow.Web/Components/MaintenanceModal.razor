@@ -3,39 +3,45 @@
 @inject ApiService Api
 
 @* M4 · Type d'entretien — create (P10 « Ajouter un entretien ») or edit (C3 menu « Modifier
-   l'entretien »). Title + device name as subtitle. Order: Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » / ancrage → « Dernière intervention » → Mémo.
-   « Fréquence »: one single-line segmented control (1 mois / 3 mois / 6 mois / 1 an (default) / 2 ans / Autre / Aucune), short labels at 13 px,
-   never wrapped nor truncated. « Autre » → « Tous les [n] [mois|ans] »; « Aucune » (a one-off intervention: no schedule, no anchor, no
-   « Dernière intervention ») is a choice of the same control.
-   « Dernière intervention » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
-   mode lets the API recalculate the due date from the latest record.
-   « Planification », under the frequency and for every frequency but « Aucune » (« Autre » once its interval is entered in months; a legacy
-   interval in days stays « Après la dernière fois »): « Après la dernière fois » (default) or « À date fixe » (#463): the day of the month
-   alone for 1 mois, one native date field for every other frequency (empty at first; 3 mois, 6 mois and 1 an only keep its day and month, 2 ans and
-   Autre also its year — see PeriodicityRules.ToAnchor). Input errors show under their field on save. *@
+   l'entretien »). Title + device name as subtitle. Order: Nom → une phrase à compléter → « Prochaine échéance » → lien « + Ajouter un mémo ».
+   The phrase is two native selects (accessible, native pickers on mobile): « Tous les 1 an ▾ » (1 mois / 3 mois / 6 mois / 1 an (default) /
+   2 ans / Autre… / Sans période) and « après la dernière intervention ▾ » / « à date fixe ▾ » (hidden for « Sans période »; « Autre… » once
+   its interval is entered in months; a legacy interval in days stays « après la dernière intervention »). « Autre… » → « Tous les [n]
+   [mois|ans] » under the phrase. « À date fixe » (#463) → the day of the month alone for 1 mois, one native date field for every other
+   frequency (empty at first; 3 mois, 6 mois and 1 an only keep its day and month, 2 ans and Autre also its year — see
+   PeriodicityRules.ToAnchor), then the phrase read back (« le 1er octobre, tous les 1 an »). Input errors show under their field on save.
+   No « Dernière intervention » here (it stays in P06): a created type is due creation + 30 days (the API's « Je ne sais pas » rule), and
+   the second button « … et encoder une intervention » opens M3 for it once created. Changing the frequency in edit mode lets the API
+   recalculate the due date from the latest record. The memo (and its « données sensibles » warning) shows behind the link, open in edit
+   mode when the type has one. *@
 <Modal Open="Open" OnClose="OnClose" TestId="type-modal"
        Title="@(IsEdit ? T("typeModal.editTitle") : T("typeModal.addTitle"))" Description="@(Item?.DeviceName ?? DeviceName)"
        Error="@_error" PrimaryLabel="@(IsEdit ? T("typeModal.save") : T("typeModal.add"))" PrimaryTestId="type-save"
-       OnSubmit="SaveAsync" SubmitDisabled="!IsValid" Busy="_busy">
+       OnSubmit="() => SaveAsync(false)" SubmitDisabled="!IsValid" Busy="_busy"
+       SecondaryLabel="@(IsEdit ? null : T("typeModal.addAndLog"))" SecondaryTestId="type-save-intervention"
+       OnSecondary="() => SaveAsync(true)" SecondaryBusy="_busyLog">
     <div>
         <label class="hf-label" for="@($"{_id}-name")">@T("typeModal.name")</label>
         <input id="@($"{_id}-name")" type="text" class="hf-input" maxlength="100" required data-testid="type-name"
                placeholder="@T("typeModal.namePlaceholder")" @bind="_name" @bind:event="oninput" />
     </div>
     <div>
-        <span class="hf-label" id="@($"{_id}-freq")">@T("typeModal.frequency")</span>
-        @* One line, seven short segments (13 px, reduced padding, 44 px tall): never wrapped nor truncated, measured down to 320 px in FR and
-           EN (flex-auto: each segment takes its text width plus a share of the free space; flex-1 would cut « Aucune » and « 6 months »).
-           Short labels (« 1 mo », « 2 yrs » in English). « Aucune » is a choice like the others. *@
-        <div role="radiogroup" aria-labelledby="@($"{_id}-freq")" class="hf-segmented flex w-full" data-testid="type-freq">
-            @foreach (var (value, key) in Choices)
+        @* Two tappable parts wrapping on the same flow (each on its own line at 320 px): the phrase reads through the selected options. *@
+        <div role="group" aria-label="@T("typeModal.phraseLabel")" class="flex flex-wrap items-center gap-2" data-testid="type-phrase">
+            <select class="hf-input hf-input-compact w-auto max-w-full font-semibold" aria-label="@T("typeModal.frequency")"
+                    data-testid="type-freq" value="@(_none ? NoPeriod : _freq)" @onchange="OnFrequencyChanged">
+                @foreach (var value in Choices)
+                {
+                    <option value="@value">@FrequencyOption(value)</option>
+                }
+            </select>
+            @if (HasGrid)
             {
-                var on = _none ? value == NoPeriod : _freq == value;
-                <button type="button" role="radio" aria-checked="@(on ? "true" : "false")"
-                        data-testid="@($"type-freq-{value}")" class="hf-segment h-11 min-w-0 flex-auto px-0.5 text-[13px] whitespace-nowrap"
-                        @onclick="() => SelectFrequency(value)">
-                    @T(key)
-                </button>
+                <select class="hf-input hf-input-compact w-auto max-w-full font-semibold" aria-label="@T("typeModal.schedule")"
+                        data-testid="type-mode" value="@Mode" @onchange="OnModeChanged">
+                    <option value="@ScheduleModes.AfterLastTime">@T("typeModal.modeAfterLastTime")</option>
+                    <option value="@ScheduleModes.FixedDate">@T("typeModal.modeFixedDate")</option>
+                </select>
             }
         </div>
         @if (!_none && _freq == Other)
@@ -52,91 +58,78 @@
                 </select>
             </div>
         }
-    </div>
-    @if (HasGrid)
-    {
-    <div>
-        <span class="hf-label" id="@($"{_id}-mode")">@T("typeModal.schedule")</span>
-        <div class="flex flex-col gap-2" role="radiogroup" aria-labelledby="@($"{_id}-mode")">
-            @foreach (var (value, label, help) in Modes)
-            {
-                var on = (Fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime) == value;
-                <button type="button" role="radio" aria-checked="@(on ? "true" : "false")" data-testid="@($"type-mode-{value}")"
-                        class="flex w-full flex-col items-start rounded-[10px] border-2 px-3 py-2 text-left transition-colors @(on ? "border-primary bg-primary-soft" : "border-border bg-card")"
-                        @onclick="() => SetFixed(value == ScheduleModes.FixedDate)">
-                    <span class="text-[15px] font-semibold text-foreground">@T(label)</span>
-                    <span class="mt-0.5 text-[13px] leading-snug text-muted-foreground">@T(help)</span>
-                </button>
-            }
-        </div>
-    </div>
-    }
-    @if (Fixed)
-    {
-        <div class="flex flex-wrap items-start gap-3" data-testid="type-anchor">
-            @if (!NeedsDate)
-            {
-            <div>
-                <label class="hf-label" for="@($"{_id}-day")">@T("typeModal.anchorDay")</label>
-                <input id="@($"{_id}-day")" type="number" inputmode="numeric" min="1" max="31" class="hf-input hf-input-compact w-24"
-                       data-testid="type-anchor-day" aria-invalid="@(DayError is null ? "false" : "true")"
-                       value="@_anchorDay" @oninput="OnDayChanged" />
-                @if (DayError is { } dayError)
+        @if (Fixed)
+        {
+            <div class="mt-3 flex flex-wrap items-start gap-3" data-testid="type-anchor">
+                @if (!NeedsDate)
                 {
-                    <p class="hf-field-error" role="alert" data-testid="type-anchor-day-error">@T(dayError)</p>
-                }
-            </div>
-            }
-            @if (NeedsDate)
-            {
-                <div class="min-w-0 flex-1 basis-48">
-                    <label class="hf-label" for="@($"{_id}-date")">@T("typeModal.anchorDate")</label>
-                    <input id="@($"{_id}-date")" type="date" lang="@Locale"
-                           class="hf-input hf-input-compact min-h-11 w-full"
-                           aria-label="@T("typeModal.anchorDate")"
-                           aria-invalid="@(DateError is null ? "false" : "true")"
-                           min="@PeriodicityRules.MinAnchorDate.ToString("yyyy-MM-dd", Invariant)"
-                           max="@PeriodicityRules.MaxAnchorDate(ParisClock.Today).ToString("yyyy-MM-dd", Invariant)"
-                           data-testid="type-anchor-date"
-                           value="@(_anchorDate?.ToString("yyyy-MM-dd", Invariant) ?? "")"
-                           @onchange="OnDateChanged" />
-                    @if (DateError is { } dateError)
+                <div>
+                    <label class="hf-label" for="@($"{_id}-day")">@T("typeModal.anchorDay")</label>
+                    <input id="@($"{_id}-day")" type="number" inputmode="numeric" min="1" max="31" class="hf-input hf-input-compact w-24"
+                           data-testid="type-anchor-day" aria-invalid="@(DayError is null ? "false" : "true")"
+                           value="@_anchorDay" @oninput="OnDayChanged" />
+                    @if (DayError is { } dayError)
                     {
-                        <p class="hf-field-error" role="alert" data-testid="type-anchor-date-error">@T(dateError)</p>
+                        <p class="hf-field-error" role="alert" data-testid="type-anchor-day-error">@T(dayError)</p>
                     }
                 </div>
-            }
-        </div>
-    }
-    @if (AsksLastIntervention)
+                }
+                @if (NeedsDate)
+                {
+                    <div class="min-w-0 flex-1 basis-48">
+                        <label class="hf-label" for="@($"{_id}-date")">@T("typeModal.anchorDate")</label>
+                        <input id="@($"{_id}-date")" type="date" lang="@Locale"
+                               class="hf-input hf-input-compact min-h-11 w-full"
+                               aria-label="@T("typeModal.anchorDate")"
+                               aria-invalid="@(DateError is null ? "false" : "true")"
+                               min="@PeriodicityRules.MinAnchorDate.ToString("yyyy-MM-dd", Invariant)"
+                               max="@PeriodicityRules.MaxAnchorDate(ParisClock.Today).ToString("yyyy-MM-dd", Invariant)"
+                               data-testid="type-anchor-date"
+                               value="@(_anchorDate?.ToString("yyyy-MM-dd", Invariant) ?? "")"
+                               @onchange="OnDateChanged" />
+                        @if (DateError is { } dateError)
+                        {
+                            <p class="hf-field-error" role="alert" data-testid="type-anchor-date-error">@T(dateError)</p>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        @* The phrase read back once the anchor is valid (« le 1er octobre, tous les 1 an »): a summary, not a third control. *@
+        @{ var summary = FixedSummary(); }
+        <p class="@(summary is null ? "sr-only" : "hf-help")" aria-live="polite" data-testid="type-fixed-summary">@summary</p>
+    </div>
+    @if (ShowsFirstDue && NextDueLabel() is { } nextDue)
     {
-        <div>
-            <LastInterventionPicker @bind-Value="_last" TestId="type-last" InputClass="hf-input-compact rounded-[9px]" />
-            @if (_last.IsComplete(ParisClock.Today) && NextDueLabel() is { } nextDue)
-            {
-                <p class="hf-help" data-testid="type-next-due">@T("typeModal.nextDue", new { date = nextDue })</p>
-            }
-        </div>
+        <p class="-mt-1 text-sm text-muted-foreground" data-testid="type-next-due">@T("typeModal.nextDue", new { date = nextDue })</p>
     }
     <div>
-        <label class="hf-label" for="@($"{_id}-memo")">@T("typeModal.memo") <span class="hf-optional">@T("typeModal.optional")</span></label>
-        <textarea id="@($"{_id}-memo")" class="hf-input h-[72px] min-h-[72px] py-3" rows="2" data-testid="type-memo"
-                  placeholder="@T("typeModal.memoPlaceholder")"
-                  aria-invalid="@(MemoTooLong ? "true" : null)"
-                  aria-describedby="@($"{_id}-memo-hint")"
-                  @bind="_notes" @bind:event="oninput"></textarea>
-        @* RGPD Art. 5(1)(c) et 9 — un champ libre invite à la collecte incidente de données
-           sensibles : le dissuader explicitement (même rappel que la note d'une intervention). *@
-        <p id="@($"{_id}-memo-hint")" class="hf-help">
-            @T("maintenance.notesSensitiveDataHint")
-            @if (_notes.Length > MemoMax - 100)
-            {
-                <span class="ml-1 tabular-nums" data-testid="type-memo-count">@_notes.Length/@MemoMax</span>
-            }
-        </p>
-        @if (MemoTooLong)
+        @if (!_memoOpen)
         {
-            <p class="hf-field-error" role="alert" data-testid="type-memo-error">@T("typeModal.memoTooLong", new { max = MemoMax })</p>
+            <button type="button" class="-my-1 inline-flex min-h-11 items-center rounded-md text-[15px] font-semibold text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+                    data-testid="type-memo-add" @onclick="OpenMemo">@T("typeModal.memoAdd")</button>
+        }
+        else
+        {
+            <label class="hf-label" for="@($"{_id}-memo")">@T("typeModal.memo") <span class="hf-optional">@T("typeModal.optional")</span></label>
+            <textarea @ref="_memoField" id="@($"{_id}-memo")" class="hf-input h-[72px] min-h-[72px] py-3" rows="2" data-testid="type-memo"
+                      placeholder="@T("typeModal.memoPlaceholder")"
+                      aria-invalid="@(MemoTooLong ? "true" : null)"
+                      aria-describedby="@($"{_id}-memo-hint")"
+                      @bind="_notes" @bind:event="oninput"></textarea>
+            @* RGPD Art. 5(1)(c) et 9 — un champ libre invite à la collecte incidente de données
+               sensibles : le dissuader explicitement (même rappel que la note d'une intervention). *@
+            <p id="@($"{_id}-memo-hint")" class="hf-help">
+                @T("maintenance.notesSensitiveDataHint")
+                @if (_notes.Length > MemoMax - 100)
+                {
+                    <span class="ml-1 tabular-nums" data-testid="type-memo-count">@_notes.Length/@MemoMax</span>
+                }
+            </p>
+            @if (MemoTooLong)
+            {
+                <p class="hf-field-error" role="alert" data-testid="type-memo-error">@T("typeModal.memoTooLong", new { max = MemoMax })</p>
+            }
         }
     </div>
 </Modal>
@@ -147,22 +140,21 @@
     private const int MemoMax = 2000;
     private static readonly System.Globalization.CultureInfo Invariant = System.Globalization.CultureInfo.InvariantCulture;
 
-    private static readonly (string Value, string Key)[] Choices =
+    /// <summary>Options of the frequency select, in order.</summary>
+    private static readonly string[] Choices = { "1", "3", "6", "12", "24", Other, NoPeriod };
+
+    /// <summary>« Tous les 1 an » / « Autre… » / « Sans période »: the text of an option of the frequency select.</summary>
+    private string FrequencyOption(string value) => value switch
     {
-        ("1", "typeModal.shortMonths1"),
-        ("3", "typeModal.shortMonths3"),
-        ("6", "typeModal.shortMonths6"),
-        ("12", "typeModal.shortYear1"),
-        ("24", "typeModal.shortYears2"),
-        (Other, "typeModal.other"),
-        (NoPeriod, "typeModal.noPeriod"),
+        Other => T("typeModal.other"),
+        NoPeriod => T("typeModal.noPeriod"),
+        _ => Every(int.Parse(value)),
     };
 
-    private static readonly (string Value, string Label, string Help)[] Modes =
-    {
-        (ScheduleModes.AfterLastTime, "typeModal.modeAfterLastTime", "typeModal.modeAfterLastTimeHelp"),
-        (ScheduleModes.FixedDate, "typeModal.modeFixedDate", "typeModal.modeFixedDateHelp"),
-    };
+    /// <summary>« Tous les 6 mois » / « Tous les 2 ans » (whole years once the period is a multiple of 12 months).</summary>
+    private string Every(int months) => months % 12 == 0
+        ? T("typeModal.everyYears", new { count = months / 12 })
+        : T("typeModal.everyMonths", new { count = months });
 
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
@@ -179,8 +171,13 @@
     /// <summary>Create mode: the catalogue's suggested maintenance (P10 empty state) pre-fills name and frequency.</summary>
     [Parameter] public DeviceCatalog.Entry? Suggestion { get; set; }
 
-    /// <summary>After a successful save; the argument is true for a creation.</summary>
-    [Parameter] public EventCallback<bool> OnSaved { get; set; }
+    /// <summary>
+    /// After a successful save. <paramref name="Created"/>: a creation (<paramref name="Maintenance"/> is then the type the API returned);
+    /// <paramref name="LogIntervention"/>: the user chose « … et encoder une intervention », so the host opens M3 for the new type.
+    /// </summary>
+    public sealed record TypeSaved(bool Created, MaintenanceDto? Maintenance, bool LogIntervention);
+
+    [Parameter] public EventCallback<TypeSaved> OnSaved { get; set; }
 
     private readonly string _id = "mt-" + Guid.NewGuid().ToString("N")[..8];
     private bool _wasOpen;
@@ -188,9 +185,11 @@
     private string _freq = "12";
     private int? _customCount;
     private bool _unitYears;
-    private LastInterventionChoice _last = LastInterventionChoice.Unknown;
     private string? _error;
     private bool _busy;
+
+    /// <summary>The request in flight comes from « … et encoder une intervention » (its button gets the spinner).</summary>
+    private bool _busyLog;
     private bool _fixed;
     private int? _anchorDay;
 
@@ -207,6 +206,9 @@
     private (string Key, int Day, int Month, int? Year)? _stored;
     private bool _showAnchorErrors;
     private string _notes = "";
+    private bool _memoOpen;
+    private bool _focusMemo;
+    private ElementReference _memoField;
 
     private bool IsEdit => Item is not null;
 
@@ -214,17 +216,42 @@
     private bool _none;
 
     /// <summary>
-    /// « Dernière intervention » is asked when a type is created with a period, and when an edited « Sans période » type that
-    /// has no record yet gets one (the API takes the choice only for a type without any record).
+    /// « Prochaine échéance » is previewed when a type is created with a period, and when an edited « Sans période » type that has no
+    /// record yet gets one (the API then starts it like a created type: creation + 30 days, or the grid). Otherwise it depends on the
+    /// records, which the form does not know.
     /// </summary>
-    private bool AsksLastIntervention =>
+    private bool ShowsFirstDue =>
         !_none && (!IsEdit || (Item is { HasPeriod: false, LastInterventionDate: null }));
+
+    private void OnFrequencyChanged(ChangeEventArgs e) => SelectFrequency(e.Value?.ToString() ?? "12");
+
+    private void OnModeChanged(ChangeEventArgs e) => SetFixed(e.Value?.ToString() == ScheduleModes.FixedDate);
+
+    private void OpenMemo()
+    {
+        _memoOpen = true;
+        _focusMemo = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        await base.OnAfterRenderAsync(firstRender);
+        if (!_focusMemo) return;
+        _focusMemo = false;
+        await _memoField.FocusAsync();
+    }
 
     private void SelectFrequency(string value)
     {
         var wasMonthly = !_none && _freq == "1";
         _none = value == NoPeriod;
         if (!_none) _freq = value;
+        // « Autre » opens on a valid « 1 mois »: the schedule choice shows at once and the form can be saved untouched.
+        if (!_none && _freq == Other && _customCount is null)
+        {
+            _customCount = 1;
+            _unitYears = false;
+        }
         // « Aucune » has no schedule at all: no mode, no anchor.
         if (_none) { ClearFixed(); return; }
         var monthly = _freq == "1";
@@ -336,7 +363,7 @@
         _showAnchorErrors = false;
     }
 
-    /// <summary>R2 first due date from « Dernière intervention » (« Prochain : mars 2027. »); null while the schedule is incomplete.</summary>
+    /// <summary>First due date of a type without « Dernière intervention » (« Je ne sais pas »: creation + 30 days, or the grid's first occurrence from there); null while the schedule is incomplete.</summary>
     private string? NextDueLabel()
     {
         if (_none) return null;
@@ -346,13 +373,13 @@
         {
             if (AnchorError is not null) return null;
             var (day, month, year) = Anchor;
-            due = InitialDueRules.FirstDueFixedDate(_last.Kind, _last.Date, FixedPeriodicity,
+            due = InitialDueRules.FirstDueFixedDate(InitialDueRules.KindUnknown, null, FixedPeriodicity,
                 day, month, today, year, FixedPeriodicity == PeriodicityRules.Custom ? CustomMonths : null);
         }
         else
         {
             if (FrequencyMonths is not { } months) return null;
-            due = InitialDueRules.FirstDue(_last.Kind, _last.Date, months, today);
+            due = InitialDueRules.FirstDue(InitialDueRules.KindUnknown, null, months, today);
         }
         return InitialDueRules.PreviewLabel(due, today, Locale, (k, a) => T(k, a));
     }
@@ -364,7 +391,6 @@
         !string.IsNullOrWhiteSpace(_name) && _name.Trim().Length <= 100
         && !MemoTooLong
         && (_none || _freq != Other || CustomMonths is >= 1 and <= 120)
-        && (!AsksLastIntervention || _last.IsComplete(ParisClock.Today))
         && (IsEdit || !string.IsNullOrEmpty(DeviceId));
 
     protected override void OnParametersSet()
@@ -377,7 +403,9 @@
     {
         _error = null;
         _busy = false;
-        _last = LastInterventionChoice.Unknown;
+        _busyLog = false;
+        _memoOpen = !string.IsNullOrEmpty(Item?.Notes);
+        _focusMemo = false;
         _customCount = null;
         _unitYears = false;
         _fixed = false;
@@ -468,17 +496,44 @@
         _ => (PeriodicityRules.Annual, null),
     };
 
-    private async Task SaveAsync()
+    /// <summary>« le 1er octobre, tous les 1 an »: the phrase read back for an « À date fixe » type whose anchor is valid; null otherwise.</summary>
+    private string? FixedSummary()
+    {
+        if (!Fixed || AnchorError is not null || FrequencyMonths is not { } months) return null;
+        var (day, month, year) = Anchor;
+        if (day is not { } d) return null;
+        var every = Every(months);
+        every = char.ToLower(every[0], DateFormatter.Culture(Locale)) + every[1..];
+        if (month is not { } m) return T("typeModal.fixedSummaryDay", new { date = OrdinalDay(d), every });
+        var culture = DateFormatter.Culture(Locale);
+        var monthName = culture.DateTimeFormat.GetMonthName(m);
+        var date = Locale == "en"
+            ? $"{monthName} {d}" + (year is { } y ? $", {y}" : "")
+            : $"{(d == 1 ? "1er" : d.ToString())} {monthName}" + (year is { } fy ? $" {fy}" : "");
+        return T("typeModal.fixedSummary", new { date, every });
+    }
+
+    /// <summary>The day of a monthly grid: « 1er », « 15 » (fr) / « 1st », « 22nd » (en).</summary>
+    private string OrdinalDay(int day)
+    {
+        if (Locale != "en") return day == 1 ? "1er" : day.ToString();
+        var suffix = day % 100 is >= 11 and <= 13 ? "th" : (day % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+        return day + suffix;
+    }
+
+    private async Task SaveAsync(bool logIntervention)
     {
         if (!IsValid || _busy) return;
         _showAnchorErrors = true;
         if (!_none && AnchorError is not null) return;
         _busy = true;
+        _busyLog = logIntervention;
         _error = null;
         var (periodicity, customMonths) = Periodicity();
         var (anchorDay, anchorMonth, anchorYear) = Anchor;
         try
         {
+            MaintenanceDto? created = null;
             if (Item is { } item)
             {
                 await Api.UpdateMaintenanceAsync(item.TypeId, new UpdateMaintenanceRequest
@@ -493,13 +548,12 @@
                     AnchorYear = anchorYear,
                     // « » (not null) clears the memo: an absent or null field means « unchanged ».
                     Notes = _notes.Trim(),
-                    // Only when a « Sans période » type with no record gets a period: the API refuses it otherwise.
-                    LastIntervention = AsksLastIntervention ? _last.ToRequest() : null,
+                    // No « Dernière intervention » here: the API starts a « Sans période » type that gets a period like a created one.
                 });
             }
             else
             {
-                await Api.CreateMaintenanceAsync(DeviceId!, new CreateMaintenanceRequest
+                created = await Api.CreateMaintenanceAsync(DeviceId!, new CreateMaintenanceRequest
                 {
                     Name = _name.Trim(),
                     Periodicity = periodicity,
@@ -508,12 +562,13 @@
                     AnchorDay = anchorDay,
                     AnchorMonth = anchorMonth,
                     AnchorYear = anchorYear,
-                    LastIntervention = _none ? null : _last.ToRequest(),
+                    // Omitted: « Je ne sais pas » (creation + 30 days) is the API's default.
                     Notes = _notes.Trim().Length == 0 ? null : _notes.Trim(),
                 });
             }
             _busy = false;
-            await OnSaved.InvokeAsync(Item is null);
+            _busyLog = false;
+            await OnSaved.InvokeAsync(new TypeSaved(Item is null, created, logIntervention && created is not null));
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -522,6 +577,7 @@
         finally
         {
             _busy = false;
+            _busyLog = false;
         }
     }
 }

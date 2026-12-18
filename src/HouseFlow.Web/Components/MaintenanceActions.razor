@@ -253,13 +253,38 @@
         StateHasChanged();
     }
 
-    private async Task OnTypeSaved(bool created)
+    private async Task OnTypeSaved(MaintenanceModal.TypeSaved saved)
     {
         _typeOpen = false;
         await OnChanged.InvokeAsync();
-        if (!created)
+        if (!saved.Created)
+        {
             Toasts.Show(new ToastMessage(T("toast.changesSaved"), Array.Empty<ToastAction>(), TestId: "toast-changes-saved"));
+            return;
+        }
+        // « Ajouter l'entretien et encoder une intervention »: M3 for the type just created. Cancelling M3 leaves the type created.
+        if (saved is { LogIntervention: true, Maintenance: { } created })
+            OpenRecordCreate(ToRowItem(created));
     }
+
+    /// <summary>The type the API just returned, as the C3 row item M3 works on (the creator can log and edit it).</summary>
+    private MaintenanceRowItem ToRowItem(MaintenanceDto type) => new()
+    {
+        TypeId = type.Id,
+        Name = type.Name,
+        DeviceId = type.DeviceId,
+        DeviceName = _typeDeviceName ?? "",
+        Periodicity = type.Periodicity,
+        CustomMonths = type.CustomMonths,
+        CustomDays = type.CustomDays,
+        ScheduleMode = type.ScheduleMode,
+        AnchorDay = type.AnchorDay,
+        AnchorMonth = type.AnchorMonth,
+        AnchorYear = type.AnchorYear,
+        CanLog = true,
+        CanEdit = true,
+        CanDelete = true,
+    };
 
     // ---------- M6 (type) ----------
 
