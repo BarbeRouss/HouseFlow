@@ -51,15 +51,27 @@ internal static class MaintenanceTypeFactory
     }
 
     /// <summary>
-    /// Applies the R2 « Dernier entretien » choice to a type that has no record: « Mois et année » returns the
-    /// record to add (the type keeps no baseline), « Plus ancien » and « Je ne sais pas » store the baseline due
-    /// date. « Plus ancien » is due from the type's creation day, « Je ne sais pas » 30 days after <paramref name="now"/>.
+    /// Applies the R2 « Dernier entretien » choice to a type that has no record: « Date précise » (exact day, no
+    /// note) and the legacy « Mois précis » (1st of the month, approximate note) return the record to add (the type
+    /// keeps no baseline); the legacy « Plus ancien » and « Je ne sais pas » store the baseline due date.
+    /// « Plus ancien » is due from the type's creation day, « Je ne sais pas » 30 days after <paramref name="now"/>.
     /// </summary>
     public static MaintenanceInstance? ApplyLastMaintenance(
         MaintenanceType type, LastMaintenanceDto? choice, IMaintenanceCalculatorService calculator, DateTime now)
     {
         switch (choice?.Kind ?? LastMaintenanceKind.Unknown)
         {
+            case LastMaintenanceKind.Date:
+                type.BaselineDueDate = null;
+                return new MaintenanceInstance
+                {
+                    Id = Guid.NewGuid(),
+                    Date = ExactDate(choice!, calculator.Today),
+                    Notes = null,
+                    MaintenanceTypeId = type.Id,
+                    CreatedAt = now
+                };
+
             case LastMaintenanceKind.Month:
                 type.BaselineDueDate = null;
                 return new MaintenanceInstance
@@ -127,6 +139,19 @@ internal static class MaintenanceTypeFactory
             throw new InvalidOperationException("customDays is not allowed when scheduleMode is FixedDate.");
         if (customMonths is not null && periodicity != Periodicity.Custom)
             throw new InvalidOperationException("customMonths is only allowed for a Custom periodicity when scheduleMode is FixedDate.");
+    }
+
+    private static DateTime ExactDate(LastMaintenanceDto choice, DateTime today)
+    {
+        if (choice.Date is not { } day)
+            throw new InvalidOperationException("Last maintenance: date is required.");
+
+        var date = new DateTime(day.Year, day.Month, day.Day, 0, 0, 0, DateTimeKind.Utc);
+        if (date.Year < 1900)
+            throw new InvalidOperationException("Last maintenance cannot be before 1900.");
+        if (date > today)
+            throw new InvalidOperationException("Last maintenance cannot be in the future.");
+        return date;
     }
 
     private static DateTime FirstOfMonth(LastMaintenanceDto choice, DateTime today)

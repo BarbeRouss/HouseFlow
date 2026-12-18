@@ -116,7 +116,7 @@
                                     <span id="@lastId" class="mt-1 text-[13px] font-semibold text-muted-foreground">@T("lastMaintenance.label")</span>
                                     <div role="group" aria-labelledby="@lastId">
                                         <LastMaintenancePicker Value="row.Choice" ValueChanged="c => row.Choice = c" ShowLabel="false" Disabled="_busy"
-                                                               SelectClass="hf-input-compact rounded-[9px] disabled:opacity-100 disabled:text-muted-foreground"
+                                                               InputClass="hf-input-compact rounded-[9px] disabled:opacity-100 disabled:text-muted-foreground"
                                                                TestId="@($"setup-last-{entry.Id}")" />
                                     </div>
                                 </div>
@@ -227,7 +227,7 @@
 
     private bool ShowMobileBar => _house is not null;
 
-    private bool CanSubmit => !_busy && _rows.Count > 0 && _rows.All(r => r.Choice.IsComplete && !string.IsNullOrWhiteSpace(r.Name));
+    private bool CanSubmit => !_busy && _rows.Count > 0 && _rows.All(r => r.Choice.IsComplete(ParisClock.Today) && !string.IsNullOrWhiteSpace(r.Name));
 
     private IEnumerable<PreviewItem> Preview
     {
@@ -235,10 +235,10 @@
         {
             var today = ParisClock.Today;
             return _rows
-                .Where(r => r.Choice.IsComplete)
+                .Where(r => r.Choice.IsComplete(ParisClock.Today))
                 .Select(r =>
                 {
-                    var due = InitialDueRules.FirstDue(r.Choice.Kind, r.Choice.Year, r.Choice.Month, r.Months, today);
+                    var due = InitialDueRules.FirstDue(r.Choice.Kind, r.Choice.Date, r.Months, today);
                     return new PreviewItem(r, due, Capitalize(InitialDueRules.PreviewLabel(due, today, Locale, (k, a) => T(k, a))));
                 })
                 .OrderBy(p => p.Due);

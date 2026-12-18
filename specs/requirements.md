@@ -20,7 +20,7 @@
      aucune maison d'office : la première maison naît ici ;
   2. **Équipements** : catalogue d'équipements à cocher ; pour chacun, le nom de l'entretien
      (pré-rempli, modifiable, 100 caractères max), sa fréquence (3 mois / 6 mois / 1 an / 2 ans)
-     et la date du dernier entretien (choix en deux temps : « Je ne sais pas », « Plus ancien » ou « Mois précis » ; mois et année demandés seulement pour ce dernier), avec
+     et la date du dernier entretien (deux choix : « Je ne sais pas » ou « Date précise » ; le champ date n'apparaît, vide, que pour ce dernier), avec
      l'échéancier qui en découle affiché en direct.
 
 ### Fonctionnalités
@@ -123,10 +123,11 @@ Règles de « À date fixe » :
 - Plusieurs occurrences manquées : un seul entretien remet à jour, aucun rattrapage n'est réclamé.
 - Fin de mois : le jour est ramené au dernier jour des mois plus courts (31 → 28/29/30) sans dériver ensuite ;
   l'ancrage au 29 février est accepté (28 février les années non bissextiles), le 30 février est refusé.
-- Jamais réalisé : « Plus ancien » → en retard tout de suite (échéance = date de création) ; « Je ne sais pas »
-  → première occurrence à partir de la création + 30 jours ; « Mois précis » (mois et année) → règle générale.
-  Le sélecteur « Dernier entretien » est un choix en deux temps : d'abord « Je ne sais pas » (défaut), « Plus ancien » ou
-  « Mois précis » ; les listes Mois puis Année n'apparaissent, vides et obligatoires, que pour « Mois précis ».
+- Jamais réalisé : « Je ne sais pas » → première occurrence à partir de la création + 30 jours ; « Date précise »
+  (jour, mois, année) → un enregistrement à cette date exacte, sans note, puis règle générale (une date ancienne rend
+  l'entretien en retard par le calcul habituel). Le sélecteur « Dernier entretien » propose deux choix : « Je ne sais
+  pas » (défaut) et « Date précise » ; le champ date n'apparaît, vide et obligatoire, que pour « Date précise » (ni futur,
+  ni avant 1900). L'API accepte encore `Month` et `Older` pour les clients existants, l'interface ne les propose plus.
 - La fenêtre « À faire » vaut 10 % de l'écart entre l'échéance et l'occurrence suivante (73 à 74 jours pour « 2 ans »).
 - On peut changer de mode à tout moment ; l'échéance se recalcule d'après l'historique. Repasser en « Après la
   dernière fois » efface l'ancrage.

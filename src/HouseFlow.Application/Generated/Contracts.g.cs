@@ -1174,19 +1174,28 @@ namespace HouseFlow.Contracts
 
     /// <summary>
     /// Choix « Dernier entretien » à la création d'un appareil ou d'un type (R2) :
-    /// <br/>- `Month` (+ `year`, `month`) : un enregistrement est créé au 1er du mois choisi, avec la
-    /// <br/>  note « Date approximative (mois) » ; l'échéance en découle. Mois futur refusé (400).
+    /// <br/>- `Date` (+ `date`) : un enregistrement est créé à la date exacte donnée, sans note ; l'échéance en
+    /// <br/>  découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (fuseau Europe/Paris) :
+    /// <br/>  une date future ou antérieure à 1900 est refusée (400). C'est le choix proposé par l'interface.
     /// <br/>- `Unknown` (« Je ne sais pas ») : aucun enregistrement, échéance = création + 30 jours.
-    /// <br/>- `Older` (« Plus ancien ») : aucun enregistrement, échéance = date de création.
+    /// <br/>- `Month` (+ `year`, `month`) : un enregistrement est créé au 1er du mois choisi, avec la
+    /// <br/>  note « Date approximative (mois) » ; l'échéance en découle. Mois futur refusé (400). Conservé
+    /// <br/>  pour les clients existants, non proposé par l'interface.
+    /// <br/>- `Older` : aucun enregistrement, échéance = date de création. Conservé pour les clients existants,
+    /// <br/>  non proposé par l'interface.
+    /// <br/>
+    /// <br/>`date` n'a d'effet que pour `Date` ; `year` et `month` que pour `Month` (ignorés pour les autres kinds).
+    /// <br/>Ajouter la valeur `Date` et le champ `date` à une requête est rétrocompatible (ADR-003).
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
     public partial class LastMaintenance
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public LastMaintenance(LastMaintenanceKind @kind, int? @month, int? @year)
+        public LastMaintenance(System.DateTime? @date, LastMaintenanceKind @kind, int? @month, int? @year)
         {
             this.Kind = @kind;
+            this.Date = @date;
             this.Year = @year;
             this.Month = @month;
         }
@@ -1195,6 +1204,13 @@ namespace HouseFlow.Contracts
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<LastMaintenanceKind>))]
         public LastMaintenanceKind Kind { get; }
+
+        /// <summary>
+        /// Jour calendaire `yyyy-MM-dd` du dernier entretien (kind `Date`, voir Conventions)
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("date")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
+        public System.DateTime? Date { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("year")]
         [System.ComponentModel.DataAnnotations.Range(1900, int.MaxValue)]
@@ -3263,6 +3279,9 @@ namespace HouseFlow.Contracts
 
         [System.Runtime.Serialization.EnumMember(Value = @"Month")]
         Month = 2,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"Date")]
+        Date = 3,
 
     }
 

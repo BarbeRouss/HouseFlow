@@ -616,13 +616,12 @@
   },
   "lastMaintenance": {
     "label": "Last maintenance",
-    "month": "Month",
-    "year": "Year",
-    "older": "Earlier",
     "unknown": "I don't know",
-    "precise": "Specific month",
-    "chooseMonth": "Choose the month",
-    "chooseYear": "Choose the year"
+    "precise": "Exact date",
+    "date": "Date of last maintenance",
+    "chooseDate": "Choose the date",
+    "dateFuture": "The date can't be in the future",
+    "dateTooOld": "The date can't be before 1900"
   },
   "recordModal": {
     "title": "{type} · {device}",

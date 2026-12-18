@@ -120,7 +120,7 @@ public class MaintenanceTypeNotesTests
             new CreateDeviceRequestDto(
                 maintenanceType: new DeviceMaintenanceTypeRequestDto(
                     customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                    lastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Unknown, null, null),
+                    lastMaintenance: new LastMaintenanceDto(null, LastMaintenanceKind.Unknown, null, null),
                     notes: "Penser au filtre", name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
                 name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null));
 
@@ -211,7 +211,7 @@ public class MaintenanceTypeNotesTests
         // « Plus ancien »: due today, so the type is a task to handle.
         var due = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
             new CreateMaintenanceTypeRequestDto("En retard", Periodicity.Annual, null,
-                LastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Older, null, null), Notes: "Mémo de la tâche due"));
+                LastMaintenance: new LastMaintenanceDto(null, LastMaintenanceKind.Older, null, null), Notes: "Mémo de la tâche due"));
         var dueType = await due.Content.ReadAsJsonAsync<MaintenanceTypeDto>();
 
         var upcoming = await (await client.GetAsync("/api/v1/upcoming-tasks")).Content.ReadAsJsonAsync<UpcomingTasksResponseDto>();
@@ -224,7 +224,7 @@ public class MaintenanceTypeNotesTests
         var (client2, deviceId2) = await CreateClientWithDeviceAsync();
         var upToDate = await client2.PostAsJsonAsync($"/api/v1/devices/{deviceId2}/maintenance-types",
             new CreateMaintenanceTypeRequestDto("À jour", Periodicity.Annual, null,
-                LastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Month, DateTime.UtcNow.Month, DateTime.UtcNow.Year), Notes: "Mémo de la prochaine"));
+                LastMaintenance: new LastMaintenanceDto(null, LastMaintenanceKind.Month, DateTime.UtcNow.Month, DateTime.UtcNow.Year), Notes: "Mémo de la prochaine"));
         upToDate.StatusCode.Should().Be(HttpStatusCode.Created);
         var dashboard2 = await (await client2.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
         dashboard2!.Tasks.Should().BeEmpty();

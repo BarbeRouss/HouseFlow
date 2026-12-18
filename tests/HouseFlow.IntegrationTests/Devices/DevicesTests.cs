@@ -1,3 +1,4 @@
+using HouseFlow.Application.Common;
 using FluentAssertions;
 using HouseFlow.Application.DTOs;
 using System.Net;
@@ -183,7 +184,7 @@ public class DevicesTests
         var request = new CreateDeviceRequestDto(
             maintenanceType: new DeviceMaintenanceTypeRequestDto(
                 customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastMaintenance: new LastMaintenanceDto(LastMaintenanceKind.Month, nextMonth.Month, nextMonth.Year),
+                lastMaintenance: new LastMaintenanceDto(null, LastMaintenanceKind.Month, nextMonth.Month, nextMonth.Year),
                 notes: null, name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
@@ -192,6 +193,46 @@ public class DevicesTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "the last maintenance cannot be in a future month");
         var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}/devices")).Content.ReadAsJsonAsync<DeviceSummaryDto[]>();
         devices.Should().BeEmpty("device and maintenance type are created together or not at all");
+    }
+
+    [Fact]
+    public async Task CreateDevice_WithEmbeddedLastMaintenanceDate_CreatesTheRecordOnTheExactDay()
+    {
+        var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
+        var day = ParisClock.Today().AddMonths(-1).AddDays(-2);
+        var request = new CreateDeviceRequestDto(
+            maintenanceType: new DeviceMaintenanceTypeRequestDto(
+                customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                lastMaintenance: new LastMaintenanceDto(day, LastMaintenanceKind.Date, null, null),
+                notes: null, name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+            name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
+
+        var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.Created);
+        var device = await response.Content.ReadAsJsonAsync<DeviceDto>();
+        var history = await (await client.GetAsync($"/api/v1/devices/{device!.Id}/maintenance-history")).Content.ReadAsJsonAsync<MaintenanceHistoryResponseDto>();
+        var record = history!.Instances.Should().ContainSingle().Subject;
+        record.Date.Should().Be(day);
+        record.Notes.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task CreateDevice_WithEmbeddedLastMaintenanceDateInTheFuture_Returns400AndCreatesNoDevice()
+    {
+        var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
+        var request = new CreateDeviceRequestDto(
+            maintenanceType: new DeviceMaintenanceTypeRequestDto(
+                customDays: null, customMonths: null, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
+                lastMaintenance: new LastMaintenanceDto(ParisClock.Today().AddDays(1), LastMaintenanceKind.Date, null, null),
+                notes: null, name: "Entretien annuel", periodicity: HouseFlow.Contracts.Periodicity.Annual),
+            name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
+
+        var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}/devices")).Content.ReadAsJsonAsync<DeviceSummaryDto[]>();
+        devices.Should().BeEmpty();
     }
 
     [Fact]

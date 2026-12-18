@@ -120,6 +120,7 @@ public class NoPeriodTests
         new object[] { "anchor day", new { name = "X", periodicity = "None", anchorDay = 1 } },
         new object[] { "anchor month", new { name = "X", periodicity = "None", anchorMonth = 10 } },
         new object[] { "last maintenance older", new { name = "X", periodicity = "None", lastMaintenance = new { kind = "Older" } } },
+        new object[] { "last maintenance date", new { name = "X", periodicity = "None", lastMaintenance = new { kind = "Date", date = "2025-03-14" } } },
         new object[] { "last maintenance month", new { name = "X", periodicity = "None", lastMaintenance = new { kind = "Month", year = 2025, month = 3 } } },
     };
 

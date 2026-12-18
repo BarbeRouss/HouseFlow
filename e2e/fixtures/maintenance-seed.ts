@@ -23,6 +23,11 @@ export function monthsAgo(n: number): LastMaintenance {
   return { kind: 'Month', year: d.getFullYear(), month: d.getMonth() + 1 };
 }
 
+/** yyyy-mm-dd, n days from now (Paris is ahead of UTC: a UTC date n >= 1 days ahead is always in the future). */
+export function isoDaysAhead(n: number): string {
+  return isoDaysAgo(-n);
+}
+
 /** yyyy-mm-dd, n days ago. */
 export function isoDaysAgo(n: number): string {
   const d = new Date();

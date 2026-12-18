@@ -1,5 +1,6 @@
 import { test, expect } from '../fixtures/auth';
 import { HousePage } from '../pages/house-page';
+import { isoDaysAgo } from '../fixtures/maintenance-seed';
 
 // M2 (add a device from P09) and the P09 device list (C4 rows). The fixture lands on the empty
 // P09 of « Ma maison » (owner).
@@ -28,14 +29,24 @@ test.describe('User Flow 2: Device Management', () => {
     await modal.getByTestId('device-brand').fill('Viessmann');
     await modal.getByTestId('device-model').fill('Vitodens 200');
 
-    // « Dernier entretien »: « Mois précis » without its month keeps « Ajouter » disabled. Serviced this month
+    // « Dernier entretien »: « Date précise » without its date keeps « Ajouter » disabled. Serviced today
     // → next due in a year (À jour).
-    const now = new Date();
-    await modal.getByTestId('device-last-maintenance-month-choice').click();
-    await modal.getByTestId('device-last-maintenance-year').selectOption(String(now.getFullYear()));
-    await expect(modal.getByTestId('device-last-maintenance-hint')).toHaveText(/choisissez le mois/i);
+    await modal.getByTestId('device-last-maintenance-date-choice').click();
+    await expect(modal.getByTestId('device-last-maintenance-date')).toHaveValue('');
+    await expect(modal.getByTestId('device-last-maintenance-hint')).toHaveText('Choisissez la date');
     await expect(modal.getByTestId('device-modal-submit')).toBeDisabled();
-    await modal.getByTestId('device-last-maintenance-month').selectOption(String(now.getMonth() + 1));
+    await modal.getByTestId('device-last-maintenance-date').fill(isoDaysAgo(0));
+    await expect(modal.getByTestId('device-last-maintenance-hint')).toHaveCount(0);
+    await expect(modal.getByTestId('device-modal-submit')).toBeEnabled();
+
+    // Back to « Je ne sais pas »: the field goes and the date is forgotten.
+    await modal.getByTestId('device-last-maintenance-unknown').click();
+    await expect(modal.getByTestId('device-last-maintenance-date')).toHaveCount(0);
+    await expect(modal.getByTestId('device-modal-submit')).toBeEnabled();
+    await modal.getByTestId('device-last-maintenance-date-choice').click();
+    await expect(modal.getByTestId('device-last-maintenance-date')).toHaveValue('');
+    await expect(modal.getByTestId('device-modal-submit')).toBeDisabled();
+    await modal.getByTestId('device-last-maintenance-date').fill(isoDaysAgo(0));
     await expect(modal.getByTestId('device-modal-submit')).toBeEnabled();
 
     await modal.getByTestId('device-modal-submit').click();
@@ -95,16 +106,15 @@ test.describe('User Flow 2: Device Management', () => {
   test('Devices are sorted by status; subtitle is brand + model, else the device type', async ({ authenticatedPage: page }) => {
     const houses = new HousePage(page);
     const houseUrl = page.url();
-    const now = new Date();
 
     // Up to date: serviced this month → next due in about a year.
-    await houses.addDevice({ type: 'gasBoiler', name: 'Chaudière', lastMaintenance: { year: now.getFullYear(), month: now.getMonth() + 1 } });
+    await houses.addDevice({ type: 'gasBoiler', name: 'Chaudière', lastMaintenance: { date: isoDaysAgo(0) } });
     await page.goto(houseUrl);
     // Due: « Je ne sais pas » → due 30 days after creation (À faire).
     await houses.addDevice({ type: 'smokeDetector', name: 'Détecteur', lastMaintenance: 'unknown' });
     await page.goto(houseUrl);
     // Overdue: swept two years ago, yearly.
-    await houses.addDevice({ type: 'woodStove', name: 'Poêle', lastMaintenance: { year: now.getFullYear() - 2, month: 1 } });
+    await houses.addDevice({ type: 'woodStove', name: 'Poêle', lastMaintenance: { date: isoDaysAgo(730) } });
     await page.goto(houseUrl);
 
     const rows = houses.deviceRows();

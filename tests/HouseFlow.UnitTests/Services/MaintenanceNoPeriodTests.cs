@@ -22,8 +22,8 @@ public class MaintenanceNoPeriodTests
     // The services stamp CreatedAt / baselines with the system clock: their tests use the system clock too.
     private readonly MaintenanceCalculatorService _real = new();
 
-    private static readonly LastMaintenanceDto Older = new(LastMaintenanceKind.Older, null, null);
-    private static readonly LastMaintenanceDto Unknown = new(LastMaintenanceKind.Unknown, null, null);
+    private static readonly LastMaintenanceDto Older = new(null, LastMaintenanceKind.Older, null, null);
+    private static readonly LastMaintenanceDto Unknown = new(null, LastMaintenanceKind.Unknown, null, null);
 
     private static DateTime Date(int y, int m, int d) => new(y, m, d, 0, 0, 0, DateTimeKind.Utc);
 
@@ -384,7 +384,7 @@ public class MaintenanceNoPeriodTests
     {
         var created = await CreateAsync(Periodicity.None);
 
-        await UpdateAsync(created.Id, Periodicity.Annual, last: new LastMaintenanceDto(LastMaintenanceKind.Month, 2, 2026));
+        await UpdateAsync(created.Id, Periodicity.Annual, last: new LastMaintenanceDto(null, LastMaintenanceKind.Month, 2, 2026));
 
         var record = await _context.MaintenanceInstances.SingleAsync(i => i.MaintenanceTypeId == created.Id);
         record.Date.Should().Be(Date(2026, 2, 1));
@@ -393,6 +393,81 @@ public class MaintenanceNoPeriodTests
     }
 
     private const string MaintenanceTypeFactoryNote = "Date approximative (mois)";
+
+    private static LastMaintenanceDto OnDay(DateTime day) => new(day, LastMaintenanceKind.Date, null, null);
+
+    [Fact]
+    public async Task Create_DateChoice_CreatesTheRecordOnTheExactDay_WithoutNote_AndNoBaseline()
+    {
+        var day = _real.Today.AddMonths(-3).AddDays(-4);
+
+        var created = await CreateAsync(Periodicity.Annual, last: OnDay(day));
+
+        var record = await _context.MaintenanceInstances.SingleAsync(i => i.MaintenanceTypeId == created.Id);
+        record.Date.Should().Be(day);
+        record.Notes.Should().BeNull();
+        (await StoredAsync(created.Id)).BaselineDueDate.Should().BeNull();
+        (await ReadAsync(created.Id)).NextDueDate.Should().Be(day.AddMonths(12));
+    }
+
+    [Fact]
+    public async Task Create_DateChoice_FixedDate_DueIsTheNextGridOccurrenceAfterTheDay()
+    {
+        var day = new DateTime(2025, 5, 10, 0, 0, 0, DateTimeKind.Utc); // nearest to the 1 May occurrence, which it covers
+
+        var created = await CreateAsync(Periodicity.Monthly, mode: ScheduleMode.FixedDate, anchorDay: 1, last: OnDay(day));
+
+        (await ReadAsync(created.Id)).NextDueDate.Should().Be(Date(2025, 6, 1));
+    }
+
+    [Fact]
+    public async Task Create_DateChoice_OldEnough_IsOverdueByTheUsualRule()
+    {
+        var created = await CreateAsync(Periodicity.Annual, last: OnDay(Date(2020, 1, 10)));
+
+        var read = await ReadAsync(created.Id);
+        read.NextDueDate.Should().Be(Date(2021, 1, 10));
+        read.Status.Should().Be(MaintenanceStatuses.Overdue);
+    }
+
+    [Fact]
+    public async Task Create_DateChoice_Today_IsAccepted()
+    {
+        var created = await CreateAsync(Periodicity.Annual, last: OnDay(_real.Today));
+
+        (await _context.MaintenanceInstances.SingleAsync(i => i.MaintenanceTypeId == created.Id)).Date.Should().Be(_real.Today);
+    }
+
+    [Fact]
+    public async Task Create_DateChoice_InTheFutureMissingOrBefore1900_IsRefused()
+    {
+        await FluentActions.Awaiting(() => CreateAsync(Periodicity.Annual, last: OnDay(_real.Today.AddDays(1))))
+            .Should().ThrowAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(() => CreateAsync(Periodicity.Annual, last: new LastMaintenanceDto(null, LastMaintenanceKind.Date, null, null)))
+            .Should().ThrowAsync<InvalidOperationException>();
+        await FluentActions.Awaiting(() => CreateAsync(Periodicity.Annual, last: OnDay(Date(1899, 12, 31))))
+            .Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task Create_DateChoice_WithoutPeriod_IsRefused()
+    {
+        await FluentActions.Awaiting(() => CreateAsync(Periodicity.None, last: OnDay(_real.Today.AddDays(-5))))
+            .Should().ThrowAsync<InvalidOperationException>();
+    }
+
+    [Fact]
+    public async Task Update_NoneToPeriod_DateChoice_CreatesTheRecordOnTheExactDay()
+    {
+        var created = await CreateAsync(Periodicity.None);
+        var day = _real.Today.AddDays(-20);
+
+        await UpdateAsync(created.Id, Periodicity.Annual, last: OnDay(day));
+
+        var record = await _context.MaintenanceInstances.SingleAsync(i => i.MaintenanceTypeId == created.Id);
+        record.Date.Should().Be(day);
+        record.Notes.Should().BeNull();
+    }
 
     [Fact]
     public async Task Update_NoneToFixedDate_Works_FromTheDayOfTheSwitch()
