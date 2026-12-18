@@ -607,3 +607,10 @@ Même ordre d'idée : un Traefik < 3.6 ne se connecte pas à Docker 29 (« clien
 ### Migration EF et mesure de mise en page : deux pièges de l'outillage
 **Contexte:** #429 (colonne `AnchorYear`, contrôle de fréquence sur une ligne).
 **Leçon:** (1) `dotnet ef migrations add` en EF 11 réécrit tout `HouseFlowDbContextModelSnapshot.cs` au nouveau format (espaces de noms de fichier, indentation) : un diff de 900 lignes. Écrire la migration, son `Designer.cs` (copie du précédent) et la ligne du snapshot à la main, dans le style des fichiers existants. (2) `scrollWidth` ne signale pas un texte centré qui déborde des deux côtés (il ne voit que la moitié droite) : pour prouver qu'un libellé tient dans son segment, mesurer la largeur du texte (`Range.selectNodeContents(...).getBoundingClientRect()`) contre `clientWidth`. Les classes Tailwind absentes des sources (`flex-none`, `px-0.5`…) ne sont pas dans `app.css` : une page de test statique doit utiliser le CSS construit après la modification.
+
+## 2026-12-18
+
+### Renommer une entité EF : écrire la migration à la main
+**Contexte:** #465 (MaintenanceType → Maintenance, MaintenanceInstance → Intervention).
+**Cause:** `dotnet ef migrations add` scaffolde un renommage d'entité en `DropTable` + `CreateTable` : toutes les lignes seraient perdues.
+**Leçon:** Garder le snapshot généré, réécrire `Up`/`Down` avec `RenameTable`, `RenameColumn`, `RenameIndex` et `ALTER TABLE … RENAME CONSTRAINT` (les PK/FK ne suivent pas), puis vérifier sur un PostgreSQL jetable (`docker run postgres`, `dotnet ef database update` avec des données) et `dotnet ef migrations has-pending-model-changes`. `dotnet-ef` n'est pas installé sur la VM : `dotnet tool install dotnet-ef --version 11.0.0 --tool-path <dir>`, avec `ConnectionStrings__houseflow` et `SkipNswagGeneration=true` dans l'environnement.

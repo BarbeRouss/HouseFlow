@@ -117,11 +117,11 @@
                         }
                         else
                         {
-                            <div class="hf-box" data-testid="maintenance-types">
+                            <div class="hf-box" data-testid="maintenances">
                                 @foreach (var item in data.Types)
                                 {
                                     <MaintenanceRow @key="item.TypeId" Item="item" Context="MaintenanceRowContext.Device"
-                                                    RecordCount="@data.History.Instances.Count(i => i.MaintenanceTypeId == item.TypeId)" />
+                                                    RecordCount="@data.History.Interventions.Count(i => i.MaintenanceId == item.TypeId)" />
                                 }
                             </div>
                         }
@@ -158,7 +158,7 @@
                                 <ul>
                                     @foreach (var record in data.Records)
                                     {
-                                        var type = data.Types.FirstOrDefault(t => t.TypeId == record.MaintenanceTypeId);
+                                        var type = data.Types.FirstOrDefault(t => t.TypeId == record.MaintenanceId);
                                         <li class="border-t border-divider first:max-sm:border-t-0">
                                             @if (type is { CanLog: true })
                                             {
@@ -208,18 +208,18 @@
         "Chaudière Gaz", "Chaudière Fioul", "Pompe à Chaleur", "Climatisation", "VMC", "Toiture", "Alarme", "Pompe hydrophore",
     };
 
-    private sealed record PageData(DeviceDetail Device, MaintenanceHistoryResponse History,
-        List<MaintenanceRowItem> Types, List<MaintenanceInstance> Records, decimal Total);
+    private sealed record PageData(DeviceDetail Device, InterventionsResponse History,
+        List<MaintenanceRowItem> Types, List<Intervention> Records, decimal Total);
 
     private async Task<PageData> LoadAsync()
     {
         if (!AppRoutes.IsResourceId(DeviceId)) throw AppRoutes.NotFound();
         var deviceTask = Api.GetDeviceAsync(DeviceId);
-        var historyTask = Api.GetMaintenanceHistoryAsync(DeviceId);
+        var historyTask = Api.GetDeviceInterventionsAsync(DeviceId);
         var device = await deviceTask;
         var history = await historyTask;
-        var types = MaintenanceRowItem.Sort(device.MaintenanceTypes.Select(t => MaintenanceRowItem.From(t, device)));
-        var records = history.Instances
+        var types = MaintenanceRowItem.Sort(device.Maintenances.Select(t => MaintenanceRowItem.From(t, device)));
+        var records = history.Interventions
             .OrderByDescending(r => DateFormatter.ParseDate(r.Date) ?? DateOnly.MinValue)
             .ThenByDescending(r => r.CreatedAt)
             .ToList();
@@ -263,7 +263,7 @@
         ? "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[110px_minmax(0,1fr)_170px_80px] lg:grid-cols-[130px_minmax(0,1fr)_200px_90px]"
         : "grid-cols-[minmax(0,1fr)] sm:grid-cols-[110px_minmax(0,1fr)] lg:grid-cols-[130px_minmax(0,1fr)]";
 
-    private RenderFragment HistoryCells(MaintenanceInstance record, bool costs) => __builder =>
+    private RenderFragment HistoryCells(Intervention record, bool costs) => __builder =>
     {
         var date = FormatDate(record.Date);
         // Without CanViewCosts the provider is masked like the amount (CGU: « le montant de chaque
@@ -271,7 +271,7 @@
         var hasProvider = costs && !string.IsNullOrWhiteSpace(record.Provider);
         <span class="text-muted-foreground max-sm:hidden">@date</span>
         <span class="min-w-0">
-            <span class="block truncate font-semibold text-foreground">@record.MaintenanceTypeName</span>
+            <span class="block truncate font-semibold text-foreground">@record.MaintenanceName</span>
             @* < 640: « 11 oct. 2025 · Chauffage Dumont » under the title. *@
             <span class="block truncate text-[13px] text-muted-foreground sm:hidden">@(hasProvider ? $"{date} · {record.Provider}" : date)</span>
         </span>
@@ -292,7 +292,7 @@
         return T(key, new { count }).ToLower(DateFormatter.Culture(Locale));
     }
 
-    private Task OpenRecordEdit(MaintenanceRowItem type, MaintenanceInstance record) =>
+    private Task OpenRecordEdit(MaintenanceRowItem type, Intervention record) =>
         _actions?.OpenRecordEdit(type, record) ?? Task.CompletedTask;
 
     /// <summary>M6 (specs/ux 4f): « Ses 2 entretiens et ses 3 enregistrements d'historique seront supprimés. Cette action est irréversible. »</summary>

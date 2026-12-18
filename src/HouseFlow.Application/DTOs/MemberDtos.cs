@@ -9,7 +9,7 @@ public record HouseMemberDto(
     string LastName,
     string Email,
     string Role,
-    bool CanLogMaintenance,
+    bool CanLogInterventions,
     bool CanViewCosts,
     DateTime CreatedAt // date the member joined the house
 );
@@ -20,7 +20,7 @@ public record UpdateMemberRoleRequestDto(
 );
 
 public record UpdateMemberPermissionsRequestDto(
-    bool? CanLogMaintenance,
+    bool? CanLogInterventions,
     bool? CanViewCosts
 );
 

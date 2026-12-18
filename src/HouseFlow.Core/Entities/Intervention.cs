@@ -1,6 +1,6 @@
 namespace HouseFlow.Core.Entities;
 
-public class MaintenanceInstance
+public class Intervention
 {
     public Guid Id { get; set; }
     public DateTime Date { get; set; }
@@ -11,6 +11,6 @@ public class MaintenanceInstance
     public DateTime? UpdatedAt { get; set; }
 
     // Navigation properties
-    public Guid MaintenanceTypeId { get; set; }
-    public MaintenanceType? MaintenanceType { get; set; }
+    public Guid MaintenanceId { get; set; }
+    public Maintenance? Maintenance { get; set; }
 }

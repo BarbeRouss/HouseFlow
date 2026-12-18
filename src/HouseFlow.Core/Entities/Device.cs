@@ -14,5 +14,5 @@ public class Device
     // Navigation properties
     public Guid HouseId { get; set; }
     public House? House { get; set; }
-    public ICollection<MaintenanceType> MaintenanceTypes { get; set; } = new List<MaintenanceType>();
+    public ICollection<Maintenance> Maintenances { get; set; } = new List<Maintenance>();
 }

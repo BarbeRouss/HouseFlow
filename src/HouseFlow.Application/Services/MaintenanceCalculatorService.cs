@@ -20,10 +20,10 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
     public DateTime CalculateNextDueDate(DateTime lastDate, Periodicity periodicity, int? customDays, int? customMonths = null) =>
         new MaintenanceSchedule(periodicity, customDays, customMonths).NextDue(lastDate);
 
-    public DateTime CalculateNextDueDate(MaintenanceTypeSnapshot snapshot)
+    public DateTime CalculateNextDueDate(MaintenanceSnapshot snapshot)
     {
         var schedule = snapshot.Schedule;
-        if (snapshot.LastMaintenanceDate is { } last)
+        if (snapshot.LastInterventionDate is { } last)
             return schedule.NextDue(last);
 
         var baseline = snapshot.BaselineDueDate is { } stored
@@ -51,12 +51,12 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
         return MaintenanceStatuses.UpToDate;
     }
 
-    public MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceTypeSnapshot> maintenanceTypes)
+    public MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceSnapshot> maintenances)
     {
         var today = Today;
         int total = 0, upToDate = 0, pending = 0, overdue = 0;
 
-        foreach (var snapshot in maintenanceTypes)
+        foreach (var snapshot in maintenances)
         {
             // « Sans période »: no status, counted nowhere (neither in the total nor in the score).
             if (!snapshot.HasPeriod) continue;
@@ -78,12 +78,12 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
         return new MaintenanceStatusSummary(total, upToDate, pending, overdue, status, score);
     }
 
-    public MaintenanceTypeWithStatusDto CalculateMaintenanceTypeWithStatus(MaintenanceTypeSnapshot snapshot)
+    public MaintenanceWithStatusDto CalculateMaintenanceWithStatus(MaintenanceSnapshot snapshot)
     {
         // « Sans période »: neutral status, no due date.
         var nextDueDate = snapshot.HasPeriod ? CalculateNextDueDate(snapshot) : (DateTime?)null;
 
-        return new MaintenanceTypeWithStatusDto(
+        return new MaintenanceWithStatusDto(
             snapshot.Id,
             snapshot.Name,
             snapshot.Periodicity,
@@ -96,16 +96,16 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
             snapshot.DeviceId,
             snapshot.CreatedAt,
             nextDueDate is { } due ? CalculateStatus(due, Today, snapshot.Schedule) : MaintenanceStatuses.None,
-            snapshot.LastMaintenanceDate,
+            snapshot.LastInterventionDate,
             nextDueDate,
             snapshot.Notes
         );
     }
 
-    public MaintenanceTypeWithStatusDto? MostUrgent(IEnumerable<MaintenanceTypeSnapshot> maintenanceTypes) =>
-        maintenanceTypes
+    public MaintenanceWithStatusDto? MostUrgent(IEnumerable<MaintenanceSnapshot> maintenances) =>
+        maintenances
             .Where(t => t.HasPeriod)
-            .Select(CalculateMaintenanceTypeWithStatus)
+            .Select(CalculateMaintenanceWithStatus)
             .OrderBy(t => t.NextDueDate)
             .FirstOrDefault();
 }

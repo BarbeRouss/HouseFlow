@@ -25,7 +25,7 @@ public class MaintenanceFixedDateScheduleTests
     private static MaintenanceSchedule FixedFrom(Periodicity periodicity, int day, int month, int year, int? customMonths = null) =>
         new(periodicity, null, customMonths, ScheduleMode.FixedDate, day, month, year);
 
-    private static MaintenanceTypeSnapshot Snapshot(
+    private static MaintenanceSnapshot Snapshot(
         MaintenanceSchedule schedule, DateTime createdAt, DateTime? baseline = null, DateTime? last = null) =>
         new(Guid.NewGuid(), "Type", schedule.Periodicity, schedule.CustomDays, schedule.CustomMonths,
             schedule.Mode, schedule.AnchorDay, schedule.AnchorMonth, schedule.AnchorYear, Guid.NewGuid(), createdAt, baseline, last);
@@ -158,7 +158,7 @@ public class MaintenanceFixedDateScheduleTests
         // The window is 10 % of 731 days (2026-07-01 → 2028-07-01) = 74 days: pending.
         var snapshot = Snapshot(FixedFrom(Periodicity.Biennial, 1, 7, 2026), Date(2020, 1, 1), last: Date(2024, 6, 20));
 
-        var result = _sut.CalculateMaintenanceTypeWithStatus(snapshot);
+        var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
         result.NextDueDate.Should().Be(Date(2026, 7, 1));
         result.Status.Should().Be("pending");
@@ -247,11 +247,11 @@ public class MaintenanceFixedDateScheduleTests
     }
 
     [Fact]
-    public void CalculateMaintenanceTypeWithStatus_CarriesTheScheduleAndTheFixedDueDate()
+    public void CalculateMaintenanceWithStatus_CarriesTheScheduleAndTheFixedDueDate()
     {
         var snapshot = Snapshot(Fixed(Periodicity.Annual, 1, 10), Date(2020, 1, 1), last: Date(2026, 3, 15));
 
-        var result = _sut.CalculateMaintenanceTypeWithStatus(snapshot);
+        var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
         result.ScheduleMode.Should().Be(ScheduleMode.FixedDate);
         result.AnchorDay.Should().Be(1);

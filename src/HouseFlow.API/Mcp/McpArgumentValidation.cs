@@ -20,7 +20,7 @@ public static class McpArgumentValidation
     {
         ["houseId"] = "list_houses",
         ["deviceId"] = "list_devices",
-        ["maintenanceTypeId"] = "get_device",
+        ["maintenanceId"] = "get_device",
         ["interventionId"] = "list_interventions"
     };
 

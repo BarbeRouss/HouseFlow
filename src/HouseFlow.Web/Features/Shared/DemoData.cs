@@ -27,7 +27,7 @@ public static class DemoData
     {
         var spa = t("landing.demo.houseSpa");
         var namur = t("landing.demo.houseNamur");
-        var tasks = new List<UpcomingTask>
+        var tasks = new List<DueDate>
         {
             Item(today, "demo-chimney", t("landing.demo.chimney"), "demo-stove", t("landing.demo.stove"), "Poêle à Bois",
                 spa, today.AddDays(-OverdueDays), t("landing.demo.chimneyMemo")),
@@ -47,11 +47,11 @@ public static class DemoData
         };
     }
 
-    private static UpcomingTask Item(DateOnly today, string id, string name, string deviceId, string device, string deviceType,
+    private static DueDate Item(DateOnly today, string id, string name, string deviceId, string device, string deviceType,
         string house, DateOnly due, string? memo = null) => new()
     {
-        MaintenanceTypeId = id,
-        MaintenanceTypeName = name,
+        MaintenanceId = id,
+        MaintenanceName = name,
         DeviceId = deviceId,
         DeviceName = device,
         DeviceType = deviceType,
@@ -60,7 +60,7 @@ public static class DemoData
         Status = StatusRules.Compute(due, today, 12) == DueStatus.Overdue ? "overdue" : "pending",
         NextDueDate = due.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
         Periodicity = PeriodicityRules.Annual,
-        CanLogMaintenance = true,
+        CanLogInterventions = true,
         Notes = memo,
     };
 }

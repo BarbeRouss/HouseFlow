@@ -7,22 +7,22 @@ namespace HouseFlow.Application.Services;
 
 /// <summary>
 /// Builds a new maintenance type and applies the R2 « Dernière intervention » choice. Shared by
-/// POST /devices/{id}/maintenance-types and POST /houses/{id}/devices (catalogue default type).
+/// POST /devices/{id}/maintenances and POST /houses/{id}/devices (catalogue default type).
 /// </summary>
-internal static class MaintenanceTypeFactory
+internal static class MaintenanceFactory
 {
     /// <summary>Note of the record created from a month + year choice (R2, spec wording, stored as is).</summary>
     public const string ApproximateDateNote = "Date approximative (mois)";
 
-    public static (MaintenanceType Type, MaintenanceInstance? Record) Create(
-        Guid deviceId, CreateMaintenanceTypeRequestDto request, IMaintenanceCalculatorService calculator)
+    public static (Maintenance Type, Intervention? Record) Create(
+        Guid deviceId, CreateMaintenanceRequestDto request, IMaintenanceCalculatorService calculator)
     {
         var mode = request.ScheduleMode ?? ScheduleMode.AfterLastTime;
         if (request.Periodicity == Periodicity.None)
         {
             // « Sans période »: nothing of a period is accepted (400), and there is no last maintenance to choose.
             MaintenanceSchedule.Validate(Periodicity.None, request.CustomDays, request.CustomMonths, mode, request.AnchorDay, request.AnchorMonth, request.AnchorYear);
-            EnsureNoLastMaintenanceChoice(request.LastMaintenance);
+            EnsureNoLastInterventionChoice(request.LastIntervention);
         }
 
         var (customDays, customMonths) = NormalizeCustomInterval(request.Periodicity, request.CustomDays, request.CustomMonths);
@@ -30,7 +30,7 @@ internal static class MaintenanceTypeFactory
         MaintenanceSchedule.Validate(request.Periodicity, customDays, customMonths, mode, request.AnchorDay, request.AnchorMonth, request.AnchorYear);
 
         var now = DateTime.UtcNow;
-        var type = new MaintenanceType
+        var type = new Maintenance
         {
             Id = Guid.NewGuid(),
             Name = request.Name,
@@ -47,7 +47,7 @@ internal static class MaintenanceTypeFactory
         };
 
         // « Sans période »: no due date, hence no baseline nor first record.
-        return (type, request.Periodicity == Periodicity.None ? null : ApplyLastMaintenance(type, request.LastMaintenance, calculator, now));
+        return (type, request.Periodicity == Periodicity.None ? null : ApplyLastIntervention(type, request.LastIntervention, calculator, now));
     }
 
     /// <summary>
@@ -56,34 +56,34 @@ internal static class MaintenanceTypeFactory
     /// keeps no baseline); the legacy « Plus ancien » and « Je ne sais pas » store the baseline due date.
     /// « Plus ancien » is due from the type's creation day, « Je ne sais pas » 30 days after <paramref name="now"/>.
     /// </summary>
-    public static MaintenanceInstance? ApplyLastMaintenance(
-        MaintenanceType type, LastMaintenanceDto? choice, IMaintenanceCalculatorService calculator, DateTime now)
+    public static Intervention? ApplyLastIntervention(
+        Maintenance type, LastInterventionDto? choice, IMaintenanceCalculatorService calculator, DateTime now)
     {
-        switch (choice?.Kind ?? LastMaintenanceKind.Unknown)
+        switch (choice?.Kind ?? LastInterventionKind.Unknown)
         {
-            case LastMaintenanceKind.Date:
+            case LastInterventionKind.Date:
                 type.BaselineDueDate = null;
-                return new MaintenanceInstance
+                return new Intervention
                 {
                     Id = Guid.NewGuid(),
                     Date = ExactDate(choice!, calculator.Today),
                     Notes = null,
-                    MaintenanceTypeId = type.Id,
+                    MaintenanceId = type.Id,
                     CreatedAt = now
                 };
 
-            case LastMaintenanceKind.Month:
+            case LastInterventionKind.Month:
                 type.BaselineDueDate = null;
-                return new MaintenanceInstance
+                return new Intervention
                 {
                     Id = Guid.NewGuid(),
                     Date = FirstOfMonth(choice!, calculator.Today),
                     Notes = ApproximateDateNote,
-                    MaintenanceTypeId = type.Id,
+                    MaintenanceId = type.Id,
                     CreatedAt = now
                 };
 
-            case LastMaintenanceKind.Older:
+            case LastInterventionKind.Older:
                 type.BaselineDueDate = calculator.NoHistoryBaseline(type.CreatedAt, olderThanKnown: true);
                 return null;
 
@@ -94,19 +94,19 @@ internal static class MaintenanceTypeFactory
     }
 
     /// <summary>A « Sans période » type has no « Dernière intervention » choice: only the default (Unknown) is tolerated.</summary>
-    public static void EnsureNoLastMaintenanceChoice(LastMaintenanceDto? choice)
+    public static void EnsureNoLastInterventionChoice(LastInterventionDto? choice)
     {
-        if (choice is not null && choice.Kind != LastMaintenanceKind.Unknown)
-            throw new InvalidOperationException("lastMaintenance is not allowed when periodicity is None.");
+        if (choice is not null && choice.Kind != LastInterventionKind.Unknown)
+            throw new InvalidOperationException("lastIntervention is not allowed when periodicity is None.");
     }
 
     /// <summary>Maps the device-creation body (generated contract) onto the maintenance-type request.</summary>
-    public static CreateMaintenanceTypeRequestDto FromDeviceRequest(DeviceMaintenanceTypeRequestDto request) => new(
+    public static CreateMaintenanceRequestDto FromDeviceRequest(DeviceMaintenanceRequestDto request) => new(
         request.Name,
         Enum.Parse<Periodicity>(request.Periodicity.ToString()),
         request.CustomDays,
         request.CustomMonths,
-        request.LastMaintenance,
+        request.LastIntervention,
         request.ScheduleMode is { } mode ? Enum.Parse<ScheduleMode>(mode.ToString()) : null,
         request.AnchorDay,
         request.AnchorMonth,
@@ -141,7 +141,7 @@ internal static class MaintenanceTypeFactory
             throw new InvalidOperationException("customMonths is only allowed for a Custom periodicity when scheduleMode is FixedDate.");
     }
 
-    private static DateTime ExactDate(LastMaintenanceDto choice, DateTime today)
+    private static DateTime ExactDate(LastInterventionDto choice, DateTime today)
     {
         if (choice.Date is not { } day)
             throw new InvalidOperationException("Last intervention: date is required.");
@@ -154,7 +154,7 @@ internal static class MaintenanceTypeFactory
         return date;
     }
 
-    private static DateTime FirstOfMonth(LastMaintenanceDto choice, DateTime today)
+    private static DateTime FirstOfMonth(LastInterventionDto choice, DateTime today)
     {
         if (choice.Year is not { } year || choice.Month is not { } month || month is < 1 or > 12 || year < 1900)
             throw new InvalidOperationException("Last intervention: year and month (1-12) are required.");

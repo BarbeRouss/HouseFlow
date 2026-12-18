@@ -43,11 +43,11 @@ public class HouseService : IHouseService
             from mt in (
                 from d in _context.Devices
                 where d.HouseId == h.Id
-                from t in d.MaintenanceTypes
+                from t in d.Maintenances
                 select new
                 {
                     t.Periodicity, t.CustomDays, t.CustomMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear, t.CreatedAt, t.BaselineDueDate,
-                    LastDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date)
+                    LastDate = t.Interventions.Max(i => (DateTime?)i.Date)
                 }
             ).DefaultIfEmpty()
             orderby h.Id
@@ -74,7 +74,7 @@ public class HouseService : IHouseService
                 mt.AnchorYear,
                 TypeCreatedAt = (DateTime?)mt.CreatedAt,
                 mt.BaselineDueDate,
-                LastMaintenanceDate = mt.LastDate
+                LastInterventionDate = mt.LastDate
             }
         ).ToListAsync();
 
@@ -94,7 +94,7 @@ public class HouseService : IHouseService
                 var summary = _calculator.Summarize(g
                     .Where(r => r.Periodicity != null)
                     .Select(r => Snapshot(null, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
-                        r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastMaintenanceDate)));
+                        r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastInterventionDate)));
 
                 return new HouseSummaryDto(
                     first.Id,
@@ -153,7 +153,7 @@ public class HouseService : IHouseService
         var deviceRows = await (
             from d in _context.Devices
             where d.HouseId == houseId
-            from t in d.MaintenanceTypes.DefaultIfEmpty()
+            from t in d.Maintenances.DefaultIfEmpty()
             orderby d.Id
             select new
             {
@@ -164,7 +164,7 @@ public class HouseService : IHouseService
                 d.Model,
                 d.InstallDate,
                 d.CreatedAt,
-                MaintenanceTypesCount = d.MaintenanceTypes.Count,
+                MaintenancesCount = d.Maintenances.Count,
                 Periodicity = (Periodicity?)t.Periodicity,
                 TypeName = t.Name,
                 t.CustomDays,
@@ -175,7 +175,7 @@ public class HouseService : IHouseService
                 t.AnchorYear,
                 TypeCreatedAt = (DateTime?)t.CreatedAt,
                 t.BaselineDueDate,
-                LastMaintenanceDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date)
+                LastInterventionDate = t.Interventions.Max(i => (DateTime?)i.Date)
             }
         ).ToListAsync();
 
@@ -184,7 +184,7 @@ public class HouseService : IHouseService
             .Select(g => (Device: g.First(), Snapshots: g
                 .Where(r => r.Periodicity != null)
                 .Select(r => Snapshot(r.TypeName, r.Periodicity!.Value, r.CustomDays, r.CustomMonths,
-                    r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastMaintenanceDate))
+                    r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.BaselineDueDate, r.LastInterventionDate))
                 .ToList()))
             .ToList();
 
@@ -205,7 +205,7 @@ public class HouseService : IHouseService
                     summary.Score,
                     summary.Status,
                     summary.Pending,
-                    x.Device.MaintenanceTypesCount,
+                    x.Device.MaintenancesCount,
                     summary.Overdue,
                     summary.UpToDate,
                     next?.NextDueDate,
@@ -243,12 +243,12 @@ public class HouseService : IHouseService
     /// Snapshot of a projected row. Id/DeviceId are irrelevant to status calculation and left at their defaults;
     /// the name feeds the device's most urgent maintenance (C4 subtitle).
     /// </summary>
-    private static MaintenanceTypeSnapshot Snapshot(
+    private static MaintenanceSnapshot Snapshot(
         string? name, Periodicity periodicity, int? customDays, int? customMonths, ScheduleMode scheduleMode,
-        int? anchorDay, int? anchorMonth, int? anchorYear, DateTime createdAt, DateTime? baselineDueDate, DateTime? lastMaintenanceDate) =>
+        int? anchorDay, int? anchorMonth, int? anchorYear, DateTime createdAt, DateTime? baselineDueDate, DateTime? lastInterventionDate) =>
         new(Guid.Empty, name ?? string.Empty, periodicity, customDays, customMonths, scheduleMode, anchorDay, anchorMonth, anchorYear,
             Guid.Empty, createdAt,
-            baselineDueDate, lastMaintenanceDate);
+            baselineDueDate, lastInterventionDate);
 
     public async Task<HouseDto> CreateHouseAsync(CreateHouseRequestDto request, Guid userId)
     {
@@ -280,7 +280,7 @@ public class HouseService : IHouseService
             UserId = userId,
             HouseId = house.Id,
             Role = HouseRole.Owner,
-            CanLogMaintenance = true,
+            CanLogInterventions = true,
             CreatedAt = DateTime.UtcNow
         };
         _context.HouseMembers.Add(member);

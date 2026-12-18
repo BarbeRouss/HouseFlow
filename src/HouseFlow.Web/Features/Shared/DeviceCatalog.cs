@@ -29,12 +29,12 @@ public static class DeviceCatalog
         };
 
         /// <summary>Request creating the suggested maintenance (P06), with the « Dernière intervention » choice (R2).</summary>
-        public CreateMaintenanceTypeRequest MaintenanceRequest(Func<string, string> translate, LastMaintenance? last) => new()
+        public CreateMaintenanceRequest MaintenanceRequest(Func<string, string> translate, LastIntervention? last) => new()
         {
             Name = translate(TaskKey),
             Periodicity = Periodicity,
             CustomMonths = Periodicity == Periodicities.Custom ? Months : null,
-            LastMaintenance = last,
+            LastIntervention = last,
         };
     }
 

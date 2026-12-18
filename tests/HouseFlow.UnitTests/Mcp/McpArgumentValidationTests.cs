@@ -48,7 +48,7 @@ public class McpArgumentValidationTests
     [InlineData("list_devices", "{\"houseId\":\"\"}", "'houseId' must be a valid id. Call list_houses to get valid ids.")]
     [InlineData("get_device", "{\"deviceId\":\"x\"}", "'deviceId' must be a valid id. Call list_devices to get valid ids.")]
     [InlineData("list_interventions", "{}", "'deviceId' is required. Call list_devices to get valid ids.")]
-    [InlineData("log_intervention", "{\"maintenanceTypeId\":\"x\",\"date\":\"2024-01-01\"}", "'maintenanceTypeId' must be a valid id. Call get_device to get valid ids.")]
+    [InlineData("log_intervention", "{\"maintenanceId\":\"x\",\"date\":\"2024-01-01\"}", "'maintenanceId' must be a valid id. Call get_device to get valid ids.")]
     [InlineData("create_device", "{\"houseId\":\"x\",\"name\":\"a\",\"type\":\"b\"}", "'houseId' must be a valid id. Call list_houses to get valid ids.")]
     [InlineData("update_device", "{}", "'deviceId' is required. Call list_devices to get valid ids.")]
     public void BadIdParameter_NamesTheParameter_AndTheToolToCall(string tool, string json, string expected) =>
@@ -71,7 +71,7 @@ public class McpArgumentValidationTests
     {
         var args = new Dictionary<string, object?>
         {
-            ["houseId"] = ValidId, ["maintenanceTypeId"] = ValidId, ["date"] = "2024-01-01", ["name"] = "a", ["type"] = "b"
+            ["houseId"] = ValidId, ["maintenanceId"] = ValidId, ["date"] = "2024-01-01", ["name"] = "a", ["type"] = "b"
         };
         args.Remove(missing);
 
@@ -83,7 +83,7 @@ public class McpArgumentValidationTests
     [InlineData("log_intervention", "\"date\":20240101", "'date' must be a string.")]
     [InlineData("log_intervention", "\"provider\":3", "'provider' must be a string.")]
     public void WrongJsonType_IsNamed(string tool, string extra, string expected) =>
-        McpArgumentValidation.Validate(tool, Args($"{{\"maintenanceTypeId\":\"{ValidId}\",\"date\":\"2024-01-01\",{extra}}}"))
+        McpArgumentValidation.Validate(tool, Args($"{{\"maintenanceId\":\"{ValidId}\",\"date\":\"2024-01-01\",{extra}}}"))
             .Should().Be(expected);
 
     [Theory]
@@ -96,7 +96,7 @@ public class McpArgumentValidationTests
     [InlineData("list_houses", "{}")]
     [InlineData("list_houses", "{\"limit\":999,\"offset\":-3}")]
     [InlineData("list_houses", "{\"limit\":null}")]
-    [InlineData("list_upcoming_tasks", "{}")]
+    [InlineData("list_due_dates", "{}")]
     public void ValidCalls_PassThrough(string tool, string json) =>
         McpArgumentValidation.Validate(tool, Args(json)).Should().BeNull();
 

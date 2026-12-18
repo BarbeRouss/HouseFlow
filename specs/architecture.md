@@ -91,7 +91,7 @@ coûts et prestataire pour les locataires.
 |--------|:---:|:---:|:---:|:---:|
 | Voir maison / appareils | ✅ | ✅ | ✅ | ✅ |
 | Voir coûts / prestataires | ✅ | ✅ | ✅ | ❌ |
-| Logger un entretien | ✅ | ✅ | ❌ | ⚙️ `canLogMaintenance` |
+| Logger un entretien | ✅ | ✅ | ❌ | ⚙️ `canLogInterventions` |
 | Créer type d'entretien | ✅ | ✅ | ❌ | ❌ |
 | CRUD appareil | ✅ | ✅ | ❌ | ❌ |
 | Modifier / supprimer maison | ✅ | ❌ | ❌ | ❌ |
@@ -100,7 +100,7 @@ coûts et prestataire pour les locataires.
 | Gérer permissions membres | ✅ | ❌ | ❌ | ❌ |
 | Retirer un membre | ✅ | ❌ | ❌ | ❌ |
 
-`canLogMaintenance` est un drapeau par locataire, activé par défaut, modifiable par le
+`canLogInterventions` est un drapeau par locataire, activé par défaut, modifiable par le
 seul propriétaire.
 
 Implémentation : `HouseMemberService.RequireRoleAsync` (`src/HouseFlow.Application/Services/`),
@@ -175,7 +175,7 @@ Le SDK officiel `ModelContextProtocol.AspNetCore` expose, dans `HouseFlow.API`, 
 | Authentification | tokens OAuth du serveur d'autorisation embarqué uniquement (schéma OpenIddict Validation, politique `McpRead`) ; le JWT de l'API REST et les clés d'API sont refusés (401), et inversement. |
 | Découverte | `401` + `WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource"` ; métadonnées RFC 9728 (ressource, serveur d'autorisation, scopes, `header`), aussi sous `…/oauth-protected-resource/mcp`. |
 | Contrôles | signature/expiration/révocation (OpenIddict), **audience** = ressource MCP, scope `houses:read` (403 sinon) ; chaque tool revérifie le scope qu'il exige (`houses:read` pour la lecture, `houses:write` pour l'écriture). |
-| Tools de lecture | `list_houses`, `get_house`, `list_devices`, `get_device`, `list_interventions`, `list_upcoming_tasks` — ils appellent les services Application existants avec l'identité du token : **même contrôle d'accès par foyer que l'API REST**, un foyer inaccessible est indiscernable d'un foyer inexistant. |
+| Tools de lecture | `list_houses`, `get_house`, `list_devices`, `get_device`, `list_interventions`, `list_due_dates` — ils appellent les services Application existants avec l'identité du token : **même contrôle d'accès par foyer que l'API REST**, un foyer inaccessible est indiscernable d'un foyer inexistant. |
 | Tools d'écriture | Scope `houses:write`, jamais destructifs (**aucune suppression via MCP**), `readOnlyHint=false`, `destructiveHint=false`. `log_intervention` (crée une entrée à chaque appel) et `update_intervention` (idempotent) passent par `MaintenanceService` ; `create_device` (crée à chaque appel) et `update_device` (idempotent) par `DeviceService` : **mêmes règles que l'API REST** (accès au foyer et rôle éditeur, date non future, masquage des coûts). Entrées validées strictement côté tool (dates `yyyy-MM-dd`, coût 0–1 000 000, longueurs 200/2000, nom et type obligatoires) car les attributs de validation REST ne s'exécutent pas sur un appel direct. En modification, un argument omis = valeur inchangée (le tool relit la valeur courante avant d'appeler le service, qui remplace) ; chaîne vide = effacer notes, fournisseur, marque ou modèle. |
 | Pagination | `limit` (1-50, défaut 25) / `offset` ; réponses `{ items, total, offset, hasMore }`. |
 | Audit | une ligne `AuditLogs` par appel (`EntityType=McpTool`, `EntityId`=tool, `Action=McpCall`, utilisateur, horodatage, IP, user agent) — ni token, ni donnée renvoyée. |

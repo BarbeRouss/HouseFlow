@@ -28,7 +28,7 @@ public record HouseSummaryDto(
     string? UserRole = null,
     string Status = "none", // overdue, pending, up_to_date, none
     int UpToDateCount = 0,
-    int MaintenanceTypesCount = 0,
+    int MaintenancesCount = 0,
     // One Device.Type per device, in device creation order (C4 card chips).
     IReadOnlyList<string>? DeviceTypes = null,
     // Owner + accepted members (pending invitations excluded) — "Partagée" badge when > 1.
@@ -57,7 +57,7 @@ public record HouseDetailDto(
     string? UserRole,
     string Status,
     int UpToDateCount,
-    int MaintenanceTypesCount,
+    int MaintenancesCount,
     CapabilitiesDto Capabilities,
     IReadOnlyList<string> DeviceTypes,
     int MembersCount
@@ -67,7 +67,7 @@ public record HouseDetailDto(
 /// The caller's rights on a house (rule R5), so the UI can hide — never disable — what it may not do.
 /// </summary>
 public record CapabilitiesDto(
-    bool CanLogMaintenance,
+    bool CanLogInterventions,
     bool CanEditDevices,
     bool CanDelete,
     bool CanManageHouse,

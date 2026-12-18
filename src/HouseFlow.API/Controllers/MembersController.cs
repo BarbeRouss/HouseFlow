@@ -67,7 +67,7 @@ public class MembersController : ControllerBase
     }
 
     /// <summary>
-    /// Update tenant permissions (canLogMaintenance)
+    /// Update tenant permissions (canLogInterventions)
     /// </summary>
     [HttpPut("api/v1/members/{memberId}/permissions")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
@@ -75,7 +75,7 @@ public class MembersController : ControllerBase
     public async Task<IActionResult> UpdateMemberPermissions(Guid memberId, [FromBody] UpdateMemberPermissionsRequestDto request)
     {
         var userId = GetUserId();
-        var result = await _memberService.UpdateMemberPermissionsAsync(memberId, request.CanLogMaintenance, request.CanViewCosts, userId);
+        var result = await _memberService.UpdateMemberPermissionsAsync(memberId, request.CanLogInterventions, request.CanViewCosts, userId);
         return result ? NoContent() : NotFound();
     }
 

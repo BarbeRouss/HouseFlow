@@ -60,15 +60,15 @@ public class HouseMemberService : IHouseMemberService
         member.Role = newRole;
         member.UpdatedAt = DateTime.UtcNow;
 
-        // Reset canLogMaintenance when changing away from Tenant
+        // Reset canLogInterventions when changing away from Tenant
         if (newRole != HouseRole.Tenant)
-            member.CanLogMaintenance = true;
+            member.CanLogInterventions = true;
 
         await _context.SaveChangesAsync();
         return ToDto(member);
     }
 
-    public async Task<bool> UpdateMemberPermissionsAsync(Guid memberId, bool? canLogMaintenance, bool? canViewCosts, Guid userId)
+    public async Task<bool> UpdateMemberPermissionsAsync(Guid memberId, bool? canLogInterventions, bool? canViewCosts, Guid userId)
     {
         var member = await _context.HouseMembers.FindAsync(memberId);
         if (member == null) return false;
@@ -80,8 +80,8 @@ public class HouseMemberService : IHouseMemberService
         if (member.Role != HouseRole.Tenant)
             throw new InvalidOperationException("Permissions are only configurable for tenants");
 
-        if (canLogMaintenance.HasValue)
-            member.CanLogMaintenance = canLogMaintenance.Value;
+        if (canLogInterventions.HasValue)
+            member.CanLogInterventions = canLogInterventions.Value;
 
         if (canViewCosts.HasValue)
             member.CanViewCosts = canViewCosts.Value;
@@ -420,7 +420,7 @@ public class HouseMemberService : IHouseMemberService
         UserId = userId,
         HouseId = invitation.HouseId,
         Role = invitation.Role,
-        CanLogMaintenance = true,
+        CanLogInterventions = true,
         CreatedAt = DateTime.UtcNow
     };
 
@@ -513,7 +513,7 @@ public class HouseMemberService : IHouseMemberService
         return role.Value;
     }
 
-    public async Task<bool> CanLogMaintenanceAsync(Guid houseId, Guid userId)
+    public async Task<bool> CanLogInterventionsAsync(Guid houseId, Guid userId)
     {
         var role = await GetUserRoleAsync(houseId, userId);
         if (role == null) return false;
@@ -522,7 +522,7 @@ public class HouseMemberService : IHouseMemberService
         {
             HouseRole.Owner or HouseRole.CollaboratorRW => true,
             HouseRole.Tenant => await _context.HouseMembers
-                .AnyAsync(m => m.HouseId == houseId && m.UserId == userId && m.CanLogMaintenance),
+                .AnyAsync(m => m.HouseId == houseId && m.UserId == userId && m.CanLogInterventions),
             _ => false
         };
     }
@@ -554,7 +554,7 @@ public class HouseMemberService : IHouseMemberService
                 IsOwner = h.UserId == userId,
                 MemberRole = h.Members.Where(m => m.UserId == userId).Select(m => (HouseRole?)m.Role).FirstOrDefault(),
                 MemberCanViewCosts = h.Members.Where(m => m.UserId == userId).Select(m => (bool?)m.CanViewCosts).FirstOrDefault(),
-                MemberCanLogMaintenance = h.Members.Where(m => m.UserId == userId).Select(m => (bool?)m.CanLogMaintenance).FirstOrDefault()
+                MemberCanLogInterventions = h.Members.Where(m => m.UserId == userId).Select(m => (bool?)m.CanLogInterventions).FirstOrDefault()
             })
             .FirstOrDefaultAsync();
 
@@ -562,7 +562,7 @@ public class HouseMemberService : IHouseMemberService
         if (row.IsOwner) return new HouseAccessInfo(HouseRole.Owner, true, true);
         if (row.MemberRole == null) return new HouseAccessInfo(null, false);
 
-        return new HouseAccessInfo(row.MemberRole, row.MemberCanViewCosts ?? false, row.MemberCanLogMaintenance ?? false);
+        return new HouseAccessInfo(row.MemberRole, row.MemberCanViewCosts ?? false, row.MemberCanLogInterventions ?? false);
     }
 
     public void EnsureAccess(HouseAccessInfo access, params HouseRole[] allowedRoles)
@@ -598,7 +598,7 @@ public class HouseMemberService : IHouseMemberService
     /// </summary>
     private static HouseMemberDto ToDto(HouseMember m)
     {
-        var access = new HouseAccessInfo(m.Role, m.CanViewCosts, m.CanLogMaintenance);
+        var access = new HouseAccessInfo(m.Role, m.CanViewCosts, m.CanLogInterventions);
         return new(
             m.Id,
             m.UserId,
@@ -606,7 +606,7 @@ public class HouseMemberService : IHouseMemberService
             m.User?.LastName ?? "",
             m.User?.Email ?? "",
             m.Role.ToString(),
-            HousePermissions.CanLogMaintenance(access),
+            HousePermissions.CanLogInterventions(access),
             HousePermissions.CanViewCosts(access),
             m.CreatedAt
         );

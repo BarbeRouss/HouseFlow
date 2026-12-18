@@ -20,7 +20,7 @@ public class MaintenanceService : IMaintenanceService
         _memberService = memberService;
     }
 
-    public async Task<IEnumerable<MaintenanceTypeWithStatusDto>> GetDeviceMaintenanceTypesAsync(Guid deviceId, Guid userId)
+    public async Task<IEnumerable<MaintenanceWithStatusDto>> GetDeviceMaintenancesAsync(Guid deviceId, Guid userId)
     {
         var houseId = await _context.Devices
             .Where(d => d.Id == deviceId)
@@ -30,50 +30,50 @@ public class MaintenanceService : IMaintenanceService
 
         await _memberService.EnsureAccessAsync(houseId, userId, HousePermissions.Viewers);
 
-        var snapshots = await _context.MaintenanceTypes
+        var snapshots = await _context.Maintenances
             .AsNoTracking()
             .Where(t => t.DeviceId == deviceId)
             .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id)
-            .Select(t => new MaintenanceTypeSnapshot(
+            .Select(t => new MaintenanceSnapshot(
                 t.Id, t.Name, t.Periodicity, t.CustomDays, t.CustomMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear,
                 t.DeviceId, t.CreatedAt, t.BaselineDueDate,
-                t.MaintenanceInstances.Max(i => (DateTime?)i.Date),
+                t.Interventions.Max(i => (DateTime?)i.Date),
                 t.Notes))
             .ToListAsync();
 
-        return snapshots.Select(_calculator.CalculateMaintenanceTypeWithStatus).ToList();
+        return snapshots.Select(_calculator.CalculateMaintenanceWithStatus).ToList();
     }
 
-    public async Task<MaintenanceTypeDto> CreateMaintenanceTypeAsync(Guid deviceId, CreateMaintenanceTypeRequestDto request, Guid userId)
+    public async Task<MaintenanceDto> CreateMaintenanceAsync(Guid deviceId, CreateMaintenanceRequestDto request, Guid userId)
     {
         var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);
         if (device == null) throw new KeyNotFoundException("Device not found");
 
         await _memberService.EnsureAccessAsync(device.HouseId, userId, HousePermissions.Editors);
 
-        var (maintenanceType, record) = MaintenanceTypeFactory.Create(deviceId, request, _calculator);
+        var (maintenance, record) = MaintenanceFactory.Create(deviceId, request, _calculator);
 
-        _context.MaintenanceTypes.Add(maintenanceType);
-        if (record != null) _context.MaintenanceInstances.Add(record);
+        _context.Maintenances.Add(maintenance);
+        if (record != null) _context.Interventions.Add(record);
         await _context.SaveChangesAsync();
 
-        return ToDto(maintenanceType);
+        return ToDto(maintenance);
     }
 
-    public async Task<MaintenanceTypeDto?> UpdateMaintenanceTypeAsync(Guid typeId, UpdateMaintenanceTypeRequestDto request, Guid userId)
+    public async Task<MaintenanceDto?> UpdateMaintenanceAsync(Guid maintenanceId, UpdateMaintenanceRequestDto request, Guid userId)
     {
-        var maintenanceType = await _context.MaintenanceTypes
+        var maintenance = await _context.Maintenances
             .Include(mt => mt.Device)
-            .FirstOrDefaultAsync(mt => mt.Id == typeId);
+            .FirstOrDefaultAsync(mt => mt.Id == maintenanceId);
 
-        if (maintenanceType?.Device == null) return null;
+        if (maintenance?.Device == null) return null;
 
-        await _memberService.EnsureAccessAsync(maintenanceType.Device.HouseId, userId, HousePermissions.Editors);
+        await _memberService.EnsureAccessAsync(maintenance.Device.HouseId, userId, HousePermissions.Editors);
 
-        var periodicity = request.Periodicity ?? maintenanceType.Periodicity;
-        var wasWithoutPeriod = maintenanceType.Periodicity == Periodicity.None;
-        var hasRecords = await _context.MaintenanceInstances.AnyAsync(i => i.MaintenanceTypeId == typeId);
-        MaintenanceInstance? newRecord = null;
+        var periodicity = request.Periodicity ?? maintenance.Periodicity;
+        var wasWithoutPeriod = maintenance.Periodicity == Periodicity.None;
+        var hasRecords = await _context.Interventions.AnyAsync(i => i.MaintenanceId == maintenanceId);
+        Intervention? newRecord = null;
 
         if (periodicity == Periodicity.None)
         {
@@ -81,83 +81,83 @@ public class MaintenanceService : IMaintenanceService
             // stored for the previous period (mode, anchor, interval, baseline due date) is dropped, the history stays.
             MaintenanceSchedule.Validate(Periodicity.None, request.CustomDays, request.CustomMonths,
                 request.ScheduleMode ?? ScheduleMode.AfterLastTime, request.AnchorDay, request.AnchorMonth, request.AnchorYear);
-            MaintenanceTypeFactory.EnsureNoLastMaintenanceChoice(request.LastMaintenance);
-            maintenanceType.BaselineDueDate = null;
+            MaintenanceFactory.EnsureNoLastInterventionChoice(request.LastIntervention);
+            maintenance.BaselineDueDate = null;
         }
-        else if (request.LastMaintenance is not null || wasWithoutPeriod && !hasRecords)
+        else if (request.LastIntervention is not null || wasWithoutPeriod && !hasRecords)
         {
             // R2 « Dernière intervention », only for a type with a period and no record yet (400 otherwise). Leaving
             // « Sans période » without a choice behaves like « Je ne sais pas » counted from today, never from the
             // creation date (the type would be overdue at once).
             if (hasRecords)
-                throw new InvalidOperationException("lastMaintenance is only allowed for a maintenance type without any record.");
-            newRecord = MaintenanceTypeFactory.ApplyLastMaintenance(maintenanceType, request.LastMaintenance, _calculator, DateTime.UtcNow);
+                throw new InvalidOperationException("lastIntervention is only allowed for a maintenance type without any record.");
+            newRecord = MaintenanceFactory.ApplyLastIntervention(maintenance, request.LastIntervention, _calculator, DateTime.UtcNow);
         }
 
         // A new interval in the request replaces the stored one (months win over days when both are sent).
         var (customDays, customMonths) = request.CustomMonths is not null || request.CustomDays is not null
             ? (request.CustomMonths is null ? request.CustomDays : null, request.CustomMonths)
-            : (maintenanceType.CustomDays, maintenanceType.CustomMonths);
-        (customDays, customMonths) = MaintenanceTypeFactory.NormalizeCustomInterval(periodicity, customDays, customMonths);
+            : (maintenance.CustomDays, maintenance.CustomMonths);
+        (customDays, customMonths) = MaintenanceFactory.NormalizeCustomInterval(periodicity, customDays, customMonths);
 
         // Schedule: what the request omits keeps its stored value, and the merged state is what gets validated.
         // Going back to « Après la dernière fois » clears the anchor, like a non-Custom periodicity clears the interval.
-        var mode = periodicity == Periodicity.None ? ScheduleMode.AfterLastTime : request.ScheduleMode ?? maintenanceType.ScheduleMode;
-        var anchorDay = mode == ScheduleMode.FixedDate ? request.AnchorDay ?? maintenanceType.AnchorDay : null;
-        var anchorMonth = mode == ScheduleMode.FixedDate ? request.AnchorMonth ?? maintenanceType.AnchorMonth : null;
+        var mode = periodicity == Periodicity.None ? ScheduleMode.AfterLastTime : request.ScheduleMode ?? maintenance.ScheduleMode;
+        var anchorDay = mode == ScheduleMode.FixedDate ? request.AnchorDay ?? maintenance.AnchorDay : null;
+        var anchorMonth = mode == ScheduleMode.FixedDate ? request.AnchorMonth ?? maintenance.AnchorMonth : null;
         if (mode == ScheduleMode.FixedDate && periodicity == Periodicity.Monthly && request.AnchorMonth is null)
             anchorMonth = null; // a monthly grid has no month: a stored one (from a previous quarterly/annual grid) is dropped
-        var anchorYear = mode == ScheduleMode.FixedDate ? request.AnchorYear ?? maintenanceType.AnchorYear : null;
+        var anchorYear = mode == ScheduleMode.FixedDate ? request.AnchorYear ?? maintenance.AnchorYear : null;
         if (mode == ScheduleMode.FixedDate && !MaintenanceSchedule.UsesAnchorYear(periodicity) && request.AnchorYear is null)
             anchorYear = null; // only a biennial or custom grid has a year: a stored one (from a previous such grid) is dropped
         if (mode == ScheduleMode.AfterLastTime && (request.AnchorDay is not null || request.AnchorMonth is not null || request.AnchorYear is not null))
             throw new InvalidOperationException("anchorDay, anchorMonth and anchorYear are only allowed when scheduleMode is FixedDate.");
-        MaintenanceTypeFactory.EnsureNoIntervalInFixedDate(mode, periodicity, request.CustomDays, request.CustomMonths);
+        MaintenanceFactory.EnsureNoIntervalInFixedDate(mode, periodicity, request.CustomDays, request.CustomMonths);
         MaintenanceSchedule.Validate(periodicity, customDays, customMonths, mode, anchorDay, anchorMonth, anchorYear);
 
-        if (request.Name != null) maintenanceType.Name = request.Name;
-        maintenanceType.Periodicity = periodicity;
-        maintenanceType.CustomDays = customDays;
-        maintenanceType.CustomMonths = customMonths;
-        maintenanceType.ScheduleMode = mode;
-        maintenanceType.AnchorDay = anchorDay;
-        maintenanceType.AnchorMonth = anchorMonth;
-        maintenanceType.AnchorYear = anchorYear;
+        if (request.Name != null) maintenance.Name = request.Name;
+        maintenance.Periodicity = periodicity;
+        maintenance.CustomDays = customDays;
+        maintenance.CustomMonths = customMonths;
+        maintenance.ScheduleMode = mode;
+        maintenance.AnchorDay = anchorDay;
+        maintenance.AnchorMonth = anchorMonth;
+        maintenance.AnchorYear = anchorYear;
         // Memo: absent (null) keeps the stored one, an empty or blank string clears it.
-        if (request.Notes != null) maintenanceType.Notes = MaintenanceTypeFactory.NormalizeNotes(request.Notes);
-        maintenanceType.UpdatedAt = DateTime.UtcNow;
-        if (newRecord != null) _context.MaintenanceInstances.Add(newRecord);
+        if (request.Notes != null) maintenance.Notes = MaintenanceFactory.NormalizeNotes(request.Notes);
+        maintenance.UpdatedAt = DateTime.UtcNow;
+        if (newRecord != null) _context.Interventions.Add(newRecord);
 
         await _context.SaveChangesAsync();
 
         // The next due date is derived on read from the last record: changing the periodicity recalculates it (M4).
-        return ToDto(maintenanceType);
+        return ToDto(maintenance);
     }
 
-    public async Task<bool> DeleteMaintenanceTypeAsync(Guid typeId, Guid userId)
+    public async Task<bool> DeleteMaintenanceAsync(Guid maintenanceId, Guid userId)
     {
-        var maintenanceType = await _context.MaintenanceTypes
+        var maintenance = await _context.Maintenances
             .Include(mt => mt.Device)
-            .FirstOrDefaultAsync(mt => mt.Id == typeId);
+            .FirstOrDefaultAsync(mt => mt.Id == maintenanceId);
 
-        if (maintenanceType?.Device == null) return false;
+        if (maintenance?.Device == null) return false;
 
-        await _memberService.EnsureAccessAsync(maintenanceType.Device.HouseId, userId, HousePermissions.Editors);
+        await _memberService.EnsureAccessAsync(maintenance.Device.HouseId, userId, HousePermissions.Editors);
 
-        _context.MaintenanceTypes.Remove(maintenanceType);
+        _context.Maintenances.Remove(maintenance);
         await _context.SaveChangesAsync();
         return true;
     }
 
-    public async Task<MaintenanceInstanceDto> LogMaintenanceAsync(Guid typeId, LogMaintenanceRequestDto request, Guid userId)
+    public async Task<InterventionDto> CreateInterventionAsync(Guid maintenanceId, CreateInterventionRequestDto request, Guid userId)
     {
-        var maintenanceType = await _context.MaintenanceTypes
+        var maintenance = await _context.Maintenances
             .Include(mt => mt.Device)
-            .FirstOrDefaultAsync(mt => mt.Id == typeId);
+            .FirstOrDefaultAsync(mt => mt.Id == maintenanceId);
 
-        if (maintenanceType?.Device == null) throw new KeyNotFoundException("Maintenance type not found");
+        if (maintenance?.Device == null) throw new KeyNotFoundException("Maintenance type not found");
 
-        var access = await EnsureCanLogAsync(maintenanceType.Device.HouseId, userId);
+        var access = await EnsureCanLogAsync(maintenance.Device.HouseId, userId);
 
         if (NotInFutureAttribute.IsInFuture(request.Date))
             throw new InvalidOperationException("Intervention date cannot be in the future");
@@ -166,7 +166,7 @@ public class MaintenanceService : IMaintenanceService
         // no say on them either — what they send is ignored, never stored nor echoed back.
         var canViewCosts = HousePermissions.CanViewCosts(access);
 
-        var instance = new MaintenanceInstance
+        var instance = new Intervention
         {
             Id = Guid.NewGuid(),
             // A calendar day, carried as its UTC midnight like every read (…T00:00:00Z).
@@ -174,22 +174,22 @@ public class MaintenanceService : IMaintenanceService
             Cost = canViewCosts ? request.Cost : null,
             Provider = canViewCosts ? NullIfBlank(request.Provider) : null,
             Notes = request.Notes,
-            MaintenanceTypeId = typeId,
+            MaintenanceId = maintenanceId,
             CreatedAt = DateTime.UtcNow
         };
 
-        _context.MaintenanceInstances.Add(instance);
+        _context.Interventions.Add(instance);
         await _context.SaveChangesAsync();
 
-        return ToDto(instance, maintenanceType.Name, hideCosts: !canViewCosts);
+        return ToDto(instance, maintenance.Name, hideCosts: !canViewCosts);
     }
 
-    public async Task<MaintenanceHistoryResponseDto> GetDeviceMaintenanceHistoryAsync(Guid deviceId, Guid userId)
+    public async Task<InterventionsResponseDto> GetDeviceInterventionsAsync(Guid deviceId, Guid userId)
     {
         var device = await _context.Devices
             .AsNoTracking()
-            .Include(d => d.MaintenanceTypes)
-                .ThenInclude(mt => mt.MaintenanceInstances)
+            .Include(d => d.Maintenances)
+                .ThenInclude(mt => mt.Interventions)
             .FirstOrDefaultAsync(d => d.Id == deviceId);
 
         if (device == null) throw new KeyNotFoundException("Device not found");
@@ -200,14 +200,14 @@ public class MaintenanceService : IMaintenanceService
         // Hide costs if tenant without canViewCosts permission
         var hideCosts = _memberService.ShouldHideCosts(access);
 
-        var instances = device.MaintenanceTypes
-            .SelectMany(mt => mt.MaintenanceInstances.Select(i => new MaintenanceInstanceDto(
+        var instances = device.Maintenances
+            .SelectMany(mt => mt.Interventions.Select(i => new InterventionDto(
                 i.Id,
                 i.Date,
                 hideCosts ? null : i.Cost,
                 hideCosts ? null : i.Provider,
                 i.Notes,
-                i.MaintenanceTypeId,
+                i.MaintenanceId,
                 mt.Name,
                 i.CreatedAt
             )))
@@ -216,20 +216,20 @@ public class MaintenanceService : IMaintenanceService
 
         var totalSpent = hideCosts ? 0 : instances.Sum(i => i.Cost ?? 0);
 
-        return new MaintenanceHistoryResponseDto(instances, totalSpent, instances.Count);
+        return new InterventionsResponseDto(instances, totalSpent, instances.Count);
     }
 
-    public async Task<MaintenanceInstanceDto?> UpdateMaintenanceInstanceAsync(Guid instanceId, UpdateMaintenanceInstanceRequestDto request, Guid userId)
+    public async Task<InterventionDto?> UpdateInterventionAsync(Guid interventionId, UpdateInterventionRequestDto request, Guid userId)
     {
-        var instance = await _context.MaintenanceInstances
-            .Include(i => i.MaintenanceType)
+        var instance = await _context.Interventions
+            .Include(i => i.Maintenance)
                 .ThenInclude(mt => mt!.Device)
-            .FirstOrDefaultAsync(i => i.Id == instanceId);
+            .FirstOrDefaultAsync(i => i.Id == interventionId);
 
-        if (instance?.MaintenanceType?.Device == null) return null;
+        if (instance?.Maintenance?.Device == null) return null;
 
         // R5: whoever may log a record may also edit one (tenant included).
-        var access = await EnsureCanLogAsync(instance.MaintenanceType.Device.HouseId, userId);
+        var access = await EnsureCanLogAsync(instance.Maintenance.Device.HouseId, userId);
 
         // Replacement semantics: the optional fields take the value sent (null clears them); the
         // required date is kept when omitted.
@@ -251,29 +251,29 @@ public class MaintenanceService : IMaintenanceService
 
         await _context.SaveChangesAsync();
 
-        return ToDto(instance, instance.MaintenanceType.Name, hideCosts: !canViewCosts);
+        return ToDto(instance, instance.Maintenance.Name, hideCosts: !canViewCosts);
     }
 
-    public async Task<bool> DeleteMaintenanceInstanceAsync(Guid instanceId, Guid userId)
+    public async Task<bool> DeleteInterventionAsync(Guid interventionId, Guid userId)
     {
-        var instance = await _context.MaintenanceInstances
-            .Include(i => i.MaintenanceType)
+        var instance = await _context.Interventions
+            .Include(i => i.Maintenance)
                 .ThenInclude(mt => mt!.Device)
-            .FirstOrDefaultAsync(i => i.Id == instanceId);
+            .FirstOrDefaultAsync(i => i.Id == interventionId);
 
-        if (instance?.MaintenanceType?.Device == null) return false;
+        if (instance?.Maintenance?.Device == null) return false;
 
         // R5: deleting a record is for the owner and RW collaborators, not tenants.
-        await _memberService.EnsureAccessAsync(instance.MaintenanceType.Device.HouseId, userId, HousePermissions.Editors);
+        await _memberService.EnsureAccessAsync(instance.Maintenance.Device.HouseId, userId, HousePermissions.Editors);
 
         // R2: nothing to recompute here — the next due date is derived on read from the latest
         // remaining record, or from the type's no-history baseline once none is left.
-        _context.MaintenanceInstances.Remove(instance);
+        _context.Interventions.Remove(instance);
         await _context.SaveChangesAsync();
         return true;
     }
 
-    public async Task<UpcomingTasksResponseDto> GetUpcomingTasksAsync(Guid userId, int? limit = null)
+    public async Task<DueDatesResponseDto> GetDueDatesAsync(Guid userId, int? limit = null)
     {
         var tasks = await GetAllTasksAsync(userId);
         var toHandle = tasks.Where(IsToHandle).ToList();
@@ -282,7 +282,7 @@ public class MaintenanceService : IMaintenanceService
         var pendingCount = toHandle.Count - overdueCount;
         var result = limit.HasValue ? toHandle.Take(limit.Value).ToList() : toHandle;
 
-        return new UpcomingTasksResponseDto(result, overdueCount, pendingCount);
+        return new DueDatesResponseDto(result, overdueCount, pendingCount);
     }
 
     public async Task<DashboardDto> GetDashboardAsync(Guid userId)
@@ -301,17 +301,17 @@ public class MaintenanceService : IMaintenanceService
             tasks.FirstOrDefault(t => t.Status == MaintenanceStatuses.UpToDate));
     }
 
-    private static bool IsToHandle(UpcomingTaskDto task) =>
+    private static bool IsToHandle(DueDateDto task) =>
         task.Status is MaintenanceStatuses.Overdue or MaintenanceStatuses.Pending;
 
     /// <summary>
     /// Every maintenance type of every house the user can see, with its R1 status, sorted by next due
     /// date (overdue ones come first by construction), then by name. One SQL statement.
     /// </summary>
-    private async Task<List<UpcomingTaskDto>> GetAllTasksAsync(Guid userId)
+    private async Task<List<DueDateDto>> GetAllTasksAsync(Guid userId)
     {
         var rows = await (
-            from t in _context.MaintenanceTypes.AsNoTracking()
+            from t in _context.Maintenances.AsNoTracking()
             let d = t.Device!
             let h = d.House!
             where h.UserId == userId || h.Members.Any(m => m.UserId == userId)
@@ -331,7 +331,7 @@ public class MaintenanceService : IMaintenanceService
                 t.CreatedAt,
                 t.BaselineDueDate,
                 t.Notes,
-                LastMaintenanceDate = t.MaintenanceInstances.Max(i => (DateTime?)i.Date),
+                LastInterventionDate = t.Interventions.Max(i => (DateTime?)i.Date),
                 DeviceId = d.Id,
                 DeviceName = d.Name,
                 DeviceType = d.Type,
@@ -339,7 +339,7 @@ public class MaintenanceService : IMaintenanceService
                 HouseName = h.Name,
                 IsOwner = h.UserId == userId,
                 MemberRole = h.Members.Where(m => m.UserId == userId).Select(m => (HouseRole?)m.Role).FirstOrDefault(),
-                MemberCanLog = h.Members.Where(m => m.UserId == userId).Select(m => (bool?)m.CanLogMaintenance).FirstOrDefault(),
+                MemberCanLog = h.Members.Where(m => m.UserId == userId).Select(m => (bool?)m.CanLogInterventions).FirstOrDefault(),
                 MemberCanViewCosts = h.Members.Where(m => m.UserId == userId).Select(m => (bool?)m.CanViewCosts).FirstOrDefault()
             }
         ).ToListAsync();
@@ -349,14 +349,14 @@ public class MaintenanceService : IMaintenanceService
         return rows
             .Select(r =>
             {
-                var snapshot = new MaintenanceTypeSnapshot(r.Id, r.Name, r.Periodicity, r.CustomDays, r.CustomMonths,
-                    r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.DeviceId, r.CreatedAt, r.BaselineDueDate, r.LastMaintenanceDate);
+                var snapshot = new MaintenanceSnapshot(r.Id, r.Name, r.Periodicity, r.CustomDays, r.CustomMonths,
+                    r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.DeviceId, r.CreatedAt, r.BaselineDueDate, r.LastInterventionDate);
                 var nextDueDate = _calculator.CalculateNextDueDate(snapshot);
                 var access = r.IsOwner
                     ? new HouseAccessInfo(HouseRole.Owner, true, true)
                     : new HouseAccessInfo(r.MemberRole, r.MemberCanViewCosts ?? false, r.MemberCanLog ?? false);
 
-                return new UpcomingTaskDto(
+                return new DueDateDto(
                     r.Id,
                     r.Name,
                     r.DeviceId,
@@ -366,7 +366,7 @@ public class MaintenanceService : IMaintenanceService
                     r.HouseName,
                     _calculator.CalculateStatus(nextDueDate, today, snapshot.Schedule),
                     nextDueDate,
-                    r.LastMaintenanceDate,
+                    r.LastInterventionDate,
                     r.Periodicity.ToString(),
                     r.ScheduleMode.ToString(),
                     r.AnchorDay,
@@ -374,12 +374,12 @@ public class MaintenanceService : IMaintenanceService
                     r.AnchorYear,
                     r.CustomDays,
                     r.CustomMonths,
-                    HousePermissions.CanLogMaintenance(access),
+                    HousePermissions.CanLogInterventions(access),
                     HousePermissions.Capabilities(access),
                     r.Notes);
             })
             .OrderBy(t => t.NextDueDate)
-            .ThenBy(t => t.MaintenanceTypeName, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(t => t.MaintenanceName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
     }
 
@@ -389,14 +389,14 @@ public class MaintenanceService : IMaintenanceService
         var access = await _memberService.GetAccessInfoAsync(houseId, userId);
         if (access.Role == null)
             throw new UnauthorizedAccessException("Access denied to this device");
-        if (!HousePermissions.CanLogMaintenance(access))
+        if (!HousePermissions.CanLogInterventions(access))
             throw new UnauthorizedAccessException("You don't have permission to log an intervention");
         return access;
     }
 
     private static string? NullIfBlank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 
-    private static MaintenanceTypeDto ToDto(MaintenanceType type) => new(
+    private static MaintenanceDto ToDto(Maintenance type) => new(
         type.Id,
         type.Name,
         type.Periodicity,
@@ -411,13 +411,13 @@ public class MaintenanceService : IMaintenanceService
         type.Notes
     );
 
-    private static MaintenanceInstanceDto ToDto(MaintenanceInstance instance, string typeName, bool hideCosts = false) => new(
+    private static InterventionDto ToDto(Intervention instance, string typeName, bool hideCosts = false) => new(
         instance.Id,
         instance.Date,
         hideCosts ? null : instance.Cost,
         hideCosts ? null : instance.Provider,
         instance.Notes,
-        instance.MaintenanceTypeId,
+        instance.MaintenanceId,
         typeName,
         instance.CreatedAt
     );

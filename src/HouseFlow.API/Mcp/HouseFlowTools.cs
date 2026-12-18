@@ -44,13 +44,13 @@ public sealed class HouseFlowTools
     }
 
     /// <summary>What an id parameter designates: it drives the not-found message, so the model knows what to look up.</summary>
-    private enum Target { House, Device, MaintenanceType, Intervention }
+    private enum Target { House, Device, Maintenance, Intervention }
 
     private static string NotFoundMessage(Target target) => target switch
     {
         Target.House => "House not found, or you have no access to it. Call list_houses to get valid ids.",
         Target.Device => "Device not found, or you have no access to it. Call list_devices to get valid ids.",
-        Target.MaintenanceType => "Maintenance type not found, or you have no access to it. Call get_device to get valid ids.",
+        Target.Maintenance => "Maintenance not found, or you have no access to it. Call get_device to get valid ids.",
         Target.Intervention => "Intervention not found, or you have no access to it. Call list_interventions to get valid ids.",
         _ => throw new ArgumentOutOfRangeException(nameof(target))
     };
@@ -111,7 +111,7 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "get_device", Title = "Get device", ReadOnly = true, Destructive = false), Description(
-        "Details of one device: its maintenance types (what must be done and how often) and their next due dates. " +
+        "Details of one device: its maintenances (what must be done and how often) and their next due dates. " +
         "Use a device id from list_devices.")]
     public async Task<object> GetDevice(
         [Description("Id of the device.")] Guid deviceId,
@@ -134,20 +134,20 @@ public sealed class HouseFlowTools
         var userId = await _caller.BeginAsync("list_interventions", OAuthScopes.HousesRead, cancellationToken);
         return await Guarded(Target.Device, async () =>
         {
-            var history = await _maintenance.GetDeviceMaintenanceHistoryAsync(deviceId, userId);
-            return (object)new { history.TotalSpent, Interventions = Paginate(history.Instances, limit, offset) };
+            var history = await _maintenance.GetDeviceInterventionsAsync(deviceId, userId);
+            return (object)new { history.TotalSpent, Interventions = Paginate(history.Interventions, limit, offset) };
         });
     }
 
-    [McpServerTool(Name = "list_upcoming_tasks", Title = "List upcoming tasks", ReadOnly = true, Destructive = false), Description(
-        "The upcoming due dates of the maintenance across all the user's houses, overdue ones first, " +
+    [McpServerTool(Name = "list_due_dates", Title = "List due dates", ReadOnly = true, Destructive = false), Description(
+        "The due dates of the maintenances across all the user's houses, overdue ones first, " +
         "with the number of overdue and pending ones.")]
-    public async Task<object> ListUpcomingTasks(
-        [Description("Maximum number of tasks to return (1-50, default 25).")] int? limit = null,
+    public async Task<object> ListDueDates(
+        [Description("Maximum number of due dates to return (1-50, default 25).")] int? limit = null,
         CancellationToken cancellationToken = default)
     {
-        var userId = await _caller.BeginAsync("list_upcoming_tasks", OAuthScopes.HousesRead, cancellationToken);
-        var result = await _maintenance.GetUpcomingTasksAsync(userId, Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit));
+        var userId = await _caller.BeginAsync("list_due_dates", OAuthScopes.HousesRead, cancellationToken);
+        var result = await _maintenance.GetDueDatesAsync(userId, Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit));
         return result;
     }
 
@@ -198,11 +198,11 @@ public sealed class HouseFlowTools
 
     [McpServerTool(Name = "log_intervention", Title = "Log an intervention", ReadOnly = false, Destructive = false, Idempotent = false), Description(
         "Records an intervention that was carried out (e.g. a boiler service done yesterday). " +
-        "Needs the id of the maintenance type from get_device (what was done on which device). " +
+        "Needs the id of the maintenance from get_device (what was done on which device). " +
         "Creates a new entry each time it is called: check list_interventions first rather than calling it twice. " +
         "Only call it for an intervention the user actually told you about; never guess the date, cost or provider.")]
     public async Task<object> LogIntervention(
-        [Description("Id of the maintenance type (from get_device) the intervention belongs to.")] Guid maintenanceTypeId,
+        [Description("Id of the maintenance (from get_device) the intervention belongs to.")] Guid maintenanceId,
         [Description("Day the intervention was carried out, yyyy-MM-dd (Europe/Paris). Not in the future.")] string date,
         [Description("Cost in euros, 0 to 1,000,000. Omit if unknown.")] decimal? cost = null,
         [Description("Name of the provider (max 200 characters). Omit if unknown.")] string? provider = null,
@@ -216,8 +216,8 @@ public sealed class HouseFlowTools
         CheckLength(provider, "provider", MaxProviderLength);
         CheckLength(notes, "notes", MaxNotesLength);
 
-        var request = new LogMaintenanceRequestDto(cost, day, notes, provider);
-        return await Guarded(Target.MaintenanceType, async () => await _maintenance.LogMaintenanceAsync(maintenanceTypeId, request, userId), businessRules: true);
+        var request = new CreateInterventionRequestDto(cost, day, notes, provider);
+        return await Guarded(Target.Maintenance, async () => await _maintenance.CreateInterventionAsync(maintenanceId, request, userId), businessRules: true);
     }
 
     [McpServerTool(Name = "update_intervention", Title = "Update an intervention", ReadOnly = false, Destructive = false, Idempotent = true), Description(
@@ -248,15 +248,15 @@ public sealed class HouseFlowTools
         {
             // The service replaces every optional field: start from the current values so that an omitted
             // argument means "unchanged", whatever the model forgot to repeat. The history is access-checked.
-            var history = await _maintenance.GetDeviceMaintenanceHistoryAsync(deviceId, userId);
-            var current = history.Instances.FirstOrDefault(i => i.Id == interventionId)
+            var history = await _maintenance.GetDeviceInterventionsAsync(deviceId, userId);
+            var current = history.Interventions.FirstOrDefault(i => i.Id == interventionId)
                 ?? throw NotFound(Target.Intervention);
-            var request = new UpdateMaintenanceInstanceRequestDto(
+            var request = new UpdateInterventionRequestDto(
                 day,
                 cost ?? current.Cost,
                 provider ?? current.Provider,
                 notes ?? current.Notes);
-            return await _maintenance.UpdateMaintenanceInstanceAsync(interventionId, request, userId)
+            return await _maintenance.UpdateInterventionAsync(interventionId, request, userId)
                 ?? throw NotFound(Target.Intervention);
         }, businessRules: true);
     }
@@ -265,7 +265,7 @@ public sealed class HouseFlowTools
         "Adds a device (boiler, heat pump, smoke detector...) to a house. Use a house id from list_houses. " +
         "Creates a new device each time it is called: check list_devices first rather than calling it twice. " +
         "'type' is the kind of device, e.g. \"Chaudière Gaz\", \"Pompe à Chaleur\", \"VMC\" or \"Autre\". " +
-        "The device starts without any maintenance type: those are added in the HouseFlow app. " +
+        "The device starts without any maintenance: those are added in the HouseFlow app. " +
         "Only call it for a device the user actually told you about.")]
     public async Task<object> CreateDevice(
         [Description("Id of the house (from list_houses).")] Guid houseId,

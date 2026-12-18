@@ -183,7 +183,7 @@ public class MaintenanceCalculatorServiceTests
     [Fact]
     public void Summarize_NoTypes_StatusNone()
     {
-        var result = _sut.Summarize(Array.Empty<MaintenanceTypeSnapshot>());
+        var result = _sut.Summarize(Array.Empty<MaintenanceSnapshot>());
 
         result.Status.Should().Be("none");
         result.Total.Should().Be(0);
@@ -244,63 +244,63 @@ public class MaintenanceCalculatorServiceTests
 
     #endregion
 
-    #region CalculateMaintenanceTypeWithStatus
+    #region CalculateMaintenanceWithStatus
 
     [Fact]
-    public void CalculateMaintenanceTypeWithStatus_NoInstance_NextDueDateNeverNull()
+    public void CalculateMaintenanceWithStatus_NoInstance_NextDueDateNeverNull()
     {
         var snapshot = Snapshot(Periodicity.Annual, createdAt: Today, baseline: null, last: null);
 
-        var result = _sut.CalculateMaintenanceTypeWithStatus(snapshot);
+        var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
-        result.LastMaintenanceDate.Should().BeNull();
+        result.LastInterventionDate.Should().BeNull();
         result.NextDueDate.Should().Be(Today.AddDays(30));
         result.Status.Should().Be("pending");
     }
 
     [Fact]
-    public void CalculateMaintenanceTypeWithStatus_WithInstance_ReturnsDatesAndStatus()
+    public void CalculateMaintenanceWithStatus_WithInstance_ReturnsDatesAndStatus()
     {
         var id = Guid.NewGuid();
         var deviceId = Guid.NewGuid();
-        var snapshot = new MaintenanceTypeSnapshot(id, "Filter", Periodicity.Custom, null, 24, ScheduleMode.AfterLastTime, null, null, null, deviceId, Date(2020, 1, 1), null, Date(2025, 1, 10));
+        var snapshot = new MaintenanceSnapshot(id, "Filter", Periodicity.Custom, null, 24, ScheduleMode.AfterLastTime, null, null, null, deviceId, Date(2020, 1, 1), null, Date(2025, 1, 10));
 
-        var result = _sut.CalculateMaintenanceTypeWithStatus(snapshot);
+        var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
         result.Id.Should().Be(id);
         result.Name.Should().Be("Filter");
         result.DeviceId.Should().Be(deviceId);
         result.CustomMonths.Should().Be(24);
-        result.LastMaintenanceDate.Should().Be(Date(2025, 1, 10));
+        result.LastInterventionDate.Should().Be(Date(2025, 1, 10));
         result.NextDueDate.Should().Be(Date(2027, 1, 10));
         result.Status.Should().Be("up_to_date");
     }
 
     [Fact]
-    public void CalculateMaintenanceTypeWithStatus_OverdueInstance()
+    public void CalculateMaintenanceWithStatus_OverdueInstance()
     {
-        var result = _sut.CalculateMaintenanceTypeWithStatus(Snapshot(Periodicity.Monthly, last: Today.AddMonths(-3)));
+        var result = _sut.CalculateMaintenanceWithStatus(Snapshot(Periodicity.Monthly, last: Today.AddMonths(-3)));
         result.Status.Should().Be("overdue");
     }
 
     [Fact]
     public void Snapshot_FromEntity_TakesLatestInstance()
     {
-        var type = new MaintenanceType
+        var type = new Maintenance
         {
             Id = Guid.NewGuid(),
             Name = "Test",
             Periodicity = Periodicity.Annual,
             CreatedAt = Date(2020, 1, 1),
-            MaintenanceInstances =
+            Interventions =
             {
-                new MaintenanceInstance { Id = Guid.NewGuid(), Date = Date(2025, 1, 1) },
-                new MaintenanceInstance { Id = Guid.NewGuid(), Date = Date(2026, 1, 1) },
-                new MaintenanceInstance { Id = Guid.NewGuid(), Date = Date(2024, 1, 1) },
+                new Intervention { Id = Guid.NewGuid(), Date = Date(2025, 1, 1) },
+                new Intervention { Id = Guid.NewGuid(), Date = Date(2026, 1, 1) },
+                new Intervention { Id = Guid.NewGuid(), Date = Date(2024, 1, 1) },
             }
         };
 
-        MaintenanceTypeSnapshot.From(type).LastMaintenanceDate.Should().Be(Date(2026, 1, 1));
+        MaintenanceSnapshot.From(type).LastInterventionDate.Should().Be(Date(2026, 1, 1));
     }
 
     #endregion
@@ -325,12 +325,12 @@ public class MaintenanceCalculatorServiceTests
     [Fact]
     public void MostUrgent_Empty_ReturnsNull()
     {
-        _sut.MostUrgent(Array.Empty<MaintenanceTypeSnapshot>()).Should().BeNull();
+        _sut.MostUrgent(Array.Empty<MaintenanceSnapshot>()).Should().BeNull();
     }
 
     #endregion
 
-    private static MaintenanceTypeSnapshot Snapshot(
+    private static MaintenanceSnapshot Snapshot(
         Periodicity periodicity, DateTime? createdAt = null, DateTime? baseline = null, DateTime? last = null) =>
         new(Guid.NewGuid(), "Type", periodicity, null, null, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(), createdAt ?? Date(2020, 1, 1), baseline, last);
 

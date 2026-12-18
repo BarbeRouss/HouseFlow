@@ -36,7 +36,7 @@ public class NoPeriodTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth!.AccessToken);
 
         var houseId = await client.CreateHouseAsync();
-        var deviceRequest = new CreateDeviceRequestDto(maintenanceType: null, name: "Détecteur", type: "Détecteur de Fumée",
+        var deviceRequest = new CreateDeviceRequestDto(maintenance: null, name: "Détecteur", type: "Détecteur de Fumée",
             brand: null, model: null, installDate: null);
         var device = await (await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", deviceRequest))
             .Content.ReadAsJsonAsync<DeviceDto>();
@@ -44,19 +44,19 @@ public class NoPeriodTests
     }
 
     private static Task<HttpResponseMessage> CreateTypeAsync(HttpClient client, Guid deviceId, object body) =>
-        client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types", body);
+        client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", body);
 
-    private static Task<HttpResponseMessage> UpdateTypeAsync(HttpClient client, Guid typeId, object body) =>
-        client.PutAsJsonAsync($"/api/v1/maintenance-types/{typeId}", body);
+    private static Task<HttpResponseMessage> UpdateTypeAsync(HttpClient client, Guid maintenanceId, object body) =>
+        client.PutAsJsonAsync($"/api/v1/maintenances/{maintenanceId}", body);
 
-    private static async Task<List<MaintenanceTypeWithStatusDto>> ListTypesAsync(HttpClient client, Guid deviceId) =>
-        (await client.GetFromJsonAsync<List<MaintenanceTypeWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenance-types", JsonOptions))!;
+    private static async Task<List<MaintenanceWithStatusDto>> ListTypesAsync(HttpClient client, Guid deviceId) =>
+        (await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances", JsonOptions))!;
 
     private static async Task<Guid> CreateNoPeriodAsync(HttpClient client, Guid deviceId, string name = "Piles")
     {
         var response = await CreateTypeAsync(client, deviceId, new { name, periodicity = "None" });
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        return (await response.Content.ReadAsJsonAsync<MaintenanceTypeDto>())!.Id;
+        return (await response.Content.ReadAsJsonAsync<MaintenanceDto>())!.Id;
     }
 
     private static string Today => DateTime.UtcNow.ToString("yyyy-MM-dd");
@@ -71,7 +71,7 @@ public class NoPeriodTests
         var response = await CreateTypeAsync(client, deviceId, new { name = "Piles du détecteur", periodicity = "None" });
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
-        var type = await response.Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+        var type = await response.Content.ReadAsJsonAsync<MaintenanceDto>();
         type!.Periodicity.Should().Be(Periodicity.None);
         type.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         type.AnchorDay.Should().BeNull();
@@ -83,20 +83,20 @@ public class NoPeriodTests
     public async Task List_NoPeriodType_HasStatusNone_AndNoDueDate_BeforeAndAfterARecord()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var typeId = await CreateNoPeriodAsync(client, deviceId);
+        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
 
         var before = (await ListTypesAsync(client, deviceId)).Single();
         before.Status.Should().Be("none");
         before.NextDueDate.Should().BeNull();
-        before.LastMaintenanceDate.Should().BeNull();
+        before.LastInterventionDate.Should().BeNull();
 
-        (await client.PostAsJsonAsync($"/api/v1/maintenance-types/{typeId}/instances", new { date = "2025-01-10", notes = "Piles neuves" }))
+        (await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = "2025-01-10", notes = "Piles neuves" }))
             .StatusCode.Should().Be(HttpStatusCode.Created);
 
         var after = (await ListTypesAsync(client, deviceId)).Single();
         after.Status.Should().Be("none", "a type without period is never overdue, however old its last record");
         after.NextDueDate.Should().BeNull();
-        after.LastMaintenanceDate.Should().Be(new DateTime(2025, 1, 10, 0, 0, 0, DateTimeKind.Utc));
+        after.LastInterventionDate.Should().Be(new DateTime(2025, 1, 10, 0, 0, 0, DateTimeKind.Utc));
     }
 
     [Fact]
@@ -119,9 +119,9 @@ public class NoPeriodTests
         new object[] { "fixed date", new { name = "X", periodicity = "None", scheduleMode = "FixedDate", anchorDay = 1 } },
         new object[] { "anchor day", new { name = "X", periodicity = "None", anchorDay = 1 } },
         new object[] { "anchor month", new { name = "X", periodicity = "None", anchorMonth = 10 } },
-        new object[] { "last maintenance older", new { name = "X", periodicity = "None", lastMaintenance = new { kind = "Older" } } },
-        new object[] { "last maintenance date", new { name = "X", periodicity = "None", lastMaintenance = new { kind = "Date", date = "2025-03-14" } } },
-        new object[] { "last maintenance month", new { name = "X", periodicity = "None", lastMaintenance = new { kind = "Month", year = 2025, month = 3 } } },
+        new object[] { "last maintenance older", new { name = "X", periodicity = "None", lastIntervention = new { kind = "Older" } } },
+        new object[] { "last maintenance date", new { name = "X", periodicity = "None", lastIntervention = new { kind = "Date", date = "2025-03-14" } } },
+        new object[] { "last maintenance month", new { name = "X", periodicity = "None", lastIntervention = new { kind = "Month", year = 2025, month = 3 } } },
     };
 
     [Theory]
@@ -145,8 +145,8 @@ public class NoPeriodTests
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, new { name = "Chaudière", periodicity = "Annual", scheduleMode = "FixedDate", anchorDay = 1, anchorMonth = 10 }))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
-        await client.PostAsJsonAsync($"/api/v1/maintenance-types/{created!.Id}/instances", new { date = "2026-05-01" });
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
+        await client.PostAsJsonAsync($"/api/v1/maintenances/{created!.Id}/interventions", new { date = "2026-05-01" });
 
         var response = await UpdateTypeAsync(client, created.Id, new { periodicity = "None" });
 
@@ -158,27 +158,27 @@ public class NoPeriodTests
         read.AnchorMonth.Should().BeNull();
         read.Status.Should().Be("none");
         read.NextDueDate.Should().BeNull();
-        read.LastMaintenanceDate.Should().Be(new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
-        var history = await client.GetFromJsonAsync<MaintenanceHistoryResponseDto>($"/api/v1/devices/{deviceId}/maintenance-history", JsonOptions);
-        history!.Instances.Should().ContainSingle();
+        read.LastInterventionDate.Should().Be(new DateTime(2026, 5, 1, 0, 0, 0, DateTimeKind.Utc));
+        var history = await client.GetFromJsonAsync<InterventionsResponseDto>($"/api/v1/devices/{deviceId}/interventions", JsonOptions);
+        history!.Interventions.Should().ContainSingle();
     }
 
     [Theory]
     [InlineData("customMonths")]
     [InlineData("scheduleMode")]
     [InlineData("anchorDay")]
-    [InlineData("lastMaintenance")]
+    [InlineData("lastIntervention")]
     public async Task Update_ToNone_WithWhatBelongsToAPeriod_Is400_AndStoresNothing(string field)
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, new { name = "Annuel", periodicity = "Annual" }))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
         object body = field switch
         {
             "customMonths" => new { periodicity = "None", customMonths = 6 },
             "scheduleMode" => new { periodicity = "None", scheduleMode = "FixedDate", anchorDay = 1 },
             "anchorDay" => new { periodicity = "None", anchorDay = 1 },
-            _ => new { periodicity = "None", lastMaintenance = new { kind = "Older" } },
+            _ => new { periodicity = "None", lastIntervention = new { kind = "Older" } },
         };
 
         var response = await UpdateTypeAsync(client, created!.Id, body);
@@ -191,9 +191,9 @@ public class NoPeriodTests
     public async Task Update_NoneToPeriod_WithoutRecord_IsDueInThirtyDays_NotOverdue()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var typeId = await CreateNoPeriodAsync(client, deviceId);
+        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
 
-        (await UpdateTypeAsync(client, typeId, new { periodicity = "Annual" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await UpdateTypeAsync(client, maintenanceId, new { periodicity = "Annual" })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var read = (await ListTypesAsync(client, deviceId)).Single();
         read.Periodicity.Should().Be(Periodicity.Annual);
@@ -207,11 +207,11 @@ public class NoPeriodTests
     public async Task Update_NoneToPeriod_WithARecord_IsDueOnePeriodAfterTheLastRecord()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var typeId = await CreateNoPeriodAsync(client, deviceId);
+        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
         var done = DateTime.UtcNow.AddMonths(-1);
-        await client.PostAsJsonAsync($"/api/v1/maintenance-types/{typeId}/instances", new { date = done.ToString("yyyy-MM-dd") });
+        await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = done.ToString("yyyy-MM-dd") });
 
-        (await UpdateTypeAsync(client, typeId, new { periodicity = "Semestrial" })).StatusCode.Should().Be(HttpStatusCode.OK);
+        (await UpdateTypeAsync(client, maintenanceId, new { periodicity = "Semestrial" })).StatusCode.Should().Be(HttpStatusCode.OK);
 
         var read = (await ListTypesAsync(client, deviceId)).Single();
         read.NextDueDate!.Value.Date.Should().Be(done.Date.AddMonths(6));
@@ -219,13 +219,13 @@ public class NoPeriodTests
     }
 
     [Fact]
-    public async Task Update_NoneToPeriod_WithARecord_RefusesALastMaintenanceChoice()
+    public async Task Update_NoneToPeriod_WithARecord_RefusesALastInterventionChoice()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var typeId = await CreateNoPeriodAsync(client, deviceId);
-        await client.PostAsJsonAsync($"/api/v1/maintenance-types/{typeId}/instances", new { date = Today });
+        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
+        await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", new { date = Today });
 
-        var response = await UpdateTypeAsync(client, typeId, new { periodicity = "Annual", lastMaintenance = new { kind = "Older" } });
+        var response = await UpdateTypeAsync(client, maintenanceId, new { periodicity = "Annual", lastIntervention = new { kind = "Older" } });
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ListTypesAsync(client, deviceId)).Single().Periodicity.Should().Be(Periodicity.None);
@@ -235,9 +235,9 @@ public class NoPeriodTests
     public async Task Update_NoneToPeriod_Older_IsDueFromTheCreationDay()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var typeId = await CreateNoPeriodAsync(client, deviceId);
+        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
 
-        (await UpdateTypeAsync(client, typeId, new { periodicity = "Annual", lastMaintenance = new { kind = "Older" } }))
+        (await UpdateTypeAsync(client, maintenanceId, new { periodicity = "Annual", lastIntervention = new { kind = "Older" } }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         var read = (await ListTypesAsync(client, deviceId)).Single();
@@ -248,13 +248,13 @@ public class NoPeriodTests
     public async Task Update_NoneToPeriod_MonthChoice_CreatesTheApproximateRecord()
     {
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
-        var typeId = await CreateNoPeriodAsync(client, deviceId);
+        var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
 
-        (await UpdateTypeAsync(client, typeId, new { periodicity = "Annual", lastMaintenance = new { kind = "Month", year = 2026, month = 2 } }))
+        (await UpdateTypeAsync(client, maintenanceId, new { periodicity = "Annual", lastIntervention = new { kind = "Month", year = 2026, month = 2 } }))
             .StatusCode.Should().Be(HttpStatusCode.OK);
 
         var read = (await ListTypesAsync(client, deviceId)).Single();
-        read.LastMaintenanceDate.Should().Be(new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+        read.LastInterventionDate.Should().Be(new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Utc));
         read.NextDueDate.Should().Be(new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc));
     }
 
@@ -274,7 +274,7 @@ public class NoPeriodTests
         house.UpToDateCount.Should().Be(0);
         house.OverdueCount.Should().Be(0);
         house.PendingCount.Should().Be(0);
-        house.MaintenanceTypesCount.Should().Be(0);
+        house.MaintenancesCount.Should().Be(0);
         house.Devices.Single().Status.Should().Be("none");
         house.Devices.Single().NextDueDate.Should().BeNull();
 
@@ -284,15 +284,15 @@ public class NoPeriodTests
         var device = await client.GetFromJsonAsync<DeviceDetailDto>($"/api/v1/devices/{deviceId}", JsonOptions);
         device!.Status.Should().Be("none");
         device.UpToDateCount.Should().Be(0);
-        device.MaintenanceTypes.Should().HaveCount(2);
+        device.Maintenances.Should().HaveCount(2);
 
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
         dashboard!.TotalCount.Should().Be(0);
         dashboard.Tasks.Should().BeEmpty();
         dashboard.NextTask.Should().BeNull();
 
-        var upcoming = await client.GetFromJsonAsync<UpcomingTasksResponseDto>("/api/v1/upcoming-tasks", JsonOptions);
-        upcoming!.Tasks.Should().BeEmpty();
+        var upcoming = await client.GetFromJsonAsync<DueDatesResponseDto>("/api/v1/due-dates", JsonOptions);
+        upcoming!.DueDates.Should().BeEmpty();
     }
 
     [Fact]
@@ -300,8 +300,8 @@ public class NoPeriodTests
     {
         var (client, houseId, deviceId) = await CreateClientWithDeviceAsync();
         var overdue = await (await CreateTypeAsync(client, deviceId, new { name = "Chaudière", periodicity = "Annual" }))
-            .Content.ReadAsJsonAsync<MaintenanceTypeDto>();
-        await client.PostAsJsonAsync($"/api/v1/maintenance-types/{overdue!.Id}/instances", new { date = DateTime.UtcNow.AddYears(-3).ToString("yyyy-MM-dd") });
+            .Content.ReadAsJsonAsync<MaintenanceDto>();
+        await client.PostAsJsonAsync($"/api/v1/maintenances/{overdue!.Id}/interventions", new { date = DateTime.UtcNow.AddYears(-3).ToString("yyyy-MM-dd") });
         await CreateNoPeriodAsync(client, deviceId);
 
         var house = await client.GetFromJsonAsync<HouseDetailDto>($"/api/v1/houses/{houseId}", JsonOptions);
@@ -309,7 +309,7 @@ public class NoPeriodTests
         house!.Status.Should().Be("overdue");
         house.OverdueCount.Should().Be(1);
         house.UpToDateCount.Should().Be(0);
-        house.MaintenanceTypesCount.Should().Be(1);
+        house.MaintenancesCount.Should().Be(1);
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
         dashboard!.TotalCount.Should().Be(1);
         dashboard.ToHandleCount.Should().Be(1);
@@ -327,7 +327,7 @@ public class NoPeriodTests
 
         var json = await (await client.GetAsync("/api/v1/users/me/export")).Content.ReadAsJsonAsync<UserDataExportDto>();
 
-        var type = json!.Houses.SelectMany(h => h.Devices).SelectMany(d => d.MaintenanceTypes).Single(t => t.Name == "Piles exportées");
+        var type = json!.Houses.SelectMany(h => h.Devices).SelectMany(d => d.Maintenances).Single(t => t.Name == "Piles exportées");
         type.Periodicity.Should().Be("None");
         type.Status.Should().Be("none");
     }
@@ -343,7 +343,7 @@ public class NoPeriodTests
 
         csv.StatusCode.Should().Be(HttpStatusCode.OK);
         using var archive = new System.IO.Compression.ZipArchive(await csv.Content.ReadAsStreamAsync());
-        using var reader = new StreamReader(archive.GetEntry("maintenance_types.csv")!.Open());
+        using var reader = new StreamReader(archive.GetEntry("maintenances.csv")!.Open());
         var line = (await reader.ReadToEndAsync()).Split('\n').Single(l => l.Contains("Piles exportées"));
         var columns = line.TrimEnd('\r').Split(',');
         columns.Should().Contain("None").And.Contain("none").And.Contain("AfterLastTime");

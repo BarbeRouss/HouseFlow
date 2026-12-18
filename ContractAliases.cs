@@ -8,13 +8,13 @@ global using CreateHouseRequestDto = HouseFlow.Contracts.CreateHouseRequest;
 global using UpdateHouseRequestDto = HouseFlow.Contracts.UpdateHouseRequest;
 global using CreateDeviceRequestDto = HouseFlow.Contracts.CreateDeviceRequest;
 global using UpdateDeviceRequestDto = HouseFlow.Contracts.UpdateDeviceRequest;
-global using LogMaintenanceRequestDto = HouseFlow.Contracts.LogMaintenanceRequest;
+global using CreateInterventionRequestDto = HouseFlow.Contracts.CreateInterventionRequest;
 global using ConsentRequestDto = HouseFlow.Contracts.ConsentRequest;
 global using UpdateProfileRequestDto = HouseFlow.Contracts.UpdateProfileRequest;
 global using DeleteAccountRequestDto = HouseFlow.Contracts.DeleteAccountRequest;
 global using SetUserAdminRequestDto = HouseFlow.Contracts.SetUserAdminRequest;
-global using LastMaintenanceDto = HouseFlow.Contracts.LastMaintenance;
-global using LastMaintenanceKind = HouseFlow.Contracts.LastMaintenanceKind;
-// Embedded in CreateDeviceRequest.maintenanceType (the hand-written CreateMaintenanceTypeRequestDto
-// stays the body of POST /devices/{id}/maintenance-types; both map onto the same service method).
-global using DeviceMaintenanceTypeRequestDto = HouseFlow.Contracts.CreateMaintenanceTypeRequest;
+global using LastInterventionDto = HouseFlow.Contracts.LastIntervention;
+global using LastInterventionKind = HouseFlow.Contracts.LastInterventionKind;
+// Embedded in CreateDeviceRequest.maintenance (the hand-written CreateMaintenanceRequestDto
+// stays the body of POST /devices/{id}/maintenances; both map onto the same service method).
+global using DeviceMaintenanceRequestDto = HouseFlow.Contracts.CreateMaintenanceRequest;

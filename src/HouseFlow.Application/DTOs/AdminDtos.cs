@@ -7,7 +7,7 @@ public record AdminStatsDto(
     int Admins,
     int Houses,
     int Devices,
-    int MaintenanceInstances
+    int Interventions
 );
 
 public record AdminUserDto(

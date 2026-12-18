@@ -10,7 +10,7 @@ namespace HouseFlow.Application.Common;
 /// <code>
 /// Action                                            Owner  RW  RO  Tenant
 /// View                                                ✓    ✓   ✓    ✓
-/// Log / edit a maintenance record                     ✓    ✓   —    ✓ (unless CanLogMaintenance was turned off)
+/// Log / edit a maintenance record                     ✓    ✓   —    ✓ (unless CanLogInterventions was turned off)
 /// Add / edit a device or maintenance type             ✓    ✓   —    —
 /// Delete a device, maintenance type or record         ✓    ✓   —    —
 /// Edit / delete the house                             ✓    —   —    —
@@ -43,10 +43,10 @@ public static class HousePermissions
         _ => false
     };
 
-    public static bool CanLogMaintenance(HouseAccessInfo access) => access.Role switch
+    public static bool CanLogInterventions(HouseAccessInfo access) => access.Role switch
     {
         HouseRole.Owner or HouseRole.CollaboratorRW => true,
-        HouseRole.Tenant => access.CanLogMaintenance,
+        HouseRole.Tenant => access.CanLogInterventions,
         _ => false
     };
 
@@ -62,7 +62,7 @@ public static class HousePermissions
         var isEditor = access.Role is { } role && Editors.Contains(role);
         var isOwner = access.Role == HouseRole.Owner;
         return new CapabilitiesDto(
-            CanLogMaintenance: CanLogMaintenance(access),
+            CanLogInterventions: CanLogInterventions(access),
             CanEditDevices: isEditor,
             CanDelete: isEditor,
             CanManageHouse: isOwner,

@@ -108,10 +108,10 @@
             }
         </div>
     }
-    @if (AsksLastMaintenance)
+    @if (AsksLastIntervention)
     {
         <div>
-            <LastMaintenancePicker @bind-Value="_last" TestId="type-last" InputClass="hf-input-compact rounded-[9px]" />
+            <LastInterventionPicker @bind-Value="_last" TestId="type-last" InputClass="hf-input-compact rounded-[9px]" />
             @if (_last.IsComplete(ParisClock.Today) && NextDueLabel() is { } nextDue)
             {
                 <p class="hf-help" data-testid="type-next-due">@T("typeModal.nextDue", new { date = nextDue })</p>
@@ -188,7 +188,7 @@
     private string _freq = "12";
     private int? _customCount;
     private bool _unitYears;
-    private LastMaintenanceChoice _last = LastMaintenanceChoice.Unknown;
+    private LastInterventionChoice _last = LastInterventionChoice.Unknown;
     private string? _error;
     private bool _busy;
     private bool _fixed;
@@ -217,8 +217,8 @@
     /// « Dernière intervention » is asked when a type is created with a period, and when an edited « Sans période » type that
     /// has no record yet gets one (the API takes the choice only for a type without any record).
     /// </summary>
-    private bool AsksLastMaintenance =>
-        !_none && (!IsEdit || (Item is { HasPeriod: false, LastMaintenanceDate: null }));
+    private bool AsksLastIntervention =>
+        !_none && (!IsEdit || (Item is { HasPeriod: false, LastInterventionDate: null }));
 
     private void SelectFrequency(string value)
     {
@@ -364,7 +364,7 @@
         !string.IsNullOrWhiteSpace(_name) && _name.Trim().Length <= 100
         && !MemoTooLong
         && (_none || _freq != Other || CustomMonths is >= 1 and <= 120)
-        && (!AsksLastMaintenance || _last.IsComplete(ParisClock.Today))
+        && (!AsksLastIntervention || _last.IsComplete(ParisClock.Today))
         && (IsEdit || !string.IsNullOrEmpty(DeviceId));
 
     protected override void OnParametersSet()
@@ -377,7 +377,7 @@
     {
         _error = null;
         _busy = false;
-        _last = LastMaintenanceChoice.Unknown;
+        _last = LastInterventionChoice.Unknown;
         _customCount = null;
         _unitYears = false;
         _fixed = false;
@@ -481,7 +481,7 @@
         {
             if (Item is { } item)
             {
-                await Api.UpdateMaintenanceTypeAsync(item.TypeId, new UpdateMaintenanceTypeRequest
+                await Api.UpdateMaintenanceAsync(item.TypeId, new UpdateMaintenanceRequest
                 {
                     Name = _name.Trim(),
                     Periodicity = periodicity,
@@ -494,12 +494,12 @@
                     // « » (not null) clears the memo: an absent or null field means « unchanged ».
                     Notes = _notes.Trim(),
                     // Only when a « Sans période » type with no record gets a period: the API refuses it otherwise.
-                    LastMaintenance = AsksLastMaintenance ? _last.ToRequest() : null,
+                    LastIntervention = AsksLastIntervention ? _last.ToRequest() : null,
                 });
             }
             else
             {
-                await Api.CreateMaintenanceTypeAsync(DeviceId!, new CreateMaintenanceTypeRequest
+                await Api.CreateMaintenanceAsync(DeviceId!, new CreateMaintenanceRequest
                 {
                     Name = _name.Trim(),
                     Periodicity = periodicity,
@@ -508,7 +508,7 @@
                     AnchorDay = anchorDay,
                     AnchorMonth = anchorMonth,
                     AnchorYear = anchorYear,
-                    LastMaintenance = _none ? null : _last.ToRequest(),
+                    LastIntervention = _none ? null : _last.ToRequest(),
                     Notes = _notes.Trim().Length == 0 ? null : _notes.Trim(),
                 });
             }

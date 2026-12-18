@@ -26,7 +26,7 @@ public class McpServerTests
 
     private const string HouseNotFound = "House not found, or you have no access to it. Call list_houses to get valid ids.";
     private const string DeviceNotFound = "Device not found, or you have no access to it. Call list_devices to get valid ids.";
-    private const string MaintenanceTypeNotFound = "Maintenance type not found, or you have no access to it. Call get_device to get valid ids.";
+    private const string MaintenanceNotFound = "Maintenance type not found, or you have no access to it. Call get_device to get valid ids.";
     private const string InterventionNotFound = "Intervention not found, or you have no access to it. Call list_interventions to get valid ids.";
     private const string WriteScopeMessage = "This tool requires the 'houses:write' scope. Reconnect HouseFlow in your MCP client and grant write access.";
 
@@ -80,7 +80,7 @@ public class McpServerTests
         api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user.AccessToken);
         var houseId = await api.CreateHouseAsync("Maison MCP");
         var response = await api.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices",
-            new HouseFlow.Contracts.CreateDeviceRequest(maintenanceType: null, name: "Chaudière MCP", type: "Chaudiere",
+            new HouseFlow.Contracts.CreateDeviceRequest(maintenance: null, name: "Chaudière MCP", type: "Chaudiere",
                 brand: null, model: null, installDate: null));
         response.EnsureSuccessStatusCode();
         var device = await response.Content.ReadAsJsonAsync<HouseFlow.Application.DTOs.DeviceDto>();
@@ -155,7 +155,7 @@ public class McpServerTests
 
         var tools = result.GetProperty("tools").EnumerateArray().ToList();
         tools.Select(t => t.GetProperty("name").GetString()).Should().BeEquivalentTo(
-            "list_houses", "get_house", "list_devices", "get_device", "list_interventions", "list_upcoming_tasks",
+            "list_houses", "get_house", "list_devices", "get_device", "list_interventions", "list_due_dates",
             "log_intervention", "update_intervention", "create_device", "update_device");
         tools.Should().HaveCount(10);
         tools.Should().OnlyContain(t => t.GetProperty("description").GetString()!.Length > 20);
@@ -200,8 +200,8 @@ public class McpServerTests
         var interventions = Content(await ResultAsync(await McpAsync(token, ToolCall("list_interventions", new { deviceId }))));
         interventions.GetProperty("interventions").GetProperty("total").GetInt32().Should().Be(0);
 
-        var tasks = Content(await ResultAsync(await McpAsync(token, ToolCall("list_upcoming_tasks"))));
-        tasks.TryGetProperty("tasks", out _).Should().BeTrue();
+        var dueDates = Content(await ResultAsync(await McpAsync(token, ToolCall("list_due_dates"))));
+        dueDates.TryGetProperty("dueDates", out _).Should().BeTrue();
     }
 
     [Fact]
@@ -259,14 +259,14 @@ public class McpServerTests
         $"{entry.OldValues}{entry.NewValues}{entry.AdditionalData}".Should().NotContain(token).And.NotContain("Maison MCP");
     }
 
-    private async Task<Guid> CreateMaintenanceTypeAsync(TestUser user, Guid deviceId)
+    private async Task<Guid> CreateMaintenanceAsync(TestUser user, Guid deviceId)
     {
         var api = _fixture.CreateApiClient();
         api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user.AccessToken);
-        var response = await api.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenance-types",
-            new HouseFlow.Application.DTOs.CreateMaintenanceTypeRequestDto("Entretien annuel", HouseFlow.Core.Entities.Periodicity.Annual, null));
+        var response = await api.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
+            new HouseFlow.Application.DTOs.CreateMaintenanceRequestDto("Entretien annuel", HouseFlow.Core.Entities.Periodicity.Annual, null));
         response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadAsJsonAsync<HouseFlow.Application.DTOs.MaintenanceTypeDto>())!.Id;
+        return (await response.Content.ReadAsJsonAsync<HouseFlow.Application.DTOs.MaintenanceDto>())!.Id;
     }
 
     private static string Yesterday => DateTime.UtcNow.AddDays(-2).ToString("yyyy-MM-dd");
@@ -283,13 +283,13 @@ public class McpServerTests
     {
         var (user, token) = await ConnectedUserAsync("houses:read");
         var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
-        var typeId = await CreateMaintenanceTypeAsync(user, deviceId);
+        var maintenanceId = await CreateMaintenanceAsync(user, deviceId);
 
-        var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId, date = Yesterday })));
+        var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceId = maintenanceId, date = Yesterday })));
 
         error.Should().Be(WriteScopeMessage);
         await using var db = await _fixture.CreateDbContextAsync();
-        (await db.MaintenanceInstances.AnyAsync(i => i.MaintenanceTypeId == typeId)).Should().BeFalse();
+        (await db.Interventions.AnyAsync(i => i.MaintenanceId == maintenanceId)).Should().BeFalse();
     }
 
     [Fact]
@@ -297,10 +297,10 @@ public class McpServerTests
     {
         var (user, token) = await ConnectedUserAsync("houses:read houses:write");
         var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
-        var typeId = await CreateMaintenanceTypeAsync(user, deviceId);
+        var maintenanceId = await CreateMaintenanceAsync(user, deviceId);
 
         var created = Content(await ResultAsync(await McpAsync(token, ToolCall("log_intervention",
-            new { maintenanceTypeId = typeId, date = Yesterday, cost = 120.5, provider = "Dupont SARL", notes = "RAS" }))));
+            new { maintenanceId = maintenanceId, date = Yesterday, cost = 120.5, provider = "Dupont SARL", notes = "RAS" }))));
 
         created.GetProperty("cost").GetDecimal().Should().Be(120.5m);
         var history = Content(await ResultAsync(await McpAsync(token, ToolCall("list_interventions", new { deviceId }))));
@@ -308,7 +308,7 @@ public class McpServerTests
 
         await using var db = await _fixture.CreateDbContextAsync();
         (await db.AuditLogs.AnyAsync(a => a.UserId == user.Id && a.EntityType == "McpTool" && a.EntityId == "log_intervention")).Should().BeTrue();
-        (await db.AuditLogs.AnyAsync(a => a.UserId == user.Id && a.EntityType == "MaintenanceInstance")).Should().BeTrue();
+        (await db.AuditLogs.AnyAsync(a => a.UserId == user.Id && a.EntityType == "Intervention")).Should().BeTrue();
     }
 
     [Fact]
@@ -317,13 +317,13 @@ public class McpServerTests
         var (_, token) = await ConnectedUserAsync("houses:read houses:write");
         var owner = await _oauth.RegisterUserAsync();
         var (_, deviceId) = await CreateHouseWithDeviceAsync(owner);
-        var typeId = await CreateMaintenanceTypeAsync(owner, deviceId);
+        var maintenanceId = await CreateMaintenanceAsync(owner, deviceId);
 
-        var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId, date = Yesterday })));
+        var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceId = maintenanceId, date = Yesterday })));
 
-        error.Should().Be(MaintenanceTypeNotFound);
+        error.Should().Be(MaintenanceNotFound);
         await using var db = await _fixture.CreateDbContextAsync();
-        (await db.MaintenanceInstances.AnyAsync(i => i.MaintenanceTypeId == typeId)).Should().BeFalse();
+        (await db.Interventions.AnyAsync(i => i.MaintenanceId == maintenanceId)).Should().BeFalse();
     }
 
     [Theory]
@@ -334,14 +334,14 @@ public class McpServerTests
     {
         var (user, token) = await ConnectedUserAsync("houses:read houses:write");
         var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
-        var typeId = await CreateMaintenanceTypeAsync(user, deviceId);
+        var maintenanceId = await CreateMaintenanceAsync(user, deviceId);
         if (date == "auto") date = Yesterday;
 
-        var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId, date, cost })));
+        var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceId = maintenanceId, date, cost })));
 
         error.Should().ContainEquivalentOf(expected);
         await using var db = await _fixture.CreateDbContextAsync();
-        (await db.MaintenanceInstances.AnyAsync(i => i.MaintenanceTypeId == typeId)).Should().BeFalse();
+        (await db.Interventions.AnyAsync(i => i.MaintenanceId == maintenanceId)).Should().BeFalse();
     }
 
     [Fact]
@@ -349,10 +349,10 @@ public class McpServerTests
     {
         var (user, token) = await ConnectedUserAsync("houses:read houses:write");
         var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
-        var typeId = await CreateMaintenanceTypeAsync(user, deviceId);
+        var maintenanceId = await CreateMaintenanceAsync(user, deviceId);
 
         var error = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention",
-            new { maintenanceTypeId = typeId, date = Yesterday, provider = new string('x', 201) })));
+            new { maintenanceId = maintenanceId, date = Yesterday, provider = new string('x', 201) })));
 
         error.Should().Contain("provider");
     }
@@ -362,9 +362,9 @@ public class McpServerTests
     private async Task<(Guid DeviceId, Guid InterventionId)> LoggedInterventionAsync(TestUser user, string token)
     {
         var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
-        var typeId = await CreateMaintenanceTypeAsync(user, deviceId);
+        var maintenanceId = await CreateMaintenanceAsync(user, deviceId);
         var created = Content(await ResultAsync(await McpAsync(token, ToolCall("log_intervention",
-            new { maintenanceTypeId = typeId, date = Yesterday, cost = 100, provider = "Dupont SARL", notes = "RAS" }))));
+            new { maintenanceId = maintenanceId, date = Yesterday, cost = 100, provider = "Dupont SARL", notes = "RAS" }))));
         return (deviceId, created.GetProperty("id").GetGuid());
     }
 
@@ -404,12 +404,12 @@ public class McpServerTests
         updated.GetProperty("provider").GetString().Should().Be("Dupont SARL");
         updated.GetProperty("notes").GetString().Should().Be("RAS");
         await using var db = await _fixture.CreateDbContextAsync();
-        var row = await db.MaintenanceInstances.AsNoTracking().SingleAsync(i => i.Id == interventionId);
+        var row = await db.Interventions.AsNoTracking().SingleAsync(i => i.Id == interventionId);
         row.Cost.Should().Be(150.25m);
         row.Provider.Should().Be("Dupont SARL");
         row.Date.ToString("yyyy-MM-dd").Should().Be(Yesterday);
         (await db.AuditLogs.AnyAsync(a => a.UserId == user.Id && a.EntityType == "McpTool" && a.EntityId == "update_intervention")).Should().BeTrue();
-        (await db.AuditLogs.AnyAsync(a => a.UserId == user.Id && a.EntityType == "MaintenanceInstance" && a.Action == "Modified")).Should().BeTrue();
+        (await db.AuditLogs.AnyAsync(a => a.UserId == user.Id && a.EntityType == "Intervention" && a.Action == "Modified")).Should().BeTrue();
     }
 
     [Fact]
@@ -421,7 +421,7 @@ public class McpServerTests
         await ResultAsync(await McpAsync(token, ToolCall("update_intervention", new { deviceId, interventionId, notes = "" })));
 
         await using var db = await _fixture.CreateDbContextAsync();
-        var row = await db.MaintenanceInstances.AsNoTracking().SingleAsync(i => i.Id == interventionId);
+        var row = await db.Interventions.AsNoTracking().SingleAsync(i => i.Id == interventionId);
         row.Notes.Should().BeNull();
         row.Cost.Should().Be(100m);
     }
@@ -438,7 +438,7 @@ public class McpServerTests
 
         error.Should().Be(DeviceNotFound);
         await using var db = await _fixture.CreateDbContextAsync();
-        (await db.MaintenanceInstances.AsNoTracking().SingleAsync(i => i.Id == interventionId)).Cost.Should().Be(100m);
+        (await db.Interventions.AsNoTracking().SingleAsync(i => i.Id == interventionId)).Cost.Should().Be(100m);
     }
 
     [Fact]
@@ -470,7 +470,7 @@ public class McpServerTests
 
         error.Should().ContainEquivalentOf(expected);
         await using var db = await _fixture.CreateDbContextAsync();
-        var row = await db.MaintenanceInstances.AsNoTracking().SingleAsync(i => i.Id == interventionId);
+        var row = await db.Interventions.AsNoTracking().SingleAsync(i => i.Id == interventionId);
         row.Cost.Should().Be(100m);
         row.Date.ToString("yyyy-MM-dd").Should().Be(Yesterday);
     }
@@ -621,7 +621,7 @@ public class McpServerTests
             ("list_devices", new { houseId = unknown }, HouseNotFound),
             ("get_device", new { deviceId = unknown }, DeviceNotFound),
             ("list_interventions", new { deviceId = unknown }, DeviceNotFound),
-            ("log_intervention", new { maintenanceTypeId = unknown, date = Yesterday }, MaintenanceTypeNotFound),
+            ("log_intervention", new { maintenanceId = unknown, date = Yesterday }, MaintenanceNotFound),
             ("update_intervention", new { deviceId = unknown, interventionId = unknown, cost = 1 }, DeviceNotFound),
             ("update_intervention", new { deviceId, interventionId = unknown, cost = 1 }, InterventionNotFound),
             ("create_device", new { houseId = unknown, name = "VMC", type = "VMC" }, HouseNotFound),
@@ -637,7 +637,7 @@ public class McpServerTests
         var (owner, _) = await ConnectedUserAsync();
         var (_, intruderToken) = await ConnectedUserAsync("houses:read houses:write");
         var (houseId, deviceId) = await CreateHouseWithDeviceAsync(owner);
-        var typeId = await CreateMaintenanceTypeAsync(owner, deviceId);
+        var maintenanceId = await CreateMaintenanceAsync(owner, deviceId);
         var unknown = Guid.NewGuid();
 
         var pairs = new (string Tool, object Foreign, object Unknown)[]
@@ -646,7 +646,7 @@ public class McpServerTests
             ("list_devices", new { houseId }, new { houseId = unknown }),
             ("get_device", new { deviceId }, new { deviceId = unknown }),
             ("list_interventions", new { deviceId }, new { deviceId = unknown }),
-            ("log_intervention", new { maintenanceTypeId = typeId, date = Yesterday }, new { maintenanceTypeId = unknown, date = Yesterday }),
+            ("log_intervention", new { maintenanceId = maintenanceId, date = Yesterday }, new { maintenanceId = unknown, date = Yesterday }),
             ("update_intervention", new { deviceId, interventionId = Guid.NewGuid(), cost = 1 }, new { deviceId = unknown, interventionId = Guid.NewGuid(), cost = 1 }),
             ("create_device", new { houseId, name = "VMC", type = "VMC" }, new { houseId = unknown, name = "VMC", type = "VMC" }),
             ("update_device", new { deviceId, name = "VMC" }, new { deviceId = unknown, name = "VMC" }),
@@ -664,7 +664,7 @@ public class McpServerTests
     [InlineData("list_devices", "houseId", "list_houses")]
     [InlineData("get_device", "deviceId", "list_devices")]
     [InlineData("list_interventions", "deviceId", "list_devices")]
-    [InlineData("log_intervention", "maintenanceTypeId", "get_device")]
+    [InlineData("log_intervention", "maintenanceId", "get_device")]
     [InlineData("update_intervention", "deviceId", "list_devices")]
     [InlineData("create_device", "houseId", "list_houses")]
     [InlineData("update_device", "deviceId", "list_devices")]
@@ -673,7 +673,7 @@ public class McpServerTests
         var (_, token) = await ConnectedUserAsync("houses:read houses:write");
         var arguments = new Dictionary<string, object>
         {
-            ["houseId"] = Guid.NewGuid(), ["deviceId"] = Guid.NewGuid(), ["maintenanceTypeId"] = Guid.NewGuid(),
+            ["houseId"] = Guid.NewGuid(), ["deviceId"] = Guid.NewGuid(), ["maintenanceId"] = Guid.NewGuid(),
             ["interventionId"] = Guid.NewGuid(), ["date"] = Yesterday, ["name"] = "VMC", ["type"] = "VMC", ["cost"] = 1
         };
 
@@ -702,11 +702,11 @@ public class McpServerTests
     {
         var (user, token) = await ConnectedUserAsync("houses:read houses:write");
         var (houseId, deviceId) = await CreateHouseWithDeviceAsync(user);
-        var typeId = await CreateMaintenanceTypeAsync(user, deviceId);
+        var maintenanceId = await CreateMaintenanceAsync(user, deviceId);
 
-        (await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId, date = Yesterday, cost = "abc" }))))
+        (await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceId = maintenanceId, date = Yesterday, cost = "abc" }))))
             .Should().Be("'cost' must be a number.");
-        (await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceTypeId = typeId }))))
+        (await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention", new { maintenanceId = maintenanceId }))))
             .Should().Be("'date' is required.");
         (await ErrorTextAsync(await McpAsync(token, ToolCall("create_device", new { houseId, type = "VMC" }))))
             .Should().Be("'name' is required.");

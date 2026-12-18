@@ -19,9 +19,9 @@ test.describe('Home (P07)', () => {
     const houseId = await createHouse(request, s, 'Maison des Lilas');
     const stove = await createDevice(request, s, houseId, { name: 'Poêle à bois', type: 'Poêle à Bois' });
     const boiler = await createDevice(request, s, houseId, { name: 'Chaudière gaz', type: 'Chaudière Gaz' });
-    await createType(request, s, stove, { name: 'Ramonage', lastMaintenance: monthsAgo(24) }); // overdue
-    await createType(request, s, boiler, { name: 'Entretien annuel', lastMaintenance: { kind: 'Unknown' } }); // due in 30 d
-    await createType(request, s, boiler, { name: 'Contrôle pression', periodicity: 'Semestrial', lastMaintenance: monthsAgo(1) }); // up to date
+    await createType(request, s, stove, { name: 'Ramonage', lastIntervention: monthsAgo(24) }); // overdue
+    await createType(request, s, boiler, { name: 'Entretien annuel', lastIntervention: { kind: 'Unknown' } }); // due in 30 d
+    await createType(request, s, boiler, { name: 'Contrôle pression', periodicity: 'Semestrial', lastIntervention: monthsAgo(1) }); // up to date
     await openAs(page, s, '/fr/dashboard');
 
     await expect(page.getByTestId('dashboard-greeting')).toHaveText('Bonjour Maint');
@@ -56,8 +56,8 @@ test.describe('Home (P07)', () => {
     const s = await registerUser(request);
     const houseId = await createHouse(request, s);
     const stove = await createDevice(request, s, houseId, { name: 'Poêle à bois', type: 'Poêle à Bois' });
-    await createType(request, s, stove, { name: 'Ramonage', lastMaintenance: monthsAgo(24) });
-    await createType(request, s, stove, { name: 'Nettoyage vitre', lastMaintenance: { kind: 'Unknown' } });
+    await createType(request, s, stove, { name: 'Ramonage', lastIntervention: monthsAgo(24) });
+    await createType(request, s, stove, { name: 'Nettoyage vitre', lastIntervention: { kind: 'Unknown' } });
     await openAs(page, s, '/fr/dashboard');
 
     await expect(page.getByTestId('dashboard-title')).toContainText('2 entretiens à traiter');
@@ -79,7 +79,7 @@ test.describe('Home (P07)', () => {
     const s = await registerUser(request);
     const houseId = await createHouse(request, s);
     const boiler = await createDevice(request, s, houseId, { name: 'Chaudière gaz', type: 'Chaudière Gaz' });
-    await createType(request, s, boiler, { name: 'Contrôle pression', lastMaintenance: monthsAgo(2) });
+    await createType(request, s, boiler, { name: 'Contrôle pression', lastIntervention: monthsAgo(2) });
     await openAs(page, s, '/fr/dashboard');
 
     await expect(page.getByTestId('dashboard-title')).toHaveText('Tout est à jour');
@@ -92,7 +92,7 @@ test.describe('Home (P07)', () => {
     const s = await registerUser(request);
     const houseId = await createHouse(request, s);
     const stove = await createDevice(request, s, houseId, { name: 'Poêle à bois', type: 'Poêle à Bois' });
-    await createType(request, s, stove, { name: 'Ramonage', lastMaintenance: monthsAgo(24) });
+    await createType(request, s, stove, { name: 'Ramonage', lastIntervention: monthsAgo(24) });
     await openAs(page, s, '/fr/dashboard');
 
     await page.getByTestId('maintenance-row').filter({ hasText: 'Ramonage' }).getByTestId('maintenance-row-subtitle').click();

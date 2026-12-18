@@ -13,7 +13,7 @@ namespace HouseFlow.UnitTests.Services;
 /// (null = unchanged, blank = cleared) and propagation to the status DTO. HTTP-level rules (400 at 2001
 /// characters, 403 for tenant / reader, every endpoint) are covered by the integration tests.
 /// </summary>
-public class MaintenanceTypeNotesTests
+public class MaintenanceNotesTests
 {
     private readonly HouseFlowDbContext _context = new(new DbContextOptionsBuilder<HouseFlowDbContext>()
         .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
@@ -35,19 +35,19 @@ public class MaintenanceTypeNotesTests
         await _context.SaveChangesAsync();
     }
 
-    private async Task<MaintenanceTypeDto> CreateAsync(string? notes)
+    private async Task<MaintenanceDto> CreateAsync(string? notes)
     {
         await SeedDeviceAsync();
-        return await CreateService().CreateMaintenanceTypeAsync(_deviceId,
-            new CreateMaintenanceTypeRequestDto("Ramonage", Periodicity.Annual, null, Notes: notes), _ownerId);
+        return await CreateService().CreateMaintenanceAsync(_deviceId,
+            new CreateMaintenanceRequestDto("Ramonage", Periodicity.Annual, null, Notes: notes), _ownerId);
     }
 
-    private Task<MaintenanceTypeDto?> UpdateAsync(Guid typeId, string? notes) =>
-        CreateService().UpdateMaintenanceTypeAsync(typeId,
-            new UpdateMaintenanceTypeRequestDto(Name: null, Periodicity: null, CustomDays: null, Notes: notes), _ownerId);
+    private Task<MaintenanceDto?> UpdateAsync(Guid maintenanceId, string? notes) =>
+        CreateService().UpdateMaintenanceAsync(maintenanceId,
+            new UpdateMaintenanceRequestDto(Name: null, Periodicity: null, CustomDays: null, Notes: notes), _ownerId);
 
-    private Task<string?> StoredAsync(Guid typeId) =>
-        _context.MaintenanceTypes.Where(t => t.Id == typeId).Select(t => t.Notes).SingleAsync();
+    private Task<string?> StoredAsync(Guid maintenanceId) =>
+        _context.Maintenances.Where(t => t.Id == maintenanceId).Select(t => t.Notes).SingleAsync();
 
     [Fact]
     public async Task Create_WithoutMemo_StoresNull()
@@ -93,8 +93,8 @@ public class MaintenanceTypeNotesTests
     {
         var type = await CreateAsync("À garder");
 
-        var updated = await CreateService().UpdateMaintenanceTypeAsync(type.Id,
-            new UpdateMaintenanceTypeRequestDto(Name: "Ramonage annuel", Periodicity: null, CustomDays: null), _ownerId);
+        var updated = await CreateService().UpdateMaintenanceAsync(type.Id,
+            new UpdateMaintenanceRequestDto(Name: "Ramonage annuel", Periodicity: null, CustomDays: null), _ownerId);
 
         updated!.Name.Should().Be("Ramonage annuel");
         updated.Notes.Should().Be("À garder");
@@ -117,8 +117,8 @@ public class MaintenanceTypeNotesTests
     {
         var type = await CreateAsync("Penser au ramonage");
 
-        await CreateService().LogMaintenanceAsync(type.Id,
-            new LogMaintenanceRequestDto(date: DateTime.UtcNow.Date, cost: null, provider: null, notes: "Fait"), _ownerId);
+        await CreateService().CreateInterventionAsync(type.Id,
+            new CreateInterventionRequestDto(date: DateTime.UtcNow.Date, cost: null, provider: null, notes: "Fait"), _ownerId);
 
         (await StoredAsync(type.Id)).Should().Be("Penser au ramonage");
     }
@@ -128,7 +128,7 @@ public class MaintenanceTypeNotesTests
     {
         var type = await CreateAsync("Mémo listé");
 
-        var listed = (await CreateService().GetDeviceMaintenanceTypesAsync(_deviceId, _ownerId)).Single(t => t.Id == type.Id);
+        var listed = (await CreateService().GetDeviceMaintenancesAsync(_deviceId, _ownerId)).Single(t => t.Id == type.Id);
 
         listed.Notes.Should().Be("Mémo listé");
     }
@@ -136,16 +136,16 @@ public class MaintenanceTypeNotesTests
     [Fact]
     public void CalculatorStatusDto_CarriesTheSnapshotMemo()
     {
-        var snapshot = new MaintenanceTypeSnapshot(Guid.NewGuid(), "Filtre", Periodicity.Annual, null, null, ScheduleMode.AfterLastTime,
+        var snapshot = new MaintenanceSnapshot(Guid.NewGuid(), "Filtre", Periodicity.Annual, null, null, ScheduleMode.AfterLastTime,
             null, null, null, Guid.NewGuid(), DateTime.UtcNow, null, null, Notes: "Acheter un filtre");
 
-        new MaintenanceCalculatorService().CalculateMaintenanceTypeWithStatus(snapshot).Notes.Should().Be("Acheter un filtre");
+        new MaintenanceCalculatorService().CalculateMaintenanceWithStatus(snapshot).Notes.Should().Be("Acheter un filtre");
     }
 
     [Fact]
     public void MemoLimit_Is2000Characters_OnCreateAndUpdateRequests()
     {
-        foreach (var dto in new[] { typeof(CreateMaintenanceTypeRequestDto), typeof(UpdateMaintenanceTypeRequestDto) })
+        foreach (var dto in new[] { typeof(CreateMaintenanceRequestDto), typeof(UpdateMaintenanceRequestDto) })
         {
             // Positional records: the attribute sits on the constructor parameter.
             var attribute = dto.GetConstructors().Single().GetParameters().Single(p => p.Name == "Notes")

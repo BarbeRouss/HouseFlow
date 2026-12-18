@@ -26,7 +26,7 @@ public sealed record MaintenanceRowItem
     public string? HouseName { get; init; }
     public string? Status { get; init; }
     public string? NextDueDate { get; init; }
-    public string? LastMaintenanceDate { get; init; }
+    public string? LastInterventionDate { get; init; }
     public string Periodicity { get; init; } = PeriodicityRules.Annual;
     public int? CustomMonths { get; init; }
     public int? CustomDays { get; init; }
@@ -61,18 +61,18 @@ public sealed record MaintenanceRowItem
     /// <summary>Period in months (a legacy day-based custom period is rounded to whole months), for the status window.</summary>
     private int PeriodMonths => PeriodicityRules.Months(Periodicity, CustomMonths) ?? Math.Max(1, (CustomDays ?? 365) / 30);
 
-    /// <summary>P07 row: rights from the task's <see cref="UpcomingTask.Capabilities"/> (none → read-only).</summary>
-    public static MaintenanceRowItem From(UpcomingTask t) => new()
+    /// <summary>P07 row: rights from the task's <see cref="DueDate.Capabilities"/> (none → read-only).</summary>
+    public static MaintenanceRowItem From(DueDate t) => new()
     {
-        TypeId = t.MaintenanceTypeId,
-        Name = t.MaintenanceTypeName,
+        TypeId = t.MaintenanceId,
+        Name = t.MaintenanceName,
         DeviceId = t.DeviceId,
         DeviceName = t.DeviceName,
         DeviceType = t.DeviceType,
         HouseName = t.HouseName,
         Status = t.Status,
         NextDueDate = t.NextDueDate,
-        LastMaintenanceDate = t.LastMaintenanceDate,
+        LastInterventionDate = t.LastInterventionDate,
         Periodicity = t.Periodicity,
         CustomMonths = t.CustomMonths,
         CustomDays = t.CustomDays,
@@ -81,13 +81,13 @@ public sealed record MaintenanceRowItem
         AnchorMonth = t.AnchorMonth,
         AnchorYear = t.AnchorYear,
         Notes = t.Notes,
-        CanLog = t.CanLogMaintenance,
+        CanLog = t.CanLogInterventions,
         CanEdit = t.Capabilities?.CanEditDevices ?? false,
         CanDelete = t.Capabilities?.CanDelete ?? false,
         CanViewCosts = t.Capabilities?.CanViewCosts ?? false,
     };
 
-    public static MaintenanceRowItem From(MaintenanceTypeWithStatus t, DeviceDetail device) => new()
+    public static MaintenanceRowItem From(MaintenanceWithStatus t, DeviceDetail device) => new()
     {
         TypeId = t.Id,
         Name = t.Name,
@@ -97,7 +97,7 @@ public sealed record MaintenanceRowItem
         HouseName = device.HouseName,
         Status = t.Status,
         NextDueDate = t.NextDueDate,
-        LastMaintenanceDate = t.LastMaintenanceDate,
+        LastInterventionDate = t.LastInterventionDate,
         Periodicity = t.Periodicity,
         CustomMonths = t.CustomMonths,
         CustomDays = t.CustomDays,
@@ -106,7 +106,7 @@ public sealed record MaintenanceRowItem
         AnchorMonth = t.AnchorMonth,
         AnchorYear = t.AnchorYear,
         Notes = t.Notes,
-        CanLog = device.Capabilities.CanLogMaintenance,
+        CanLog = device.Capabilities.CanLogInterventions,
         CanEdit = device.Capabilities.CanEditDevices,
         CanDelete = device.Capabilities.CanDelete,
         CanViewCosts = device.Capabilities.CanViewCosts,
@@ -117,7 +117,7 @@ public sealed record MaintenanceRowItem
     /// « Sans période » ones — most recently done first, never recorded last, ties by name.
     /// </summary>
     public static List<MaintenanceRowItem> Sort(IEnumerable<MaintenanceRowItem> items) =>
-        MaintenanceOrder.Sort(items, i => i.Periodicity, i => i.NextDueDate, i => i.LastMaintenanceDate, i => i.Name);
+        MaintenanceOrder.Sort(items, i => i.Periodicity, i => i.NextDueDate, i => i.LastInterventionDate, i => i.Name);
 
     /// <summary>
     /// R2 next due date once a record dated <paramref name="done"/> exists: counted from the latest
@@ -125,7 +125,7 @@ public sealed record MaintenanceRowItem
     /// </summary>
     public DateOnly NextDueAfter(DateOnly done)
     {
-        var last = DateFormatter.ParseDate(LastMaintenanceDate);
+        var last = DateFormatter.ParseDate(LastInterventionDate);
         var from = last is { } l && l > done ? l : done;
         return PeriodicityRules.NextDue(from, Periodicity, CustomMonths, CustomDays, ScheduleMode, AnchorDay, AnchorMonth, AnchorYear);
     }

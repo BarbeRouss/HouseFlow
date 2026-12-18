@@ -8,7 +8,7 @@ info:
     - Authentification (inscription, connexion, déconnexion)
     - Gestion des maisons (CRUD)
     - Gestion des appareils (CRUD)
-    - Gestion des types d'entretien (CRUD)
+    - Gestion des entretiens (CRUD)
     - Enregistrement des interventions
     - Calcul des scores de progression
 
@@ -25,6 +25,12 @@ info:
 
     ## Versionnement
     Politique complète : `docs/architecture/adr-003-api-versioning.md` (ADR-003).
+    - **Phase de pré-lancement (`0.y.z`)** : tant que l'API n'est pas annoncée publiquement, `info.version`
+      reste en `0.y.z` (SemVer : en 0.x, toute version peut casser). Une rupture augmente le MINOR, sans
+      dépréciation ni `/api/v2` ; les anciennes routes disparaissent. La `0.2.0` aligne le contrat sur le
+      glossaire (entretien = `Maintenance`, intervention = `Intervention`, échéance = `DueDate`). À
+      l'ouverture au public (décision de BarbeRouss), la version passe en `1.0.0` et les règles
+      ci-dessous s'appliquent entièrement.
     - **Une seule version vivante**, `/api/v1`. `info.version` suit SemVer : MAJOR = rupture du
       contrat, MINOR = ajout compatible, PATCH = correction sans effet sur le contrat.
     - **Rupture** : suppression ou renommage d'une route ou d'un champ, paramètre rendu
@@ -44,7 +50,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 1.0.0
+  version: 0.2.0
   contact:
     name: HouseFlow Team
 
@@ -61,9 +67,9 @@ tags:
     description: Gestion des maisons
   - name: Devices
     description: Gestion des appareils
-  - name: MaintenanceTypes
+  - name: Maintenances
     description: Définition des types d'entretien récurrents
-  - name: MaintenanceInstances
+  - name: Interventions
     description: Historique des interventions
   - name: Members
     description: Membres d'une maison et rôles (R5)
@@ -496,7 +502,7 @@ paths:
       x-summary-en: Add a device
       description: |
         Ajoute un nouvel appareil à une maison (propriétaire ou collaborateur RW).
-        Avec `maintenanceType` (P06 et clients API ; M2 ne l'envoie plus : la fiche P10 propose
+        Avec `maintenance` (P06 et clients API ; M2 ne l'envoie plus : la fiche P10 propose
         l'entretien suggéré du catalogue), crée aussi son type d'entretien, dans la même
         transaction, en appliquant la « dernière intervention » (R2).
       tags: [Devices]
@@ -515,10 +521,10 @@ paths:
               brand: "Viessmann"
               model: "Vitodens 200"
               installDate: "2019-03-15"
-              maintenanceType:
+              maintenance:
                 name: "Entretien annuel"
                 periodicity: "Annual"
-                lastMaintenance:
+                lastIntervention:
                   kind: "Date"
                   date: "2026-03-14"
       responses:
@@ -530,7 +536,7 @@ paths:
                 $ref: '#/components/schemas/Device'
         '400':
           description: |
-            Données invalides (dont `maintenanceType` invalide, ex. mois futur) : rien n'est créé,
+            Données invalides (dont `maintenance` invalide, ex. mois futur) : rien n'est créé,
             ni l'appareil ni son type d'entretien.
         '403':
           $ref: '#/components/responses/Forbidden'
@@ -613,16 +619,16 @@ paths:
   # ============================================================================
   # MAINTENANCE TYPES (US-031 (#177), US-032 (#178))
   # ============================================================================
-  /devices/{deviceId}/maintenance-types:
+  /devices/{deviceId}/maintenances:
     parameters:
       - $ref: '#/components/parameters/deviceId'
 
     get:
-      operationId: getMaintenanceTypes
+      operationId: getMaintenances
       summary: Liste des types d'entretien
       x-summary-en: List a device's maintenance types
       description: Retourne les types d'entretien définis pour un appareil.
-      tags: [MaintenanceTypes]
+      tags: [Maintenances]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -634,20 +640,20 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/MaintenanceTypeWithStatus'
+                  $ref: '#/components/schemas/MaintenanceWithStatus'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
 
     post:
-      operationId: createMaintenanceType
+      operationId: createMaintenance
       summary: Ajouter un type d'entretien
       x-summary-en: Add a maintenance type
       description: |
         Définit un nouveau type d'entretien récurrent pour un appareil (propriétaire ou
-        collaborateur RW). `lastMaintenance` applique la règle R2 (voir `LastMaintenance`).
-      tags: [MaintenanceTypes]
+        collaborateur RW). `lastIntervention` applique la règle R2 (voir `LastIntervention`).
+      tags: [Maintenances]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -656,14 +662,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/CreateMaintenanceTypeRequest'
+              $ref: '#/components/schemas/CreateMaintenanceRequest'
             examples:
               annual:
                 summary: Entretien annuel
                 value:
                   name: "Entretien annuel"
                   periodicity: "Annual"
-                  lastMaintenance:
+                  lastIntervention:
                     kind: "Unknown"
                   notes: "Penser à acheter un nouveau filtre"
               noPeriod:
@@ -677,22 +683,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MaintenanceType'
+                $ref: '#/components/schemas/Maintenance'
         '400':
           description: |
             Données invalides (Custom sans intervalle, mois futur, `None` avec `customDays` / `customMonths` /
-            ancrage / `FixedDate` / `lastMaintenance`…)
+            ancrage / `FixedDate` / `lastIntervention`…)
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /maintenance-types/{typeId}:
+  /maintenances/{maintenanceId}:
     parameters:
-      - $ref: '#/components/parameters/typeId'
+      - $ref: '#/components/parameters/maintenanceId'
 
     put:
-      operationId: updateMaintenanceType
+      operationId: updateMaintenance
       summary: Modifier un type d'entretien
       x-summary-en: Update a maintenance type
       description: |
@@ -705,11 +711,11 @@ paths:
 
         Passer à `None` (« Sans période ») remet `scheduleMode` à `AfterLastTime` et efface `customDays`,
         `customMonths`, `anchorDay`, `anchorMonth` et `anchorYear` ; l'historique est conservé. Repasser de `None` à une
-        période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastMaintenance`
+        période : `scheduleMode` vaut `AfterLastTime` par défaut ; sans aucun enregistrement, `lastIntervention`
         (même schéma qu'à la création) applique la règle « jamais réalisé » — omis, l'échéance est dans
-        30 jours à partir de ce passage (« Je ne sais pas »). `lastMaintenance` n'est accepté que pour un type
+        30 jours à partir de ce passage (« Je ne sais pas »). `lastIntervention` n'est accepté que pour un type
         avec période et sans aucun enregistrement (400 sinon).
-      tags: [MaintenanceTypes]
+      tags: [Maintenances]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -718,7 +724,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateMaintenanceTypeRequest'
+              $ref: '#/components/schemas/UpdateMaintenanceRequest'
             examples:
               setMemo:
                 summary: Ajouter ou remplacer le mémo
@@ -734,22 +740,22 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MaintenanceType'
+                $ref: '#/components/schemas/Maintenance'
         '400':
           description: |
             Données invalides (passage à Custom sans intervalle, `None` avec `customDays` / `customMonths` /
-            ancrage / `FixedDate`, `lastMaintenance` sur un type qui a des enregistrements…)
+            ancrage / `FixedDate`, `lastIntervention` sur un type qui a des enregistrements…)
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
 
     delete:
-      operationId: deleteMaintenanceType
+      operationId: deleteMaintenance
       summary: Supprimer un type d'entretien
       x-summary-en: Delete a maintenance type
       description: Supprime un type et son historique (cascade).
-      tags: [MaintenanceTypes]
+      tags: [Maintenances]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -764,12 +770,12 @@ paths:
   # ============================================================================
   # MAINTENANCE INSTANCES (US-033 (#179), US-034 (#180))
   # ============================================================================
-  /maintenance-types/{typeId}/instances:
+  /maintenances/{maintenanceId}/interventions:
     parameters:
-      - $ref: '#/components/parameters/typeId'
+      - $ref: '#/components/parameters/maintenanceId'
 
     post:
-      operationId: logMaintenance
+      operationId: createIntervention
       summary: Enregistrer une intervention
       x-summary-en: Log an intervention
       description: |
@@ -777,7 +783,7 @@ paths:
         Met automatiquement à jour le statut du type et calcule la prochaine échéance (R2 :
         date de réalisation + périodicité). La date ne peut pas être postérieure à la date du
         jour à Europe/Paris.
-      tags: [MaintenanceInstances]
+      tags: [Interventions]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -786,7 +792,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/LogMaintenanceRequest'
+              $ref: '#/components/schemas/CreateInterventionRequest'
             example:
               date: "2024-10-12"
               cost: 95.00
@@ -798,7 +804,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MaintenanceInstance'
+                $ref: '#/components/schemas/Intervention'
         '400':
           description: Données invalides (date future…)
         '403':
@@ -806,9 +812,9 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
 
-  /maintenance-instances/{instanceId}:
+  /interventions/{interventionId}:
     parameters:
-      - name: instanceId
+      - name: interventionId
         in: path
         required: true
         description: ID de l'enregistrement d'entretien (UUID)
@@ -817,13 +823,13 @@ paths:
           format: uuid
 
     put:
-      operationId: updateMaintenanceInstance
+      operationId: updateIntervention
       summary: Modifier une intervention
       x-summary-en: Update an intervention
       description: |
         Modification (M3) : propriétaire, collaborateur RW ou
         locataire (R5). L'échéance du type est recalculée (R2).
-      tags: [MaintenanceInstances]
+      tags: [Interventions]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -832,14 +838,14 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/UpdateMaintenanceInstanceRequest'
+              $ref: '#/components/schemas/UpdateInterventionRequest'
       responses:
         '200':
           description: Enregistrement modifié
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MaintenanceInstance'
+                $ref: '#/components/schemas/Intervention'
         '400':
           description: Données invalides (date future…)
         '403':
@@ -848,14 +854,14 @@ paths:
           $ref: '#/components/responses/NotFound'
 
     delete:
-      operationId: deleteMaintenanceInstance
+      operationId: deleteIntervention
       summary: Supprimer une intervention
       x-summary-en: Delete an intervention
       description: |
         Propriétaire ou collaborateur RW (pas le locataire, R5). Supprimer le dernier
         enregistrement recalcule l'échéance depuis le précédent, ou applique la règle « sans
         historique » s'il n'y en a plus (R2). Sert à « Annuler » dans le toast C5.
-      tags: [MaintenanceInstances]
+      tags: [Interventions]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -883,7 +889,7 @@ paths:
           `pendingCount`, `upToDateCount`, `totalCount` (« {à jour}/{total} à jour ») ;
         - `nextTask` : le prochain entretien à jour, celui dont l'échéance est la plus proche, pour l'état
           « Tout est à jour · Prochain : … » ; null s'il n'y en a aucun.
-      tags: [MaintenanceTypes]
+      tags: [Maintenances]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -895,16 +901,16 @@ paths:
               schema:
                 $ref: '#/components/schemas/Dashboard'
 
-  /upcoming-tasks:
+  /due-dates:
     get:
-      operationId: getUpcomingTasks
+      operationId: getDueDates
       summary: Liste des entretiens à venir (échéances)
       x-summary-en: List upcoming maintenance due dates
       description: |
         Retourne toutes les tâches d'entretien à faire (fenêtre de 10 % de la période) ou en retard
         pour l'ensemble des maisons et appareils de l'utilisateur, triées par échéance
         croissante (les retards d'abord). Préférer `GET /dashboard` pour l'accueil.
-      tags: [MaintenanceTypes]
+      tags: [Maintenances]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -923,20 +929,20 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UpcomingTasksResponse'
+                $ref: '#/components/schemas/DueDatesResponse'
 
-  /devices/{deviceId}/maintenance-history:
+  /devices/{deviceId}/interventions:
     parameters:
       - $ref: '#/components/parameters/deviceId'
 
     get:
-      operationId: getMaintenanceHistory
+      operationId: getDeviceInterventions
       summary: Historique des interventions
       x-summary-en: Get a device's intervention history
       description: |
         Retourne l'historique de tous les entretiens d'un appareil,
         triés par date décroissante (plus récent en premier).
-      tags: [MaintenanceInstances]
+      tags: [Interventions]
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -946,7 +952,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/MaintenanceHistoryResponse'
+                $ref: '#/components/schemas/InterventionsResponse'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -1690,7 +1696,7 @@ paths:
           `Content-Disposition: attachment; filename="houseflow-data-export-{yyyy-MM-dd}.json"`
           (`{yyyy-MM-dd}` : la date du jour à Europe/Paris, R1).
         - `format=csv` : une archive ZIP contenant un fichier CSV (UTF-8, séparateur `,`)
-          par catégorie (profile, houses, devices, maintenance_types, maintenance_instances,
+          par catégorie (profile, houses, devices, maintenances, interventions,
           memberships, invitations, api_keys, sessions, audit_logs),
           `Content-Disposition: attachment; filename="houseflow-data-export-{yyyy-MM-dd}.zip"`.
         Les secrets techniques (hash du mot de passe, valeurs des tokens, hash des clés API)
@@ -1990,8 +1996,8 @@ components:
         type: string
         format: uuid
 
-    typeId:
-      name: typeId
+    maintenanceId:
+      name: maintenanceId
       in: path
       required: true
       description: ID du type d'entretien (UUID)
@@ -2351,9 +2357,9 @@ components:
       type: object
       description: |
         Droits de l'appelant sur la maison (règle R5). Une action non autorisée est masquée.
-      required: [canLogMaintenance, canEditDevices, canDelete, canManageHouse, canManageMembers, canInviteTenants, canViewCosts]
+      required: [canLogInterventions, canEditDevices, canDelete, canManageHouse, canManageMembers, canInviteTenants, canViewCosts]
       properties:
-        canLogMaintenance:
+        canLogInterventions:
           type: boolean
           description: « C'est fait », enregistrer / modifier un enregistrement (propriétaire, RW, locataire)
         canEditDevices:
@@ -2397,8 +2403,8 @@ components:
               description: Nombre d'entretiens en retard
             upToDateCount:
               type: integer
-              description: Nombre d'entretiens à jour (« {upToDateCount}/{maintenanceTypesCount} à jour »)
-            maintenanceTypesCount:
+              description: Nombre d'entretiens à jour (« {upToDateCount}/{maintenancesCount} à jour »)
+            maintenancesCount:
               type: integer
               description: Nombre total de types d'entretien avec période de la maison (les entretiens « Sans période » n'y sont pas comptés)
             status:
@@ -2480,9 +2486,9 @@ components:
           format: date
           nullable: true
           description: Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
-        maintenanceType:
+        maintenance:
           allOf:
-            - $ref: '#/components/schemas/CreateMaintenanceTypeRequest'
+            - $ref: '#/components/schemas/CreateMaintenanceRequest'
           nullable: true
           description: |
             Type d'entretien par défaut à créer avec l'appareil (catalogue M2/P06, ex.
@@ -2564,8 +2570,8 @@ components:
               description: Nombre d'entretiens en retard
             upToDateCount:
               type: integer
-              description: Nombre d'entretiens à jour (« {upToDateCount}/{maintenanceTypesCount} à jour »)
-            maintenanceTypesCount:
+              description: Nombre d'entretiens à jour (« {upToDateCount}/{maintenancesCount} à jour »)
+            maintenancesCount:
               type: integer
               description: |
                 Nombre de types d'entretien définis, y compris « Sans période ». Ces derniers n'ont pas de statut :
@@ -2594,22 +2600,22 @@ components:
               $ref: '#/components/schemas/HouseRole'
             capabilities:
               $ref: '#/components/schemas/Capabilities'
-            maintenanceTypes:
+            maintenances:
               type: array
               items:
-                $ref: '#/components/schemas/MaintenanceTypeWithStatus'
+                $ref: '#/components/schemas/MaintenanceWithStatus'
             totalSpent:
               type: number
               format: decimal
               description: Total dépensé en entretiens (0 si `capabilities.canViewCosts` est faux)
-            maintenanceCount:
+            interventionCount:
               type: integer
               description: Nombre total d'entretiens loggés
 
     # ==========================================================================
     # MAINTENANCE TYPES
     # ==========================================================================
-    CreateMaintenanceTypeRequest:
+    CreateMaintenanceRequest:
       type: object
       required: [name, periodicity]
       properties:
@@ -2631,9 +2637,9 @@ components:
           maximum: 120
           nullable: true
           description: Intervalle en mois (Custom, « Tous les n mois / ans », n ans = 12n)
-        lastMaintenance:
+        lastIntervention:
           allOf:
-            - $ref: '#/components/schemas/LastMaintenance'
+            - $ref: '#/components/schemas/LastIntervention'
           nullable: true
           description: Dernière intervention connue (R2). Omis = `Unknown`.
         scheduleMode:
@@ -2669,7 +2675,7 @@ components:
             distinct de la note d'une intervention. Rogné aux extrémités ; vide ou blanc = aucun mémo.
             Plus de 2000 caractères : 400.
 
-    LastMaintenance:
+    LastIntervention:
       type: object
       description: |
         Choix « Dernière intervention » à la création d'un appareil ou d'un type (R2) :
@@ -2705,7 +2711,7 @@ components:
           maximum: 12
           nullable: true
 
-    UpdateMaintenanceTypeRequest:
+    UpdateMaintenanceRequest:
       type: object
       description: |
         Mise à jour partielle : ce qui est omis garde sa valeur. La validation porte sur l'état obtenu
@@ -2763,13 +2769,13 @@ components:
             `null` = inchangé (en JSON, absent et `null` sont indiscernables) ; chaîne vide ou blanche =
             mémo effacé ; sinon rogné aux extrémités et enregistré. Plus de 2000 caractères : 400.
             Jamais effacé automatiquement quand un entretien est enregistré comme réalisé.
-        lastMaintenance:
+        lastIntervention:
           allOf:
-            - $ref: '#/components/schemas/LastMaintenance'
+            - $ref: '#/components/schemas/LastIntervention'
           nullable: true
           description: |
             Dernière intervention connue (R2), pour un type **avec période et sans aucun enregistrement** : fixe
-            l'échéance de départ (voir `LastMaintenance`). Omis = inchangé. Refusé (400) si le type a déjà
+            l'échéance de départ (voir `LastIntervention`). Omis = inchangé. Refusé (400) si le type a déjà
             des enregistrements ou si la période obtenue est `None`.
 
     ScheduleMode:
@@ -2806,10 +2812,10 @@ components:
         - Custom : `customMonths` mois, ou `customDays` jours (historique)
         - None : « Sans période » — aucune échéance ni statut (suivi de la dernière intervention).
           `scheduleMode` vaut `AfterLastTime` ; `customDays`, `customMonths`, `anchorDay`, `anchorMonth`, `anchorYear`,
-          `FixedDate` et `lastMaintenance` sont refusés (400). Ignoré par le statut des appareils et des maisons,
-          par `/dashboard` et `/upcoming-tasks`.
+          `FixedDate` et `lastIntervention` sont refusés (400). Ignoré par le statut des appareils et des maisons,
+          par `/dashboard` et `/due-dates`.
 
-    MaintenanceType:
+    Maintenance:
       type: object
       properties:
         id:
@@ -2851,17 +2857,17 @@ components:
           type: string
           format: date-time
 
-    MaintenanceTypeWithStatus:
+    MaintenanceWithStatus:
       description: Type d'entretien avec son statut actuel
       allOf:
-        - $ref: '#/components/schemas/MaintenanceType'
+        - $ref: '#/components/schemas/Maintenance'
         - type: object
           properties:
             status:
               type: string
               enum: [up_to_date, pending, overdue, none]
               description: '`none` pour un type `Sans période` (`periodicity = None`) : ni échéance ni statut'
-            lastMaintenanceDate:
+            lastInterventionDate:
               type: string
               format: date-time
               nullable: true
@@ -2878,7 +2884,7 @@ components:
     # ==========================================================================
     # MAINTENANCE INSTANCES
     # ==========================================================================
-    LogMaintenanceRequest:
+    CreateInterventionRequest:
       type: object
       description: |
         Un appelant qui ne voit pas les coûts (locataire sans `canViewCosts`) n'a pas la main sur
@@ -2907,7 +2913,7 @@ components:
           nullable: true
           description: Notes et observations
 
-    UpdateMaintenanceInstanceRequest:
+    UpdateInterventionRequest:
       type: object
       description: |
         Remplacement (M3 en modification) : `cost`, `provider` et `notes` prennent la valeur envoyée —
@@ -2934,7 +2940,7 @@ components:
           maxLength: 2000
           nullable: true
 
-    MaintenanceInstance:
+    Intervention:
       type: object
       properties:
         id:
@@ -2954,23 +2960,23 @@ components:
         notes:
           type: string
           nullable: true
-        maintenanceTypeId:
+        maintenanceId:
           type: string
           format: uuid
-        maintenanceTypeName:
+        maintenanceName:
           type: string
           description: Nom du type (pour affichage dans historique)
         createdAt:
           type: string
           format: date-time
 
-    MaintenanceHistoryResponse:
+    InterventionsResponse:
       type: object
       properties:
-        instances:
+        interventions:
           type: array
           items:
-            $ref: '#/components/schemas/MaintenanceInstance'
+            $ref: '#/components/schemas/Intervention'
         totalSpent:
           type: number
           format: decimal
@@ -2982,13 +2988,13 @@ components:
     # ==========================================================================
     # UPCOMING TASKS
     # ==========================================================================
-    UpcomingTask:
+    DueDate:
       type: object
       properties:
-        maintenanceTypeId:
+        maintenanceId:
           type: string
           format: uuid
-        maintenanceTypeName:
+        maintenanceName:
           type: string
         deviceId:
           type: string
@@ -3010,7 +3016,7 @@ components:
           type: string
           format: date-time
           description: Jamais nulle (R2). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
-        lastMaintenanceDate:
+        lastInterventionDate:
           type: string
           format: date-time
           nullable: true
@@ -3042,7 +3048,7 @@ components:
           nullable: true
           maxLength: 2000
           description: Mémo de l'entretien pour la prochaine échéance (null = aucun). Distinct de la note d'une intervention.
-        canLogMaintenance:
+        canLogInterventions:
           type: boolean
           description: L'appelant peut faire « C'est fait » sur cet entretien (R5)
         capabilities:
@@ -3051,13 +3057,13 @@ components:
             Droits de l'appelant sur la maison de l'entretien (R5) — ex. `canViewCosts` pour afficher
             prestataire et coût dans M3 depuis P07.
 
-    UpcomingTasksResponse:
+    DueDatesResponse:
       type: object
       properties:
-        tasks:
+        dueDates:
           type: array
           items:
-            $ref: '#/components/schemas/UpcomingTask'
+            $ref: '#/components/schemas/DueDate'
         overdueCount:
           type: integer
           description: Nombre de tâches en retard
@@ -3073,7 +3079,7 @@ components:
           type: array
           description: Tous les entretiens à traiter (retard + fenêtre « à faire »), échéance croissante
           items:
-            $ref: '#/components/schemas/UpcomingTask'
+            $ref: '#/components/schemas/DueDate'
         toHandleCount:
           type: integer
           description: À traiter = en retard + à faire (titre de l'accueil et badge de navigation)
@@ -3088,7 +3094,7 @@ components:
           description: Nombre total de types d'entretien visibles
         nextTask:
           allOf:
-            - $ref: '#/components/schemas/UpcomingTask'
+            - $ref: '#/components/schemas/DueDate'
           nullable: true
           description: Prochain entretien à jour (celui dont l'échéance est la plus proche), null s'il n'y en a pas
 
@@ -3113,7 +3119,7 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/HouseRole'
-        canLogMaintenance:
+        canLogInterventions:
           type: boolean
           description: |
             Droit effectif (R5) : toujours vrai pour le propriétaire et un collaborateur RW,
@@ -3139,7 +3145,7 @@ components:
     UpdateMemberPermissionsRequest:
       type: object
       properties:
-        canLogMaintenance:
+        canLogInterventions:
           type: boolean
           nullable: true
         canViewCosts:
@@ -3561,12 +3567,12 @@ components:
           description: consentGivenAt, consentPolicyVersion
         houses:
           type: array
-          description: Maisons possédées, avec devices → maintenanceTypes → maintenanceInstances imbriqués
+          description: Maisons possédées, avec devices → maintenances → interventions imbriqués
           items:
             type: object
         memberships:
           type: array
-          description: Maisons partagées avec l'utilisateur (houseName, role, canLogMaintenance, canViewCosts, since)
+          description: Maisons partagées avec l'utilisateur (houseName, role, canLogInterventions, canViewCosts, since)
           items:
             type: object
         invitationsSent:
@@ -3636,7 +3642,7 @@ components:
           type: integer
         devices:
           type: integer
-        maintenanceInstances:
+        interventions:
           type: integer
           description: Nombre d'entretiens loggés
 

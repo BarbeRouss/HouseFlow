@@ -15,8 +15,8 @@ public interface IApplicationDbContext
     DbSet<User> Users { get; }
     DbSet<House> Houses { get; }
     DbSet<Device> Devices { get; }
-    DbSet<MaintenanceType> MaintenanceTypes { get; }
-    DbSet<MaintenanceInstance> MaintenanceInstances { get; }
+    DbSet<Maintenance> Maintenances { get; }
+    DbSet<Intervention> Interventions { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<HouseMember> HouseMembers { get; }
     DbSet<Invitation> Invitations { get; }

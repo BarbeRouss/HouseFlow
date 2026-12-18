@@ -48,32 +48,32 @@ public sealed class ApiService
     public Task DeleteDeviceAsync(string id) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/devices/{id}");
 
     // ---------- Maintenance ----------
-    public Task<MaintenanceTypeDto> CreateMaintenanceTypeAsync(string deviceId, CreateMaintenanceTypeRequest req) =>
-        PostAsync<MaintenanceTypeDto>($"/api/v1/devices/{deviceId}/maintenance-types", req);
-    public Task<MaintenanceHistoryResponse> GetMaintenanceHistoryAsync(string deviceId) =>
-        GetAsync<MaintenanceHistoryResponse>($"/api/v1/devices/{deviceId}/maintenance-history");
-    public Task<MaintenanceInstance> LogMaintenanceAsync(string maintenanceTypeId, LogMaintenanceRequest req) =>
-        PostAsync<MaintenanceInstance>($"/api/v1/maintenance-types/{maintenanceTypeId}/instances", req);
+    public Task<MaintenanceDto> CreateMaintenanceAsync(string deviceId, CreateMaintenanceRequest req) =>
+        PostAsync<MaintenanceDto>($"/api/v1/devices/{deviceId}/maintenances", req);
+    public Task<InterventionsResponse> GetDeviceInterventionsAsync(string deviceId) =>
+        GetAsync<InterventionsResponse>($"/api/v1/devices/{deviceId}/interventions");
+    public Task<Intervention> CreateInterventionAsync(string maintenanceId, CreateInterventionRequest req) =>
+        PostAsync<Intervention>($"/api/v1/maintenances/{maintenanceId}/interventions", req);
     /// <summary>P07: every task to handle (no limit) + R3 counters + next up-to-date task.</summary>
     public Task<Dashboard> GetDashboardAsync() => GetAsync<Dashboard>("/api/v1/dashboard");
 
-    public Task<List<MaintenanceTypeWithStatus>> GetMaintenanceTypesAsync(string deviceId) =>
-        GetAsync<List<MaintenanceTypeWithStatus>>($"/api/v1/devices/{deviceId}/maintenance-types");
+    public Task<List<MaintenanceWithStatus>> GetMaintenancesAsync(string deviceId) =>
+        GetAsync<List<MaintenanceWithStatus>>($"/api/v1/devices/{deviceId}/maintenances");
 
     /// <summary>M4 edit (partial). Changing the periodicity recalculates the next due date.</summary>
-    public Task<MaintenanceTypeDto> UpdateMaintenanceTypeAsync(string maintenanceTypeId, UpdateMaintenanceTypeRequest req) =>
-        PutAsync<MaintenanceTypeDto>($"/api/v1/maintenance-types/{maintenanceTypeId}", req);
+    public Task<MaintenanceDto> UpdateMaintenanceAsync(string maintenanceId, UpdateMaintenanceRequest req) =>
+        PutAsync<MaintenanceDto>($"/api/v1/maintenances/{maintenanceId}", req);
 
-    public Task DeleteMaintenanceTypeAsync(string maintenanceTypeId) =>
-        SendVoidAsync(HttpMethod.Delete, $"/api/v1/maintenance-types/{maintenanceTypeId}");
+    public Task DeleteMaintenanceAsync(string maintenanceId) =>
+        SendVoidAsync(HttpMethod.Delete, $"/api/v1/maintenances/{maintenanceId}");
 
     /// <summary>M3 edit (owner, RW, tenant).</summary>
-    public Task<MaintenanceInstance> UpdateMaintenanceInstanceAsync(string instanceId, UpdateMaintenanceInstanceRequest req) =>
-        PutAsync<MaintenanceInstance>($"/api/v1/maintenance-instances/{instanceId}", req);
+    public Task<Intervention> UpdateInterventionAsync(string interventionId, UpdateInterventionRequest req) =>
+        PutAsync<Intervention>($"/api/v1/interventions/{interventionId}", req);
 
     /// <summary>M3 « Supprimer » / C5 « Annuler » (owner, RW). The due date is recalculated (R2).</summary>
-    public Task DeleteMaintenanceInstanceAsync(string instanceId) =>
-        SendVoidAsync(HttpMethod.Delete, $"/api/v1/maintenance-instances/{instanceId}");
+    public Task DeleteInterventionAsync(string interventionId) =>
+        SendVoidAsync(HttpMethod.Delete, $"/api/v1/interventions/{interventionId}");
 
     // ---------- Members / Invitations ----------
     public Task<List<HouseMember>> GetMembersAsync(string houseId) => GetAsync<List<HouseMember>>($"/api/v1/houses/{houseId}/members");
@@ -94,8 +94,8 @@ public sealed class ApiService
     /// <summary>M5 « Annuler l'invitation » (owner).</summary>
     public Task RevokeInvitationAsync(string invitationId) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/invitations/{invitationId}");
     public Task UpdateMemberRoleAsync(string memberId, string role) => SendVoidAsync(HttpMethod.Put, $"/api/v1/members/{memberId}/role", new { role });
-    public Task UpdateMemberPermissionsAsync(string memberId, bool? canLogMaintenance, bool? canViewCosts) =>
-        SendVoidAsync(HttpMethod.Put, $"/api/v1/members/{memberId}/permissions", new { canLogMaintenance, canViewCosts });
+    public Task UpdateMemberPermissionsAsync(string memberId, bool? canLogInterventions, bool? canViewCosts) =>
+        SendVoidAsync(HttpMethod.Put, $"/api/v1/members/{memberId}/permissions", new { canLogInterventions, canViewCosts });
     public Task RemoveMemberAsync(string memberId) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/members/{memberId}");
 
     // ---------- Settings / API keys ----------
