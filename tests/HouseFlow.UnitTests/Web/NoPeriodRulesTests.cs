@@ -16,31 +16,23 @@ public class NoPeriodRulesTests
             IntervalRules.HasPeriod(months).Should().BeTrue();
     }
 
-    [Fact]
-    public void IntervalRules_NextDue_WithoutInterval_Throws_NeverFallingBackToAYear()
-    {
-        var next = () => IntervalRules.NextDue(new DateOnly(2026, 3, 1), null);
-
-        next.Should().Throw<InvalidOperationException>();
-    }
-
     [Theory]
-    [InlineData("none", null)]
-    [InlineData("overdue", "2020-01-01T00:00:00Z")] // a stale status or date never gives a « Sans période » maintenance one
-    [InlineData(null, "2020-01-01T00:00:00Z")]
-    [InlineData(null, null)]
-    public void ForMaintenance_None_HasNoStatus(string? apiStatus, string? next)
+    [InlineData("none")]
+    [InlineData("overdue")] // a stale status never gives a « Sans période » maintenance one
+    [InlineData("up_to_date")]
+    [InlineData(null)]
+    public void ForMaintenance_None_HasNoStatus(string? apiStatus)
     {
-        StatusRules.ForMaintenance(null, apiStatus, next).Should().BeNull();
+        StatusRules.ForMaintenance(null, apiStatus).Should().BeNull();
     }
 
     [Fact]
-    public void ForMaintenance_WithAPeriod_KeepsTheApiStatus_OrComputesIt()
+    public void ForMaintenance_WithAPeriod_IsTheApiStatus_NeverComputed()
     {
-        StatusRules.ForMaintenance(12, "overdue", "2020-01-01T00:00:00Z").Should().Be(DueStatus.Overdue);
-        StatusRules.ForMaintenance(12, "up_to_date", "2099-01-01T00:00:00Z").Should().Be(DueStatus.Ok);
-        StatusRules.ForMaintenance(12, null, "2099-01-01T00:00:00Z").Should().Be(DueStatus.Ok);
-        StatusRules.ForMaintenance(12, null, "2020-01-01T00:00:00Z").Should().Be(DueStatus.Overdue);
+        StatusRules.ForMaintenance(12, "overdue").Should().Be(DueStatus.Overdue);
+        StatusRules.ForMaintenance(12, "pending").Should().Be(DueStatus.Due);
+        StatusRules.ForMaintenance(12, "up_to_date").Should().Be(DueStatus.Ok);
+        StatusRules.ForMaintenance(12, null).Should().BeNull(); // no status from the API: none (the front end derives nothing from a date)
     }
 
     [Fact]

@@ -379,6 +379,37 @@ public sealed class MaintenanceDto
     public string DeviceId { get; set; } = "";
 }
 
+/// <summary>
+/// One maintenance to preview (<c>POST /maintenances/preview</c>): what decides its due date, the way a creation sends it.
+/// The API computes the due date and the status; the front end computes nothing (ADR-004).
+/// </summary>
+public sealed class MaintenancePreviewItem
+{
+    public int IntervalMonths { get; set; }
+    public string? ScheduleMode { get; set; }
+    public int? AnchorDay { get; set; }
+    public int? AnchorMonth { get; set; }
+    public int? AnchorYear { get; set; }
+    public LastIntervention? LastIntervention { get; set; }
+}
+
+public sealed class MaintenancePreviewRequest
+{
+    public List<MaintenancePreviewItem> Items { get; set; } = new();
+}
+
+/// <summary>Due date (<c>yyyy-MM-dd</c>) and status (<c>overdue</c> | <c>pending</c> | <c>up_to_date</c>) of a previewed maintenance.</summary>
+public sealed class MaintenancePreviewResult
+{
+    public string NextDueDate { get; set; } = "";
+    public string Status { get; set; } = "";
+}
+
+public sealed class MaintenancePreviewResponse
+{
+    public List<MaintenancePreviewResult> Items { get; set; } = new();
+}
+
 public sealed class CreateInterventionRequest
 {
     public string Date { get; set; } = "";
@@ -409,6 +440,11 @@ public sealed class Intervention
     public string MaintenanceId { get; set; } = "";
     public string MaintenanceName { get; set; } = "";
     public string? CreatedAt { get; set; }
+    /// <summary>
+    /// Only in the answer of a creation: the next due date of the maintenance after this record (<c>yyyy-MM-dd</c>, computed by the
+    /// API; null for « Sans période »), shown by the « Prochain : … » toast.
+    /// </summary>
+    public string? MaintenanceNextDueDate { get; set; }
 }
 
 public sealed class InterventionsResponse

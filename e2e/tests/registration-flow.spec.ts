@@ -89,6 +89,8 @@ test.describe('Registration and setup', () => {
     // The live schedule uses the edited name.
     await expect(setup.previewRows).toHaveCount(1);
     await expect(setup.previewRows.first()).toContainText('Révision du brûleur');
+    // Its due date and status come from the API (POST /maintenances/preview): « Je ne sais pas » → creation + 30 days.
+    await expect(setup.previewRows.first().getByTestId('setup-preview-due')).toHaveText('Dans 30 j');
 
     await setup.createTasks.click();
     await expect(page).toHaveURL(/\/fr\/dashboard$/, { timeout: 15000 });

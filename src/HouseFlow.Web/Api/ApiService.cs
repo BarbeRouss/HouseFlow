@@ -53,6 +53,14 @@ public sealed class ApiService
     // ---------- Maintenance ----------
     public Task<MaintenanceDto> CreateMaintenanceAsync(string deviceId, CreateMaintenanceRequest req) =>
         PostAsync<MaintenanceDto>(Today($"/api/v1/devices/{deviceId}/maintenances"), req);
+    /// <summary>
+    /// Due date and status the given maintenances would have if they were created now (M4, P06 previews): nothing is written, the
+    /// API alone applies the due-date rules (ADR-004). Same order as <paramref name="items"/>.
+    /// </summary>
+    public async Task<List<MaintenancePreviewResult>> PreviewMaintenancesAsync(
+        IReadOnlyList<MaintenancePreviewItem> items, CancellationToken ct = default) =>
+        (await PostAsync<MaintenancePreviewResponse>(Today("/api/v1/maintenances/preview"),
+            new MaintenancePreviewRequest { Items = items.ToList() }, ct)).Items;
     public Task<InterventionsResponse> GetDeviceInterventionsAsync(string deviceId) =>
         GetAsync<InterventionsResponse>($"/api/v1/devices/{deviceId}/interventions");
     public Task<Intervention> CreateInterventionAsync(string maintenanceId, CreateInterventionRequest req) =>

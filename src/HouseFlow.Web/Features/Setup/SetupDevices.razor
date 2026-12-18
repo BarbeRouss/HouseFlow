@@ -133,7 +133,7 @@
 
                     @if (_rows.Count > 0)
                     {
-                        <ul class="flex flex-col gap-3" data-testid="setup-preview">
+                        <ul class="flex flex-col gap-3" data-testid="setup-preview" aria-live="polite" aria-busy="@(_preview!.Loading ? "true" : "false")">
                             @foreach (var item in Preview)
                             {
                                 <li class="flex items-center gap-3" data-testid="setup-preview-row">
@@ -142,7 +142,7 @@
                                         <span class="block truncate text-sm font-semibold text-foreground">@DisplayName(item.Row)</span>
                                         <span class="block text-[13px] text-muted-foreground">@T(item.Row.Entry.LabelKey)</span>
                                     </span>
-                                    <span class="whitespace-nowrap text-[13px] font-semibold @StatusClass(item.Due, item.Row.Months)">@item.Label</span>
+                                    <span class="whitespace-nowrap text-[13px] font-semibold @StatusClass(item.Status)" data-testid="setup-preview-due">@item.Label</span>
                                 </li>
                             }
                         </ul>
@@ -207,7 +207,8 @@
         public LastInterventionChoice Choice { get; set; } = LastInterventionChoice.Unknown;
     }
 
-    private sealed record PreviewItem(Row Row, DateOnly Due, string Label);
+    /// <summary>A schedule line: the API's due date and status of the row (null while it has none: loading, error, offline).</summary>
+    private sealed record PreviewItem(Row Row, DateOnly? Due, DueStatus? Status, string Label);
 
     private HouseDetail? _house;
     private int? _notFound;
@@ -229,20 +230,40 @@
 
     private bool CanSubmit => !_busy && _rows.Count > 0 && _rows.All(r => r.Choice.IsComplete(ClientDate.Today) && !string.IsNullOrWhiteSpace(r.Name));
 
-    private IEnumerable<PreviewItem> Preview
+    /// <summary>What a card stands for as a preview request (the API computes its due date and status), null while its « Dernière intervention » is incomplete.</summary>
+    private MaintenancePreviewItem? RequestOf(Row row) =>
+        row.Choice.IsComplete(ClientDate.Today)
+            ? new MaintenancePreviewItem { IntervalMonths = row.Months, LastIntervention = row.Choice.ToRequest() }
+            : null;
+
+    private DuePreview? _preview;
+
+    /// <summary>
+    /// The schedule (R2 + R4), by due date once the API has answered. The values come from <c>POST /maintenances/preview</c>
+    /// (ADR-004); the previous ones stay while a new call is pending, and a row without answer (error, offline) shows no date.
+    /// </summary>
+    private IEnumerable<PreviewItem> Preview =>
+        _rows
+            .Where(r => r.Choice.IsComplete(ClientDate.Today))
+            .Select(r =>
+            {
+                var result = RequestOf(r) is { } request ? _preview?.Find(request) : null;
+                if (result is null || DateFormatter.ParseDate(result.NextDueDate) is not { } due) return new PreviewItem(r, null, null, "");
+                return new PreviewItem(r, due, StatusRules.FromApi(result.Status),
+                    Capitalize(DateFormatter.Relative(due, ClientDate.Today, Locale, (k, a) => T(k, a))));
+            })
+            .OrderBy(p => p.Due ?? DateOnly.MaxValue);
+
+    protected override void OnInitialized()
     {
-        get
-        {
-            var today = ClientDate.Today;
-            return _rows
-                .Where(r => r.Choice.IsComplete(ClientDate.Today))
-                .Select(r =>
-                {
-                    var due = InitialDueRules.FirstDue(r.Choice.Kind, r.Choice.Date, r.Months, today);
-                    return new PreviewItem(r, due, Capitalize(InitialDueRules.PreviewLabel(due, today, Locale, (k, a) => T(k, a))));
-                })
-                .OrderBy(p => p.Due);
-        }
+        base.OnInitialized();
+        _preview = new DuePreview((items, ct) => Api.PreviewMaintenancesAsync(items, ct), () => InvokeAsync(StateHasChanged));
+    }
+
+    public override void Dispose()
+    {
+        _preview?.Dispose();
+        base.Dispose();
     }
 
     protected override async Task OnParametersSetAsync()
@@ -261,6 +282,8 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Nothing changes while the cards stand for the same request: only a change asks the API again (debounced, one call for every card).
+        _preview?.Update(_rows.Select(RequestOf).OfType<MaintenancePreviewItem>().ToList());
         if (!_scrollToSchedule) return;
         _scrollToSchedule = false;
         await JS.InvokeAsync<bool>("hf.sections.scrollTo", "setup-schedule", false);
@@ -335,11 +358,12 @@
 
     private string Lower(string text) => text.ToLower(DateFormatter.Culture(Locale));
 
-    private static string StatusClass(DateOnly due, int months) => StatusRules.Compute(due, months) switch
+    private static string StatusClass(DueStatus? status) => status switch
     {
         DueStatus.Overdue => "text-late",
         DueStatus.Due => "text-due",
-        _ => "text-ok",
+        DueStatus.Ok => "text-ok",
+        _ => "text-muted-foreground",
     };
 
     private async Task Submit()

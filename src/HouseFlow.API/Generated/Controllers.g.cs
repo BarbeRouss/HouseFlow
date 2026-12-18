@@ -292,6 +292,26 @@ namespace HouseFlow.API.Generated
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Maintenance>> CreateMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
+        /// Aperçu de l'échéance d'entretiens (sans écriture)
+        /// </summary>
+        /// <remarks>
+        /// Calcule, sans rien lire ni écrire en base, l'échéance et le statut qu'auraient des entretiens
+        /// <br/>créés avec ces valeurs : c'est le calcul de `POST /devices/{deviceId}/maintenances` (mêmes règles,
+        /// <br/>même validation), appliqué à la date `today` de l'appelant. Le frontend n'embarque aucune règle
+        /// <br/>d'échéance : le formulaire d'entretien (M4) et la configuration des appareils (P06) appellent cette
+        /// <br/>opération pour leur aperçu « Prochaine échéance ». Un élément par entretien ; la réponse suit l'ordre
+        /// <br/>de la requête. Un entretien « Sans période » n'a pas d'aperçu : ne pas l'envoyer (`intervalMonths`
+        /// <br/>est obligatoire, 400 sinon).
+        /// </remarks>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
+        /// <returns>Échéance et statut de chaque élément, dans l'ordre de la requête</returns>
+        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("maintenances/preview", Name = "previewMaintenances")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MaintenancePreviewResponse>> PreviewMaintenances([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] MaintenancePreviewRequest body, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <summary>
         /// Modifier un type d'entretien
         /// </summary>
         /// <remarks>
@@ -388,7 +408,7 @@ namespace HouseFlow.API.Generated
         /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Entretien loggé</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("maintenances/{maintenanceId}/interventions", Name = "createIntervention")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Intervention>> CreateIntervention([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateInterventionRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<InterventionCreated>> CreateIntervention([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateInterventionRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier une intervention

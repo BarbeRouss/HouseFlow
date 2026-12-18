@@ -86,6 +86,12 @@ MCP — argument `today` des outils —, tâches planifiées, graine de la démo
 date UTC du serveur est refusée (400 `validation_failed`). Aucune conversion de fuseau n'existe plus, ni côté API ni côté
 frontend (`ClientDate`).
 
+**Seul le backend calcule les dates d'échéance** (#479, `docs/architecture/adr-004-backend-computes-due-dates.md`) : échéance,
+statut R1, fenêtre « à faire », grille « À date fixe » et ancrage n'ont qu'une implémentation, `MaintenanceSchedule` et
+`MaintenanceCalculatorService`. Le frontend n'affiche que ce que l'API renvoie (`nextDueDate`, `status`, `maintenanceNextDueDate`) et
+n'en met en forme que le libellé (« dans 5 j », « octobre 2027 », couleurs). Les aperçus « Prochaine échéance » des formulaires (M4,
+P06) appellent `POST /maintenances/preview`, qui passe par le même chemin que la création : sans écriture, pas de règle copiée.
+
 ---
 
 ## API

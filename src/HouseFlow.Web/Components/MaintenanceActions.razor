@@ -107,14 +107,16 @@
         if (item.CanDelete)
             actions.Add(new ToastAction(T("toast.undo"), () => UndoRecordAsync(record), "toast-undo"));
         actions.Add(new ToastAction(T("toast.addDetails"), () => OpenRecordEdit(item, record), "toast-add-details"));
-        Toasts.Show(RecordedToast(item, today, actions));
+        Toasts.Show(RecordedToast(item, record, actions));
     }
 
-    /// <summary>C5 « {entretien} enregistré » / « Prochain : {mois année} » (full month, « septembre 2027 ») with the success tick.</summary>
-    private ToastMessage RecordedToast(MaintenanceRowItem item, DateOnly done, IReadOnlyList<ToastAction> actions) =>
+    /// <summary>C5 « {entretien} enregistré » / « Prochain : {mois année} » (full month, « septembre 2027 », the API's next due date) with the success tick.</summary>
+    private ToastMessage RecordedToast(MaintenanceRowItem item, Intervention created, IReadOnlyList<ToastAction> actions) =>
         new(T("toast.recordedName", new { name = item.Name }), actions, TestId: "toast-recorded",
-            // « Sans période »: nothing is due next, so no « Prochain : … » line.
-            Detail: item.HasPeriod ? T("toast.nextDue", new { date = DateFormatter.MonthYear(item.NextDueAfter(done), Locale) }) : null,
+            // The next due date is the API's (answer of the creation). « Sans période »: nothing is due next, so no « Prochain : … » line.
+            Detail: DateFormatter.ParseDate(created.MaintenanceNextDueDate) is { } next
+                ? T("toast.nextDue", new { date = DateFormatter.MonthYear(next, Locale) })
+                : null,
             Success: true);
 
     // ---------- M3 ----------
@@ -172,8 +174,7 @@
         await OnChanged.InvokeAsync();
         if (saved.IsNew)
         {
-            var done = DateFormatter.ParseDate(saved.Record.Date) ?? ClientDate.Today;
-            Toasts.Show(RecordedToast(item, done, Array.Empty<ToastAction>()));
+            Toasts.Show(RecordedToast(item, saved.Record, Array.Empty<ToastAction>()));
         }
         else
         {
