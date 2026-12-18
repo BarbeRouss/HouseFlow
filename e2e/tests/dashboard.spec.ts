@@ -88,6 +88,32 @@ test.describe('Home (P07)', () => {
     await expect(page.getByTestId('dashboard-tasks')).toHaveCount(0);
   });
 
+  test('« À renseigner (n) »: a period without any intervention is listed apart, outside the counters; « C\'est fait » moves it out', async ({ page, request }) => {
+    const s = await registerUser(request);
+    const houseId = await createHouse(request, s, 'Maison des Lilas');
+    const boiler = await createDevice(request, s, houseId, { name: 'Chaudière gaz', type: 'Chaudière Gaz' });
+    await createType(request, s, boiler, { name: 'Entretien annuel' }); // a period, no intervention: « À renseigner »
+    await createType(request, s, boiler, { name: 'Piles', intervalMonths: null }); // « Sans période »: never listed
+    await createType(request, s, boiler, { name: 'Contrôle pression', lastInterventionDate: monthsAgo(2) }); // up to date
+    await openAs(page, s, '/fr/dashboard');
+
+    const section = page.getByTestId('dashboard-to-fill');
+    await expect(section.getByRole('heading', { name: 'À renseigner (1)' })).toBeVisible();
+    await expect(section.getByTestId('maintenance-row')).toHaveCount(1);
+    await expect(section.getByTestId('maintenance-row')).toContainText('Entretien annuel');
+    await expect(section.getByTestId('maintenance-row-subtitle')).toHaveText('Chaudière gaz · Maison des Lilas');
+    await expect(section).not.toContainText('Piles');
+    // Counters ignore it: nothing to handle, 1 of the 2 types with a due date.
+    await expect(page.getByTestId('dashboard-title')).toHaveText('Tout est à jour');
+    await expect(page.getByTestId('progress-ring')).toHaveAttribute('aria-label', '1/1 à jour');
+    await expect(page.locator('[data-testid="nav-badge"]:visible')).toHaveCount(0);
+
+    await section.getByTestId('mark-done').click();
+    await expect(page.getByTestId('toast-recorded')).toContainText('Prochaine échéance :');
+    await expect(page.getByTestId('dashboard-to-fill')).toHaveCount(0);
+    await expect(page.getByTestId('progress-ring')).toHaveAttribute('aria-label', '2/2 à jour');
+  });
+
   test('Row click opens the device page (P10)', async ({ page, request }) => {
     const s = await registerUser(request);
     const houseId = await createHouse(request, s);

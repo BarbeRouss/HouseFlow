@@ -80,6 +80,7 @@
     "nextTask": "Next: {name} · {date}",
     "groupOverdue": "Overdue",
     "groupDueSoon": "Coming up",
+    "groupToFill": "To fill in ({count})",
     "housesTitle": "My houses",
     "emptyTitle": "Add your house",
     "emptyText": "Pick your equipment, we work out the due dates.",

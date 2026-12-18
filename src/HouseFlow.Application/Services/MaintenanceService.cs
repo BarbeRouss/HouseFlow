@@ -267,7 +267,7 @@ public class MaintenanceService : IMaintenanceService
 
     public async Task<DueDatesResponseDto> GetDueDatesAsync(Guid userId, int? limit = null)
     {
-        var tasks = await GetAllTasksAsync(userId);
+        var (tasks, _) = await GetAllTasksAsync(userId);
         var toHandle = tasks.Where(IsToHandle).ToList();
 
         var overdueCount = toHandle.Count(t => t.Status == MaintenanceStatuses.Overdue);
@@ -279,7 +279,8 @@ public class MaintenanceService : IMaintenanceService
 
     public async Task<DashboardDto> GetDashboardAsync(Guid userId)
     {
-        var tasks = await GetAllTasksAsync(userId);
+        // Counters (R3) are computed on the tasks with a due date only: « À renseigner » ones are listed apart.
+        var (tasks, toFill) = await GetAllTasksAsync(userId);
         var toHandle = tasks.Where(IsToHandle).ToList();
         var overdueCount = toHandle.Count(t => t.Status == MaintenanceStatuses.Overdue);
 
@@ -290,7 +291,8 @@ public class MaintenanceService : IMaintenanceService
             toHandle.Count - overdueCount,
             tasks.Count - toHandle.Count,
             tasks.Count,
-            tasks.FirstOrDefault(t => t.Status == MaintenanceStatuses.UpToDate));
+            tasks.FirstOrDefault(t => t.Status == MaintenanceStatuses.UpToDate),
+            toFill);
     }
 
     private static bool IsToHandle(DueDateDto task) =>
@@ -298,9 +300,10 @@ public class MaintenanceService : IMaintenanceService
 
     /// <summary>
     /// Every maintenance type of every house the user can see, with its R1 status, sorted by next due
-    /// date (overdue ones come first by construction), then by name. One SQL statement.
+    /// date (overdue ones come first by construction), then by name. One SQL statement. The « À renseigner »
+    /// ones (a period, no intervention: no due date yet) are returned apart, sorted by house, device, name.
     /// </summary>
-    private async Task<List<DueDateDto>> GetAllTasksAsync(Guid userId)
+    private async Task<(List<DueDateDto> Tasks, List<DueDateDto> ToFill)> GetAllTasksAsync(Guid userId)
     {
         var rows = await (
             from t in _context.Maintenances.AsNoTracking()
@@ -336,20 +339,17 @@ public class MaintenanceService : IMaintenanceService
 
         var today = _calculator.Today;
 
-        return rows
-            .Select(r => (Row: r, Snapshot: new MaintenanceSnapshot(r.Id, r.Name, r.IntervalMonths,
-                r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.DeviceId, r.CreatedAt, r.LastInterventionDate)))
-            // « À renseigner »: no due date yet, so not a task (nextDueDate is never null in a DueDate).
-            .Where(x => x.Snapshot.HasDueDate)
-            .Select(x =>
+        // Each row carries its snapshot and a builder of its DueDateDto (the anonymous row type can't be passed around).
+        var items = rows
+            .Select(r =>
             {
-                var (r, snapshot) = x;
-                var nextDueDate = _calculator.CalculateNextDueDate(snapshot)!.Value;
+                var snapshot = new MaintenanceSnapshot(r.Id, r.Name, r.IntervalMonths,
+                    r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.DeviceId, r.CreatedAt, r.LastInterventionDate);
                 var access = r.IsOwner
                     ? new HouseAccessInfo(HouseRole.Owner, true, true)
                     : new HouseAccessInfo(r.MemberRole, r.MemberCanViewCosts ?? false, r.MemberCanLog ?? false);
 
-                return new DueDateDto(
+                Func<DateOnly?, string, DueDateDto> build = (nextDueDate, status) => new DueDateDto(
                     r.Id,
                     r.Name,
                     r.DeviceId,
@@ -357,7 +357,7 @@ public class MaintenanceService : IMaintenanceService
                     r.DeviceType,
                     r.HouseId,
                     r.HouseName,
-                    _calculator.CalculateStatus(nextDueDate, today, snapshot.Schedule),
+                    status,
                     nextDueDate,
                     r.LastInterventionDate,
                     r.IntervalMonths,
@@ -368,10 +368,32 @@ public class MaintenanceService : IMaintenanceService
                     HousePermissions.CanLogInterventions(access),
                     HousePermissions.Capabilities(access),
                     r.Notes);
+
+                return (Snapshot: snapshot, Build: build);
+            })
+            .ToList();
+
+        var tasks = items
+            .Where(x => x.Snapshot.HasDueDate)
+            .Select(x =>
+            {
+                var nextDueDate = _calculator.CalculateNextDueDate(x.Snapshot)!.Value;
+                return x.Build(nextDueDate, _calculator.CalculateStatus(nextDueDate, today, x.Snapshot.Schedule));
             })
             .OrderBy(t => t.NextDueDate)
             .ThenBy(t => t.MaintenanceName, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
+
+        // « À renseigner »: no due date yet, so not a task to handle (status « none », nextDueDate null).
+        var toFill = items
+            .Where(x => x.Snapshot.NeedsFirstIntervention)
+            .Select(x => x.Build(null, MaintenanceStatuses.None))
+            .OrderBy(t => t.HouseName, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(t => t.DeviceName, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(t => t.MaintenanceName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+
+        return (tasks, toFill);
     }
 
     /// <summary>R5: owner, RW collaborator, or tenant (unless the owner turned its logging right off).</summary>

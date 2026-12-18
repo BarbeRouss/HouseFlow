@@ -80,6 +80,7 @@
     "nextTask": "Prochain : {name} · {date}",
     "groupOverdue": "En retard",
     "groupDueSoon": "À faire prochainement",
+    "groupToFill": "À renseigner ({count})",
     "housesTitle": "Mes maisons",
     "emptyTitle": "Ajoutez votre maison",
     "emptyText": "Choisissez vos équipements, on calcule les échéances.",
