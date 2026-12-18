@@ -241,7 +241,7 @@ public class McpServerTests
 
         var accepted = await ResultAsync(await McpAsync(token, ToolCall("log_intervention",
             new { maintenanceId, date = callersDay.ToString("yyyy-MM-dd"), today = callersDay.ToString("yyyy-MM-dd") })));
-        accepted.GetProperty("isError").GetBoolean().Should().BeFalse();
+        Content(accepted); // fails if the result is an error
 
         var refused = await ErrorTextAsync(await McpAsync(token, ToolCall("log_intervention",
             new { maintenanceId, date = callersDay.AddDays(1).ToString("yyyy-MM-dd"), today = callersDay.ToString("yyyy-MM-dd") })));
