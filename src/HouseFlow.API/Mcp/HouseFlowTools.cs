@@ -123,7 +123,7 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "list_interventions", Title = "List interventions", ReadOnly = true, Destructive = false), Description(
-        "History of the maintenance interventions already carried out on a device (date, cost, provider, notes), " +
+        "History of the interventions already carried out on a device (date, cost, provider, notes), " +
         "most recent first, with the total spent. Use a device id from list_devices.")]
     public async Task<object> ListInterventions(
         [Description("Id of the device.")] Guid deviceId,
@@ -140,8 +140,8 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "list_upcoming_tasks", Title = "List upcoming tasks", ReadOnly = true, Destructive = false), Description(
-        "The next maintenance tasks to carry out across all the user's houses, overdue ones first, " +
-        "with the number of overdue and pending tasks.")]
+        "The upcoming due dates of the maintenance across all the user's houses, overdue ones first, " +
+        "with the number of overdue and pending ones.")]
     public async Task<object> ListUpcomingTasks(
         [Description("Maximum number of tasks to return (1-50, default 25).")] int? limit = null,
         CancellationToken cancellationToken = default)
@@ -197,7 +197,7 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "log_intervention", Title = "Log an intervention", ReadOnly = false, Destructive = false, Idempotent = false), Description(
-        "Records a maintenance intervention that was carried out (e.g. a boiler service done yesterday). " +
+        "Records an intervention that was carried out (e.g. a boiler service done yesterday). " +
         "Needs the id of the maintenance type from get_device (what was done on which device). " +
         "Creates a new entry each time it is called: check list_interventions first rather than calling it twice. " +
         "Only call it for an intervention the user actually told you about; never guess the date, cost or provider.")]

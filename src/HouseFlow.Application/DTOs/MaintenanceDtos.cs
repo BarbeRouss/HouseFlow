@@ -19,7 +19,7 @@ public record CreateMaintenanceTypeRequestDto(
     [Range(1, 120, ErrorMessage = "Custom months must be between 1 and 120 (10 years)")]
     int? CustomMonths = null,
 
-    /// <summary>R2 « Dernier entretien » choice; null = Unknown.</summary>
+    /// <summary>R2 « Dernière intervention » choice; null = Unknown.</summary>
     LastMaintenanceDto? LastMaintenance = null,
 
     /// <summary>« Après la dernière fois » (default) or « À date fixe »; null = AfterLastTime.</summary>
@@ -70,7 +70,7 @@ public record UpdateMaintenanceTypeRequestDto(
     string? Notes = null,
 
     /// <summary>
-    /// R2 « Dernier entretien » choice, only taken into account when the merged periodicity has a period and the
+    /// R2 « Dernière intervention » choice, only taken into account when the merged periodicity has a period and the
     /// type has no record yet (400 otherwise); null = not provided.
     /// </summary>
     LastMaintenanceDto? LastMaintenance = null
@@ -131,7 +131,7 @@ public record MaintenanceHistoryResponseDto(
 );
 
 public record UpdateMaintenanceInstanceRequestDto(
-    [NotInFuture(ErrorMessage = "Maintenance date cannot be in the future")]
+    [NotInFuture(ErrorMessage = "Intervention date cannot be in the future")]
     DateTime? Date,
 
     [Range(0, 1000000, ErrorMessage = "Cost must be between 0 and 1,000,000")]

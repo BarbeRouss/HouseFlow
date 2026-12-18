@@ -1,5 +1,18 @@
 # House Flow - Cahier des Charges
 
+## Glossaire (vocabulaire de l'interface, FR / EN)
+
+| Notion | FR | EN | Exemple |
+|---|---|---|---|
+| La tâche récurrente (le type) | **entretien** | **maintenance** | « Ajouter un entretien », « Nom de l'entretien », « Entretiens » (fiche appareil) |
+| Une réalisation enregistrée | **intervention** | **intervention** | « Dernière intervention », « Historique des interventions », « Intervention enregistrée » |
+| La date à laquelle l'entretien doit être refait | **échéance** | **due date** | « Prochaine échéance : 12 oct. 2027 » |
+
+Règle : on ne dit plus « dernier entretien » ni « prochain entretien » ; « intervention » ne désigne que ce qui a été fait
+(jamais ce qui est à venir). Seuls les textes suivent ce vocabulaire : routes, champs et schémas de l'API (`maintenance-instances`,
+`lastMaintenance`…), clés i18n et `data-testid` gardent leurs noms. Les pages légales sont hors glossaire tant que leur version
+de politique n'est pas relevée.
+
 ## Vision
 
 **House Flow** est une application web permettant de suivre l'entretien de ses maisons et équipements.
@@ -20,7 +33,7 @@
      aucune maison d'office : la première maison naît ici ;
   2. **Équipements** : catalogue d'équipements à cocher ; pour chacun, le nom de l'entretien
      (pré-rempli, modifiable, 100 caractères max), sa fréquence (3 mois / 6 mois / 1 an / 2 ans)
-     et la date du dernier entretien (deux choix : « Je ne sais pas » ou « Date précise » ; le champ date n'apparaît, vide, que pour ce dernier), avec
+     et la date de la dernière intervention (deux choix : « Je ne sais pas » ou « Date précise » ; le champ date n'apparaît, vide, que pour ce dernier), avec
      l'échéancier qui en découle affiché en direct.
 
 ### Fonctionnalités
@@ -30,7 +43,7 @@
 | **Maison** | Créer, modifier, supprimer (illimitées) ; chaque maison a une couleur |
 | **Appareil** | Créer, modifier, supprimer par maison |
 | **Type d'entretien** | Définir les entretiens récurrents par appareil |
-| **Instance d'entretien** | Logger les entretiens réalisés |
+| **Instance d'entretien** | Enregistrer les interventions réalisées |
 
 ### Modèle de données
 
@@ -99,7 +112,7 @@ Deux modes, au choix pour chaque type d'entretien dont la fréquence est 1 mois,
 (en mois ou en ans ; seule « Sans période » n'a pas de planification, et un ancien intervalle « Autre » en jours reste
 « Après la dernière fois ») :
 
-- **Après la dernière fois** (défaut) : échéance = date du dernier entretien + période. Faire l'entretien
+- **Après la dernière fois** (défaut) : échéance = date de la dernière intervention + période. Faire l'entretien
   plus tôt ou plus tard décale le suivant. Convient à un filtre, un détartrage.
 - **À date fixe** : l'entretien revient toujours à la même date du calendrier (le 1er de chaque mois, le
   1er octobre de chaque année…), que l'entretien précédent ait été fait en avance ou en retard.
@@ -124,7 +137,7 @@ Règles de « À date fixe » :
   quel (un ancrage au 31 n'est pas ramené au 30). Les occurrences sont « première échéance + k × période » : tous les 24
   mois pour « 2 ans », tous les n mois pour « Autre » (le jour et le mois sont obligatoires, même pour n = 12).
 - Un entretien **couvre l'occurrence de la grille la plus proche de sa date** (la prochaine à égalité) ; l'échéance
-  est l'occurrence suivante. Elle ne dépend que de la date du dernier entretien : modifier ou supprimer un
+  est l'occurrence suivante. Elle ne dépend que de la date de la dernière intervention : modifier ou supprimer un
   enregistrement la recalcule. Mensuel au 1er : fait le 29/09 ou le 05/10 → échéance le 01/11. Annuel au
   1er octobre : fait le 15/06 → échéance le 01/10 de l'année suivante ; fait le 15/03 (plus de six mois avant) → il
   couvre le 1er octobre précédent, l'échéance reste le 01/10 de cette année.
@@ -135,7 +148,7 @@ Règles de « À date fixe » :
   l'ancrage au 29 février est accepté (28 février les années non bissextiles), le 30 février est refusé.
 - Jamais réalisé : « Je ne sais pas » → première occurrence à partir de la création + 30 jours ; « Date précise »
   (jour, mois, année) → un enregistrement à cette date exacte, sans note, puis règle générale (une date ancienne rend
-  l'entretien en retard par le calcul habituel). Le sélecteur « Dernier entretien » propose deux choix : « Je ne sais
+  l'entretien en retard par le calcul habituel). Le sélecteur « Dernière intervention » propose deux choix : « Je ne sais
   pas » (défaut) et « Date précise » ; le champ date n'apparaît, vide et obligatoire, que pour « Date précise » (ni futur,
   ni avant 1900). L'API accepte encore `Month` et `Older` pour les clients existants, l'interface ne les propose plus.
 - La fenêtre « À faire » vaut 10 % de l'écart entre l'échéance et l'occurrence suivante (73 à 74 jours pour « 2 ans »).

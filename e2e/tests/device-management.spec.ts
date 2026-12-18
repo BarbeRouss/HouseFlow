@@ -29,7 +29,7 @@ test.describe('User Flow 2: Device Management', () => {
     await modal.getByTestId('device-brand').fill('Viessmann');
     await modal.getByTestId('device-model').fill('Vitodens 200');
 
-    // Creating a device creates no maintenance: nothing to date, so M2 has no « Dernier entretien ».
+    // Creating a device creates no maintenance: nothing to date, so M2 has no « Dernière intervention ».
     await expect(modal.getByTestId('device-last-maintenance')).toHaveCount(0);
     await expect(modal.getByTestId('device-modal-submit')).toBeEnabled();
 

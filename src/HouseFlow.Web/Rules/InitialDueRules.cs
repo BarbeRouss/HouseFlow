@@ -1,7 +1,7 @@
 namespace HouseFlow.Web.Rules;
 
 /// <summary>
-/// R2 at creation time: first due date of a new maintenance type from its « Dernier entretien »
+/// R2 at creation time: first due date of a new maintenance type from its « Dernière intervention »
 /// choice, as the backend computes it (P06 live preview). Kinds mirror the API
 /// <c>lastMaintenance.kind</c> values the UI offers (the API still accepts <c>Older</c> and <c>Month</c>).
 /// </summary>

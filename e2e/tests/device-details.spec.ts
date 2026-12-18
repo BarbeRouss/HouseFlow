@@ -98,7 +98,7 @@ test.describe('Device page (P10)', () => {
 
     await expect(page.getByTestId('types-empty')).toContainText('Aucun entretien');
     await expect(page.getByTestId('types-empty').getByTestId('add-maintenance-type')).toBeVisible();
-    await expect(page.getByTestId('history-empty')).toHaveText("Aucun entretien enregistré pour l'instant.");
+    await expect(page.getByTestId('history-empty')).toHaveText("Aucune intervention enregistrée pour l'instant.");
 
     // M6 for a device without any maintenance: no « Son entretien… » (0 would read as singular in fr).
     await page.getByTestId('device-menu').click();

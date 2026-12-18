@@ -210,7 +210,7 @@
     "emailAlreadyUsed": "Cette adresse email est déjà utilisée par un autre compte.",
     "dataTitle": "Mes données",
     "dataDescription": "Téléchargez une copie complète de vos données personnelles (droit d'accès et droit à la portabilité, art. 15 et 20 du RGPD), dans un format structuré et lisible par machine.",
-    "dataContents": "L'export contient votre profil, vos préférences, vos maisons et leurs appareils, l'historique de vos entretiens, vos partages et invitations, vos clés API, vos sessions et les journaux d'audit vous concernant. Aucun mot de passe ni jeton n'y figure, et les données identifiant d'autres utilisateurs en sont exclues.",
+    "dataContents": "L'export contient votre profil, vos préférences, vos maisons et leurs appareils, l'historique de vos interventions, vos partages et invitations, vos clés API, vos sessions et les journaux d'audit vous concernant. Aucun mot de passe ni jeton n'y figure, et les données identifiant d'autres utilisateurs en sont exclues.",
     "exportJson": "Exporter en JSON",
     "exportCsv": "Exporter en CSV (ZIP)",
     "exporting": "Préparation de l'export…",
@@ -222,7 +222,7 @@
     "dangerZone": "Zone de danger",
     "deleteDescription": "La suppression de votre compte est immédiate et irréversible (droit à l'effacement, art. 17 du RGPD).",
     "deleteConsequence1": "Votre profil, vos préférences et vos sessions sont définitivement supprimés.",
-    "deleteConsequence2": "Les maisons dont vous êtes propriétaire sont supprimées avec leurs appareils et leur historique d'entretien, sauf si un collaborateur peut en reprendre la propriété — dans ce cas elles lui sont transférées.",
+    "deleteConsequence2": "Les maisons dont vous êtes propriétaire sont supprimées avec leurs appareils et leur historique des interventions, sauf si un collaborateur peut en reprendre la propriété — dans ce cas elles lui sont transférées.",
     "deleteConsequence3": "Vous perdez l'accès aux maisons partagées avec vous et vos clés API sont révoquées.",
     "deleteConsequence4": "Les journaux d'audit sont conservés sans aucune donnée permettant de vous identifier.",
     "deleteButton": "Supprimer mon compte",
@@ -315,8 +315,8 @@
       "revokeHint": "Vous pourrez retirer cet accès à tout moment depuis votre compte, rubrique « Applications connectées »."
     },
     "scopes": {
-      "housesRead": "Lire vos maisons, équipements et entretiens",
-      "housesWrite": "Ajouter et modifier vos maisons, équipements et entretiens"
+      "housesRead": "Lire vos maisons, équipements, entretiens et interventions",
+      "housesWrite": "Ajouter et modifier vos maisons, équipements, entretiens et interventions"
     },
     "error": {
       "title": "Connexion impossible",
@@ -334,9 +334,9 @@
     "goHome": "Aller à l'accueil",
     "invitesYou": "{name} vous invite à rejoindre",
     "roleDescription": {
-      "collaboratorRW": "Vous pourrez enregistrer des entretiens et gérer les appareils.",
+      "collaboratorRW": "Vous pourrez enregistrer des interventions et gérer les appareils.",
       "collaboratorRO": "Vous pourrez consulter la maison et son historique.",
-      "tenant": "Vous pourrez consulter la maison et enregistrer des entretiens."
+      "tenant": "Vous pourrez consulter la maison et enregistrer des interventions."
     },
     "createAccount": "Créer un compte",
     "haveAccount": "J'ai déjà un compte",
@@ -399,8 +399,8 @@
       "list_devices": "liste les appareils d'une maison avec leur état d'entretien.",
       "get_device": "donne le détail d'un appareil : ses types d'entretien et leurs prochaines échéances.",
       "list_interventions": "donne l'historique des interventions réalisées sur un appareil, avec le total dépensé.",
-      "list_upcoming_tasks": "liste les prochaines tâches d'entretien de toutes vos maisons, celles en retard d'abord.",
-      "log_intervention": "enregistre une intervention d'entretien réalisée (date, coût, prestataire, notes).",
+      "list_upcoming_tasks": "liste les prochaines échéances de toutes vos maisons, celles en retard d'abord.",
+      "log_intervention": "enregistre une intervention réalisée (date, coût, prestataire, notes).",
       "update_intervention": "corrige une intervention déjà enregistrée (date, coût, prestataire ou notes).",
       "create_device": "ajoute un appareil à une maison.",
       "update_device": "modifie le nom, le type, la marque, le modèle ou la date d'installation d'un appareil."
@@ -410,7 +410,7 @@
       "intro": "Une fois connecté, vous pouvez taper dans Claude des demandes comme celles-ci :",
       "readLabel": "lecture",
       "writeLabel": "écriture",
-      "read1": "« Quelles tâches d'entretien arrivent dans les prochaines semaines ? »",
+      "read1": "« Quels entretiens arrivent à échéance dans les prochaines semaines ? »",
       "read2": "« Quand ma chaudière a-t-elle été entretenue pour la dernière fois, et combien ai-je dépensé dessus jusqu'ici ? »",
       "write1": "« Note que ma chaudière a été entretenue hier par Dupont Chauffage pour 120 €. »",
       "write2": "« Ajoute une pompe à chaleur à ma maison principale, installée le 15 mars 2024. »"
@@ -586,12 +586,12 @@
     "addDetails": "Ajouter des détails",
     "undo": "Annuler",
     "retry": "Réessayer",
-    "recordFailed": "Échec de l'enregistrement",
+    "recordFailed": "Échec de l'enregistrement de l'intervention",
     "recordDeleted": "Enregistrement supprimé",
     "changesSaved": "Modifications enregistrées",
     "deleted": "{name} supprimé",
-    "recordedName": "{name} enregistré",
-    "nextDue": "Prochain : {date}"
+    "recordedName": "Intervention enregistrée : {name}",
+    "nextDue": "Prochaine échéance : {date}"
   },
   "async": {
     "loading": "Chargement…",
@@ -613,10 +613,10 @@
     "moreLabel": "et {count} {count, plural, one {autre membre} other {autres membres}}"
   },
   "lastMaintenance": {
-    "label": "Dernier entretien",
+    "label": "Dernière intervention",
     "unknown": "Je ne sais pas",
     "precise": "Date précise",
-    "date": "Date du dernier entretien",
+    "date": "Date de la dernière intervention",
     "chooseDate": "Choisissez la date",
     "dateFuture": "La date ne peut pas être dans le futur",
     "dateTooOld": "La date ne peut pas être avant 1900"
@@ -647,7 +647,7 @@
     "frequency": "Fréquence",
     "schedule": "Planification",
     "modeAfterLastTime": "Après la dernière fois",
-    "modeAfterLastTimeHelp": "Le prochain entretien est prévu X mois après celui que vous avez réalisé. Si vous le faites plus tôt ou plus tard, le suivant se décale.",
+    "modeAfterLastTimeHelp": "La prochaine échéance tombe X mois après votre dernière intervention. Si vous la faites plus tôt ou plus tard, la suivante se décale.",
     "modeFixedDate": "À date fixe",
     "modeFixedDateHelp": "L'entretien revient toujours à la même date du calendrier (ex. le 1er de chaque mois), que vous l'ayez fait en avance ou en retard.",
     "anchorDay": "Jour du mois",
@@ -674,7 +674,7 @@
     "add": "Ajouter l'entretien",
     "save": "Enregistrer",
     "saveError": "L'enregistrement a échoué. Veuillez réessayer.",
-    "nextDue": "Prochain : {date}.",
+    "nextDue": "Prochaine échéance : {date}.",
     "memo": "Mémo",
     "memoPlaceholder": "Ex. : acheter un nouveau filtre",
     "memoTooLong": "Le mémo ne peut pas dépasser {max} caractères.",
@@ -697,7 +697,7 @@
     "suggestion": "Entretien suggéré",
     "suggestionAddLabel": "Ajouter l'entretien suggéré : {name}",
     "noTypes": "Aucun entretien",
-    "noHistory": "Aucun entretien enregistré pour l'instant.",
+    "noHistory": "Aucune intervention enregistrée pour l'instant.",
     "edit": "Modifier l'appareil",
     "delete": "Supprimer l'appareil",
     "houses": "Maisons",
@@ -774,7 +774,7 @@
     "roleLabel": "Rôle",
     "roleOf": "Rôle de {name}",
     "permissionsOf": "Droits de {name}",
-    "canLogMaintenance": "Enregistrer un entretien",
+    "canLogMaintenance": "Enregistrer une intervention",
     "canViewCosts": "Voir les coûts",
     "createInvitation": "Inviter",
     "invitationCreated": "Invitation créée pour {email}",
@@ -786,9 +786,9 @@
     "removeConfirm": "Retirer",
     "removed": "{name} retiré de la maison",
     "roleDescriptions": {
-      "CollaboratorRW": "Peut consulter la maison, ajouter des appareils et enregistrer des entretiens.",
+      "CollaboratorRW": "Peut consulter la maison, ajouter des appareils et enregistrer des interventions.",
       "CollaboratorRO": "Peut consulter la maison et son historique.",
-      "Tenant": "Peut consulter la maison et enregistrer des entretiens."
+      "Tenant": "Peut consulter la maison et enregistrer des interventions."
     },
     "errors": {
       "alreadyPending": "Une invitation est déjà en attente pour cet email.",
@@ -809,19 +809,19 @@
     "continue": "Continuer",
     "houseCreateError": "La maison n'a pas pu être créée. Réessayez.",
     "devicesTitle": "Qu'y a-t-il dans {house} ?",
-    "devicesSubtitle": "Cochez vos équipements. Nom, fréquence et dernier entretien sont pré-remplis : modifiez-les si besoin.",
+    "devicesSubtitle": "Cochez vos équipements. Nom, fréquence et dernière intervention sont pré-remplis : modifiez-les si besoin.",
     "devicesGroup": "Équipements",
     "selected": "Sélectionné",
     "taskName": "Nom de l'entretien",
     "frequency": "Fréquence",
-    "previewEmpty": "Cochez un équipement pour voir vos prochains entretiens.",
+    "previewEmpty": "Cochez un équipement pour voir vos prochaines échéances.",
     "skipStep": "Passer cette étape",
     "taskCount": "{count, plural, one {{count} entretien} other {{count} entretiens}}",
     "taskCountNone": "Aucun entretien",
     "viewSchedule": "Voir l'échéancier",
     "hideSchedule": "Masquer l'échéancier",
     "createShort": "Créer",
-    "previewTitle": "Vos prochains entretiens",
+    "previewTitle": "Vos prochaines échéances",
     "createTasksNone": "Créer mes entretiens",
     "createTasks": "{count, plural, one {Créer mon entretien} other {Créer mes {count} entretiens}}",
     "tasksCreated": "{count, plural, one {{count} entretien créé} other {{count} entretiens créés}}",

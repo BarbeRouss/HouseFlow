@@ -290,7 +290,7 @@ public class UpcomingTasksTests
 
     #endregion
 
-    #region Redesign: dashboard (P07), R1/R2 rules, « Dernier entretien »
+    #region Redesign: dashboard (P07), R1/R2 rules, « Dernière intervention »
 
     private static CreateMaintenanceTypeRequestDto TypeRequest(string name, Periodicity periodicity, LastMaintenanceDto? last, int? customMonths = null) =>
         new(name, periodicity, null, customMonths, last);

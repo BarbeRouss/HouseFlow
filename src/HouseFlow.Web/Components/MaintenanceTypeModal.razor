@@ -3,11 +3,11 @@
 @inject ApiService Api
 
 @* M4 · Type d'entretien — create (P10 « Ajouter un entretien ») or edit (C3 menu « Modifier
-   l'entretien »). Title + device name as subtitle. Order: Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » / ancrage → « Dernier entretien » → Mémo.
+   l'entretien »). Title + device name as subtitle. Order: Nom → Fréquence → Planification → « Tous les [n] [mois|ans] » / ancrage → « Dernière intervention » → Mémo.
    « Fréquence »: one single-line segmented control (1 mois / 3 mois / 6 mois / 1 an (default) / 2 ans / Autre / Aucune), short labels at 13 px,
    never wrapped nor truncated. « Autre » → « Tous les [n] [mois|ans] »; « Aucune » (a one-off intervention: no schedule, no anchor, no
-   « Dernier entretien ») is a choice of the same control.
-   « Dernier entretien » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
+   « Dernière intervention ») is a choice of the same control.
+   « Dernière intervention » (R2) in creation, and when an edited « Sans période » type with no record gets a period. Changing the frequency in edit
    mode lets the API recalculate the due date from the latest record.
    « Planification », under the frequency and for every frequency but « Aucune » (« Autre » once its interval is entered in months; a legacy
    interval in days stays « Après la dernière fois »): « Après la dernière fois » (default) or « À date fixe » (#463): the day of the month
@@ -210,11 +210,11 @@
 
     private bool IsEdit => Item is not null;
 
-    /// <summary>« Sans période » chosen: no frequency, no schedule mode, no anchor, no « Dernier entretien ».</summary>
+    /// <summary>« Sans période » chosen: no frequency, no schedule mode, no anchor, no « Dernière intervention ».</summary>
     private bool _none;
 
     /// <summary>
-    /// « Dernier entretien » is asked when a type is created with a period, and when an edited « Sans période » type that
+    /// « Dernière intervention » is asked when a type is created with a period, and when an edited « Sans période » type that
     /// has no record yet gets one (the API takes the choice only for a type without any record).
     /// </summary>
     private bool AsksLastMaintenance =>
@@ -336,7 +336,7 @@
         _showAnchorErrors = false;
     }
 
-    /// <summary>R2 first due date from « Dernier entretien » (« Prochain : mars 2027. »); null while the schedule is incomplete.</summary>
+    /// <summary>R2 first due date from « Dernière intervention » (« Prochain : mars 2027. »); null while the schedule is incomplete.</summary>
     private string? NextDueLabel()
     {
         if (_none) return null;

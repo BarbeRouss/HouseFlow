@@ -94,7 +94,7 @@ public static class McpSetup
             {
                 Name = "houseflow",
                 Title = "HouseFlow: my houses",
-                Description = "The houses, devices and maintenance interventions of the signed-in HouseFlow user (OAuth).",
+                Description = "The houses, devices and interventions of the signed-in HouseFlow user (OAuth).",
                 Version = server.ServerInfo?.Version ?? "1.0.0"
             };
         }

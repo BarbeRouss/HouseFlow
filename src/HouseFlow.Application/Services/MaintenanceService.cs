@@ -86,7 +86,7 @@ public class MaintenanceService : IMaintenanceService
         }
         else if (request.LastMaintenance is not null || wasWithoutPeriod && !hasRecords)
         {
-            // R2 « Dernier entretien », only for a type with a period and no record yet (400 otherwise). Leaving
+            // R2 « Dernière intervention », only for a type with a period and no record yet (400 otherwise). Leaving
             // « Sans période » without a choice behaves like « Je ne sais pas » counted from today, never from the
             // creation date (the type would be overdue at once).
             if (hasRecords)
@@ -160,7 +160,7 @@ public class MaintenanceService : IMaintenanceService
         var access = await EnsureCanLogAsync(maintenanceType.Device.HouseId, userId);
 
         if (NotInFutureAttribute.IsInFuture(request.Date))
-            throw new InvalidOperationException("Maintenance date cannot be in the future");
+            throw new InvalidOperationException("Intervention date cannot be in the future");
 
         // Same rule as the edit: a caller who cannot see costs (tenant without canViewCosts) has
         // no say on them either — what they send is ignored, never stored nor echoed back.
@@ -236,7 +236,7 @@ public class MaintenanceService : IMaintenanceService
         if (request.Date != null)
         {
             if (NotInFutureAttribute.IsInFuture(request.Date.Value))
-                throw new InvalidOperationException("Maintenance date cannot be in the future");
+                throw new InvalidOperationException("Intervention date cannot be in the future");
             instance.Date = ParisClock.AsDate(request.Date.Value);
         }
         // A caller who cannot see costs (tenant without canViewCosts) never received them: keep them.
@@ -390,7 +390,7 @@ public class MaintenanceService : IMaintenanceService
         if (access.Role == null)
             throw new UnauthorizedAccessException("Access denied to this device");
         if (!HousePermissions.CanLogMaintenance(access))
-            throw new UnauthorizedAccessException("You don't have permission to log maintenance");
+            throw new UnauthorizedAccessException("You don't have permission to log an intervention");
         return access;
     }
 

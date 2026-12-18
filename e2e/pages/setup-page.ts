@@ -43,7 +43,7 @@ export class SetupPage {
     return this.page.getByTestId(`setup-row-${id}`);
   }
 
-  /** « Date précise » choice of the « Dernier entretien » picker (reveals the date field, empty). */
+  /** « Date précise » choice of the « Dernière intervention » picker (reveals the date field, empty). */
   preciseDateChoice(id: string): Locator {
     return this.page.getByTestId(`setup-last-${id}-date-choice`);
   }

@@ -3,7 +3,7 @@ import { createDevice, createHouse, createType, monthsAgo, openAs, registerUser,
 
 /**
  * #416 · Mémo d'un entretien: added in the M4 modal, shown on the device page (P10) and on the home page (P07),
- * read in « Entretien réalisé » (M3, creation), cleared from M4 — and never cleared by logging a maintenance.
+ * read in « Intervention enregistrée » (M3, creation), cleared from M4 — and never cleared by logging a maintenance.
  */
 
 const row = (page: Page, name: string) => page.getByTestId('maintenance-row').filter({ hasText: name });
@@ -24,7 +24,7 @@ async function openEdit(page: Page, name: string) {
 }
 
 test.describe('Maintenance memo (#416)', () => {
-  test('add → device page and home → « Entretien réalisé » → clear → gone everywhere', async ({ page, request }) => {
+  test('add → device page and home → « Intervention enregistrée » → clear → gone everywhere', async ({ page, request }) => {
     const { s, deviceId } = await seed(request);
     await openAs(page, s, `/fr/devices/${deviceId}`);
     await expect(page.getByRole('heading', { level: 1, name: 'Poêle à bois' })).toBeVisible();
