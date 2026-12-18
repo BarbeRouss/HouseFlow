@@ -54,7 +54,7 @@ public class ScoresTests
         return type!.Id;
     }
 
-    private async Task CreateInterventionAsync(HttpClient client, Guid maintenanceId, DateTime date)
+    private async Task CreateInterventionAsync(HttpClient client, Guid maintenanceId, DateOnly date)
     {
         var request = new CreateInterventionRequestDto(date: date, cost: 100m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", request);
@@ -74,11 +74,11 @@ public class ScoresTests
 
         // Device 1: 1 maintenance type, up to date (100%)
         var type1Id = await CreateMaintenanceAsync(client, device1Id, 12);
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow); // logged today = up_to_date
+        await CreateInterventionAsync(client, type1Id, Today); // logged today = up_to_date
 
         // Device 2: 1 maintenance type, overdue (0%)
         var type2Id = await CreateMaintenanceAsync(client, device2Id, 1);
-        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60)); // 60 days ago with monthly = overdue
+        await CreateInterventionAsync(client, type2Id, Today.AddDays(-60)); // 60 days ago with monthly = overdue
 
         // Act
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");
@@ -132,8 +132,8 @@ public class ScoresTests
         var type2Id = await CreateMaintenanceAsync(client, deviceId, 6);
 
         // Log maintenance today for both
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
-        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, Today);
+        await CreateInterventionAsync(client, type2Id, Today);
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
@@ -157,10 +157,10 @@ public class ScoresTests
         var type2Id = await CreateMaintenanceAsync(client, deviceId, 1);
 
         // Type 1: up to date (logged today)
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, Today);
 
         // Type 2: overdue (logged 60 days ago with a 1-month interval)
-        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
+        await CreateInterventionAsync(client, type2Id, Today.AddDays(-60));
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
@@ -184,10 +184,10 @@ public class ScoresTests
         var type2Id = await CreateMaintenanceAsync(client, deviceId, 1);
 
         // Type 1: up to date (logged today)
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, Today);
 
         // Type 2: pending (logged 25 days ago with a 1-month interval - due in ~5 days)
-        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-28));
+        await CreateInterventionAsync(client, type2Id, Today.AddDays(-28));
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
@@ -238,12 +238,12 @@ public class ScoresTests
         // House 1: 1 device with 1 type, up to date (100%)
         var device1Id = await CreateDeviceAsync(client, houseId1);
         var type1Id = await CreateMaintenanceAsync(client, device1Id, 12);
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, Today);
 
         // House 2: 1 device with 1 type, overdue (0%)
         var device2Id = await CreateDeviceAsync(client, houseId2);
         var type2Id = await CreateMaintenanceAsync(client, device2Id, 1);
-        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
+        await CreateInterventionAsync(client, type2Id, Today.AddDays(-60));
 
         // Act
         var response = await client.GetAsync("/api/v1/houses");
@@ -302,10 +302,10 @@ public class ScoresTests
         var type3Id = await CreateMaintenanceAsync(client, deviceId, 12);
 
         // Type 1: up to date
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, Today);
 
         // Type 2: pending (due in ~3 days)
-        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-28));
+        await CreateInterventionAsync(client, type2Id, Today.AddDays(-28));
 
         // Type 3: never maintained = pending
 
@@ -332,13 +332,13 @@ public class ScoresTests
         var type3Id = await CreateMaintenanceAsync(client, deviceId, 1);
 
         // Type 1: up to date
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow);
+        await CreateInterventionAsync(client, type1Id, Today);
 
         // Type 2: overdue (60 days ago for monthly)
-        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-60));
+        await CreateInterventionAsync(client, type2Id, Today.AddDays(-60));
 
         // Type 3: overdue (45 days ago for monthly)
-        await CreateInterventionAsync(client, type3Id, DateTime.UtcNow.AddDays(-45));
+        await CreateInterventionAsync(client, type3Id, Today.AddDays(-45));
 
         // Act - Check house level for overdue count
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");
@@ -361,7 +361,7 @@ public class ScoresTests
 
         // Device 1: 1 pending type
         var type1Id = await CreateMaintenanceAsync(client, device1Id, 1);
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow.AddDays(-28)); // pending
+        await CreateInterventionAsync(client, type1Id, Today.AddDays(-28)); // pending
 
         // Device 2: 2 pending types (never maintained = pending)
         await CreateMaintenanceAsync(client, device2Id, 12);
@@ -389,13 +389,13 @@ public class ScoresTests
 
         // Device 1: 1 overdue type
         var type1Id = await CreateMaintenanceAsync(client, device1Id, 1);
-        await CreateInterventionAsync(client, type1Id, DateTime.UtcNow.AddDays(-60)); // overdue
+        await CreateInterventionAsync(client, type1Id, Today.AddDays(-60)); // overdue
 
         // Device 2: 2 overdue types
         var type2Id = await CreateMaintenanceAsync(client, device2Id, 1);
         var type3Id = await CreateMaintenanceAsync(client, device2Id, 1);
-        await CreateInterventionAsync(client, type2Id, DateTime.UtcNow.AddDays(-45)); // overdue
-        await CreateInterventionAsync(client, type3Id, DateTime.UtcNow.AddDays(-50)); // overdue
+        await CreateInterventionAsync(client, type2Id, Today.AddDays(-45)); // overdue
+        await CreateInterventionAsync(client, type3Id, Today.AddDays(-50)); // overdue
 
         // Act
         var response = await client.GetAsync($"/api/v1/houses/{houseId}");

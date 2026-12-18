@@ -72,7 +72,7 @@ public class RbacPermissionTests
         // 2. Create a device
         var deviceResponse = await ownerClient.PostAsJsonAsync(
             $"/api/v1/houses/{houseId}/devices",
-            new CreateDeviceRequestDto(maintenance: null, name: "Chaudière Test", type: "Chaudière Gaz", brand: "Viessmann", model: "Vitodens 200", installDate: DateTime.UtcNow.AddYears(-2)));
+            new CreateDeviceRequestDto(maintenance: null, name: "Chaudière Test", type: "Chaudière Gaz", brand: "Viessmann", model: "Vitodens 200", installDate: Today.AddYears(-2)));
         deviceResponse.StatusCode.Should().Be(HttpStatusCode.Created);
         var device = await deviceResponse.Content.ReadAsJsonAsync<DeviceDto>();
 
@@ -86,7 +86,7 @@ public class RbacPermissionTests
         // 4. Log a maintenance instance (with cost data)
         var logResponse = await ownerClient.PostAsJsonAsync(
             $"/api/v1/maintenances/{maintenance!.Id}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddMonths(-1), cost: 150.00m, provider: "TechniGaz", notes: "Entretien annuel effectué"));
+            new CreateInterventionRequestDto(date: Today.AddMonths(-1), cost: 150.00m, provider: "TechniGaz", notes: "Entretien annuel effectué"));
         logResponse.StatusCode.Should().Be(HttpStatusCode.Created);
         var intervention = await logResponse.Content.ReadAsJsonAsync<InterventionDto>();
 
@@ -406,7 +406,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.OwnerClient.PostAsJsonAsync(
             $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By Owner"));
+            new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "TestProvider", notes: "By Owner"));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -416,7 +416,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabRWClient.PostAsJsonAsync(
             $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By CollabRW"));
+            new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "TestProvider", notes: "By CollabRW"));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -426,7 +426,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabROClient.PostAsJsonAsync(
             $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By CollabRO"));
+            new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "TestProvider", notes: "By CollabRO"));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -437,7 +437,7 @@ public class RbacPermissionTests
         // Tenant has canLogInterventions=true by default
         var response = await ctx.TenantClient.PostAsJsonAsync(
             $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "By Tenant"));
+            new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "TestProvider", notes: "By Tenant"));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
@@ -458,7 +458,7 @@ public class RbacPermissionTests
         // Tenant tries to log — should fail
         var response = await ctx.TenantClient.PostAsJsonAsync(
             $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "TestProvider", notes: "Blocked Tenant"));
+            new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "TestProvider", notes: "Blocked Tenant"));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -531,7 +531,7 @@ public class RbacPermissionTests
         // stored nor echoed back.
         var log = await ctx.TenantClient.PostAsJsonAsync(
             $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.Date, cost: 500m, provider: "TenantProv", notes: "Par le locataire"));
+            new CreateInterventionRequestDto(date: Today, cost: 500m, provider: "TenantProv", notes: "Par le locataire"));
         log.StatusCode.Should().Be(HttpStatusCode.Created);
         var returned = await log.Content.ReadAsJsonAsync<InterventionDto>();
         returned!.Cost.Should().BeNull();
@@ -546,25 +546,24 @@ public class RbacPermissionTests
     }
 
     [Fact]
-    public async Task MaintenanceRecord_CreateAndEditResponses_CarryTheDateAsUtcMidnight()
+    public async Task MaintenanceRecord_CreateAndEditResponses_CarryTheDateAsACalendarDay()
     {
         var ctx = await SetupFullHouseAsync();
 
-        // Conventions: a calendar day always travels as yyyy-MM-ddT00:00:00Z — reads did, the
-        // create / edit responses echoed an unspecified-kind value without the Z.
+        // Conventions: a calendar day travels as yyyy-MM-dd, with no time and no time zone, in every response.
         var log = await ctx.OwnerClient.PostAsJsonAsync(
             $"/api/v1/maintenances/{ctx.MaintenanceId}/interventions",
             new { date = "2026-01-15" });
         log.StatusCode.Should().Be(HttpStatusCode.Created);
         var created = System.Text.Json.JsonDocument.Parse(await log.Content.ReadAsStringAsync()).RootElement;
-        created.GetProperty("date").GetString().Should().Be("2026-01-15T00:00:00Z");
+        created.GetProperty("date").GetString().Should().Be("2026-01-15");
 
         var edit = await ctx.OwnerClient.PutAsJsonAsync(
             $"/api/v1/interventions/{created.GetProperty("id").GetString()}",
             new { date = "2026-01-10" });
         edit.StatusCode.Should().Be(HttpStatusCode.OK);
         System.Text.Json.JsonDocument.Parse(await edit.Content.ReadAsStringAsync()).RootElement
-            .GetProperty("date").GetString().Should().Be("2026-01-10T00:00:00Z");
+            .GetProperty("date").GetString().Should().Be("2026-01-10");
     }
 
     [Fact]

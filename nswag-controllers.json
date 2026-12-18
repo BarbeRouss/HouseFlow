@@ -29,7 +29,7 @@
       "generateResponseClasses": false,
       "namespace": "HouseFlow.API.Generated",
       "requiredPropertiesMustBeDefined": true,
-      "dateType": "System.DateTime",
+      "dateType": "System.DateOnly",
       "anyType": "object",
       "dateTimeType": "System.DateTime",
       "timeType": "System.TimeSpan",

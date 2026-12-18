@@ -387,10 +387,12 @@ test.describe('Maintenance on the device page (P10)', () => {
     await createType(request, s, deviceId, { name: 'Entretien annuel' }); // « Après la dernière fois », unchanged
     await openDevice(page, s, deviceId);
 
-    // Today in Paris, and the 1st of this month / of the next one (UTC midnights, as the API returns them).
-    const [y, m, d] = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Paris' }).split('-').map(Number);
+    // Today as the browser sees it (the date the app sends as `today`), and the 1st of this month / of the next one
+    // (calendar days, as the API returns them: yyyy-MM-dd).
+    const now = new Date();
+    const [y, m, d] = [now.getFullYear(), now.getMonth() + 1, now.getDate()];
     const first = (offset: number) => new Date(Date.UTC(y, m - 1 + offset, 1));
-    const iso = (date: Date) => date.toISOString().replace('.000Z', 'Z');
+    const iso = (date: Date) => date.toISOString().slice(0, 10);
     const dueFromApi = async () => {
       const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
         headers: { Authorization: `Bearer ${s.token}` },

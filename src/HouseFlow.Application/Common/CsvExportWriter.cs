@@ -321,6 +321,9 @@ public static class CsvExportWriter
     }
 
     private static string F(Guid value) => value.ToString();
+    // Calendar days (install date, intervention date): yyyy-MM-dd, no time, no time zone.
+    private static string? F(DateOnly? value) => value?.ToString(BusinessDates.Format, CultureInfo.InvariantCulture);
+    private static string F(DateOnly value) => value.ToString(BusinessDates.Format, CultureInfo.InvariantCulture);
     private static string? F(DateTime? value) => value?.ToString("O", CultureInfo.InvariantCulture);
     private static string F(DateTime value) => value.ToString("O", CultureInfo.InvariantCulture);
     private static string? F(decimal? value) => value?.ToString(CultureInfo.InvariantCulture);

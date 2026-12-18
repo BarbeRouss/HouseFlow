@@ -15,8 +15,8 @@ namespace HouseFlow.Infrastructure.Seeding;
 /// #435 — static, deterministic dataset of the demo account (<see cref="AdminBootstrap.DemoEmail"/>) shown on
 /// previews, staging and preprod (<c>DEMO_MODE=true</c>, never in production).
 /// <list type="bullet">
-///   <item><b>Relative dates</b>: everything is expressed from the single seed day <c>D</c> (Europe/Paris, from the
-///   injected <see cref="TimeProvider"/>), so another seed day gives other dates but the same statuses and gaps.
+///   <item><b>Relative dates</b>: everything is expressed from the single seed day <c>D</c> (the UTC day of the
+///   injected <see cref="TimeProvider"/>: a job has no browser to ask), so another seed day gives other dates but the same statuses and gaps.
 ///   Record dates are derived from the <i>targeted due date</i> (<c>(D + gap) − period</c>), not the other way
 ///   round. Calendar months are not reversible at month ends: a gap may then vary by one day, a status never.</item>
 ///   <item><b>No randomness</b>: every id is a constant; the only non-deterministic value is the BCrypt salt of the
@@ -64,7 +64,7 @@ public class DemoDataSeeder
         if (await _context.Users.AnyAsync(u => u.Email == AdminBootstrap.DemoEmail, cancellationToken)) return false;
 
         var now = _timeProvider.GetUtcNow().UtcDateTime;
-        var today = ParisClock.Today(_timeProvider); // D, read once
+        var today = BusinessDates.UtcDay(_timeProvider.GetUtcNow()); // D, read once
 
         _context.Users.Add(new User
         {
@@ -81,7 +81,7 @@ public class DemoDataSeeder
         AddHouse(SpaHouseId, SpaMemberId, "Chalet de Spa", HouseColors.Orange, now);
 
         // Due in D + gap: last record = (D + gap) − period.
-        DateTime LastFor(int gapDays, int periodMonths) => today.AddDays(gapDays).AddMonths(-periodMonths);
+        DateOnly LastFor(int gapDays, int periodMonths) => today.AddDays(gapDays).AddMonths(-periodMonths);
 
         // ── Maison de Namur ──────────────────────────────────────────────────────────────────────
         var boilerLast = LastFor(12, 12); // due D + 12 → À faire
@@ -125,7 +125,7 @@ public class DemoDataSeeder
         // « Je ne sais pas »: no record, R2 baseline = creation + 30 days (D + 30 → À faire).
         AddDevice(7, SpaHouseId, "Climatisation", "Climatisation", null, null, now,
             AddType(7, "Nettoyage des filtres", 12, now, notes: null,
-                baseline: _calculator.NoHistoryBaseline(now, olderThanKnown: false)));
+                baseline: _calculator.NoHistoryBaseline(today, olderThanKnown: false)));
 
         AddDevice(8, SpaHouseId, "Pompe hydrophore", "Pompe hydrophore", "Grundfos", "JP", now,
             AddType(8, "Contrôle de pression", 6, now, notes: null,
@@ -140,7 +140,7 @@ public class DemoDataSeeder
         return true;
     }
 
-    private sealed record Record(DateTime Date, decimal? Cost, string? Provider, string? Notes);
+    private sealed record Record(DateOnly Date, decimal? Cost, string? Provider, string? Notes);
 
     private void AddHouse(Guid houseId, Guid memberId, string name, string colorKey, DateTime now)
     {
@@ -179,7 +179,7 @@ public class DemoDataSeeder
         AddType(n, name, intervalMonths, now, notes, baseline: null, records);
 
     private Maintenance AddType(
-        int n, string name, int? intervalMonths, DateTime now, string? notes, DateTime? baseline, params Record[] records)
+        int n, string name, int? intervalMonths, DateTime now, string? notes, DateOnly? baseline, params Record[] records)
     {
         var type = new Maintenance
         {
@@ -197,11 +197,11 @@ public class DemoDataSeeder
             {
                 Id = Fixed(0x500 + n, i + 1),
                 MaintenanceId = type.Id,
-                Date = ParisClock.AsDate(record.Date),
+                Date = record.Date,
                 Cost = record.Cost,
                 Provider = record.Provider,
                 Notes = record.Notes,
-                CreatedAt = ParisClock.AsDate(record.Date)
+                CreatedAt = record.Date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
             });
         }
         return type;

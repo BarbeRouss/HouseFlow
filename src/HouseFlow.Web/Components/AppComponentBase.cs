@@ -29,9 +29,9 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
     protected string FormatMonthYear(string? iso) =>
         DateFormatter.ParseDate(iso) is { } d ? DateFormatter.MonthYear(d, Loc.Locale) : iso ?? "";
 
-    /// <summary>R4 relative label against today (Europe/Paris): "en retard de 24 j", "aujourd'hui", "dans 12 j", "mars 2027".</summary>
+    /// <summary>R4 relative label against today (the user's date): "en retard de 24 j", "aujourd'hui", "dans 12 j", "mars 2027".</summary>
     protected string RelativeDate(DateOnly due) =>
-        DateFormatter.Relative(due, ParisClock.Today, Loc.Locale, (k, a) => Loc.T(k, a));
+        DateFormatter.Relative(due, ClientDate.Today, Loc.Locale, (k, a) => Loc.T(k, a));
 
     protected string RelativeDate(string? iso) =>
         DateFormatter.ParseDate(iso) is { } d ? RelativeDate(d) : iso ?? "";

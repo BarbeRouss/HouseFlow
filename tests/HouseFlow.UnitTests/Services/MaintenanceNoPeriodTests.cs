@@ -4,7 +4,7 @@ using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Services;
 using HouseFlow.Core.Entities;
 using HouseFlow.Infrastructure.Data;
-using HouseFlow.UnitTests.Validation;
+using HouseFlow.UnitTests.Common;
 using Microsoft.EntityFrameworkCore;
 
 namespace HouseFlow.UnitTests.Services;
@@ -15,22 +15,21 @@ namespace HouseFlow.UnitTests.Services;
 /// </summary>
 public class MaintenanceNoPeriodTests
 {
-    // 2026-06-15 10:00 UTC = 12:00 in Paris.
-    private static readonly FixedTimeProvider Clock = new(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero));
-    private readonly MaintenanceCalculatorService _sut = new(Clock);
+    // « Today » is 2026-06-15, as sent by the caller.
+    private readonly MaintenanceCalculatorService _sut = new(new FixedBusinessDate(new DateOnly(2026, 6, 15)));
 
-    // The services stamp CreatedAt / baselines with the system clock: their tests use the system clock too.
-    private readonly MaintenanceCalculatorService _real = new();
+    // The services stamp CreatedAt / baselines with the system clock: their tests use the system's UTC day as « today » too.
+    private readonly MaintenanceCalculatorService _real = new(new FixedBusinessDate(DateOnly.FromDateTime(DateTime.UtcNow)));
 
     private static readonly LastInterventionDto Older = new(null, LastInterventionKind.Older, null, null);
     private static readonly LastInterventionDto Unknown = new(null, LastInterventionKind.Unknown, null, null);
 
-    private static DateTime Date(int y, int m, int d) => new(y, m, d, 0, 0, 0, DateTimeKind.Utc);
+    private static DateOnly Date(int y, int m, int d) => new(y, m, d);
 
     private static MaintenanceSnapshot Snapshot(
-        int? intervalMonths, DateTime? last = null, DateTime? baseline = null, string name = "Type") =>
+        int? intervalMonths, DateOnly? last = null, DateOnly? baseline = null, string name = "Type") =>
         new(Guid.NewGuid(), name, intervalMonths, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(),
-            Date(2026, 1, 1), baseline, last);
+            new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc), baseline, last);
 
     #region Schedule
 
@@ -206,7 +205,7 @@ public class MaintenanceNoPeriodTests
     private async Task<MaintenanceWithStatusDto> ReadAsync(Guid maintenanceId) =>
         (await CreateService().GetDeviceMaintenancesAsync(_deviceId, _ownerId)).Single(t => t.Id == maintenanceId);
 
-    private async Task LogAsync(Guid maintenanceId, DateTime date) =>
+    private async Task LogAsync(Guid maintenanceId, DateOnly date) =>
         await CreateService().CreateInterventionAsync(maintenanceId, new CreateInterventionRequestDto(date: date, cost: null, provider: null, notes: null), _ownerId);
 
     [Fact]
@@ -366,7 +365,7 @@ public class MaintenanceNoPeriodTests
         await UpdateAsync(created.Id, 12, last: Older);
 
         var stored = await StoredAsync(created.Id);
-        stored.BaselineDueDate.Should().Be(ParisClock.DateOf(stored.CreatedAt));
+        stored.BaselineDueDate.Should().Be(DateOnly.FromDateTime(stored.CreatedAt));
     }
 
     [Fact]
@@ -384,7 +383,7 @@ public class MaintenanceNoPeriodTests
 
     private const string MaintenanceFactoryNote = "Date approximative (mois)";
 
-    private static LastInterventionDto OnDay(DateTime day) => new(day, LastInterventionKind.Date, null, null);
+    private static LastInterventionDto OnDay(DateOnly day) => new(day, LastInterventionKind.Date, null, null);
 
     [Fact]
     public async Task Create_DateChoice_CreatesTheRecordOnTheExactDay_WithoutNote_AndNoBaseline()
@@ -403,7 +402,7 @@ public class MaintenanceNoPeriodTests
     [Fact]
     public async Task Create_DateChoice_FixedDate_DueIsTheNextGridOccurrenceAfterTheDay()
     {
-        var day = new DateTime(2025, 5, 10, 0, 0, 0, DateTimeKind.Utc); // nearest to the 1 May occurrence, which it covers
+        var day = Date(2025, 5, 10); // nearest to the 1 May occurrence, which it covers
 
         var created = await CreateAsync(1, mode: ScheduleMode.FixedDate, anchorDay: 1, last: OnDay(day));
 
@@ -469,7 +468,7 @@ public class MaintenanceNoPeriodTests
         var read = await ReadAsync(created.Id);
         read.ScheduleMode.Should().Be(ScheduleMode.FixedDate);
         var from = _real.Today.AddDays(30); // « Je ne sais pas »: first occurrence on or after today + 30 days
-        read.NextDueDate.Should().Be(from.Day == 1 ? from : new DateTime(from.Year, from.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(1));
+        read.NextDueDate.Should().Be(from.Day == 1 ? from : new DateOnly(from.Year, from.Month, 1).AddMonths(1));
     }
 
     [Fact]
@@ -501,7 +500,7 @@ public class MaintenanceNoPeriodTests
         await UpdateAsync(created.Id, default, last: Older);
 
         var stored = await StoredAsync(created.Id);
-        stored.BaselineDueDate.Should().Be(ParisClock.DateOf(stored.CreatedAt));
+        stored.BaselineDueDate.Should().Be(DateOnly.FromDateTime(stored.CreatedAt));
     }
 
     [Fact]

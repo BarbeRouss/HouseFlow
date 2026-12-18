@@ -155,7 +155,7 @@ public class MaintenancesTests
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log maintenance today
-        var logDate = DateTime.UtcNow;
+        var logDate = Today;
         var logRequest = new CreateInterventionRequestDto(date: logDate, cost: 100m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
@@ -169,7 +169,7 @@ public class MaintenancesTests
         type.IntervalMonths.Should().Be(18);
         type.NextDueDate.Should().NotBe(default);
         // Next due should be 18 calendar months after the record
-        type.NextDueDate!.Value.Date.Should().Be(logDate.Date.AddMonths(18));
+        type.NextDueDate!.Value.Should().Be(logDate.AddMonths(18));
         type.Status.Should().Be("up_to_date");
     }
 
@@ -188,7 +188,7 @@ public class MaintenancesTests
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log maintenance 3 months ago (should be overdue with a 2-month interval)
-        var logDate = DateTime.UtcNow.AddMonths(-3);
+        var logDate = Today.AddMonths(-3);
         var logRequest = new CreateInterventionRequestDto(date: logDate, cost: 100m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
@@ -199,7 +199,7 @@ public class MaintenancesTests
         // Assert
         var type = types!.First(t => t.Id == createdType.Id);
         type.Status.Should().Be("overdue");
-        type.NextDueDate!.Value.Date.Should().Be(logDate.Date.AddMonths(2));
+        type.NextDueDate!.Value.Should().Be(logDate.AddMonths(2));
     }
 
     #region Get Maintenance Types Tests
@@ -232,7 +232,7 @@ public class MaintenancesTests
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log a maintenance (today) to make it up_to_date
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "Technicien", notes: "RAS");
+        var logRequest = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "Technicien", notes: "RAS");
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
@@ -263,7 +263,7 @@ public class MaintenancesTests
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log a maintenance from 20 days ago (within the month, so should be pending soon)
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-20), cost: 50m, provider: null, notes: null);
+        var logRequest = new CreateInterventionRequestDto(date: Today.AddDays(-20), cost: 50m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
@@ -291,7 +291,7 @@ public class MaintenancesTests
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log a maintenance from 60 days ago (should be overdue for monthly)
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-60), cost: 50m, provider: null, notes: null);
+        var logRequest = new CreateInterventionRequestDto(date: Today.AddDays(-60), cost: 50m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
@@ -369,7 +369,7 @@ public class MaintenancesTests
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log maintenance today
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: null, notes: null);
+        var logRequest = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Get current next due date (should be ~1 year from now)
@@ -425,7 +425,7 @@ public class MaintenancesTests
         var createdType = await createResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log a maintenance instance
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "Test Provider", notes: "Test Notes");
+        var logRequest = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "Test Provider", notes: "Test Notes");
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act

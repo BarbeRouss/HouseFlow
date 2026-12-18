@@ -9,6 +9,9 @@ namespace HouseFlow.IntegrationTests;
 /// </summary>
 public static class TestHelpers
 {
+    /// <summary>The UTC day of the server clock: what the API takes as « today » when a request carries no <c>today</c> (#480).</summary>
+    public static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow);
+
     /// <summary>
     /// JSON serializer options configured to match the API's configuration.
     /// Includes JsonStringEnumConverter to properly deserialize enum values.

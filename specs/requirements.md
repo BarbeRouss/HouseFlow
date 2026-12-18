@@ -174,8 +174,15 @@ Règles de « À date fixe » :
 - **À faire** : échéance dans la fenêtre « à faire », soit 10 % de la période de l'entretien (3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois ; minimum 1 jour)
 - **À jour** : échéance au-delà de cette fenêtre
 
-Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent. Le jour de
-référence est celui de Europe/Paris.
+Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent.
+
+**Dates sans fuseau (R1).** Une date d'échéance ou d'intervention (et la date d'installation d'un appareil) est un
+**jour de calendrier sans heure ni fuseau** : elle ne se décale jamais. « Aujourd'hui » est la **date locale de
+l'utilisateur**, calculée par son navigateur et envoyée à l'API (paramètre `today`) : le jour change à minuit chez
+l'utilisateur, pas à minuit UTC. Deux utilisateurs de fuseaux différents voient donc le même entretien passer « en
+retard » à des heures différentes ; c'est assumé. Un client sans navigateur (clé API, MCP, tâches planifiées, démo)
+n'envoie pas `today` : l'API prend la date UTC du jour, et refuse (400) une valeur à plus de 2 jours de cette date. Les
+instants réels (création, connexion, journaux) restent en UTC, avec leur heure.
 
 Un entretien **sans période** n'a pas de statut : il est ignoré par le statut d'un appareil, d'une maison et de
 l'icône de l'app, par leurs compteurs (en retard / à faire / à jour) et par l'accueil. Un appareil, une maison ou une

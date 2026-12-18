@@ -48,7 +48,7 @@
         <div class="min-w-0">
             <label class="hf-label" for="device-install-date">@T("devices.fieldInstallDate") <span class="hf-optional">@T("devices.optional")</span></label>
             <input id="device-install-date" type="date" lang="@Locale" class="hf-input" data-testid="device-install-date"
-                   max="@ParisClock.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
+                   max="@ClientDate.Today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)"
                    @bind="_installDate" />
         </div>
     </div>

@@ -521,7 +521,7 @@ namespace HouseFlow.Contracts
     }
 
     /// <summary>
-    /// Statut R1 (dates évaluées à Europe/Paris) :
+    /// Statut R1 (dates évaluées à la date `today` de l'appelant, voir Conventions) :
     /// <br/>- overdue : En retard (`nextDueDate &lt; aujourd'hui`)
     /// <br/>- pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
     /// <br/>- up_to_date : À jour (`nextDueDate &gt; aujourd'hui + fenêtre`)
@@ -794,7 +794,7 @@ namespace HouseFlow.Contracts
     public partial class CreateDeviceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateDeviceRequest(string? @brand, System.DateTime? @installDate, CreateMaintenanceRequest? @maintenance, string? @model, string @name, string @type)
+        public CreateDeviceRequest(string? @brand, System.DateOnly? @installDate, CreateMaintenanceRequest? @maintenance, string? @model, string @name, string @type)
         {
             this.Name = @name;
             this.Type = @type;
@@ -825,11 +825,10 @@ namespace HouseFlow.Contracts
         public string? Model { get; }
 
         /// <summary>
-        /// Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+        /// Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("installDate")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
-        public System.DateTime? InstallDate { get; }
+        public System.DateOnly? InstallDate { get; }
 
         /// <summary>
         /// Type d'entretien par défaut à créer avec l'appareil (catalogue M2/P06, ex.
@@ -860,7 +859,7 @@ namespace HouseFlow.Contracts
     public partial class UpdateDeviceRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateDeviceRequest(string? @brand, System.DateTime? @installDate, string? @model, string? @name, string? @type)
+        public UpdateDeviceRequest(string? @brand, System.DateOnly? @installDate, string? @model, string? @name, string? @type)
         {
             this.Name = @name;
             this.Type = @type;
@@ -885,11 +884,10 @@ namespace HouseFlow.Contracts
         public string? Model { get; }
 
         /// <summary>
-        /// Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+        /// Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("installDate")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
-        public System.DateTime? InstallDate { get; }
+        public System.DateOnly? InstallDate { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -906,7 +904,7 @@ namespace HouseFlow.Contracts
     public partial class Device
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public Device(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateTime? @installDate, string? @model, string? @name, string? @type)
+        public Device(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, string? @model, string? @name, string? @type)
         {
             this.Id = @id;
             this.Name = @name;
@@ -934,10 +932,10 @@ namespace HouseFlow.Contracts
         public string? Model { get; }
 
         /// <summary>
-        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+        /// Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("installDate")]
-        public System.DateTime? InstallDate { get; }
+        public System.DateOnly? InstallDate { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("houseId")]
         public System.Guid? HouseId { get; }
@@ -963,7 +961,7 @@ namespace HouseFlow.Contracts
     public partial class DeviceSummary : Device
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateTime? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateTime? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, string? @type, int? @upToDateCount)
+        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, string? @type, int? @upToDateCount)
             : base(brand, createdAt, houseId, id, installDate, model, name, type)
         {
             this.Score = @score;
@@ -1015,10 +1013,10 @@ namespace HouseFlow.Contracts
         public int? MaintenancesCount { get; }
 
         /// <summary>
-        /// Jour calendaire, minuit UTC. Échéance de l'entretien le plus urgent (ligne C4 de P09, R4) ; null sans type d'entretien
+        /// Jour calendaire `yyyy-MM-dd`. Échéance de l'entretien le plus urgent (ligne C4 de P09, R4) ; null sans type d'entretien
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
-        public System.DateTime? NextDueDate { get; }
+        public System.DateOnly? NextDueDate { get; }
 
         /// <summary>
         /// Nom de l'entretien le plus urgent (sous-titre C4 si en retard / à faire) ; null sans type d'entretien
@@ -1035,7 +1033,7 @@ namespace HouseFlow.Contracts
     public partial class DeviceDetail : DeviceSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateTime? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateTime? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
+        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
             : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, overdueCount, pendingCount, score, status, type, upToDateCount)
         {
             this.HouseName = @houseName;
@@ -1165,7 +1163,7 @@ namespace HouseFlow.Contracts
     /// <summary>
     /// Choix « Dernière intervention » à la création d'un appareil ou d'un type (R2) :
     /// <br/>- `Date` (+ `date`) : un enregistrement est créé à la date exacte donnée, sans note ; l'échéance en
-    /// <br/>  découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (fuseau Europe/Paris) :
+    /// <br/>  découle. `date` obligatoire (400 si absente), entre 1900-01-01 et aujourd'hui (`today` de l'appelant) :
     /// <br/>  une date future ou antérieure à 1900 est refusée (400). C'est le choix proposé par l'interface.
     /// <br/>- `Unknown` (« Je ne sais pas ») : aucun enregistrement, échéance = création + 30 jours.
     /// <br/>- `Month` (+ `year`, `month`) : un enregistrement est créé au 1er du mois choisi, avec la
@@ -1182,7 +1180,7 @@ namespace HouseFlow.Contracts
     public partial class LastIntervention
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public LastIntervention(System.DateTime? @date, LastInterventionKind @kind, int? @month, int? @year)
+        public LastIntervention(System.DateOnly? @date, LastInterventionKind @kind, int? @month, int? @year)
         {
             this.Kind = @kind;
             this.Date = @date;
@@ -1199,8 +1197,7 @@ namespace HouseFlow.Contracts
         /// Jour calendaire `yyyy-MM-dd` de la dernière intervention (kind `Date`, voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("date")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
-        public System.DateTime? Date { get; }
+        public System.DateOnly? Date { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("year")]
         [System.ComponentModel.DataAnnotations.Range(1900, int.MaxValue)]
@@ -1428,7 +1425,7 @@ namespace HouseFlow.Contracts
     public partial class MaintenanceWithStatus : Maintenance
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, System.Guid? @deviceId, System.Guid? @id, int? @intervalMonths, System.DateTime? @lastInterventionDate, string? @name, System.DateTime? @nextDueDate, string? @notes, MaintenanceScheduleMode? @scheduleMode, MaintenanceWithStatusStatus? @status)
+        public MaintenanceWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, System.Guid? @deviceId, System.Guid? @id, int? @intervalMonths, System.DateOnly? @lastInterventionDate, string? @name, System.DateOnly? @nextDueDate, string? @notes, MaintenanceScheduleMode? @scheduleMode, MaintenanceWithStatusStatus? @status)
             : base(anchorDay, anchorMonth, anchorYear, createdAt, deviceId, id, intervalMonths, name, notes, scheduleMode)
         {
             this.Status = @status;
@@ -1444,19 +1441,19 @@ namespace HouseFlow.Contracts
         public MaintenanceWithStatusStatus? Status { get; }
 
         /// <summary>
-        /// Date de la dernière intervention (null sans historique). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+        /// Date de la dernière intervention (null sans historique). Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("lastInterventionDate")]
-        public System.DateTime? LastInterventionDate { get; }
+        public System.DateOnly? LastInterventionDate { get; }
 
         /// <summary>
-        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois ; sans
+        /// Jour calendaire `yyyy-MM-dd` (voir Conventions). Prochaine échéance (R2) : dernière intervention + `intervalMonths` mois ; sans
         /// <br/>historique, création + 30 jours (« Je ne sais pas ») ou date de création
         /// <br/>(« Plus ancien »). Nulle **seulement** si `intervalMonths` est nul (« Sans période »).
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
-        public System.DateTime? NextDueDate { get; }
+        public System.DateOnly? NextDueDate { get; }
 
     }
 
@@ -1470,7 +1467,7 @@ namespace HouseFlow.Contracts
     public partial class CreateInterventionRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateInterventionRequest(decimal? @cost, System.DateTime @date, string? @notes, string? @provider)
+        public CreateInterventionRequest(decimal? @cost, System.DateOnly @date, string? @notes, string? @provider)
         {
             this.Date = @date;
             this.Cost = @cost;
@@ -1479,12 +1476,11 @@ namespace HouseFlow.Contracts
         }
 
         /// <summary>
-        /// Date de l'intervention, pas dans le futur (Europe/Paris). Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+        /// Date de l'intervention, pas dans le futur (`today` de l'appelant). Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("date")]
         [System.ComponentModel.DataAnnotations.Required(AllowEmptyStrings = true)]
-        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
-        public System.DateTime Date { get; }
+        public System.DateOnly Date { get; }
 
         /// <summary>
         /// Coût de l'entretien en euros
@@ -1529,7 +1525,7 @@ namespace HouseFlow.Contracts
     public partial class UpdateInterventionRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public UpdateInterventionRequest(decimal? @cost, System.DateTime? @date, string? @notes, string? @provider)
+        public UpdateInterventionRequest(decimal? @cost, System.DateOnly? @date, string? @notes, string? @provider)
         {
             this.Date = @date;
             this.Cost = @cost;
@@ -1538,11 +1534,10 @@ namespace HouseFlow.Contracts
         }
 
         /// <summary>
-        /// Pas dans le futur (Europe/Paris). Omise ou null = conservée. Jour calendaire, `yyyy-MM-dd` ou `yyyy-MM-ddT00:00:00Z` (voir Conventions)
+        /// Pas dans le futur (`today` de l'appelant). Omise ou null = conservée. Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("date")]
-        [System.Text.Json.Serialization.JsonConverter(typeof(DateFormatConverter))]
-        public System.DateTime? Date { get; }
+        public System.DateOnly? Date { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("cost")]
         [System.ComponentModel.DataAnnotations.Range(typeof(decimal), "0", "79228162514264337593543950335")]
@@ -1571,7 +1566,7 @@ namespace HouseFlow.Contracts
     public partial class Intervention
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public Intervention(decimal? @cost, System.DateTime? @createdAt, System.DateTime? @date, System.Guid? @id, System.Guid? @maintenanceId, string? @maintenanceName, string? @notes, string? @provider)
+        public Intervention(decimal? @cost, System.DateTime? @createdAt, System.DateOnly? @date, System.Guid? @id, System.Guid? @maintenanceId, string? @maintenanceName, string? @notes, string? @provider)
         {
             this.Id = @id;
             this.Date = @date;
@@ -1587,10 +1582,10 @@ namespace HouseFlow.Contracts
         public System.Guid? Id { get; }
 
         /// <summary>
-        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+        /// Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("date")]
-        public System.DateTime? Date { get; }
+        public System.DateOnly? Date { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("cost")]
         public decimal? Cost { get; }
@@ -1665,7 +1660,7 @@ namespace HouseFlow.Contracts
     public partial class DueDate
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DueDate(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogInterventions, Capabilities? @capabilities, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, int? @intervalMonths, System.DateTime? @lastInterventionDate, System.Guid? @maintenanceId, string? @maintenanceName, System.DateTime? @nextDueDate, string? @notes, DueDateScheduleMode? @scheduleMode, DueDateStatus? @status)
+        public DueDate(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogInterventions, Capabilities? @capabilities, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, int? @intervalMonths, System.DateOnly? @lastInterventionDate, System.Guid? @maintenanceId, string? @maintenanceName, System.DateOnly? @nextDueDate, string? @notes, DueDateScheduleMode? @scheduleMode, DueDateStatus? @status)
         {
             this.MaintenanceId = @maintenanceId;
             this.MaintenanceName = @maintenanceName;
@@ -1716,16 +1711,16 @@ namespace HouseFlow.Contracts
         public DueDateStatus? Status { get; }
 
         /// <summary>
-        /// Jamais nulle (R2). Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+        /// Jamais nulle (R2). Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
-        public System.DateTime? NextDueDate { get; }
+        public System.DateOnly? NextDueDate { get; }
 
         /// <summary>
-        /// Jour calendaire, minuit UTC (`yyyy-MM-ddT00:00:00Z`, voir Conventions)
+        /// Jour calendaire `yyyy-MM-dd` (voir Conventions)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("lastInterventionDate")]
-        public System.DateTime? LastInterventionDate { get; }
+        public System.DateOnly? LastInterventionDate { get; }
 
         /// <summary>
         /// Nombre de mois calendaires entre deux échéances (jamais nul dans une échéance à traiter).
@@ -3408,26 +3403,6 @@ namespace HouseFlow.Contracts
         [System.Runtime.Serialization.EnumMember(Value = @"system")]
         System = 2,
 
-    }
-
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    internal class DateFormatConverter : System.Text.Json.Serialization.JsonConverter<System.DateTime>
-    {
-        public override System.DateTime Read(ref System.Text.Json.Utf8JsonReader reader, System.Type typeToConvert, System.Text.Json.JsonSerializerOptions options)
-        {
-            var dateTime = reader.GetString();
-            if (dateTime == null)
-            {
-                throw new System.Text.Json.JsonException("Unexpected JsonTokenType.Null");
-            }
-
-            return System.DateTime.Parse(dateTime);
-        }
-
-        public override void Write(System.Text.Json.Utf8JsonWriter writer, System.DateTime value, System.Text.Json.JsonSerializerOptions options)
-        {
-            writer.WriteStringValue(value.ToString("yyyy-MM-dd"));
-        }
     }
 
 

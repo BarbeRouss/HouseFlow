@@ -246,7 +246,7 @@
 
     /// <summary>P02 panel cards: the DemoData tasks (same data as the P01 preview).</summary>
     private IEnumerable<MaintenanceRowItem> PanelTasks =>
-        HouseFlow.Web.Features.Shared.DemoData.Build(ParisClock.Today, key => T(key)).Tasks.Select(x => MaintenanceRowItem.From(x));
+        HouseFlow.Web.Features.Shared.DemoData.Build(ClientDate.Today, key => T(key)).Tasks.Select(x => MaintenanceRowItem.From(x));
 
     /// <summary>« En retard de 8 j », « Dans 12 j »: capital at the start (specs/ux C3).</summary>
     private string Due(MaintenanceRowItem task) => DueLabel(task.NextDueDate);

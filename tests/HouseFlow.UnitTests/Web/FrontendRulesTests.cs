@@ -115,8 +115,9 @@ public class FrontendRulesTests
     [Theory]
     [InlineData("2026-10-08", 2026, 10, 8)]
     [InlineData("2026-10-08T00:00:00Z", 2026, 10, 8)]
-    [InlineData("2026-10-07T22:30:00Z", 2026, 10, 8)] // 00:30 in Paris (UTC+2)
-    public void ParseDate_ReturnsTheParisCalendarDate(string value, int y, int m, int d)
+    [InlineData("2026-10-07T22:30:00Z", 2026, 10, 7)] // a date is read by its date part: no time-zone conversion
+    [InlineData("2026-10-08T23:59:59+02:00", 2026, 10, 8)]
+    public void ParseDate_ReturnsTheCalendarDay_WithoutAnyTimeZoneConversion(string value, int y, int m, int d)
     {
         DateFormatter.ParseDate(value).Should().Be(new DateOnly(y, m, d));
     }
@@ -129,11 +130,20 @@ public class FrontendRulesTests
     }
 
     [Fact]
-    public void ParisToday_UsesEuropeParis()
+    public void ClientToday_IsTheDateOfTheUsersOwnClock_AndGoesToTheApiAsTheTodayParameter()
     {
-        // 23:30 UTC on 30 Sept = 01:30 on 1 Oct in Paris.
-        ParisClock.ToParisDate(new DateTimeOffset(2026, 9, 30, 23, 30, 0, TimeSpan.Zero))
-            .Should().Be(new DateOnly(2026, 10, 1));
+        try
+        {
+            ClientDate.TodayOverride = () => new DateOnly(2026, 10, 1);
+
+            ClientDate.Today.Should().Be(new DateOnly(2026, 10, 1));
+            ClientDate.WithToday("/api/v1/dashboard").Should().Be("/api/v1/dashboard?today=2026-10-01");
+            ClientDate.WithToday("/api/v1/users/me/export?format=csv").Should().Be("/api/v1/users/me/export?format=csv&today=2026-10-01");
+        }
+        finally
+        {
+            ClientDate.TodayOverride = null;
+        }
     }
 
     [Fact]

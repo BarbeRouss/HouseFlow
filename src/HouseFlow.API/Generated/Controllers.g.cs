@@ -119,9 +119,13 @@ namespace HouseFlow.API.Generated
         /// Retourne toutes les maisons de l'utilisateur avec leur score de progression.
         /// <br/>Utilisé pour le dashboard principal.
         /// </remarks>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Liste des maisons avec scores</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("houses", Name = "getHouses")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HousesListResponse>> GetHouses(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HousesListResponse>> GetHouses([Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Créer une maison
@@ -144,9 +148,13 @@ namespace HouseFlow.API.Generated
         /// <br/>existe mais que l'appelant n'y a pas accès.
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Détail de la maison</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("houses/{houseId}", Name = "getHouse")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HouseDetail>> GetHouse([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HouseDetail>> GetHouse([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier une maison
@@ -183,9 +191,13 @@ namespace HouseFlow.API.Generated
         /// Retourne tous les appareils d'une maison avec leur statut.
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Liste des appareils</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("houses/{houseId}/devices", Name = "getDevices")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IEnumerable<DeviceSummary>>> GetDevices([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IEnumerable<DeviceSummary>>> GetDevices([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Ajouter un appareil
@@ -197,9 +209,13 @@ namespace HouseFlow.API.Generated
         /// <br/>transaction, en appliquant la « dernière intervention » (R2).
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Appareil créé</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("houses/{houseId}/devices", Name = "createDevice")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Device>> CreateDevice([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateDeviceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Device>> CreateDevice([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateDeviceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Détail d'un appareil
@@ -208,9 +224,13 @@ namespace HouseFlow.API.Generated
         /// Retourne les détails d'un appareil avec ses types d'entretien et leur statut.
         /// </remarks>
         /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Détail de l'appareil</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}", Name = "getDevice")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<DeviceDetail>> GetDevice([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<DeviceDetail>> GetDevice([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier un appareil
@@ -247,9 +267,13 @@ namespace HouseFlow.API.Generated
         /// Retourne les types d'entretien définis pour un appareil.
         /// </remarks>
         /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Liste des types d'entretien</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/maintenances", Name = "getMaintenances")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IEnumerable<MaintenanceWithStatus>>> GetMaintenances([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IEnumerable<MaintenanceWithStatus>>> GetMaintenances([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Ajouter un type d'entretien
@@ -259,9 +283,13 @@ namespace HouseFlow.API.Generated
         /// <br/>collaborateur RW). `lastIntervention` applique la règle R2 (voir `LastIntervention`).
         /// </remarks>
         /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Type d'entretien créé</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/maintenances", Name = "createMaintenance")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Maintenance>> CreateMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Maintenance>> CreateMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier un type d'entretien
@@ -282,9 +310,13 @@ namespace HouseFlow.API.Generated
         /// <br/>avec période et sans aucun enregistrement (400 sinon).
         /// </remarks>
         /// <param name="maintenanceId">ID du type d'entretien (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Type modifié</returns>
         [Microsoft.AspNetCore.Mvc.HttpPut, Microsoft.AspNetCore.Mvc.Route("maintenances/{maintenanceId}", Name = "updateMaintenance")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Maintenance>> UpdateMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Maintenance>> UpdateMaintenance([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateMaintenanceRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Supprimer un type d'entretien
@@ -309,9 +341,13 @@ namespace HouseFlow.API.Generated
         /// <br/>- `nextTask` : le prochain entretien à jour, celui dont l'échéance est la plus proche, pour l'état
         /// <br/>  « Tout est à jour · Prochain : … » ; null s'il n'y en a aucun.
         /// </remarks>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Données de l'accueil</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("dashboard", Name = "getDashboard")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Dashboard>> GetDashboard(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Dashboard>> GetDashboard([Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Liste des entretiens à venir (échéances)
@@ -321,10 +357,14 @@ namespace HouseFlow.API.Generated
         /// <br/>pour l'ensemble des maisons et appareils de l'utilisateur, triées par échéance
         /// <br/>croissante (les retards d'abord). Préférer `GET /dashboard` pour l'accueil.
         /// </remarks>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <param name="limit">Nombre maximum de tâches à retourner</param>
         /// <returns>Liste des tâches à venir</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("due-dates", Name = "getDueDates")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<DueDatesResponse>> GetDueDates([Microsoft.AspNetCore.Mvc.FromQuery] int? limit = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<DueDatesResponse>> GetDueDates([Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, [Microsoft.AspNetCore.Mvc.FromQuery] int? limit = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 
@@ -339,12 +379,16 @@ namespace HouseFlow.API.Generated
         /// Enregistre une intervention (propriétaire, collaborateur RW, locataire).
         /// <br/>Met automatiquement à jour le statut du type et calcule la prochaine échéance (R2 :
         /// <br/>date de réalisation + intervalle). La date ne peut pas être postérieure à la date du
-        /// <br/>jour à Europe/Paris.
+        /// <br/>jour de l'appelant (`today`).
         /// </remarks>
         /// <param name="maintenanceId">ID du type d'entretien (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Entretien loggé</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("maintenances/{maintenanceId}/interventions", Name = "createIntervention")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Intervention>> CreateIntervention([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateInterventionRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Intervention>> CreateIntervention([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] CreateInterventionRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid maintenanceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier une intervention
@@ -354,9 +398,13 @@ namespace HouseFlow.API.Generated
         /// <br/>locataire (R5). L'échéance du type est recalculée (R2).
         /// </remarks>
         /// <param name="interventionId">ID de l'enregistrement d'entretien (UUID)</param>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <returns>Enregistrement modifié</returns>
         [Microsoft.AspNetCore.Mvc.HttpPut, Microsoft.AspNetCore.Mvc.Route("interventions/{interventionId}", Name = "updateIntervention")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Intervention>> UpdateIntervention([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateInterventionRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid interventionId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Intervention>> UpdateIntervention([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] UpdateInterventionRequest body, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid interventionId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Supprimer une intervention
@@ -726,7 +774,7 @@ namespace HouseFlow.API.Generated
         /// <br/>utilisé et lisible par machine.
         /// <br/>- `format=json` (défaut) : un document JSON (`UserDataExport`),
         /// <br/>  `Content-Disposition: attachment; filename="houseflow-data-export-{yyyy-MM-dd}.json"`
-        /// <br/>  (`{yyyy-MM-dd}` : la date du jour à Europe/Paris, R1).
+        /// <br/>  (`{yyyy-MM-dd}` : la date UTC du jour).
         /// <br/>- `format=csv` : une archive ZIP contenant un fichier CSV (UTF-8, séparateur `,`)
         /// <br/>  par catégorie (profile, houses, devices, maintenances, interventions,
         /// <br/>  memberships, invitations, api_keys, sessions, audit_logs),
@@ -735,10 +783,14 @@ namespace HouseFlow.API.Generated
         /// <br/>ne sont jamais exportés. Limité à 1 export par heure et par utilisateur (429).
         /// <br/>Chaque export est journalisé (audit "DataExport").
         /// </remarks>
+        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
+        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
+        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
+        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
         /// <param name="format">`json` (défaut) ou `csv`</param>
         /// <returns>Export des données</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("users/me/export", Name = "exportMyData")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<UserDataExport>> ExportMyData([Microsoft.AspNetCore.Mvc.FromQuery] string? format = "json", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<UserDataExport>> ExportMyData([Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, [Microsoft.AspNetCore.Mvc.FromQuery] string? format = "json", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Statut d'acceptation des CGU / de la politique de confidentialité

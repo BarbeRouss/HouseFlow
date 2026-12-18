@@ -103,7 +103,7 @@ public class DueDatesTests
         var mt = await mtResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log a recent maintenance (today - should be up_to_date for annual)
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: null, provider: null, notes: null);
+        var logRequest = new CreateInterventionRequestDto(date: Today, cost: null, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{mt!.Id}/interventions", logRequest);
 
         // Act
@@ -130,7 +130,7 @@ public class DueDatesTests
         var mt = await mtResponse.Content.ReadAsJsonAsync<MaintenanceDto>();
 
         // Log maintenance 2 months ago (should be overdue for monthly)
-        var logRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow.AddMonths(-2), cost: null, provider: null, notes: null);
+        var logRequest = new CreateInterventionRequestDto(date: Today.AddMonths(-2), cost: null, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{mt!.Id}/interventions", logRequest);
 
         // Act
@@ -194,7 +194,7 @@ public class DueDatesTests
         var mt1Request = new CreateMaintenanceRequestDto("Nettoyage Mensuel", 1, null);
         var mt1Response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt1Request);
         var mt1 = await mt1Response.Content.ReadAsJsonAsync<MaintenanceDto>();
-        var log1 = new CreateInterventionRequestDto(date: DateTime.UtcNow.AddMonths(-3), cost: null, provider: null, notes: null);
+        var log1 = new CreateInterventionRequestDto(date: Today.AddMonths(-3), cost: null, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{mt1!.Id}/interventions", log1);
 
         // Create an annual maintenance type (never done: due 30 days after creation)
@@ -205,7 +205,7 @@ public class DueDatesTests
         var mt3Request = new CreateMaintenanceRequestDto("Nettoyage Trimestriel", 3, null);
         var mt3Response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt3Request);
         var mt3 = await mt3Response.Content.ReadAsJsonAsync<MaintenanceDto>();
-        var log3 = new CreateInterventionRequestDto(date: DateTime.UtcNow.AddMonths(-2), cost: null, provider: null, notes: null);
+        var log3 = new CreateInterventionRequestDto(date: Today.AddMonths(-2), cost: null, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{mt3!.Id}/interventions", log3);
 
         // Act
@@ -227,7 +227,7 @@ public class DueDatesTests
         var neverDoneTask = tasksList.Single(t => t.MaintenanceName == "Revision Annuelle");
         neverDoneTask.Status.Should().Be("pending");
         neverDoneTask.LastInterventionDate.Should().BeNull();
-        (neverDoneTask.NextDueDate.Date - DateTime.UtcNow.Date).TotalDays.Should().BeInRange(29, 31);
+        (neverDoneTask.NextDueDate.DayNumber - Today.DayNumber).Should().BeInRange(29, 31);
     }
 
     [Fact]
@@ -307,11 +307,11 @@ public class DueDatesTests
         var overdue = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
             TypeRequest("Overdue", 1, null))).Content.ReadAsJsonAsync<MaintenanceDto>();
         await client.PostAsJsonAsync($"/api/v1/maintenances/{overdue!.Id}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddMonths(-3), cost: null, provider: null, notes: null));
+            new CreateInterventionRequestDto(date: Today.AddMonths(-3), cost: null, provider: null, notes: null));
         var upToDate = await (await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
             TypeRequest("Fresh", 12, null))).Content.ReadAsJsonAsync<MaintenanceDto>();
         await client.PostAsJsonAsync($"/api/v1/maintenances/{upToDate!.Id}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-1), cost: null, provider: null, notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-1), cost: null, provider: null, notes: null));
 
         var response = await client.GetAsync("/api/v1/dashboard");
 
@@ -333,7 +333,7 @@ public class DueDatesTests
     public async Task Dashboard_AllUpToDate_HasNoTaskButANextOne()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-        var today = ParisClock.Today();
+        var today = Today;
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
             TypeRequest("Annual", 12, Month(today.Year, today.Month)));
 
@@ -344,7 +344,7 @@ public class DueDatesTests
         dashboard.TotalCount.Should().Be(1);
         dashboard.UpToDateCount.Should().Be(1);
         dashboard.NextTask.Should().NotBeNull();
-        dashboard.NextTask!.NextDueDate.Should().Be(new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddYears(1));
+        dashboard.NextTask!.NextDueDate.Should().Be(new DateOnly(today.Year, today.Month, 1).AddYears(1));
     }
 
     [Fact]
@@ -374,18 +374,18 @@ public class DueDatesTests
 
         var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions")).Content.ReadAsJsonAsync<InterventionsResponseDto>();
         var record = history!.Interventions.Should().ContainSingle().Subject;
-        record.Date.Should().Be(new DateTime(2025, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        record.Date.Should().Be(new DateOnly(2025, 3, 1));
         record.Notes.Should().Be("Date approximative (mois)");
 
         var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
-        types!.Single().NextDueDate.Should().Be(new DateTime(2026, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        types!.Single().NextDueDate.Should().Be(new DateOnly(2026, 3, 1));
     }
 
     [Fact]
     public async Task CreateType_WithFutureMonth_Returns400()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-        var nextMonth = ParisClock.Today().AddMonths(1);
+        var nextMonth = Today.AddMonths(1);
 
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
             TypeRequest("Futur", 12, Month(nextMonth.Year, nextMonth.Month)));
@@ -393,13 +393,13 @@ public class DueDatesTests
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
-    private static LastInterventionDto OnDate(DateTime day) => new(day, LastInterventionKind.Date, null, null);
+    private static LastInterventionDto OnDate(DateOnly day) => new(day, LastInterventionKind.Date, null, null);
 
     [Fact]
     public async Task CreateType_WithLastInterventionDate_CreatesTheRecordOnTheExactDay_WithoutNote()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-        var day = ParisClock.Today().AddMonths(-2).AddDays(-3);
+        var day = Today.AddMonths(-2).AddDays(-3);
 
         var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
             TypeRequest("Entretien annuel", 12, OnDate(day)));
@@ -420,7 +420,7 @@ public class DueDatesTests
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
         var created = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Aujourd'hui", 12, OnDate(ParisClock.Today())));
+            TypeRequest("Aujourd'hui", 12, OnDate(Today)));
 
         created.StatusCode.Should().Be(HttpStatusCode.Created);
     }
@@ -431,7 +431,7 @@ public class DueDatesTests
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
 
         var response = await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
-            TypeRequest("Futur", 12, OnDate(ParisClock.Today().AddDays(1))));
+            TypeRequest("Futur", 12, OnDate(Today.AddDays(1))));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
@@ -479,7 +479,7 @@ public class DueDatesTests
     public async Task CreateType_Unknown_IsDueInThirtyDays_Older_IsDueToday()
     {
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-        var today = ParisClock.Today();
+        var today = Today;
 
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
             TypeRequest("Inconnu", 12, new LastInterventionDto(null, LastInterventionKind.Unknown, null, null)));
@@ -509,23 +509,23 @@ public class DueDatesTests
             TypeRequest("Ramonage", 12, new LastInterventionDto(null, LastInterventionKind.Older, null, null))))
             .Content.ReadAsJsonAsync<MaintenanceDto>();
         var older = await (await client.PostAsJsonAsync($"/api/v1/maintenances/{type!.Id}/interventions",
-            new CreateInterventionRequestDto(date: new DateTime(2025, 1, 10, 0, 0, 0, DateTimeKind.Utc), cost: null, provider: null, notes: null)))
+            new CreateInterventionRequestDto(date: new DateOnly(2025, 1, 10), cost: null, provider: null, notes: null)))
             .Content.ReadAsJsonAsync<InterventionDto>();
         var latest = await (await client.PostAsJsonAsync($"/api/v1/maintenances/{type.Id}/interventions",
-            new CreateInterventionRequestDto(date: new DateTime(2025, 6, 10, 0, 0, 0, DateTimeKind.Utc), cost: null, provider: null, notes: null)))
+            new CreateInterventionRequestDto(date: new DateOnly(2025, 6, 10), cost: null, provider: null, notes: null)))
             .Content.ReadAsJsonAsync<InterventionDto>();
 
-        async Task<DateTime> NextDue() =>
+        async Task<DateOnly> NextDue() =>
             (await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>())!
             .Single().NextDueDate!.Value;
 
-        (await NextDue()).Should().Be(new DateTime(2026, 6, 10, 0, 0, 0, DateTimeKind.Utc));
+        (await NextDue()).Should().Be(new DateOnly(2026, 6, 10));
 
         (await client.DeleteAsync($"/api/v1/interventions/{latest!.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await NextDue()).Should().Be(new DateTime(2026, 1, 10, 0, 0, 0, DateTimeKind.Utc), "recomputed from the previous record");
+        (await NextDue()).Should().Be(new DateOnly(2026, 1, 10), "recomputed from the previous record");
 
         (await client.DeleteAsync($"/api/v1/interventions/{older!.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
-        (await NextDue()).Should().Be(ParisClock.Today(), "no record left: the « Plus ancien » rule applies again");
+        (await NextDue()).Should().Be(Today, "no record left: the « Plus ancien » rule applies again");
     }
 
     [Fact]
@@ -538,11 +538,11 @@ public class DueDatesTests
         var record = history!.Interventions.Single();
 
         var update = await client.PutAsJsonAsync($"/api/v1/interventions/{record.Id}",
-            new UpdateInterventionRequestDto(new DateTime(2025, 4, 15, 0, 0, 0, DateTimeKind.Utc), 80m, "Pro", "Précisé"));
+            new UpdateInterventionRequestDto(new DateOnly(2025, 4, 15), 80m, "Pro", "Précisé"));
         update.StatusCode.Should().Be(HttpStatusCode.OK);
 
         var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
-        types!.Single(t => t.Id == type!.Id).NextDueDate.Should().Be(new DateTime(2025, 10, 15, 0, 0, 0, DateTimeKind.Utc));
+        types!.Single(t => t.Id == type!.Id).NextDueDate.Should().Be(new DateOnly(2025, 10, 15));
     }
 
     [Fact]
@@ -556,8 +556,8 @@ public class DueDatesTests
         eighteenMonths!.IntervalMonths.Should().Be(18);
 
         var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
-        types!.Single(t => t.Id == twoYears!.Id).NextDueDate.Should().Be(new DateTime(2027, 2, 1, 0, 0, 0, DateTimeKind.Utc));
-        types.Single(t => t.Id == eighteenMonths.Id).NextDueDate.Should().Be(new DateTime(2026, 8, 1, 0, 0, 0, DateTimeKind.Utc));
+        types!.Single(t => t.Id == twoYears!.Id).NextDueDate.Should().Be(new DateOnly(2027, 2, 1));
+        types.Single(t => t.Id == eighteenMonths.Id).NextDueDate.Should().Be(new DateOnly(2026, 8, 1));
 
         // M4: changing the interval recalculates from the last record.
         var update = await client.PutAsJsonAsync($"/api/v1/maintenances/{eighteenMonths.Id}",
@@ -565,7 +565,7 @@ public class DueDatesTests
         var updated = await update.Content.ReadAsJsonAsync<MaintenanceDto>();
         updated!.IntervalMonths.Should().Be(3);
         types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
-        types!.Single(t => t.Id == eighteenMonths.Id).NextDueDate.Should().Be(new DateTime(2025, 5, 1, 0, 0, 0, DateTimeKind.Utc));
+        types!.Single(t => t.Id == eighteenMonths.Id).NextDueDate.Should().Be(new DateOnly(2025, 5, 1));
     }
 
     [Fact]
@@ -586,7 +586,7 @@ public class DueDatesTests
         var detail = await (await client.GetAsync($"/api/v1/devices/{device!.Id}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
         var type = detail!.Maintenances.Should().ContainSingle().Subject;
         type.Name.Should().Be("Entretien annuel");
-        type.NextDueDate.Should().Be(new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        type.NextDueDate.Should().Be(new DateOnly(2027, 3, 1));
         detail.MaintenanceCount.Should().Be(1);
         detail.Status.Should().Be("up_to_date");
         detail.UpToDateCount.Should().Be(1);
@@ -603,7 +603,7 @@ public class DueDatesTests
         var overdue = await (await client.PostAsJsonAsync($"/api/v1/devices/{device!.Id}/maintenances",
             TypeRequest("Bouches", 1, Month(2025, 1)))).Content.ReadAsJsonAsync<MaintenanceDto>();
         await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances", TypeRequest("Filtre", 12, null));
-        var today = ParisClock.Today();
+        var today = Today;
         await client.PostAsJsonAsync($"/api/v1/devices/{device.Id}/maintenances",
             TypeRequest("Moteur", 12, Month(today.Year, today.Month)));
 
@@ -622,7 +622,7 @@ public class DueDatesTests
         vmc.MaintenancesCount.Should().Be(3);
         // P09 C4 row: the most urgent maintenance (earliest due date) and its name.
         vmc.NextMaintenanceName.Should().Be("Bouches");
-        vmc.NextDueDate.Should().Be(new DateTime(2025, 2, 1, 0, 0, 0, DateTimeKind.Utc));
+        vmc.NextDueDate.Should().Be(new DateOnly(2025, 2, 1));
         var empty = house.Devices.Single(d => d.Id == emptyDeviceId);
         empty.Status.Should().Be("none");
         empty.NextDueDate.Should().BeNull();

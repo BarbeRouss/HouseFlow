@@ -128,7 +128,7 @@ public class FixedDateScheduleTests
         read.AnchorDay.Should().Be(1);
         read.AnchorMonth.Should().Be(10);
         read.AnchorYear.Should().Be(2027);
-        read.NextDueDate.Should().Be(new DateTime(2027, 10, 1, 0, 0, 0, DateTimeKind.Utc));
+        read.NextDueDate.Should().Be(new DateOnly(2027, 10, 1));
     }
 
     [Fact]
@@ -145,7 +145,7 @@ public class FixedDateScheduleTests
         var read = await GetTypeAsync(client, deviceId, created!.Id);
         read.IntervalMonths.Should().Be(18);
         read.AnchorYear.Should().Be(2026);
-        read.NextDueDate.Should().Be(new DateTime(2027, 7, 15, 0, 0, 0, DateTimeKind.Utc));
+        read.NextDueDate.Should().Be(new DateOnly(2027, 7, 15));
     }
 
     public static TheoryData<string, int?, string?, int?, int?, int?> InvalidFixedDateBodies => new()
@@ -230,10 +230,10 @@ public class FixedDateScheduleTests
     public async Task FixedDate_DueDateIsTheSameOnDeviceListHouseAndDashboard()
     {
         var (client, houseId, deviceId) = await CreateClientWithDeviceAsync();
-        var today = ParisClock.Today();
+        var today = Today;
         // Record on the 1st of the month three months ago → it covers that 1st → due on the 1st two months ago: overdue,
         // so the type is also listed by the dashboard and by the upcoming tasks.
-        var recordMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc).AddMonths(-3);
+        var recordMonth = new DateOnly(today.Year, today.Month, 1).AddMonths(-3);
         var expectedDue = recordMonth.AddMonths(1);
         var created = await (await CreateTypeAsync(client, deviceId,
                 Body("Relevé", 1, "FixedDate", anchorDay: 1, lastIntervention: Month(recordMonth.Year, recordMonth.Month))))
@@ -267,13 +267,13 @@ public class FixedDateScheduleTests
         var (client, _, deviceId) = await CreateClientWithDeviceAsync();
         var created = await (await CreateTypeAsync(client, deviceId, Body("Relevé", 1, "FixedDate", anchorDay: 1)))
             .Content.ReadAsJsonAsync<MaintenanceDto>();
-        var today = ParisClock.Today();
+        var today = Today;
 
         await client.PostAsJsonAsync($"/api/v1/maintenances/{created!.Id}/interventions",
             new CreateInterventionRequestDto(date: today.AddDays(-1), cost: null, provider: null, notes: null));
 
         var read = await GetTypeAsync(client, deviceId, created.Id);
-        var firstOfThisMonth = new DateTime(today.Year, today.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var firstOfThisMonth = new DateOnly(today.Year, today.Month, 1);
         // Done yesterday: the nearest occurrence is the 1st of this month or of the next one; the due date is the
         // occurrence after it — always on a 1st, whatever the day of the record.
         read.NextDueDate!.Value.Day.Should().Be(1);
@@ -290,7 +290,7 @@ public class FixedDateScheduleTests
         var read = await GetTypeAsync(client, deviceId, created!.Id);
 
         read.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
-        read.NextDueDate.Should().Be(new DateTime(2026, 4, 1, 0, 0, 0, DateTimeKind.Utc));
+        read.NextDueDate.Should().Be(new DateOnly(2026, 4, 1));
     }
 
     #endregion
@@ -307,7 +307,7 @@ public class FixedDateScheduleTests
         // Record on 2026-03-01 (« mois » choice).
         var created = await (await CreateTypeAsync(client, deviceId, Body("Chaudière", 12, lastIntervention: Month(2026, 3))))
             .Content.ReadAsJsonAsync<MaintenanceDto>();
-        (await GetTypeAsync(client, deviceId, created!.Id)).NextDueDate.Should().Be(new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        (await GetTypeAsync(client, deviceId, created!.Id)).NextDueDate.Should().Be(new DateOnly(2027, 3, 1));
 
         // → fixed date, every 1 October: March 1 2026 is closer to Oct 1 2025 (151 days) than to Oct 1 2026 (214 days) → it covers
         // the previous one, and the due date is Oct 1 2026.
@@ -315,7 +315,7 @@ public class FixedDateScheduleTests
         toFixed.StatusCode.Should().Be(HttpStatusCode.OK);
         var fixedRead = await GetTypeAsync(client, deviceId, created.Id);
         fixedRead.ScheduleMode.Should().Be(ScheduleMode.FixedDate);
-        fixedRead.NextDueDate.Should().Be(new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc));
+        fixedRead.NextDueDate.Should().Be(new DateOnly(2026, 10, 1));
 
         // → back to « après la dernière fois »: the anchor is cleared and the due date is again last record + period.
         var toRolling = await UpdateTypeAsync(client, created.Id, new { scheduleMode = "AfterLastTime" });
@@ -324,7 +324,7 @@ public class FixedDateScheduleTests
         rollingRead.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         rollingRead.AnchorDay.Should().BeNull();
         rollingRead.AnchorMonth.Should().BeNull();
-        rollingRead.NextDueDate.Should().Be(new DateTime(2027, 3, 1, 0, 0, 0, DateTimeKind.Utc));
+        rollingRead.NextDueDate.Should().Be(new DateOnly(2027, 3, 1));
     }
 
     [Fact]

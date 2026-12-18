@@ -196,7 +196,7 @@ public class MaintenanceNotesTests
         var type = await CreateTypeAsync(client, deviceId, "Penser au ramonage");
 
         var log = await client.PostAsJsonAsync($"/api/v1/maintenances/{type.Id}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.Date, cost: null, provider: null, notes: "Fait"));
+            new CreateInterventionRequestDto(date: Today, cost: null, provider: null, notes: "Fait"));
         log.StatusCode.Should().Be(HttpStatusCode.Created);
 
         (await ListedAsync(client, deviceId, type.Id)).Notes.Should().Be("Penser au ramonage");

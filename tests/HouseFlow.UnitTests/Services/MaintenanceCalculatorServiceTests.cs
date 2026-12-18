@@ -2,18 +2,19 @@ using FluentAssertions;
 using HouseFlow.Application.Common;
 using HouseFlow.Application.Services;
 using HouseFlow.Core.Entities;
-using HouseFlow.UnitTests.Validation;
+using HouseFlow.UnitTests.Common;
 
 namespace HouseFlow.UnitTests.Services;
 
 public class MaintenanceCalculatorServiceTests
 {
-    // 2026-06-15 10:00 UTC = 12:00 in Paris: "today" is 2026-06-15.
-    private static readonly DateTime Today = Date(2026, 6, 15);
-    private readonly MaintenanceCalculatorService _sut =
-        new(new FixedTimeProvider(new DateTimeOffset(2026, 6, 15, 10, 0, 0, TimeSpan.Zero)));
+    // "Today" is the day the caller sends (#480): 2026-06-15, with no time and no time zone.
+    private static readonly DateOnly Today = Date(2026, 6, 15);
+    private readonly MaintenanceCalculatorService _sut = new(new FixedBusinessDate(Today));
 
-    private static DateTime Date(int y, int m, int d) => new(y, m, d, 0, 0, 0, DateTimeKind.Utc);
+    private static DateOnly Date(int y, int m, int d) => new(y, m, d);
+
+    private static DateTime Instant(int y, int m, int d, int hour = 0, int minute = 0) => new(y, m, d, hour, minute, 0, DateTimeKind.Utc);
 
     #region CalculateNextDueDate (R2: last date + interval)
 
@@ -60,13 +61,6 @@ public class MaintenanceCalculatorServiceTests
         new MaintenanceSchedule(12).NextDue(Date(2024, 2, 29)).Should().Be(Date(2025, 2, 28));
     }
 
-    [Fact]
-    public void CalculateNextDueDate_IgnoresTimeOfDay()
-    {
-        var lastDate = new DateTime(2024, 3, 15, 22, 30, 0, DateTimeKind.Utc);
-        new MaintenanceSchedule(12).NextDue(lastDate).Should().Be(Date(2025, 3, 15));
-    }
-
     #endregion
 
     #region CalculateNextDueDate (R2: no history)
@@ -82,8 +76,16 @@ public class MaintenanceCalculatorServiceTests
     public void CalculateNextDueDate_NoHistoryNoBaseline_IsCreationPlus30Days()
     {
         // Rows created before BaselineDueDate existed: « Je ne sais pas » rule.
-        var snapshot = Snapshot(12, createdAt: new DateTime(2026, 6, 1, 9, 0, 0, DateTimeKind.Utc), baseline: null, last: null);
+        var snapshot = Snapshot(12, createdAt: Date(2026, 6, 1), baseline: null, last: null);
         _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 7, 1));
+    }
+
+    [Fact]
+    public void CalculateNextDueDate_NoHistoryNoBaseline_CountsFromTheUtcDayOfCreation()
+    {
+        // The creation is an instant in UTC: its day is the UTC one, whatever the time of day (no zone conversion).
+        var snapshot = Snapshot(12, baseline: null, last: null) with { CreatedAt = Instant(2026, 3, 10, 23, 30) };
+        _sut.CalculateNextDueDate(snapshot).Should().Be(Date(2026, 4, 9));
     }
 
     [Fact]
@@ -94,25 +96,22 @@ public class MaintenanceCalculatorServiceTests
     }
 
     [Fact]
-    public void NoHistoryBaseline_Unknown_IsParisCreationDatePlus30Days()
+    public void NoHistoryBaseline_Unknown_IsCreationDatePlus30Days()
     {
-        // 2026-03-10 23:30 UTC is already 2026-03-11 in Paris.
-        _sut.NoHistoryBaseline(new DateTime(2026, 3, 10, 23, 30, 0, DateTimeKind.Utc), olderThanKnown: false)
-            .Should().Be(Date(2026, 4, 10));
+        _sut.NoHistoryBaseline(Date(2026, 3, 10), olderThanKnown: false).Should().Be(Date(2026, 4, 9));
     }
 
     [Fact]
-    public void NoHistoryBaseline_Older_IsParisCreationDate()
+    public void NoHistoryBaseline_Older_IsCreationDate()
     {
-        _sut.NoHistoryBaseline(new DateTime(2026, 3, 10, 23, 30, 0, DateTimeKind.Utc), olderThanKnown: true)
-            .Should().Be(Date(2026, 3, 11));
+        _sut.NoHistoryBaseline(Date(2026, 3, 10), olderThanKnown: true).Should().Be(Date(2026, 3, 10));
     }
 
     #endregion
 
     #region CalculateStatus (R1)
 
-    private string StatusOf(DateTime due, DateTime today, int intervalMonths = 12)
+    private string StatusOf(DateOnly due, DateOnly today, int intervalMonths = 12)
         => _sut.CalculateStatus(due, today, new MaintenanceSchedule(intervalMonths));
 
     [Fact]
@@ -143,11 +142,52 @@ public class MaintenanceCalculatorServiceTests
     }
 
     [Fact]
-    public void Today_UsesEuropeParisCalendarDay()
+    public void Today_IsTheDateTheCallerSent_NotAClockOfTheServer()
     {
-        // 2026-06-15 22:30 UTC = 2026-06-16 00:30 in Paris (UTC+2 in summer).
-        var sut = new MaintenanceCalculatorService(new FixedTimeProvider(new DateTimeOffset(2026, 6, 15, 22, 30, 0, TimeSpan.Zero)));
+        var sut = new MaintenanceCalculatorService(new FixedBusinessDate(Date(2026, 6, 16)));
         sut.Today.Should().Be(Date(2026, 6, 16));
+    }
+
+    [Fact]
+    public void MidnightOfTheCaller_ChangesTheStatusAndNothingElse()
+    {
+        // The due date stays the same: only « today » moves, at the caller's midnight.
+        var due = Date(2026, 6, 15);
+        var snapshot = Snapshot(12, last: Date(2025, 6, 15));
+        var business = new FixedBusinessDate(Date(2026, 6, 15));
+        var sut = new MaintenanceCalculatorService(business);
+
+        var before = sut.CalculateMaintenanceWithStatus(snapshot);
+        business.Today = Date(2026, 6, 16); // the caller's midnight passes
+        var after = sut.CalculateMaintenanceWithStatus(snapshot);
+
+        before.Status.Should().Be("pending", "due today is not late yet");
+        after.Status.Should().Be("overdue");
+        before.NextDueDate.Should().Be(due);
+        after.NextDueDate.Should().Be(due);
+    }
+
+    [Theory]
+    // Spring DST change (29 March 2026) and autumn one (25 October 2026): a calendar day has no length, so nothing moves.
+    [InlineData("2026-02-28", "2026-03-28", "pending")]   // due 28 March
+    [InlineData("2026-02-28", "2026-03-29", "overdue")]   // the day the clocks go forward
+    [InlineData("2026-02-28", "2026-03-30", "overdue")]
+    [InlineData("2026-09-25", "2026-10-25", "pending")]   // due 25 October, the day the clocks go back
+    [InlineData("2026-09-25", "2026-10-26", "overdue")]
+    public void StatusAcrossADaylightSavingChange_IsNeverShiftedByADay(string lastDone, string today, string expected)
+    {
+        var snapshot = Snapshot(1, last: DateOnly.Parse(lastDone));
+        var sut = new MaintenanceCalculatorService(new FixedBusinessDate(DateOnly.Parse(today)));
+
+        sut.CalculateMaintenanceWithStatus(snapshot).Status.Should().Be(expected);
+    }
+
+    [Fact]
+    public void NextDueDate_AcrossTheDaylightSavingChange_StaysOnTheSameCalendarDay()
+    {
+        new MaintenanceSchedule(1).NextDue(Date(2026, 2, 28)).Should().Be(Date(2026, 3, 28));
+        new MaintenanceSchedule(1).NextDue(Date(2026, 3, 29)).Should().Be(Date(2026, 4, 29));
+        new MaintenanceSchedule(12).NextDue(Date(2025, 10, 25)).Should().Be(Date(2026, 10, 25));
     }
 
     #endregion
@@ -237,7 +277,7 @@ public class MaintenanceCalculatorServiceTests
     {
         var id = Guid.NewGuid();
         var deviceId = Guid.NewGuid();
-        var snapshot = new MaintenanceSnapshot(id, "Filter", 24, ScheduleMode.AfterLastTime, null, null, null, deviceId, Date(2020, 1, 1), null, Date(2025, 1, 10));
+        var snapshot = new MaintenanceSnapshot(id, "Filter", 24, ScheduleMode.AfterLastTime, null, null, null, deviceId, Instant(2020, 1, 1), null, Date(2025, 1, 10));
 
         var result = _sut.CalculateMaintenanceWithStatus(snapshot);
 
@@ -265,7 +305,7 @@ public class MaintenanceCalculatorServiceTests
             Id = Guid.NewGuid(),
             Name = "Test",
             IntervalMonths = 12,
-            CreatedAt = Date(2020, 1, 1),
+            CreatedAt = Instant(2020, 1, 1),
             Interventions =
             {
                 new Intervention { Id = Guid.NewGuid(), Date = Date(2025, 1, 1) },
@@ -305,12 +345,13 @@ public class MaintenanceCalculatorServiceTests
     #endregion
 
     private static MaintenanceSnapshot Snapshot(
-        int? intervalMonths, DateTime? createdAt = null, DateTime? baseline = null, DateTime? last = null) =>
-        new(Guid.NewGuid(), "Type", intervalMonths, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(), createdAt ?? Date(2020, 1, 1), baseline, last);
+        int? intervalMonths, DateOnly? createdAt = null, DateOnly? baseline = null, DateOnly? last = null) =>
+        new(Guid.NewGuid(), "Type", intervalMonths, ScheduleMode.AfterLastTime, null, null, null, Guid.NewGuid(),
+            (createdAt ?? Date(2020, 1, 1)).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc), baseline, last);
 
     #region Cycle de vie d'un entretien mensuel (#292)
 
-    private string MonthlyStatusOn(DateTime lastDone, DateTime today)
+    private string MonthlyStatusOn(DateOnly lastDone, DateOnly today)
     {
         var snapshot = Snapshot(1, createdAt: Date(2026, 1, 1), last: lastDone);
         return _sut.CalculateStatus(_sut.CalculateNextDueDate(snapshot), today, new MaintenanceSchedule(1));
@@ -330,7 +371,7 @@ public class MaintenanceCalculatorServiceTests
     [InlineData("2026-10-30", "overdue")]    // lendemain de l'échéance
     public void Monthly_DoneOnSept29_StatusOverTime(string today, string expected)
     {
-        MonthlyStatusOn(Date(2026, 9, 29), DateTime.Parse(today)).Should().Be(expected);
+        MonthlyStatusOn(Date(2026, 9, 29), DateOnly.Parse(today)).Should().Be(expected);
     }
 
     #endregion

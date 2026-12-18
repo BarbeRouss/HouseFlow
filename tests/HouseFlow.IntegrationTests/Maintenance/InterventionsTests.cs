@@ -56,7 +56,7 @@ public class InterventionsTests
         // Arrange
         var (client, _, deviceId, maintenanceId) = await CreateAuthenticatedClientWithMaintenanceAsync();
         var request = new CreateInterventionRequestDto(
-            date: DateTime.UtcNow,
+            date: Today,
             cost: 150.50m,
             provider: "Chauffagiste Pro",
             notes: "Nettoyage complet effectue"
@@ -90,7 +90,7 @@ public class InterventionsTests
         beforeType.LastInterventionDate.Should().BeNull();
 
         // Log maintenance
-        var request = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: null, notes: null);
+        var request = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: null, notes: null);
 
         // Act
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", request);
@@ -103,7 +103,7 @@ public class InterventionsTests
         afterType.LastInterventionDate.Should().NotBeNull();
         afterType.NextDueDate.Should().NotBe(default);
         // For a 12-month interval, next due should be ~1 year from now
-        afterType.NextDueDate.Should().BeAfter(DateTime.UtcNow.AddMonths(11));
+        afterType.NextDueDate.Should().BeAfter(Today.AddMonths(11));
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class InterventionsTests
         var beforeDevice = await beforeResponse.Content.ReadAsJsonAsync<DeviceDetailDto>();
 
         // Log maintenance
-        var request = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: null, notes: null);
+        var request = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: null, notes: null);
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", request);
 
         // Act
@@ -135,7 +135,7 @@ public class InterventionsTests
         // Arrange
         var (client, _, deviceId, maintenanceId) = await CreateAuthenticatedClientWithMaintenanceAsync();
         var request = new CreateInterventionRequestDto(
-            date: DateTime.UtcNow.AddDays(30),
+            date: Today.AddDays(30),
             cost: 100m,
             provider: "Provider",
             notes: null
@@ -154,7 +154,7 @@ public class InterventionsTests
         // Arrange
         var (client, _, deviceId, maintenanceId) = await CreateAuthenticatedClientWithMaintenanceAsync();
         var request = new CreateInterventionRequestDto(
-            date: DateTime.UtcNow.AddDays(-7),
+            date: Today.AddDays(-7),
             cost: 100m,
             provider: "Provider",
             notes: null
@@ -167,7 +167,7 @@ public class InterventionsTests
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var instance = await response.Content.ReadAsJsonAsync<InterventionDto>();
         instance.Should().NotBeNull();
-        instance!.Date.Should().BeBefore(DateTime.UtcNow);
+        instance!.Date.Should().BeBefore(Today);
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class InterventionsTests
         // Create User 2
         var (client2, _, _, _) = await CreateAuthenticatedClientWithMaintenanceAsync();
 
-        var request = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: null, notes: null);
+        var request = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: null, notes: null);
 
         // Act - User 2 tries to log maintenance on User 1's type
         var response = await client2.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId1}/interventions", request);
@@ -193,7 +193,7 @@ public class InterventionsTests
     {
         // Arrange
         var client = CreateClient(); // No authentication
-        var request = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: null, notes: null);
+        var request = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: null, notes: null);
         var fakeTypeId = Guid.NewGuid();
 
         // Act
@@ -215,11 +215,11 @@ public class InterventionsTests
 
         // Log 3 maintenances at different dates
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-30), cost: 100m, provider: "Provider 1", notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-30), cost: 100m, provider: "Provider 1", notes: null));
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-60), cost: 200m, provider: "Provider 2", notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-60), cost: 200m, provider: "Provider 2", notes: null));
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-10), cost: 150m, provider: "Provider 3", notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-10), cost: 150m, provider: "Provider 3", notes: null));
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}/interventions");
@@ -248,11 +248,11 @@ public class InterventionsTests
 
         // Log maintenances with different costs
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-30), cost: 100.50m, provider: null, notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-30), cost: 100.50m, provider: null, notes: null));
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-20), cost: 200.25m, provider: null, notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-20), cost: 200.25m, provider: null, notes: null));
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-10), cost: 50.00m, provider: null, notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-10), cost: 50.00m, provider: null, notes: null));
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}/interventions");
@@ -270,11 +270,11 @@ public class InterventionsTests
 
         // Log 3 maintenances
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-30), cost: 100m, provider: null, notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-30), cost: 100m, provider: null, notes: null));
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-20), cost: 200m, provider: null, notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-20), cost: 200m, provider: null, notes: null));
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
-            new CreateInterventionRequestDto(date: DateTime.UtcNow.AddDays(-10), cost: 150m, provider: null, notes: null));
+            new CreateInterventionRequestDto(date: Today.AddDays(-10), cost: 150m, provider: null, notes: null));
 
         // Act
         var response = await client.GetAsync($"/api/v1/devices/{deviceId}/interventions");
@@ -312,7 +312,7 @@ public class InterventionsTests
 
         // Create an instance first
         var createRequest = new CreateInterventionRequestDto(
-            date: DateTime.UtcNow.AddDays(-10),
+            date: Today.AddDays(-10),
             cost: 100m,
             provider: "Original Provider",
             notes: "Original Notes"
@@ -322,7 +322,7 @@ public class InterventionsTests
 
         // Update request
         var updateRequest = new UpdateInterventionRequestDto(
-            Date: DateTime.UtcNow,
+            Date: Today,
             Cost: 200m,
             Provider: "Updated Provider",
             Notes: "Updated Notes"
@@ -346,7 +346,7 @@ public class InterventionsTests
     {
         // Arrange — M3 edit where the user emptied provider, cost and note
         var (client, _, deviceId, maintenanceId) = await CreateAuthenticatedClientWithMaintenanceAsync();
-        var date = DateTime.UtcNow.Date.AddDays(-10);
+        var date = Today.AddDays(-10);
         var createResponse = await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions",
             new CreateInterventionRequestDto(date: date, cost: 100m, provider: "Provider", notes: "Note"));
         var createdInstance = await createResponse.Content.ReadAsJsonAsync<InterventionDto>();
@@ -360,7 +360,7 @@ public class InterventionsTests
         var history = await (await client.GetAsync($"/api/v1/devices/{deviceId}/interventions"))
             .Content.ReadAsJsonAsync<InterventionsResponseDto>();
         var stored = history!.Interventions.Single(i => i.Id == createdInstance.Id);
-        stored.Date.Date.Should().Be(date);
+        stored.Date.Should().Be(date);
         stored.Cost.Should().BeNull();
         stored.Provider.Should().BeNull();
         stored.Notes.Should().BeNull();
@@ -374,7 +374,7 @@ public class InterventionsTests
 
         // Create an instance first
         var createRequest = new CreateInterventionRequestDto(
-            date: DateTime.UtcNow.AddDays(-10),
+            date: Today.AddDays(-10),
             cost: 100m,
             provider: "Provider",
             notes: null
@@ -384,7 +384,7 @@ public class InterventionsTests
 
         // Try to update with a future date
         var updateRequest = new UpdateInterventionRequestDto(
-            Date: DateTime.UtcNow.AddDays(30),
+            Date: Today.AddDays(30),
             Cost: null,
             Provider: null,
             Notes: null
@@ -402,7 +402,7 @@ public class InterventionsTests
     {
         // Arrange - Create User 1 with instance
         var (client1, _, _, maintenanceId1) = await CreateAuthenticatedClientWithMaintenanceAsync();
-        var createRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "Provider", notes: null);
+        var createRequest = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "Provider", notes: null);
         var createResponse = await client1.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId1}/interventions", createRequest);
         var createdInstance = await createResponse.Content.ReadAsJsonAsync<InterventionDto>();
 
@@ -429,7 +429,7 @@ public class InterventionsTests
         var (client, _, deviceId, maintenanceId) = await CreateAuthenticatedClientWithMaintenanceAsync();
 
         // Create an instance
-        var createRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "Provider", notes: null);
+        var createRequest = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "Provider", notes: null);
         var createResponse = await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", createRequest);
         var createdInstance = await createResponse.Content.ReadAsJsonAsync<InterventionDto>();
 
@@ -450,7 +450,7 @@ public class InterventionsTests
     {
         // Arrange - Create User 1 with instance
         var (client1, _, deviceId1, maintenanceId1) = await CreateAuthenticatedClientWithMaintenanceAsync();
-        var createRequest = new CreateInterventionRequestDto(date: DateTime.UtcNow, cost: 100m, provider: "Provider", notes: null);
+        var createRequest = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: "Provider", notes: null);
         var createResponse = await client1.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId1}/interventions", createRequest);
         var createdInstance = await createResponse.Content.ReadAsJsonAsync<InterventionDto>();
 

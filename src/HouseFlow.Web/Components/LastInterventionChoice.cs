@@ -24,7 +24,7 @@ public sealed record LastInterventionChoice(string Kind, DateOnly? Date = null)
 
     /// <summary>
     /// i18n key of the problem with « Date précise » (empty, future, before 1900), null when the choice is valid.
-    /// <paramref name="today"/> is the Paris calendar day, as the API compares it.
+    /// <paramref name="today"/> is the user's calendar day, which the API receives as <c>today</c> and compares with.
     /// </summary>
     public string? ErrorKey(DateOnly today) => !IsDate ? null : Date switch
     {

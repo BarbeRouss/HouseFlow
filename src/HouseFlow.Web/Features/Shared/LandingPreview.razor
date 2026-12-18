@@ -116,7 +116,7 @@
     // Rebuilt on every render so a language switch re-labels the demo (names come from T()).
     private void Build()
     {
-        _demo = DemoData.Build(ParisClock.Today, key => T(key));
+        _demo = DemoData.Build(ClientDate.Today, key => T(key));
         _rows = _demo.Tasks.Select(x => MaintenanceRowItem.From(x)).ToList();
     }
 

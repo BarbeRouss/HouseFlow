@@ -40,11 +40,11 @@ public class Maintenance
 
     /// <summary>
     /// R2 — due date applied while the type has no maintenance record: the creation date for
-    /// « Plus ancien », creation date + 30 days for « Je ne sais pas ». Stored as the UTC midnight of
-    /// the Europe/Paris calendar date. Null for rows created before this column existed: the
+    /// « Plus ancien », creation date + 30 days for « Je ne sais pas ». A calendar day: no time, no time
+    /// zone (column of type <c>date</c>). Null for rows created before this column existed: the
     /// « Je ne sais pas » rule (CreatedAt + 30 days) then applies.
     /// </summary>
-    public DateTime? BaselineDueDate { get; set; }
+    public DateOnly? BaselineDueDate { get; set; }
 
     /// <summary>
     /// Free-text memo (max 2000 characters) for the next occurrence of this maintenance — « penser à acheter un

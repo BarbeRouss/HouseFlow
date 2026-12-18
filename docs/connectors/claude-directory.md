@@ -126,7 +126,7 @@ On 2026-12-04 (about 20:40 UTC) the production deployment of `main` (pipeline ru
 
 Needs a Claude account that can add a custom connector and a **dedicated HouseFlow test account holding sample data only** (a house, two devices, a few interventions). Never put credentials in the portal or in this repo. The agent that prepared this kit could run none of these rows (no Claude account, no production login); **every box below is empty on purpose.**
 
-Columns "MCP Inspector" (<https://modelcontextprotocol.io/docs/tools/inspector>, server `https://api.houseflow.cloud/mcp`) and "Custom connector": tick when the tool answered as expected. Names of arguments come from `HouseFlowTools.cs`.
+Columns "MCP Inspector" (<https://modelcontextprotocol.io/docs/tools/inspector>, server `https://api.houseflow.cloud/mcp`) and "Custom connector": tick when the tool answered as expected. Names of arguments come from `HouseFlowTools.cs`. The tools that compute a status or check a date (`list_houses`, `get_house`, `list_devices`, `get_device`, `list_due_dates`, `log_intervention`, `update_intervention`) also take an optional `today` (`yyyy-MM-dd`, the user's local date); without it the server uses today's UTC date.
 
 | Tool | Access | Sample request (Claude) and arguments | Expected result | MCP Inspector | Custom connector in Claude (prod) | Date and tester |
 |---|---|---|---|---|---|---|

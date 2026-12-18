@@ -614,3 +614,7 @@ Même ordre d'idée : un Traefik < 3.6 ne se connecte pas à Docker 29 (« clien
 **Contexte:** #465 (MaintenanceType → Maintenance, MaintenanceInstance → Intervention).
 **Cause:** `dotnet ef migrations add` scaffolde un renommage d'entité en `DropTable` + `CreateTable` : toutes les lignes seraient perdues.
 **Leçon:** Garder le snapshot généré, réécrire `Up`/`Down` avec `RenameTable`, `RenameColumn`, `RenameIndex` et `ALTER TABLE … RENAME CONSTRAINT` (les PK/FK ne suivent pas), puis vérifier sur un PostgreSQL jetable (`docker run postgres`, `dotnet ef database update` avec des données) et `dotnet ef migrations has-pending-model-changes`. `dotnet-ef` n'est pas installé sur la VM : `dotnet tool install dotnet-ef --version 11.0.0 --tool-path <dir>`, avec `ConnectionStrings__houseflow` et `SkipNswagGeneration=true` dans l'environnement.
+
+### Changer le type d'une colonne : SQL explicite, et les tests de migration plus anciens projettent leurs colonnes
+**Contexte:** #480 (`timestamp with time zone` → `date`).
+**Leçon:** (1) Le `AlterColumn` scaffoldé n'a pas de `USING` : PostgreSQL convertit avec le fuseau de la session et un jour peut bouger. Écrire `ALTER TABLE … TYPE date USING (col AT TIME ZONE 'UTC')::date` à la main (et le `Down` symétrique), et le tester sur une base dont la session est en `Pacific/Auckland`. (2) Un test qui migre « jusqu'au niveau N » puis lit une entité avec le modèle le plus récent échoue dès que le modèle a changé de type de colonne : projeter (`Select(x => new { … })`) les seules colonnes du niveau N.

@@ -72,6 +72,22 @@ migration. Ne pas le recopier ici : une copie diverge dès la migration suivante
 
 ---
 
+## Dates
+
+Une date d'**échéance, d'intervention ou d'installation** est un jour de calendrier **sans heure ni fuseau** (#480) :
+`DateOnly` dans le code, colonne `date` en base, `format: date` (`yyyy-MM-dd`) dans l'API. Les instants réels (`createdAt`,
+`expiresAt`, journaux…) restent des `DateTime` UTC avec leur heure.
+
+« **Aujourd'hui** » n'est pas une horloge du serveur : c'est la date locale de l'appelant, calculée par le navigateur (fuseau
+du navigateur) et envoyée dans le paramètre de requête facultatif `today` (`yyyy-MM-dd`) des opérations qui calculent un
+statut, une échéance ou la règle « pas dans le futur ». Côté API, `IBusinessDate` (une seule valeur par requête, lue par
+`RequestBusinessDate`) la fournit au `MaintenanceCalculatorService` ; absente, c'est la date UTC du `TimeProvider` (clé API,
+MCP — argument `today` des outils —, tâches planifiées, graine de la démo). Une valeur illisible ou à plus de 2 jours de la
+date UTC du serveur est refusée (400 `validation_failed`). Aucune conversion de fuseau n'existe plus, ni côté API ni côté
+frontend (`ClientDate`).
+
+---
+
 ## API
 
 Le contrat est [`openapi.yaml`](openapi.yaml), et il fait autorité : les DTOs et les bases de

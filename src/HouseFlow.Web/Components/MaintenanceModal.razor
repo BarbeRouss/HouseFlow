@@ -82,7 +82,7 @@
                                aria-label="@T("typeModal.anchorDate")"
                                aria-invalid="@(DateError is null ? "false" : "true")"
                                min="@IntervalRules.MinAnchorDate.ToString("yyyy-MM-dd", Invariant)"
-                               max="@IntervalRules.MaxAnchorDate(ParisClock.Today).ToString("yyyy-MM-dd", Invariant)"
+                               max="@IntervalRules.MaxAnchorDate(ClientDate.Today).ToString("yyyy-MM-dd", Invariant)"
                                data-testid="type-anchor-date"
                                value="@(_anchorDate?.ToString("yyyy-MM-dd", Invariant) ?? "")"
                                @onchange="OnDateChanged" />
@@ -295,7 +295,7 @@
             if (_anchorDate is not { } date) return "typeModal.anchorDateRequired";
             // A stored anchor that was not touched is the API's own: never refused here.
             if (UsesStoredAnchor) return null;
-            return date < IntervalRules.MinAnchorDate || date > IntervalRules.MaxAnchorDate(ParisClock.Today)
+            return date < IntervalRules.MinAnchorDate || date > IntervalRules.MaxAnchorDate(ClientDate.Today)
                 ? "typeModal.anchorDateRange" : null;
         }
     }
@@ -356,7 +356,7 @@
     private string? NextDueLabel()
     {
         if (_none) return null;
-        var today = ParisClock.Today;
+        var today = ClientDate.Today;
         DateOnly due;
         if (Fixed)
         {
@@ -441,7 +441,7 @@
                 var month = item.AnchorMonth ?? 1;
                 _stored = (FrequencyMonths, day, month, item.AnchorYear);
                 if (FrequencyMonths is { } storedMonths)
-                    _anchorDate = IntervalRules.ToDate(day, month, item.AnchorYear, storedMonths, ParisClock.Today);
+                    _anchorDate = IntervalRules.ToDate(day, month, item.AnchorYear, storedMonths, ClientDate.Today);
             }
         }
         else if (Suggestion is { } suggestion)

@@ -7,7 +7,8 @@ public class Device
     public required string Type { get; set; }
     public string? Brand { get; set; }
     public string? Model { get; set; }
-    public DateTime? InstallDate { get; set; }
+    /// <summary>Calendar day: no time, no time zone (column of type <c>date</c>).</summary>
+    public DateOnly? InstallDate { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 

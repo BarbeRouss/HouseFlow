@@ -47,7 +47,7 @@ public class HouseService : IHouseService
                 select new
                 {
                     t.IntervalMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear, t.CreatedAt, t.BaselineDueDate,
-                    LastDate = t.Interventions.Max(i => (DateTime?)i.Date)
+                    LastDate = t.Interventions.Max(i => (DateOnly?)i.Date)
                 }
             ).DefaultIfEmpty()
             orderby h.Id
@@ -171,7 +171,7 @@ public class HouseService : IHouseService
                 t.AnchorYear,
                 TypeCreatedAt = (DateTime?)t.CreatedAt,
                 t.BaselineDueDate,
-                LastInterventionDate = t.Interventions.Max(i => (DateTime?)i.Date)
+                LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date)
             }
         ).ToListAsync();
 
@@ -241,7 +241,7 @@ public class HouseService : IHouseService
     /// </summary>
     private static MaintenanceSnapshot Snapshot(
         string? name, int? intervalMonths, ScheduleMode scheduleMode,
-        int? anchorDay, int? anchorMonth, int? anchorYear, DateTime createdAt, DateTime? baselineDueDate, DateTime? lastInterventionDate) =>
+        int? anchorDay, int? anchorMonth, int? anchorYear, DateTime createdAt, DateOnly? baselineDueDate, DateOnly? lastInterventionDate) =>
         new(Guid.Empty, name ?? string.Empty, intervalMonths, scheduleMode, anchorDay, anchorMonth, anchorYear,
             Guid.Empty, createdAt,
             baselineDueDate, lastInterventionDate);

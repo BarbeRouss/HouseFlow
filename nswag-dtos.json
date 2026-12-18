@@ -20,7 +20,7 @@
       "namespace": "HouseFlow.Contracts",
       "classStyle": "Record",
       "jsonLibrary": "SystemTextJson",
-      "dateType": "System.DateTime",
+      "dateType": "System.DateOnly",
       "dateTimeType": "System.DateTime",
       "timeType": "System.TimeSpan",
       "timeSpanType": "System.TimeSpan",

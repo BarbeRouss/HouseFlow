@@ -15,7 +15,7 @@
 
 ## 1. Règles produit (à respecter partout)
 
-**R1 · Statut d'un entretien** (fuseau Europe/Paris)
+**R1 · Statut d'un entretien** (date du jour de l'utilisateur, sans fuseau : voir `specs/requirements.md`)
 - En retard : `nextDueDate < aujourd'hui`
 - À faire : `aujourd'hui ≤ nextDueDate ≤ aujourd'hui + 30 j`
 - À jour : `nextDueDate > aujourd'hui + 30 j`

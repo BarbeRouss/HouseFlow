@@ -44,7 +44,7 @@ public class DevicesTests
         type: "Chaudiere Gaz",
         brand: "Viessmann",
         model: "Vitodens 200",
-        installDate: DateTime.UtcNow.AddYears(-2)
+        installDate: Today.AddYears(-2)
     );
 
     #region Create Device Tests
@@ -87,7 +87,7 @@ public class DevicesTests
             type: "Pompe hydrophore",
             brand: "Grundfos",
             model: "MQ3-45",
-            installDate: DateTime.UtcNow.AddYears(-1)
+            installDate: Today.AddYears(-1)
         );
 
         // Act
@@ -199,7 +199,7 @@ public class DevicesTests
     public async Task CreateDevice_WithEmbeddedLastInterventionDate_CreatesTheRecordOnTheExactDay()
     {
         var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
-        var day = ParisClock.Today().AddMonths(-1).AddDays(-2);
+        var day = Today.AddMonths(-1).AddDays(-2);
         var request = new CreateDeviceRequestDto(
             maintenance: new DeviceMaintenanceRequestDto(
                 intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
@@ -224,7 +224,7 @@ public class DevicesTests
         var request = new CreateDeviceRequestDto(
             maintenance: new DeviceMaintenanceRequestDto(
                 intervalMonths: 12, scheduleMode: null, anchorDay: null, anchorMonth: null, anchorYear: null,
-                lastIntervention: new LastInterventionDto(ParisClock.Today().AddDays(1), LastInterventionKind.Date, null, null),
+                lastIntervention: new LastInterventionDto(Today.AddDays(1), LastInterventionKind.Date, null, null),
                 notes: null, name: "Entretien annuel"),
             name: "Chaudière", type: "Chaudière Gaz", brand: null, model: null, installDate: null);
 
@@ -335,7 +335,7 @@ public class DevicesTests
             type: "Pompe a Chaleur",
             brand: "Daikin",
             model: "Altherma 3",
-            installDate: DateTime.UtcNow.AddYears(-1)
+            installDate: Today.AddYears(-1)
         );
 
         // Act
@@ -359,7 +359,7 @@ public class DevicesTests
         var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
         var createResponse = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices",
             new CreateDeviceRequestDto(maintenance: null, name: "Chaudière", type: "Chaudière Gaz",
-                brand: "Viessmann", model: "Vitodens", installDate: DateTime.UtcNow.Date.AddYears(-3)));
+                brand: "Viessmann", model: "Vitodens", installDate: Today.AddYears(-3)));
         var createdDevice = await createResponse.Content.ReadAsJsonAsync<DeviceDto>();
 
         // Act

@@ -7,38 +7,34 @@ namespace HouseFlow.Application.Services;
 
 public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 {
-    private readonly TimeProvider _timeProvider;
+    private readonly IBusinessDate _businessDate;
 
-    /// <param name="timeProvider">Clock (tests); the system clock when not provided.</param>
-    public MaintenanceCalculatorService(TimeProvider? timeProvider = null)
+    public MaintenanceCalculatorService(IBusinessDate businessDate)
     {
-        _timeProvider = timeProvider ?? TimeProvider.System;
+        _businessDate = businessDate;
     }
 
-    public DateTime Today => ParisClock.Today(_timeProvider);
+    public DateOnly Today => _businessDate.Today;
 
-    public DateTime CalculateNextDueDate(MaintenanceSnapshot snapshot)
+    public DateOnly CalculateNextDueDate(MaintenanceSnapshot snapshot)
     {
         var schedule = snapshot.Schedule;
         if (snapshot.LastInterventionDate is { } last)
             return schedule.NextDue(last);
 
-        var baseline = snapshot.BaselineDueDate is { } stored
-            ? ParisClock.AsDate(stored)
-            : NoHistoryBaseline(snapshot.CreatedAt, olderThanKnown: false);
-        return schedule.NoHistoryDue(baseline, ParisClock.DateOf(snapshot.CreatedAt));
+        // The creation instant is UTC: its day is the UTC day, the only calendar the server has of its own.
+        var createdOn = DateOnly.FromDateTime(snapshot.CreatedAt);
+        var baseline = snapshot.BaselineDueDate ?? NoHistoryBaseline(createdOn, olderThanKnown: false);
+        return schedule.NoHistoryDue(baseline, createdOn);
     }
 
-    public DateTime NoHistoryBaseline(DateTime createdAtUtc, bool olderThanKnown)
-    {
-        var createdOn = ParisClock.DateOf(createdAtUtc);
-        return olderThanKnown ? createdOn : createdOn.AddDays(IMaintenanceCalculatorService.UnknownHistoryDelayDays);
-    }
+    public DateOnly NoHistoryBaseline(DateOnly createdOn, bool olderThanKnown) =>
+        olderThanKnown ? createdOn : createdOn.AddDays(IMaintenanceCalculatorService.UnknownHistoryDelayDays);
 
-    public string CalculateStatus(DateTime nextDueDate, DateTime today, MaintenanceSchedule schedule)
+    public string CalculateStatus(DateOnly nextDueDate, DateOnly today, MaintenanceSchedule schedule)
     {
-        var due = nextDueDate.Date;
-        var day = today.Date;
+        var due = nextDueDate;
+        var day = today;
         if (due < day) return MaintenanceStatuses.Overdue;
         var windowDays = Math.Max(1, (int)Math.Ceiling(schedule.PeriodDaysAfter(due) * IMaintenanceCalculatorService.DueSoonWindowRatio));
         if (due <= day.AddDays(windowDays)) return MaintenanceStatuses.Pending;
@@ -75,7 +71,7 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
     public MaintenanceWithStatusDto CalculateMaintenanceWithStatus(MaintenanceSnapshot snapshot)
     {
         // « Sans période »: neutral status, no due date.
-        var nextDueDate = snapshot.HasPeriod ? CalculateNextDueDate(snapshot) : (DateTime?)null;
+        var nextDueDate = snapshot.HasPeriod ? CalculateNextDueDate(snapshot) : (DateOnly?)null;
 
         return new MaintenanceWithStatusDto(
             snapshot.Id,

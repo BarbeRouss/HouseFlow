@@ -164,19 +164,43 @@ public class ApiConsistencyTests
     }
 
     [Fact]
-    public async Task ExportFileName_CarriesTheParisCalendarDay()
+    public async Task ExportFileName_CarriesTheUtcDay_WhenTheClientSendsNoToday()
     {
         var client = await RegisterAsync();
-        var before = ParisClock.Today();
+        var before = Today;
 
         var response = await client.GetAsync("/api/v1/users/me/export");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var fileName = response.Content.Headers.ContentDisposition!.FileName!.Trim('"');
-        var after = ParisClock.Today();
+        var after = Today;
         fileName.Should().BeOneOf(
             $"houseflow-data-export-{before:yyyy-MM-dd}.json",
             $"houseflow-data-export-{after:yyyy-MM-dd}.json");
+    }
+
+    [Fact]
+    public async Task ExportFileName_CarriesTheCallersDay_WhenItSendsToday()
+    {
+        var client = await RegisterAsync();
+        var callersDay = Today.AddDays(1); // a browser ahead of UTC
+
+        var response = await client.GetAsync($"/api/v1/users/me/export?today={callersDay:yyyy-MM-dd}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Content.Headers.ContentDisposition!.FileName!.Trim('"')
+            .Should().Be($"houseflow-data-export-{callersDay:yyyy-MM-dd}.json");
+    }
+
+    [Fact]
+    public async Task Export_WithAnAbsurdToday_Is400_AndDoesNotConsumeTheHourlyQuota()
+    {
+        var client = await RegisterAsync();
+
+        await ShouldBeProblemAsync(await client.GetAsync("/api/v1/users/me/export?today=2000-01-01"),
+            HttpStatusCode.BadRequest, ErrorCodes.ValidationFailed);
+
+        (await client.GetAsync("/api/v1/users/me/export")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     // ---------------------------------------------------------------- API keys (#398)

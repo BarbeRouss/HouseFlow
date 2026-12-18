@@ -17,7 +17,7 @@ public enum DueStatus
 
 /// <summary>
 /// R1 status rules — the single front-end source for the "À faire" window (10 % of the period). "Today" is always the
-/// Europe/Paris date (<see cref="ParisClock"/>).
+/// date of the user's own clock (<see cref="ClientDate"/>).
 /// </summary>
 public static class StatusRules
 {
@@ -36,7 +36,7 @@ public static class StatusRules
         return DueStatus.Ok;
     }
 
-    public static DueStatus Compute(DateOnly nextDueDate, int periodMonths) => Compute(nextDueDate, ParisClock.Today, periodMonths);
+    public static DueStatus Compute(DateOnly nextDueDate, int periodMonths) => Compute(nextDueDate, ClientDate.Today, periodMonths);
 
     /// <summary>Status from an API date string; null when the date is missing or unreadable.</summary>
     public static DueStatus? Compute(string? nextDueDate, int periodMonths) =>
@@ -124,23 +124,18 @@ public static class DateFormatter
     }
 
     /// <summary>
-    /// Parses an API date ("2026-10-08", "2026-10-08T00:00:00Z", with or without offset) into the
-    /// calendar date it denotes in Europe/Paris. Machine format → invariant parsing (display
-    /// formatting is what R4 localizes). Null when missing or unreadable.
+    /// Parses an API calendar day ("2026-10-08"). A date is a day without time zone: a value carrying a time
+    /// ("2026-10-08T00:00:00Z") is read by its date part, never converted. Machine format → invariant parsing
+    /// (display formatting is what R4 localizes). Null when missing or unreadable.
     /// </summary>
     public static DateOnly? ParseDate(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return null;
         var s = value.Trim();
 
-        // Pure date: no time-zone conversion.
-        if (s.Length == 10 && DateOnly.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d))
-            return d;
-
-        if (DateTimeOffset.TryParse(s, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dto))
-            return ParisClock.ToParisDate(dto);
-
-        return null;
+        return s.Length >= 10 && DateOnly.TryParseExact(s[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
+            ? d
+            : null;
     }
 }
 

@@ -9,7 +9,7 @@ public record DeviceDto(
     string Type,
     string? Brand,
     string? Model,
-    DateTime? InstallDate,
+    DateOnly? InstallDate,
     Guid HouseId,
     DateTime CreatedAt
 );
@@ -20,7 +20,7 @@ public record DeviceSummaryDto(
     string Type,
     string? Brand,
     string? Model,
-    DateTime? InstallDate,
+    DateOnly? InstallDate,
     Guid HouseId,
     DateTime CreatedAt,
     int Score,
@@ -31,7 +31,7 @@ public record DeviceSummaryDto(
     int UpToDateCount = 0,
     // Most urgent maintenance (earliest next due date) — P09 C4 row: relative date + its name as subtitle
     // when overdue / due. Null when the device has no maintenance type.
-    DateTime? NextDueDate = null,
+    DateOnly? NextDueDate = null,
     string? NextMaintenanceName = null
 );
 
@@ -41,7 +41,7 @@ public record DeviceDetailDto(
     string Type,
     string? Brand,
     string? Model,
-    DateTime? InstallDate,
+    DateOnly? InstallDate,
     Guid HouseId,
     DateTime CreatedAt,
     int Score,
