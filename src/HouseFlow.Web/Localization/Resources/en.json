@@ -665,8 +665,6 @@
     "phraseLabel": "Frequency and scheduling",
     "everyMonths": "Every {count} {count, plural, one {month} other {months}}",
     "everyYears": "Every {count} {count, plural, one {year} other {years}}",
-    "fixedSummary": "on {date}, {every}",
-    "fixedSummaryDay": "on the {date}, {every}",
     "memoAdd": "+ Add a memo",
     "addAndLog": "Add the task and log an intervention",
     "add": "Add the task",

@@ -5,6 +5,7 @@ using HouseFlow.API.Analytics;
 using HouseFlow.API.Authentication;
 using HouseFlow.API.BackgroundJobs;
 using HouseFlow.API.Configuration;
+using HouseFlow.API.Extensions;
 using HouseFlow.API.Filters;
 using HouseFlow.API.Logging;
 using HouseFlow.API.Mcp;
@@ -289,6 +290,9 @@ builder.Services.AddProductAnalytics(builder.Configuration);
 
 // MCP server (issue #305): Streamable HTTP on /mcp, protected by the OAuth tokens above.
 builder.Services.AddHouseFlowMcp();
+
+// Data Protection key ring in the database (issue #503, ADR-005): kept across restarts, shared by every replica.
+builder.Services.AddHouseFlowDataProtection();
 
 // NSwag OpenAPI
 builder.Services.AddOpenApiDocument(config =>

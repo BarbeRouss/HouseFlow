@@ -232,6 +232,7 @@ Cette limite est **documentée plutôt que corrigée** : la corriger supposerait
 | Le tunnel SSH est refusé ou expire | Bastion arrêté (état par défaut, ou arrêt automatique après 1 h) | Lancer le workflow *Bastion* (`start`), puis réessayer après le démarrage à froid |
 | `RESTORE_TIME` refusé | Antérieur à `earliestRestoreDate`, ou serveur redémarré depuis | Relever à nouveau l'étape 1 et rapprocher l'instant |
 | Restauration anormalement longue | SKU `B_Standard_B1ms`, 32 Go | Attendre ; au-delà de 45 minutes, le noter comme écart |
+| La copie restaurée contient des secrets | La table `DataProtectionKeys` (clés de Data Protection ASP.NET, #503, [ADR-005](../architecture/adr-005-data-protection-keys.md)) est stockée en clair en base ; elle n'est purgée que des dumps pseudonymisés (`pseudonymize.sql`), pas d'une sauvegarde PITR | Traiter la copie comme la production : ne jamais l'exposer, la détruire à l'étape 7 |
 
 ---
 
