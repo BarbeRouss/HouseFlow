@@ -2,6 +2,7 @@ using FluentAssertions;
 using HouseFlow.Core.Entities;
 using HouseFlow.Core.Enums;
 using HouseFlow.Infrastructure.Data;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using OpenIddict.EntityFrameworkCore.Models;
@@ -47,6 +48,8 @@ public class PseudonymizationTests
         "OpenIddictTokens.Id", "OpenIddictTokens.ApplicationId", "OpenIddictTokens.AuthorizationId",
         "OpenIddictTokens.ConcurrencyToken", "OpenIddictTokens.Payload", "OpenIddictTokens.Properties",
         "OpenIddictTokens.ReferenceId", "OpenIddictTokens.Status", "OpenIddictTokens.Subject", "OpenIddictTokens.Type",
+        // Data Protection key ring (#503): secrets, every row is deleted.
+        "DataProtectionKeys.FriendlyName", "DataProtectionKeys.Xml",
     ];
 
     private static readonly HashSet<string> NonPersonalColumns =
@@ -109,7 +112,7 @@ public class PseudonymizationTests
 
         violations.Should().BeEquivalentTo(
         [
-            "ApiKeys", "AuditLogs", "Houses.Address", "Houses.City", "Houses.Name", "Houses.ZipCode",
+            "ApiKeys", "AuditLogs", "DataProtectionKeys", "Houses.Address", "Houses.City", "Houses.Name", "Houses.ZipCode",
             "Invitations.Email", "Invitations.Token", "Interventions.Notes", "Interventions.Provider", "Maintenances.Notes",
             "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictTokens",
             "RefreshTokens", "Users.Email", "Users.FirstName", "Users.LastName", "Users.PasswordHash",
@@ -137,6 +140,8 @@ public class PseudonymizationTests
         otherHouse.Should().Equal($"Maison {OtherHouseId:N}"[..15], "Adresse pseudonymisée", "0000", "Ville pseudonymisée", "FR");
 
         (await ScalarAsync(connection, """SELECT count(*) FROM "RefreshTokens" """)).Should().Be(0L);
+        (await ScalarAsync(connection, """SELECT count(*) FROM "DataProtectionKeys" """)).Should().Be(0L,
+            "the key ring is a production secret: no key leaves it, preserved accounts included");
         (await ScalarAsync(connection, """SELECT count(*) FROM "AuditLogs" """)).Should().BeGreaterThan(0L,
             "audit rows are kept, only their personal columns are emptied");
         (await ScalarAsync(connection,
@@ -310,6 +315,13 @@ public class PseudonymizationTests
         {
             Application = application, Authorization = authorization, Subject = MaintainerId.ToString(),
             Status = "valid", Type = "urn:ietf:params:oauth:token-type:refresh_token", CreationDate = now,
+        });
+
+        // The production key ring (#503): secrets that must never leave production.
+        context.DataProtectionKeys.Add(new DataProtectionKey
+        {
+            FriendlyName = "key-00000000-0000-0000-0000-000000000000",
+            Xml = "<key id=\"00000000-0000-0000-0000-000000000000\"><descriptor>production-secret</descriptor></key>",
         });
 
         context.AuditLogs.Add(new AuditLog

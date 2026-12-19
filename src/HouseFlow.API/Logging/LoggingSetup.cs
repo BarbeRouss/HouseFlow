@@ -66,6 +66,9 @@ public static class LoggingSetup
         // and tokens but not code_verifier, state or login_hint (an email). Warnings (token replay
         // detection…) carry identifiers only.
         .MinimumLevel.Override("OpenIddict", LogEventLevel.Warning)
+        // « No XML encryptor configured » is expected and assumed: the key ring is stored unencrypted in the database
+        // (ADR-005, issue #503). Only this emitter is raised, not the whole Microsoft.AspNetCore.DataProtection namespace.
+        .MinimumLevel.Override("Microsoft.AspNetCore.DataProtection.KeyManagement.XmlKeyManager", LogEventLevel.Error)
         .Enrich.FromLogContext()
         .WriteTo.Async(a => a.Console());
 

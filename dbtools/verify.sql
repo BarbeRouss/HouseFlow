@@ -39,6 +39,8 @@ checks (name, n) AS (
     UNION ALL
     SELECT 'OpenIddictApplications', count(*) FROM "OpenIddictApplications"
     UNION ALL
+    SELECT 'DataProtectionKeys', count(*) FROM "DataProtectionKeys"
+    UNION ALL
     SELECT 'ApiKeys', count(*) FROM "ApiKeys"
     WHERE "UserId" NOT IN (SELECT "Id" FROM preserved_users)
     UNION ALL

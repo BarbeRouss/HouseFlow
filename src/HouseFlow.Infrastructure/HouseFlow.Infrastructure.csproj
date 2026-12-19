@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="Hangfire.Core" Version="1.8.25" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="11.0.0" />
     <!-- Hangfire.Core 1.8.x tire Newtonsoft.Json 11.0.1 (GHSA-5crp-9r3c-p9vr) : version corrigée épinglée en direct -->
     <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />

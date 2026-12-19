@@ -8,6 +8,8 @@ Architecture diagrams of HouseFlow and of its agent team.
   `info.version`, deprecation with `Sunset`, support durations, public/internal routes, `HouseFlow-Api-Version` header), #424.
 - [`adr-004-backend-computes-due-dates.md`](adr-004-backend-computes-due-dates.md): ADR — only the backend computes due dates, statuses and
   the « À date fixe » grid; the form previews call `POST /maintenances/preview`, #479.
+- [`adr-005-data-protection-keys.md`](adr-005-data-protection-keys.md): ADR — ASP.NET Data Protection keys stored in the database,
+  unencrypted, purged from the pseudonymized dumps; OpenIddict signing keys unchanged, #503.
 - [`hf-dispatch-states.md`](hf-dispatch-states.md): the workflow of the agent team (Mermaid, rendered by GitHub):
   issue lifecycle, labels and the transitions allowed per role (`hf-state`), comment routing, priority, delivery
   guarantees, Discord notifications, PR lifecycle with the review slot, dev work list, implementation status.
