@@ -268,7 +268,7 @@ test.describe('Tenant rights (M5, owner only)', () => {
     // Defaults: a tenant may log maintenance but sees neither costs nor providers — not even an
     // empty « Prestataire » column (m1): the history keeps date · entretien only.
     await openTenantDevice();
-    await expect(tenantPage.getByTestId('mark-done').first()).toBeVisible();
+    await expect(tenantPage.getByTestId('add-intervention').first()).toBeVisible();
     await expect(tenantPage.getByText('Chauffage Martin')).toHaveCount(0);
     await expect(tenantPage.getByText('120 €')).toHaveCount(0);
     await expect(tenantPage.getByTestId('history').getByText('Prestataire', { exact: true })).toHaveCount(0);
@@ -296,9 +296,9 @@ test.describe('Tenant rights (M5, owner only)', () => {
     await expect(canLog).not.toBeChecked();
     await expect(canViewCosts).toBeChecked();
 
-    // Tenant: « C'est fait » gone (hidden, not disabled — R5), costs and provider shown.
+    // Tenant: « Ajouter une intervention » gone (hidden, not disabled — R5), costs and provider shown.
     await openTenantDevice();
-    await expect(tenantPage.getByTestId('mark-done')).toHaveCount(0);
+    await expect(tenantPage.getByTestId('add-intervention')).toHaveCount(0);
     // The createType seed (monthsAgo(13)) and the 400-day-old record sort in a calendar-dependent order:
     // target the logged record by its provider rather than by position.
     const loggedRow = tenantPage.getByTestId('history-row').filter({ hasText: 'Chauffage Martin' });

@@ -2447,7 +2447,7 @@ components:
       properties:
         canLogInterventions:
           type: boolean
-          description: « C'est fait », enregistrer / modifier un enregistrement (propriétaire, RW, locataire)
+          description: « Ajouter une intervention », enregistrer / modifier une intervention (propriétaire, RW, locataire)
         canEditDevices:
           type: boolean
           description: Ajouter / modifier un appareil ou un type d'entretien (propriétaire, RW)
@@ -3083,7 +3083,7 @@ components:
               nullable: true
               description: |
                 Prochaine échéance de l'entretien après cet enregistrement (R2, jour calendaire `yyyy-MM-dd`) ;
-                null pour un entretien « Sans période » ou « À renseigner » (sans échéance). Affichée par « Prochain : … » après « C'est fait ».
+                null pour un entretien « Sans période » ou « À renseigner » (sans échéance). Affichée par « Prochain : … » après l'enregistrement d'une intervention.
 
     InterventionsResponse:
       type: object
@@ -3164,7 +3164,7 @@ components:
           description: Mémo de l'entretien pour la prochaine échéance (null = aucun). Distinct de la note d'une intervention.
         canLogInterventions:
           type: boolean
-          description: L'appelant peut faire « C'est fait » sur cet entretien (R5)
+          description: L'appelant peut ajouter une intervention sur cet entretien (R5)
         capabilities:
           $ref: '#/components/schemas/Capabilities'
           description: |

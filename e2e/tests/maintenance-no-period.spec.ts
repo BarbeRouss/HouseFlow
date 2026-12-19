@@ -43,10 +43,11 @@ test.describe('Maintenance without period (#420)', () => {
     await expect(piles).toContainText('Jamais enregistré');
     await expect(piles).not.toContainText(/en retard|dans \d+ j|aujourd'hui/i);
 
-    // « C'est fait »: the record shows as the last one, still no status; the toast has no « Prochaine échéance : … ».
-    await piles.getByTestId('mark-done').click();
+    // « Ajouter une intervention »: the record shows as the last one, still no status; the toast has no « Prochaine échéance : … ».
+    await piles.getByTestId('add-intervention').click();
+    await page.getByTestId('record-save').click();
     const toast = page.getByTestId('toast-recorded');
-    await expect(toast).toContainText('Piles du détecteur');
+    await expect(toast).toContainText('Intervention enregistrée');
     await expect(toast).not.toContainText('Prochain');
     await expect(piles).toContainText('Dernier :');
     await expect(piles).not.toContainText('Jamais enregistré');
@@ -69,7 +70,8 @@ test.describe('Maintenance without period (#420)', () => {
     await expect(rows.nth(2)).toContainText('Zéro mémoire');
 
     // Recorded ones come before the never recorded ones.
-    await row(page, 'Zéro mémoire').getByTestId('mark-done').click();
+    await row(page, 'Zéro mémoire').getByTestId('add-intervention').click();
+    await page.getByTestId('record-save').click();
     await expect(row(page, 'Zéro mémoire')).toContainText('Dernier :');
     await page.reload();
     await expect(rows).toHaveCount(3);

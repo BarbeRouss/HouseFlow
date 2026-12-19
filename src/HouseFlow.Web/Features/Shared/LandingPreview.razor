@@ -66,7 +66,7 @@
                                 </div>
                                 <StatusBadge Status="row.DueStatus" Text="@Due(row)" Plain="true" Class="text-[15px]" />
                                 <span class="flex items-center gap-1.5 rounded-[10px] border px-3.5 py-[9px] text-sm font-semibold @DoneClass(row)">
-                                    <LucideIcon Name="check" Size="16" />@T("maintenance.done")
+                                    <LucideIcon Name="plus" Size="16" />@T("maintenance.addIntervention")
                                 </span>
                             </div>
                         }
@@ -94,7 +94,7 @@
                                 <StatusBadge Status="row.DueStatus" Text="@Due(row)" Plain="true" Class="block text-xs" />
                             </div>
                             <span class="flex items-center gap-1 rounded-[9px] border px-[9px] py-[7px] text-xs font-semibold @DoneClass(row)">
-                                <LucideIcon Name="check" Size="13" />@T("maintenance.done")
+                                <LucideIcon Name="plus" Size="13" />@T("maintenance.addInterventionShort")
                             </span>
                         </div>
                     }
@@ -127,7 +127,7 @@
     /// <summary>« En retard de 8 j », « Dans 12 j »: capital at the start of the cell (specs/ux C3).</summary>
     private string Due(MaintenanceRowItem row) => DueLabel(row.NextDueDate);
 
-    /// <summary>« C'est fait »: filled when overdue, outline otherwise (C3).</summary>
+    /// <summary>« Ajouter une intervention »: filled when overdue, outline otherwise (C3).</summary>
     private static string DoneClass(MaintenanceRowItem row) => row.DueStatus == DueStatus.Overdue
         ? "border-primary bg-primary text-primary-foreground"
         : "border-input bg-card text-primary-text";

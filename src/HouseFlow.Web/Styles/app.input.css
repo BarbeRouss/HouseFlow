@@ -396,7 +396,7 @@
   /* ---- Buttons ----
      .hf-btn + one variant: -primary (filled) · -outline (secondary, border input) · -danger ·
      -ghost (text primary-text) · -danger-ghost (text late) · -muted (« Passer ») · -link
-     Sizes: default 44 px / 15 px · .hf-btn-sm 44 px / 14 px (« C'est fait », compact rows) ·
+     Sizes: default 44 px / 15 px · .hf-btn-sm 44 px / 14 px (« Ajouter une intervention », compact rows) ·
      .hf-btn-block full-width ≈ 50 px / 16 px / radius 12 (forms, bottom sheets) · .hf-btn-icon square. */
   .hf-btn {
     @apply inline-flex items-center justify-center gap-[7px] h-11 px-4 rounded-[10px] border text-[15px] font-semibold leading-none whitespace-nowrap select-none transition-colors duration-150 no-underline;

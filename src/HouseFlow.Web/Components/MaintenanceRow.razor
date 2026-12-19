@@ -3,16 +3,15 @@
 
 @*
   C3 · maintenance row (specs/ux C3). P07: [type tile 44] · [title 16/600 + « appareil · maison » 14 muted,
-  one line] · [due 15/600 status colour, ≥ 640] · [« C'est fait »] · [⋯ ≥ 640 only].
-  P10: [10 px status dot] · [title + frequency] · [due] · [« C'est fait »] · [⋯ always].
+  one line] · [due 15/600 status colour, ≥ 640] · [« Ajouter une intervention »].
+  P10: [10 px status dot] · [title + frequency] · [due] · [« Ajouter une intervention »] · [⋯ always].
   Under 640 px the due text moves under the title (13/600).
-  - « C'est fait »: 44 px, check icon + label on every width (decision 10); filled primary when
-    overdue, outline (card, input border, primary-text) otherwise; records at today through
-    the cascading MaintenanceActions host; disabled while the request runs.
-  - ⋯ menu (32 × 44, muted ellipsis): P07 → « Fait à une autre date… » only, and the trigger is
-    removed under 640 px (decision 11: display:none, not visually hidden) — a long press on the row
-    still opens the menu there. P10 → + « Modifier l'entretien », « Supprimer l'entretien ».
-    R5: forbidden entries hidden; read-only → neither button nor menu.
+  - « Ajouter une intervention »: 44 px, plus icon + label (short label « Intervention » under 640 px);
+    filled primary when overdue, outline (card, input border, primary-text) otherwise; opens M3 on
+    this maintenance (date prefilled with today) through the cascading MaintenanceActions host.
+    Nothing is recorded by the tap itself.
+  - ⋯ menu (32 × 44, muted ellipsis): P10 only → « Modifier l'entretien », « Supprimer l'entretien ».
+    P07 has no ⋯ menu. R5: forbidden entries hidden; read-only → neither button nor menu.
   - Row click → P10 (P07 only).
   - « Sans période »: no status, no due date. A neutral « Sans période » pill replaces the interval words and the due
     cell reads « Dernier : {date} » / « Jamais enregistré » in muted text (P10 only: P07 never lists them).
@@ -84,25 +83,20 @@
     <StatusBadge Status="Item.DueStatus" Text="@DueText" Plain="true" Class="text-[15px] max-sm:hidden" />
     @if (Item.CanLog)
     {
-        <button type="button" data-testid="mark-done"
+        <button type="button" data-testid="add-intervention"
                 class="hf-btn hf-btn-sm shrink-0 @(Item.DueStatus == DueStatus.Overdue ? "hf-btn-primary" : "hf-btn-outline text-primary-text")"
-                disabled="@Busy" aria-label="@($"{T("maintenance.done")} — {Item.Name}")"
-                @onclick="MarkDoneAsync" @onclick:stopPropagation="true">
-            <BusyLabel Busy="Busy">
-                <LucideIcon Name="check" Size="16" />
-                @T("maintenance.done")
-            </BusyLabel>
+                aria-label="@($"{T("maintenance.addIntervention")} — {Item.Name}")"
+                @onclick="AddIntervention" @onclick:stopPropagation="true">
+            <LucideIcon Name="plus" Size="16" />
+            <span class="sm:hidden">@T("maintenance.addInterventionShort")</span>
+            <span class="max-sm:hidden">@T("maintenance.addIntervention")</span>
         </button>
     }
     @if (HasMenu)
     {
         <div class="-mr-1.5 shrink-0" @onclick:stopPropagation="true">
-            <OverflowMenu @ref="_menu" Bare="true" TriggerClass="@(IsDashboard ? "max-sm:hidden" : null)" TestId="maintenance-row-menu"
+            <OverflowMenu @ref="_menu" Bare="true" TestId="maintenance-row-menu"
                           AriaLabel="@($"{T("common.moreActions")} — {Item.Name}")">
-                @if (Item.CanLog)
-                {
-                    <MenuItem OnClick="() => Host?.OpenRecordCreate(Item)" IconName="calendar" TestId="menu-done-other-date">@T("maintenance.doneOtherDate")</MenuItem>
-                }
                 @if (!IsDashboard && Item.CanEdit)
                 {
                     <MenuItem OnClick="() => Host?.OpenTypeEdit(Item)" IconName="pencil" TestId="menu-edit-type">@T("maintenance.edit")</MenuItem>
@@ -127,7 +121,7 @@
     [Parameter] public MaintenanceRowContext Context { get; set; } = MaintenanceRowContext.Device;
 
     /// <summary>
-    /// Static rendering for the P01 preview: same look, but no link, no ⋯ menu and « C'est fait »
+    /// Static rendering for the P01 preview: same look, but no link, no ⋯ menu and « Ajouter une intervention »
     /// does nothing (no API call, no MaintenanceActions host needed).
     /// </summary>
     [Parameter] public bool Preview { get; set; }
@@ -138,7 +132,6 @@
     private OverflowMenu? _menu;
     private bool _memoOpen;
     private readonly string _memoId = "memo-" + Guid.NewGuid().ToString("N")[..8];
-    private bool _busy;
     private CancellationTokenSource? _press;
     private bool _longPressed;
 
@@ -147,9 +140,8 @@
     /// <summary>The 2-line clamp cannot be measured without JS: a memo with more than 2 lines or about 2 lines of text gets the toggle.</summary>
     private bool MemoIsLong => Item.Notes is { } n && (n.Length > 80 || n.Count(c => c == '\n') >= 2);
     private bool IsDashboard => Context == MaintenanceRowContext.Dashboard;
-    private bool Busy => _busy || Host?.IsBusy(Item.TypeId) == true;
     private bool Navigates => IsDashboard && !Preview;
-    private bool HasMenu => !Preview && (Item.CanLog || (!IsDashboard && (Item.CanEdit || Item.CanDelete)));
+    private bool HasMenu => !Preview && !IsDashboard && (Item.CanEdit || Item.CanDelete);
     private string DeviceUrl => $"/{Locale}/devices/{Item.DeviceId}";
     /// <summary>« En retard de 8 j » / « Dans 12 j » / « Octobre 2026 »: capitalised at the start of its cell (specs/ux C3).</summary>
     private string DueText => !Item.HasPeriod ? LastDoneText
@@ -186,18 +178,10 @@
         }
     }
 
-    private async Task MarkDoneAsync()
+    private void AddIntervention()
     {
-        if (Preview || Host is null || Busy) return;
-        _busy = true;
-        try
-        {
-            await Host.MarkDoneAsync(Item);
-        }
-        finally
-        {
-            _busy = false;
-        }
+        if (Preview) return;
+        Host?.OpenRecordCreate(Item);
     }
 
     private void OnRowClick()

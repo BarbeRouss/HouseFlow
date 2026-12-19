@@ -92,7 +92,7 @@ test.describe('« À renseigner » — no guessed due date (#478)', () => {
     await expect(r).not.toContainText('À renseigner');
   });
 
-  test("« C'est fait » on an « À renseigner » entretien computes its due date", async ({ page, request }) => {
+  test("« Ajouter une intervention » on an « À renseigner » entretien computes its due date", async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await createType(request, s, deviceId, { name: 'Entretien annuel' }); // no intervention
     await openDevice(page, s, deviceId);
@@ -101,9 +101,10 @@ test.describe('« À renseigner » — no guessed due date (#478)', () => {
     await expect(r).toHaveAttribute('data-status', 'none');
     await expect(r).toContainText('À renseigner');
 
-    await r.getByTestId('mark-done').click();
+    await r.getByTestId('add-intervention').click();
+    await page.getByTestId('record-save').click(); // M3 is prefilled with today
     const toast = page.getByTestId('toast-recorded');
-    await expect(toast).toContainText('Intervention enregistrée : Entretien annuel');
+    await expect(toast).toContainText('Intervention enregistrée');
     await expect(toast).toContainText('Prochaine échéance :');
 
     // Done today, yearly: a real due date a year ahead, a status, no more « À renseigner ».

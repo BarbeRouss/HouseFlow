@@ -85,7 +85,7 @@ public static class HouseRoles
 /// </summary>
 public sealed class Capabilities
 {
-    /// <summary>"C'est fait", log / edit a maintenance record (owner, RW, tenant).</summary>
+    /// <summary>"Ajouter une intervention", log / edit an intervention (owner, RW, tenant).</summary>
     public bool CanLogInterventions { get; set; }
     /// <summary>Add / edit a device or a maintenance type (owner, RW).</summary>
     public bool CanEditDevices { get; set; }
@@ -455,7 +455,7 @@ public sealed class DueDate
     public int? AnchorDay { get; set; }
     public int? AnchorMonth { get; set; }
     public int? AnchorYear { get; set; }
-    /// <summary>The current user may press "C'est fait" on it (R5).</summary>
+    /// <summary>The current user may add an intervention to it (R5).</summary>
     public bool CanLogInterventions { get; set; }
     /// <summary>The current user's R5 rights on the task's house (e.g. CanViewCosts for M3 from P07).</summary>
     public Capabilities? Capabilities { get; set; }

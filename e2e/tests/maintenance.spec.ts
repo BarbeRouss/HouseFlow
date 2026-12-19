@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import {
-  API_URL, createDevice, createHouse, createType, isoDaysAgo, isoDaysAhead, logRecord, monthsAgo, openAs, registerUser, Session,
+  API_URL, createDevice, createHouse, createType, isoDaysAgo, isoDaysAhead, localToday, logRecord, monthsAgo, openAs, registerUser, Session,
 } from '../fixtures/maintenance-seed';
 
 /**
@@ -23,7 +23,7 @@ async function openDevice(page: Page, s: Session, deviceId: string) {
 }
 
 test.describe('Maintenance on the device page (P10)', () => {
-  test("C'est fait records today: row up to date, history line, toast with its actions", async ({ page, request }) => {
+  test('« Ajouter une intervention » opens M3 prefilled with today; « Enregistrer » records it: row up to date, history line, toast', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     // Last done two years ago, yearly → overdue.
     await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
@@ -33,75 +33,108 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(r).toHaveAttribute('data-status', 'overdue');
     await expect(r).toContainText(/En retard de \d+ j/);
     await expect(r.getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
-    const done = r.getByTestId('mark-done');
-    await expect(done).toHaveClass(/hf-btn-primary/); // filled when overdue
+    const add = r.getByTestId('add-intervention');
+    await expect(add).toHaveText('Ajouter une intervention', { useInnerText: true });
+    await expect(add).toHaveClass(/hf-btn-primary/); // filled when overdue
     // The month-precision « Dernière intervention » is itself a record (1st of that month).
     await expect(page.getByTestId('history-row')).toHaveCount(1);
 
-    await done.click();
-
-    const toast = page.getByTestId('toast-recorded');
-    await expect(toast).toContainText('Intervention enregistrée : Entretien annuel');
-    await expect(toast).toContainText(/Prochaine échéance : \p{L}+ \d{4}/u); // « Prochaine échéance : septembre 2027 »
-    await expect(toast.getByRole('button', { name: 'Ajouter des détails' })).toBeVisible();
-    await expect(toast.getByRole('button', { name: 'Annuler' })).toBeVisible();
-    await expect(r).toHaveAttribute('data-status', 'ok');
-    await expect(r.getByTestId('mark-done')).toHaveClass(/hf-btn-outline/);
-    await expect(page.getByTestId('history-row')).toHaveCount(2); // newest first
-    await expect(page.getByTestId('history-row').first()).toContainText('Entretien annuel');
-  });
-
-  test('Toast « Annuler » deletes the record just created', async ({ page, request }) => {
-    const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
-    await openDevice(page, s, deviceId);
-
-    const before = await page.getByTestId('history-row').count();
-    await row(page, 'Entretien annuel').getByTestId('mark-done').click();
-    await expect(page.getByTestId('history-row')).toHaveCount(before + 1);
-
-    const del = page.waitForResponse(r => r.url().includes('/interventions/') && r.request().method() === 'DELETE');
-    await page.getByTestId('toast-recorded').getByRole('button', { name: 'Annuler' }).click();
-    expect((await del).status()).toBe(204);
-    await expect(page.getByTestId('history-row')).toHaveCount(before);
-    await expect(row(page, 'Entretien annuel')).toHaveAttribute('data-status', 'overdue');
-  });
-
-  test('« Ajouter des détails » opens M3 on the new record and saves the details', async ({ page, request }) => {
-    const { s, deviceId } = await seedDevice(request);
-    await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
-    await openDevice(page, s, deviceId);
-
-    await row(page, 'Entretien annuel').getByTestId('mark-done').click();
-    await page.getByTestId('toast-recorded').getByRole('button', { name: 'Ajouter des détails' }).click();
-
+    // The tap alone records nothing: it opens M3 in creation mode, dated today.
+    let posts = 0;
+    page.on('request', q => { if (q.method() === 'POST' && q.url().includes('/interventions')) posts++; });
+    await add.click();
     const modal = page.getByTestId('record-modal');
     await expect(modal.getByRole('heading', { name: 'Entretien annuel', exact: true })).toBeVisible();
-    await expect(modal.getByTestId('record-delete')).toBeVisible(); // edit mode
-    await modal.getByTestId('record-provider').fill('Chauffage Martin');
-    await modal.getByTestId('record-cost').fill('120,50');
+    await expect(modal.getByTestId('record-delete')).toHaveCount(0); // create mode
+    await expect(modal.getByTestId('record-date')).toHaveValue(localToday());
+    await expect(modal.getByTestId('record-save')).toBeEnabled();
+    expect(posts).toBe(0);
+    await expect(page.getByTestId('history-row')).toHaveCount(1);
+
+    const post = page.waitForResponse(q => q.url().includes('/interventions') && q.request().method() === 'POST');
     await modal.getByTestId('record-save').click();
+    const res = await post;
+    expect(res.status()).toBe(201);
+    expect(res.request().postDataJSON()).toMatchObject({ date: localToday() });
 
     await expect(modal).toBeHidden();
-    await expect(page.getByTestId('toast-changes-saved')).toHaveText(/Modifications enregistrées/);
-    const history = page.getByTestId('history-row').first();
-    await expect(history).toContainText('Chauffage Martin');
-    await expect(history).toContainText('120,5 €');
-    await expect(page.getByTestId('history-total')).toHaveText('Total : 120,5 €');
+    const toast = page.getByTestId('toast-recorded');
+    await expect(toast).toContainText('Intervention enregistrée');
+    await expect(toast).toContainText(/Prochaine échéance : \p{L}+ \d{4}/u); // « Prochaine échéance : septembre 2027 »
+    await expect(toast.getByRole('button')).toHaveCount(0); // no « Annuler », no « Ajouter des détails »: M3 was the confirmation
+    await expect(r).toHaveAttribute('data-status', 'ok');
+    await expect(r.getByTestId('add-intervention')).toHaveClass(/hf-btn-outline/);
+    await expect(page.getByTestId('history-row')).toHaveCount(2); // newest first
   });
 
-  test('« Fait à une autre date… » (M3 create): date required and not in the future', async ({ page, request }) => {
+  test('M3 « Annuler » creates nothing', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
+    await openDevice(page, s, deviceId);
+
+    let posts = 0;
+    page.on('request', q => { if (q.method() === 'POST' && q.url().includes('/interventions')) posts++; });
+    const before = await page.getByTestId('history-row').count();
+    await row(page, 'Entretien annuel').getByTestId('add-intervention').click();
+    const modal = page.getByTestId('record-modal');
+    await modal.getByRole('button', { name: 'Annuler' }).click();
+    await expect(modal).toBeHidden();
+    expect(posts).toBe(0);
+    await expect(page.getByTestId('history-row')).toHaveCount(before);
+    await expect(row(page, 'Entretien annuel')).toHaveAttribute('data-status', 'overdue');
+    await expect(page.getByTestId('toast-recorded')).toHaveCount(0);
+    // Keyboard: the focus goes back to the button that opened M3.
+    await expect(row(page, 'Entretien annuel').getByTestId('add-intervention')).toBeFocused();
+  });
+
+  test('A failing save keeps M3 open with a message; the retry records the intervention', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
+    await openDevice(page, s, deviceId);
+
+    let fail = true;
+    await page.route(/\/maintenances\/[^/]+\/interventions(\?.*)?$/, async route => {
+      if (fail && route.request().method() === 'POST') {
+        fail = false;
+        await route.fulfill({ status: 500, contentType: 'application/json', body: '{}' });
+      } else {
+        await route.continue();
+      }
+    });
+    await row(page, 'Entretien annuel').getByTestId('add-intervention').click();
+    const modal = page.getByTestId('record-modal');
+    await modal.getByTestId('record-save').click();
+    await expect(modal.getByTestId('modal-error')).toBeVisible();
+    await expect(modal).toBeVisible();
+    await expect(page.getByTestId('toast-recorded')).toHaveCount(0);
+
+    await modal.getByTestId('record-save').click();
+    await expect(modal).toBeHidden();
+    await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée');
+    await expect(row(page, 'Entretien annuel')).toHaveAttribute('data-status', 'ok');
+  });
+
+  test('M3 (create): date prefilled, required and not in the future; memo, cost and provider are saved', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await createType(request, s, deviceId, { name: 'Ramonage' }); // no intervention yet: « À renseigner »
     await openDevice(page, s, deviceId);
 
+    // P10 keeps a ⋯ menu for « Modifier » / « Supprimer », but « Fait à une autre date… » is gone.
     await row(page, 'Ramonage').getByTestId('maintenance-row-menu').click();
-    await page.getByTestId('menu-done-other-date').click();
+    await expect(page.getByTestId('menu-edit-type')).toBeVisible();
+    await expect(page.getByTestId('menu-done-other-date')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+
+    await row(page, 'Ramonage').getByTestId('add-intervention').click();
 
     const modal = page.getByTestId('record-modal');
     const save = modal.getByTestId('record-save');
     await expect(modal.getByTestId('record-delete')).toHaveCount(0); // create mode
-    await expect(save).toBeDisabled(); // empty date
+    await expect(modal.getByTestId('record-date')).toHaveValue(localToday());
+    await expect(save).toBeEnabled(); // prefilled date: two taps are enough
+
+    await modal.getByTestId('record-date').fill('');
+    await expect(save).toBeDisabled(); // the date stays required
 
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 2);
@@ -119,7 +152,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     const post = page.waitForResponse(r => r.url().includes('/interventions') && r.request().method() === 'POST');
     await save.click();
     expect((await post).status()).toBe(201);
-    await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée : Ramonage');
+    await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée');
     await expect(page.getByTestId('history-row').first()).toContainText('Ramoneur Dupont SARL');
     await expect(row(page, 'Ramonage')).toHaveAttribute('data-status', 'ok');
   });
@@ -495,8 +528,9 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(row(page, 'Entretien annuel').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
     await expect(row(page, 'Entretien annuel').getByTestId('maintenance-row-fixed-badge')).toHaveCount(0);
 
-    // « C'est fait » today: the occurrence nearest to today is covered, the due date stays on the grid (a 1st).
-    await fixedRow.getByTestId('mark-done').click();
+    // « Ajouter une intervention » today (M3 is prefilled with today): the occurrence nearest to today is covered, the due date stays on the grid (a 1st).
+    await fixedRow.getByTestId('add-intervention').click();
+    await page.getByTestId('record-save').click();
     await expect(page.getByTestId('toast-recorded')).toBeVisible();
     const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
     const covered = d - 1 < daysInMonth - d + 1 ? first(0) : first(1);
@@ -807,7 +841,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     }
   }
 
-  test('Mobile: status under the subtitle, 44 px button, toast with « Ajouter des détails »', async ({ page, request }) => {
+  test('Mobile: status under the subtitle, 44 px button with the short label, M3 then a toast without actions', async ({ page, request }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const { s, deviceId } = await seedDevice(request);
     await createType(request, s, deviceId, { name: 'Entretien annuel', lastInterventionDate: monthsAgo(24) });
@@ -820,18 +854,22 @@ test.describe('Maintenance on the device page (P10)', () => {
     expect((await menu.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await menu.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByTestId('menu-done-other-date')).toBeVisible();
+    await expect(page.getByTestId('menu-edit-type')).toBeVisible();
+    await expect(page.getByTestId('menu-delete-type')).toBeVisible();
     await page.keyboard.press('Escape');
-    await expect(page.getByTestId('menu-done-other-date')).toHaveCount(0);
+    await expect(page.getByTestId('menu-edit-type')).toHaveCount(0);
 
-    const box = await r.getByTestId('mark-done').boundingBox();
+    // Under 640 px the label is the short « Intervention », the same plus icon.
+    const add = r.getByTestId('add-intervention');
+    await expect(add).toHaveText('Intervention', { useInnerText: true });
+    await expect(add).toHaveAccessibleName(/Ajouter une intervention — Entretien annuel/);
+    const box = await add.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
 
-    await r.getByTestId('mark-done').click();
+    await add.click();
+    await page.getByTestId('record-save').click();
     const toast = page.getByTestId('toast-recorded');
-    await expect(toast).toContainText('Intervention enregistrée : Entretien annuel');
-    // Decision 20 (specs/ux README §6): on mobile « Ajouter des détails » is the path to another date.
-    await expect(toast.getByRole('button', { name: 'Ajouter des détails' })).toBeVisible();
-    await expect(toast.getByRole('button', { name: 'Annuler' })).toBeVisible();
+    await expect(toast).toContainText('Intervention enregistrée');
+    await expect(toast.getByRole('button')).toHaveCount(0);
   });
 });

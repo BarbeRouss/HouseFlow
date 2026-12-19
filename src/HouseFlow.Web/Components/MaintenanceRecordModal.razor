@@ -1,9 +1,10 @@
 @inherits AppComponentBase
 @inject ApiService Api
 
-@* M3 · Intervention enregistrée — create (« Fait à une autre date… »: empty required date) or edit (toast
-   « Ajouter des détails », P10 history row: pre-filled, « Supprimer » without confirmation when
-   allowed). The API call happens here; the caller (MaintenanceActions) shows the C5 toasts.
+@* M3 · Intervention enregistrée — create (C3 « Ajouter une intervention »: required date prefilled with
+   today, the browser's date, editable, never in the future) or edit (P10 history row: pre-filled,
+   « Supprimer » without confirmation when allowed). The API call happens here; the caller
+   (MaintenanceActions) shows the C5 toasts.
    Look (specs/ux 4c / 4h): device tile + maintenance name + « appareil · maison »; Date · Coût (€
    suffix) side by side from 640 px; Prestataire with a styled suggestion list (combobox, providers
    already entered, typed part in bold); Note. The two GDPR hints stay under their fields. *@
@@ -259,7 +260,7 @@
         }
         else
         {
-            _date = null;
+            _date = ClientDate.Today;
             _provider = _cost = _note = "";
         }
     }

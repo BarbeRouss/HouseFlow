@@ -5,10 +5,10 @@
 @inject ILogger<MaintenanceActions> Logger
 
 @*
-  Page-level host of every maintenance action (C3 « C'est fait », M3, M4, M6 for a type) and of
-  their C5 toasts. Put it once around the page content; the C3 rows (MaintenanceRow) find it as
-  a cascading value. It outlives the rows, so a toast action (« Ajouter des détails »,
-  « Annuler », « Réessayer ») still works after « C'est fait » removed the row from P07.
+  Page-level host of every maintenance action (C3 « Ajouter une intervention » → M3, M4, M6 for a type)
+  and of their C5 toasts. Put it once around the page content; the C3 rows (MaintenanceRow) find it as
+  a cascading value. It outlives the rows, so M3 and a toast action (« Annuler » after a deletion)
+  still work after saving removed the row from P07.
 
   <MaintenanceActions OnChanged="ReloadAsync" Providers="…">
       … <MaintenanceRow Item="…" Context="MaintenanceRowContext.Device" /> …
@@ -48,8 +48,6 @@
     /// </summary>
     [Parameter] public IReadOnlyList<string>? Providers { get; set; }
 
-    private readonly HashSet<string> _busy = new();
-
     private bool _recordOpen;
     private MaintenanceRowItem? _recordItem;
     private Intervention? _record;
@@ -66,53 +64,9 @@
     private int _deleteCount;
     private string? _deleteError;
 
-    /// <summary>« C'est fait » request in flight for this type (button disabled + spinner).</summary>
-    public bool IsBusy(string typeId) => _busy.Contains(typeId);
-
-    // ---------- C3 « C'est fait » ----------
-
-    /// <summary>Records the maintenance today (the user's date), then shows the C5 toast.</summary>
-    public async Task MarkDoneAsync(MaintenanceRowItem item)
-    {
-        if (!item.CanLog || !_busy.Add(item.TypeId)) return;
-        StateHasChanged();
-        var today = ClientDate.Today;
-        Intervention record;
-        try
-        {
-            record = await Api.CreateInterventionAsync(item.TypeId, new CreateInterventionRequest
-            {
-                Date = MaintenanceRecordModal.ToApiDate(today),
-            });
-        }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
-        {
-            Logger.LogWarning("C'est fait failed: {Error}", ex.Message);
-            Toasts.Show(new ToastMessage(T("toast.recordFailed"),
-                new[] { new ToastAction(T("toast.retry"), () => MarkDoneAsync(item), "toast-retry") },
-                IsError: true, TestId: "toast-record-failed"));
-            return;
-        }
-        finally
-        {
-            _busy.Remove(item.TypeId);
-            StateHasChanged();
-        }
-
-        await OnChanged.InvokeAsync();
-
-        var actions = new List<ToastAction>();
-        // specs/ux C5: « Annuler » (text) then « Ajouter des détails » (chip) — on every width: under
-        // 640 px it is the way to « Fait à une autre date » (P07 has no ⋯ there, decision 20).
-        if (item.CanDelete)
-            actions.Add(new ToastAction(T("toast.undo"), () => UndoRecordAsync(record), "toast-undo"));
-        actions.Add(new ToastAction(T("toast.addDetails"), () => OpenRecordEdit(item, record), "toast-add-details"));
-        Toasts.Show(RecordedToast(item, record, actions));
-    }
-
-    /// <summary>C5 « {entretien} enregistré » / « Prochain : {mois année} » (full month, « septembre 2027 », the API's next due date) with the success tick.</summary>
-    private ToastMessage RecordedToast(MaintenanceRowItem item, Intervention created, IReadOnlyList<ToastAction> actions) =>
-        new(T("toast.recordedName", new { name = item.Name }), actions, TestId: "toast-recorded",
+    /// <summary>C5 « Intervention enregistrée » (no action: M3 was the confirmation step) + « Prochain : {mois année} » (full month, the API's next due date) with the success tick.</summary>
+    private ToastMessage RecordedToast(Intervention created) =>
+        new(T("toast.interventionRecorded"), Array.Empty<ToastAction>(), TestId: "toast-recorded",
             // The next due date is the API's (answer of the creation). « Sans période »: nothing is due next, so no « Prochain : … » line.
             Detail: DateFormatter.ParseDate(created.MaintenanceNextDueDate) is { } next
                 ? T("toast.nextDue", new { date = DateFormatter.MonthYear(next, Locale) })
@@ -121,10 +75,10 @@
 
     // ---------- M3 ----------
 
-    /// <summary>« Fait à une autre date… »: M3 in creation mode.</summary>
+    /// <summary>C3 « Ajouter une intervention »: M3 in creation mode (date prefilled with today).</summary>
     public void OpenRecordCreate(MaintenanceRowItem item) => OpenRecord(item, null);
 
-    /// <summary>Toast « Ajouter des détails » or a P10 history row: M3 in edit mode.</summary>
+    /// <summary>A P10 history row: M3 in edit mode.</summary>
     public Task OpenRecordEdit(MaintenanceRowItem item, Intervention record)
     {
         OpenRecord(item, record);
@@ -169,12 +123,11 @@
 
     private async Task OnRecordSaved(MaintenanceRecordModal.RecordSaved saved)
     {
-        var item = _recordItem!;
         _recordOpen = false;
         await OnChanged.InvokeAsync();
         if (saved.IsNew)
         {
-            Toasts.Show(RecordedToast(item, saved.Record, Array.Empty<ToastAction>()));
+            Toasts.Show(RecordedToast(saved.Record));
         }
         else
         {
@@ -190,22 +143,6 @@
         Toasts.Show(new ToastMessage(T("toast.recordDeleted"),
             new[] { new ToastAction(T("toast.undo"), () => RestoreRecordAsync(item, deleted), "toast-undo") },
             TestId: "toast-record-deleted"));
-    }
-
-    /// <summary>C5 « Annuler » after « C'est fait »: deletes the record just created.</summary>
-    private async Task UndoRecordAsync(Intervention record)
-    {
-        try
-        {
-            await Api.DeleteInterventionAsync(record.Id);
-        }
-        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
-        {
-            Logger.LogWarning("Undo failed: {Error}", ex.Message);
-            Toasts.ShowError(T("recordModal.deleteError"));
-            return;
-        }
-        await OnChanged.InvokeAsync();
     }
 
     /// <summary>« Enregistrement supprimé · Annuler »: re-creates the deleted record.</summary>

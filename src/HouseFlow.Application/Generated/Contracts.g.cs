@@ -590,7 +590,7 @@ namespace HouseFlow.Contracts
         }
 
         /// <summary>
-        /// « C'est fait », enregistrer / modifier un enregistrement (propriétaire, RW, locataire)
+        /// « Ajouter une intervention », enregistrer / modifier une intervention (propriétaire, RW, locataire)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("canLogInterventions")]
         public bool CanLogInterventions { get; }
@@ -1729,7 +1729,7 @@ namespace HouseFlow.Contracts
 
         /// <summary>
         /// Prochaine échéance de l'entretien après cet enregistrement (R2, jour calendaire `yyyy-MM-dd`) ;
-        /// <br/>null pour un entretien « Sans période » ou « À renseigner » (sans échéance). Affichée par « Prochain : … » après « C'est fait ».
+        /// <br/>null pour un entretien « Sans période » ou « À renseigner » (sans échéance). Affichée par « Prochain : … » après l'enregistrement d'une intervention.
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenanceNextDueDate")]
@@ -1874,7 +1874,7 @@ namespace HouseFlow.Contracts
         public string? Notes { get; }
 
         /// <summary>
-        /// L'appelant peut faire « C'est fait » sur cet entretien (R5)
+        /// L'appelant peut ajouter une intervention sur cet entretien (R5)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("canLogInterventions")]
         public bool? CanLogInterventions { get; }

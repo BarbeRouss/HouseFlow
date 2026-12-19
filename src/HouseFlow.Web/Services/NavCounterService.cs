@@ -9,7 +9,7 @@ namespace HouseFlow.Web.Services;
 /// stays hidden, never shows 0 before the response).
 /// <para>
 /// Pages that already fetched the same data call <see cref="Set"/>; pages that changed it
-/// ("C'est fait", delete…) call <see cref="RefreshAsync"/>.
+/// ("Ajouter une intervention", delete…) call <see cref="RefreshAsync"/>.
 /// </para>
 /// </summary>
 public sealed class NavCounterService
