@@ -434,6 +434,10 @@ if (app.Environment.IsDevelopment())
 if (ApexRedirectOptions.From(app.Configuration) is { Enabled: true } apexRedirect)
     app.UseMiddleware<ApexRedirectMiddleware>(apexRedirect);
 
+// HouseFlow-Api-Version on every /api/v1 response, before the edge so that its errors (429, handled
+// exceptions) carry it too (ADR-003 §5, #425).
+app.UseMiddleware<ApiVersionHeaderMiddleware>();
+
 // Forwarded headers (trusted ingress) → status code pages → HTTPS redirection → security headers
 // → CORS → rate limiter: see HttpEdge.UseHouseFlowHttpEdge for why this order.
 app.UseHouseFlowHttpEdge(rateLimitingEnabled);

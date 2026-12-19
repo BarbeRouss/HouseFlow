@@ -122,6 +122,11 @@ public class ApiKeySecurityContractTests
             .SelectMany(p => p.Value.Where(o => o.Key is not (OpenApiOperationMethod.Options or OpenApiOperationMethod.Head or OpenApiOperationMethod.Trace))
                 .Select(o => new Operation(o.Key.ToString().ToUpperInvariant(), Normalize(p.Key), o.Value.OperationId ?? "?", o.Value)));
 
+    private static IEnumerable<Operation> AllSpecOperations() =>
+        Spec.Value.Paths.SelectMany(p => p.Value
+            .Where(o => o.Key is not (OpenApiOperationMethod.Options or OpenApiOperationMethod.Head or OpenApiOperationMethod.Trace))
+            .Select(o => new Operation(o.Key.ToString().ToUpperInvariant(), Normalize(p.Key), o.Value.OperationId ?? "?", o.Value)));
+
     private static object? Extension(OpenApiOperation operation, string name) =>
         operation.ExtensionData != null && operation.ExtensionData.TryGetValue(name, out var value) ? value : null;
 
@@ -160,6 +165,30 @@ public class ApiKeySecurityContractTests
         }
 
         drift.Should().BeEmpty("the controllers' authorization is the source of truth for the API-key contract");
+    }
+
+    [Fact]
+    public void Operation_IsMarkedInternal_IfAndOnlyIfItDoesNotListApiKeyAuth()
+    {
+        // x-internal feeds the exclusion list of the API contract check (ADR-003 §4, scripts/ci/check-api-contract.sh):
+        // an operation open to API keys is public and versioned, any other one is internal.
+        var drift = new List<string>();
+
+        foreach (var operation in AllSpecOperations())
+        {
+            // The YAML reader hands `true` back as a string.
+            var internalMarker = Extension(operation.Definition, "x-internal")?.ToString();
+            internalMarker.Should().BeOneOf([null, "true"], $"{operation.Display}: x-internal only ever takes the value true");
+
+            var listsApiKey = (operation.Definition.Security ?? Spec.Value.Security ?? []).Any(r => r.ContainsKey(ApiKeyScheme));
+            var isInternal = internalMarker == "true";
+
+            if (isInternal == listsApiKey)
+                drift.Add($"{operation.Display}: {(listsApiKey ? "lists" : "does not list")} {ApiKeyScheme} " +
+                          $"and {(isInternal ? "is" : "is not")} marked x-internal");
+        }
+
+        drift.Should().BeEmpty("x-internal must be set on every operation without ApiKeyAuth, and on no other (ADR-003 §4)");
     }
 
     [Fact]

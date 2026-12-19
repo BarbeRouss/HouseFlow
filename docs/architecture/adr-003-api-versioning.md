@@ -109,8 +109,16 @@ schemes diverge, the contract is wrong and is fixed (#425 may add a test that co
 
 ## What this ADR leaves open
 
-- The implementation of the header (middleware, single source of the version value) and of the CI check (`oasdiff`
-  invocation, exact syntax to exclude `x-internal` operations): #425.
+- The header and the CI check are delivered by #425. The header comes from
+  `ApiContract.Version` (middleware before the HTTP edge, kept equal to `info.version` by a unit test). The check is
+  the `API Contract` job of `PR Checks` (`scripts/ci/check-api-contract.sh`, `oasdiff` pinned): it drops the
+  `x-internal` operations from both contracts, then fails a breaking change that does not raise `info.version`
+  (base in `0.y.z`: MAJOR or MINOR; base from `1.0.0`: MAJOR). **Reading a failure**: the message lists each break and
+  the version to reach; set `info.version` to it (`0.y.z`: next MINOR, e.g. `0.6.2` → `0.7.0`; from `1.0.0`: next
+  MAJOR) **and** `ApiContract.Version` to the same value. A compatible change keeps passing without a bump, with a note
+  in the job summary: still bump MINOR for an addition and PATCH for a fix, as §2 says. The values of the `code` field of
+  `ProblemDetails` are free text in the contract, so a changed code is not detected: make it an `enum` when the API
+  goes `1.0.0`.
 - The integration's repair-issue wording and its minimum-version setting: #426.
 
 ## Consequences

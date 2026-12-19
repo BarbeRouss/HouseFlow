@@ -1,0 +1,57 @@
+# Breaking: the public route /exposed becomes internal (x-internal), i.e. leaves the contract.
+# Same as base.yaml except for this one change.
+openapi: 3.0.3
+info:
+  title: Fixture
+  version: 0.6.1
+paths:
+  /items:
+    get:
+      operationId: listItems
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '404':
+          description: Not found
+  /exposed:
+    get:
+      operationId: getExposed
+      x-internal: true
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Exposed
+  /internal:
+    get:
+      operationId: getInternal
+      x-internal: true
+      responses:
+        '200':
+          description: Internal
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    Item:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [ok, late]
