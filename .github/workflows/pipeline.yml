@@ -684,6 +684,11 @@ jobs:
   # No global lock nor cancellation: `cancel-in-progress: false` everywhere, an interrupted `terraform apply`
   # leaves a locked state. The safety net is `reaper.yml` (`ttl` tag, sliding 4 h).
   #
+  # RULE (#496): any job downstream of a job that can be skipped carries
+  # `always() && !cancelled() && needs.<prerequisite>.result == 'success'`. Without an `if:`, GitHub applies
+  # `success()`, which requires ALL the ancestors (transitively) to have succeeded: a skipped `apply-shared` or
+  # `certificate` (nothing to change) is enough to skip the whole chain.
+  #
   # Regional quota actually observed: see the `preprod-infra` job summary ("Observed regional quota"
   # step); noted here with its date once it has been read — 2026-11-25: not read yet.
   preprod-infra:
@@ -1003,6 +1008,9 @@ jobs:
   preprod-dns:
     name: Preprod - OVH DNS
     needs: preprod-infra
+    # Explicit `if:` (see the rule above): without it, the implicit `success()` is false as soon as an ancestor
+    # of `preprod-infra` (`apply-shared`, `certificate`) was skipped, and the DNS step is skipped (#496).
+    if: always() && !cancelled() && needs.preprod-infra.result == 'success'
     runs-on: ubuntu-latest
     environment: preview
     timeout-minutes: 30
@@ -1067,6 +1075,10 @@ jobs:
   preprod-deploy:
     name: Preprod - Deployment
     needs: [preprod-infra, preprod-dns]
+    if: >-
+      always() && !cancelled()
+      && needs.preprod-infra.result == 'success'
+      && needs.preprod-dns.result == 'success'
     runs-on: ubuntu-latest
     environment: preview
     # The propagation wait, then the Static Web App that validates the CNAME and issues its certificate:
