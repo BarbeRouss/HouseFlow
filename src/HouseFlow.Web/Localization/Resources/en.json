@@ -169,8 +169,8 @@
     "memoLabel": "Memo:",
     "memoMore": "Show more",
     "memoLess": "Show less",
-    "done": "Done",
-    "doneOtherDate": "Done on another date…",
+    "addIntervention": "Add an intervention",
+    "addInterventionShort": "Intervention",
     "edit": "Edit task",
     "delete": "Delete task",
     "add": "Add maintenance",
@@ -584,14 +584,12 @@
   },
   "toast": {
     "region": "Notifications",
-    "addDetails": "Add details",
     "undo": "Undo",
-    "retry": "Retry",
     "recordFailed": "Could not record the intervention",
     "recordDeleted": "Record deleted",
     "changesSaved": "Changes saved",
     "deleted": "{name} deleted",
-    "recordedName": "Intervention recorded: {name}",
+    "interventionRecorded": "Intervention recorded",
     "nextDue": "Next due date: {date}"
   },
   "async": {

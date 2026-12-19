@@ -22,7 +22,7 @@ the same cases tested on both sides.
    order, `{ nextDueDate, status }`. It reads and writes nothing. It goes through `MaintenanceFactory.Create` (validation, anchor-year
    normalisation, « Dernière intervention » rule) then through `MaintenanceCalculatorService`, so a preview and a creation made
    with the same values and the same `today` cannot disagree (contract test `MaintenancePreviewTests`).
-3. **« Prochain : … » after « C'est fait »**: `POST /maintenances/{id}/interventions` answers `InterventionCreated` (the intervention
+3. **« Prochain : … » after an intervention is recorded**: `POST /maintenances/{id}/interventions` answers `InterventionCreated` (the intervention
    plus `maintenanceNextDueDate`, null without period).
 4. **The front end never derives a status or a date from another**: a row without `status` from the API has no status. The public
    preview of the landing page (no API) writes its three demo statuses down.

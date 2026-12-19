@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { createDevice, createHouse, createType, monthsAgo, openAs, registerUser } from '../fixtures/maintenance-seed';
+import { createDevice, createHouse, createType, localToday, monthsAgo, openAs, registerUser } from '../fixtures/maintenance-seed';
 
 /** P07 · Accueil: header counters (R3), grouped C3 rows, « Mes maisons », empty / all-up-to-date states. */
 test.describe('Home (P07)', () => {
@@ -38,13 +38,11 @@ test.describe('Home (P07)', () => {
     await expect(due.getByTestId('maintenance-row')).toHaveCount(1);
     await expect(page.getByText('Contrôle pression')).toHaveCount(0);
 
-    // P07 menu: « Fait à une autre date… » only.
-    await overdue.getByTestId('maintenance-row-menu').click();
-    await expect(page.getByTestId('menu-done-other-date')).toBeVisible();
-    await expect(page.getByTestId('menu-edit-type')).toHaveCount(0);
-    await expect(page.getByTestId('menu-delete-type')).toHaveCount(0);
-    await page.getByTestId('menu-done-other-date').focus();
-    await page.keyboard.press('Escape'); // close the menu
+    // P07 has no ⋯ menu (#489): « Ajouter une intervention » on every row, nothing else.
+    await expect(page.getByTestId('maintenance-row-menu')).toHaveCount(0);
+    await expect(overdue.getByTestId('add-intervention')).toHaveText('Ajouter une intervention', { useInnerText: true });
+    await expect(overdue.getByTestId('add-intervention')).toHaveClass(/hf-btn-primary/); // filled when overdue
+    await expect(due.getByTestId('add-intervention')).toHaveClass(/hf-btn-outline/);
 
     // « Mes maisons »: C4 cards + « Tout voir » → P08; score card « sur 1 maison ».
     await expect(page.getByTestId('dashboard-houses').getByTestId('house-card')).toHaveCount(1);
@@ -52,7 +50,7 @@ test.describe('Home (P07)', () => {
     await expect(page.getByTestId('dashboard-score-houses')).toHaveText('sur 1 maison');
   });
 
-  test("C'est fait removes the row and updates the counters and the nav badge", async ({ page, request }) => {
+  test('« Ajouter une intervention » (M3) removes the row and updates the counters and the nav badge', async ({ page, request }) => {
     const s = await registerUser(request);
     const houseId = await createHouse(request, s);
     const stove = await createDevice(request, s, houseId, { name: 'Poêle à bois', type: 'Poêle à Bois' });
@@ -64,9 +62,11 @@ test.describe('Home (P07)', () => {
     const badge = page.locator('[data-testid="nav-badge"]:visible').first();
     await expect(badge).toHaveText(/^2/);
     const row = page.getByTestId('maintenance-row').filter({ hasText: 'Ramonage' });
-    await row.getByTestId('mark-done').click();
+    await row.getByTestId('add-intervention').click();
+    await expect(page.getByTestId('record-date')).toHaveValue(localToday());
+    await page.getByTestId('record-save').click();
 
-    await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée : Ramonage');
+    await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée');
     await expect(page.getByTestId('toast-recorded')).toContainText('Prochaine échéance :');
     await expect(row).toHaveCount(0);
     await expect(page.getByTestId('dashboard-title')).toContainText('1 entretien à traiter');
@@ -88,7 +88,7 @@ test.describe('Home (P07)', () => {
     await expect(page.getByTestId('dashboard-tasks')).toHaveCount(0);
   });
 
-  test('« À renseigner (n) »: a period without any intervention is listed apart, outside the counters; « C\'est fait » moves it out', async ({ page, request }) => {
+  test('« À renseigner (n) »: a period without any intervention is listed apart, outside the counters; « Ajouter une intervention » moves it out', async ({ page, request }) => {
     const s = await registerUser(request);
     const houseId = await createHouse(request, s, 'Maison des Lilas');
     const boiler = await createDevice(request, s, houseId, { name: 'Chaudière gaz', type: 'Chaudière Gaz' });
@@ -108,7 +108,8 @@ test.describe('Home (P07)', () => {
     await expect(page.getByTestId('progress-ring')).toHaveAttribute('aria-label', '1/1 à jour');
     await expect(page.locator('[data-testid="nav-badge"]:visible')).toHaveCount(0);
 
-    await section.getByTestId('mark-done').click();
+    await section.getByTestId('add-intervention').click();
+    await page.getByTestId('record-save').click();
     await expect(page.getByTestId('toast-recorded')).toContainText('Prochaine échéance :');
     await expect(page.getByTestId('dashboard-to-fill')).toHaveCount(0);
     await expect(page.getByTestId('progress-ring')).toHaveAttribute('aria-label', '2/2 à jour');
@@ -123,5 +124,42 @@ test.describe('Home (P07)', () => {
 
     await page.getByTestId('maintenance-row').filter({ hasText: 'Ramonage' }).getByTestId('maintenance-row-subtitle').click();
     await expect(page).toHaveURL(new RegExp(`/fr/devices/${stove}$`));
+  });
+
+  test('320 px: the button is the bare plus (44 × 44), the status and the name stay readable (#489)', async ({ page, request }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const s = await registerUser(request);
+    const houseId = await createHouse(request, s);
+    const stove = await createDevice(request, s, houseId, { name: 'Grosse chaudière à granulés', type: 'Poêle à Bois' });
+    await createType(request, s, stove, { name: 'Ramonage du conduit', lastInterventionDate: monthsAgo(26) });
+    await openAs(page, s, '/fr/dashboard');
+
+    const row = page.getByTestId('maintenance-row').filter({ hasText: 'Ramonage du conduit' });
+    const add = row.getByTestId('add-intervention');
+    await expect(add).toBeVisible();
+    await expect(add).toHaveAccessibleName(/Ajouter une intervention — Ramonage du conduit/);
+    const box = (await add.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(43.5);
+    expect(box.width).toBeLessThanOrEqual(48);
+    expect(box.height).toBeGreaterThanOrEqual(43.5);
+    await expect(add).toHaveText('', { useInnerText: true });
+
+    // The status (« En retard de … j ») is whole and does not overlap the button.
+    const status = row.locator('span[data-status]:visible');
+    await expect(status).toHaveCount(1);
+    await expect(status).toContainText(/En retard de/);
+    const clipped = await status.evaluate(e => e.scrollWidth > e.clientWidth + 1);
+    expect(clipped).toBe(false);
+    const sb = (await status.boundingBox())!;
+    expect(sb.x + sb.width).toBeLessThanOrEqual(box.x + 0.5);
+
+    // The name is not reduced to a few letters.
+    const name = row.getByTestId('maintenance-row-name');
+    const nb = (await name.boundingBox())!;
+    expect(nb.width).toBeGreaterThan(120);
+    expect(nb.x + nb.width).toBeLessThanOrEqual(box.x + 0.5);
+
+    await add.click();
+    await expect(page.getByTestId('record-save')).toBeEnabled();
   });
 });

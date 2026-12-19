@@ -27,6 +27,12 @@ export function isoDaysAhead(n: number): string {
   return isoDaysAgo(-n);
 }
 
+/** yyyy-mm-dd, today in the time zone of the machine (the browser's date: what M3 prefills, #489). */
+export function localToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 /** yyyy-mm-dd, n days ago. */
 export function isoDaysAgo(n: number): string {
   const d = new Date();

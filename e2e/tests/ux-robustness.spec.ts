@@ -80,14 +80,14 @@ test.describe('Session robustness (boot refresh)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Mobile long press on a C3 row (decisions 11 / 20)
+// Mobile long press on a C3 row (P10: P07 has no ⋯ menu since #489)
 // ---------------------------------------------------------------------------
 test.describe('Mobile long press', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('The ⋯ menu opened by a long press stays open after the finger lifts', async ({ page, request, context }) => {
-    const { s } = await seedDashboard(request);
-    await openAs(page, s, '/fr/dashboard');
+    const { s, deviceId } = await seedDashboard(request);
+    await openAs(page, s, `/fr/devices/${deviceId}`);
     const row = page.getByTestId('maintenance-row').first();
     await expect(row).toBeVisible({ timeout: 15000 });
     const box = (await row.boundingBox())!;
@@ -99,14 +99,14 @@ test.describe('Mobile long press', () => {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForTimeout(700);
 
-    // Still open, still on P07 (the lift neither closed the menu nor followed the row link).
-    const item = page.getByTestId('menu-done-other-date');
+    // Still open, still on P10 (the lift neither closed the menu nor left the page).
+    const item = page.getByTestId('menu-edit-type');
     await expect(item).toBeVisible();
-    await expect(page).toHaveURL(/\/fr\/dashboard$/);
+    await expect(page).toHaveURL(new RegExp(`/fr/devices/${deviceId}$`));
 
-    // The next real tap works: « Fait à une autre date… » opens M3.
+    // The next real tap works: « Modifier l'entretien » opens M4.
     await item.tap();
-    await expect(page.getByTestId('record-modal')).toBeVisible();
+    await expect(page.getByRole('dialog')).toBeVisible();
   });
 });
 
@@ -160,7 +160,7 @@ test.describe('Floating menu', () => {
     expect(panel.y + panel.height).toBeGreaterThan(listBox.y + listBox.height);
 
     // Every item is really on top (hit-testable), the last one included.
-    for (const id of ['menu-done-other-date', 'menu-edit-type', 'menu-delete-type']) {
+    for (const id of ['menu-edit-type', 'menu-delete-type']) {
       const b = (await menu.getByTestId(id).boundingBox())!;
       const hit = await page.evaluate(([x, y, testId]) => {
         const el = document.elementFromPoint(x as number, y as number);

@@ -169,8 +169,8 @@
     "memoLabel": "Mémo :",
     "memoMore": "Voir plus",
     "memoLess": "Voir moins",
-    "done": "C'est fait",
-    "doneOtherDate": "Fait à une autre date…",
+    "addIntervention": "Ajouter une intervention",
+    "addInterventionShort": "Intervention",
     "edit": "Modifier l'entretien",
     "delete": "Supprimer l'entretien",
     "add": "Ajouter un entretien",
@@ -584,14 +584,12 @@
   },
   "toast": {
     "region": "Notifications",
-    "addDetails": "Ajouter des détails",
     "undo": "Annuler",
-    "retry": "Réessayer",
     "recordFailed": "Échec de l'enregistrement de l'intervention",
     "recordDeleted": "Enregistrement supprimé",
     "changesSaved": "Modifications enregistrées",
     "deleted": "{name} supprimé",
-    "recordedName": "Intervention enregistrée : {name}",
+    "interventionRecorded": "Intervention enregistrée",
     "nextDue": "Prochaine échéance : {date}"
   },
   "async": {

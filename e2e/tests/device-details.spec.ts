@@ -130,7 +130,7 @@ test.describe('Device page (P10)', () => {
     await expect(page.getByTestId('toast-deleted')).toHaveText(/VMC salle de bain supprimé/);
   });
 
-  test('Read-only member: no « C\'est fait », no menus, no add button, history not clickable', async ({ page, request }) => {
+  test('Read-only member: no « Ajouter une intervention », no menus, no add button, history not clickable', async ({ page, request }) => {
     const owner = await registerUser(request, 'Owner', 'Lilas');
     const houseId = await createHouse(request, owner);
     const deviceId = await createDevice(request, owner, houseId, { name: 'Chaudière gaz', type: 'Chaudière Gaz' });
@@ -143,14 +143,14 @@ test.describe('Device page (P10)', () => {
 
     const r = page.getByTestId('maintenance-row');
     await expect(r).toHaveCount(1);
-    await expect(r.getByTestId('mark-done')).toHaveCount(0);
+    await expect(r.getByTestId('add-intervention')).toHaveCount(0);
     await expect(r.getByTestId('maintenance-row-menu')).toHaveCount(0);
     await expect(page.getByTestId('device-menu')).toHaveCount(0);
     await expect(page.getByTestId('add-maintenance-type')).toHaveCount(0);
     await expect(page.getByTestId('history').getByRole('button')).toHaveCount(0);
   });
 
-  test('Tenant: « C\'est fait » and « Fait à une autre date… » only', async ({ page, request }) => {
+  test('Tenant: « Ajouter une intervention » only (no ⋯ menu, no edit or delete)', async ({ page, request }) => {
     const owner = await registerUser(request, 'Owner', 'Studio');
     const houseId = await createHouse(request, owner, 'Studio');
     const deviceId = await createDevice(request, owner, houseId, { name: 'Chauffe-eau', type: 'Chauffe-eau' });
@@ -161,24 +161,17 @@ test.describe('Device page (P10)', () => {
     await openAs(page, { token: tenant.token, refreshCookie: tenant.refreshCookie, userId: tenant.userId }, `/fr/devices/${deviceId}`);
 
     const r = page.getByTestId('maintenance-row');
-    await expect(r.getByTestId('mark-done')).toBeVisible();
-    await r.getByTestId('maintenance-row-menu').click();
-    await expect(page.getByTestId('menu-done-other-date')).toBeVisible();
-    await expect(page.getByTestId('menu-edit-type')).toHaveCount(0);
-    await expect(page.getByTestId('menu-delete-type')).toHaveCount(0);
-    // Opened with the mouse, the menu has focused its first item: Escape closes it.
-    await expect(page.getByTestId('menu-done-other-date')).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('menu-done-other-date')).toHaveCount(0);
-    await expect(r.getByTestId('maintenance-row-menu')).toBeFocused();
+    await expect(r.getByTestId('add-intervention')).toBeVisible();
+    // The tenant may record an intervention, nothing else: the ⋯ menu only held edit / delete.
+    await expect(r.getByTestId('maintenance-row-menu')).toHaveCount(0);
     await expect(page.getByTestId('device-menu')).toHaveCount(0);
     await expect(page.getByTestId('add-maintenance-type')).toHaveCount(0);
 
-    // A tenant can't delete records: no « Annuler » on the toast.
-    await r.getByTestId('mark-done').click();
+    await r.getByTestId('add-intervention').click();
+    await page.getByTestId('record-save').click();
     const toast = page.getByTestId('toast-recorded');
     await expect(toast).toBeVisible();
-    await expect(toast.getByRole('button', { name: 'Annuler' })).toHaveCount(0);
+    await expect(toast.getByRole('button')).toHaveCount(0);
   });
 
   test('Unknown device → P13 not found', async ({ page, request }) => {

@@ -7,7 +7,7 @@
 
 ## Objectif
 - Navigation persistante à 2 entrées : **Accueil · Maisons**.
-- « C'est fait » en un clic, sur place.
+- « Ajouter une intervention » : un bouton qui ouvre la fenêtre de l'intervention (date du jour préremplie) (#489).
 - Onboarding guidé jusqu'au premier échéancier.
 - États de chargement, d'erreur et vides partout. Aucune valeur par défaut affichée avant la réponse du serveur.
 
@@ -45,7 +45,7 @@
 | Action | Propriétaire | Collaborateur (RW) | Lecture seule (RO) | Locataire |
 |---|---|---|---|---|
 | Voir | ✓ | ✓ | ✓ | ✓ |
-| C'est fait / enregistrer, modifier un enregistrement | ✓ | ✓ | — | ✓ |
+| Ajouter une intervention / enregistrer, modifier un enregistrement | ✓ | ✓ | — | ✓ |
 | Ajouter / modifier appareil ou type d'entretien | ✓ | ✓ | — | — |
 | Supprimer appareil, type ou enregistrement | ✓ | ✓ | — | — |
 | Modifier / supprimer la maison | ✓ | — | — | — |
@@ -77,9 +77,8 @@ Le collaborateur RW ouvre M5 en mode restreint : liste des membres en lecture se
   - Langue et thème retirés du header, déplacés dans P11.
 - [ ] **C2 · Barre d'onglets** (< 640 px) : Accueil · Maisons · Compte, même badge que C1.
 - [ ] **C3 · Ligne d'entretien**
-  - Bouton **icône Lucide `check` + libellé « C'est fait »**, jamais l'icône seule. Plein si en retard, contour sinon.
-  - « C'est fait » **enregistre immédiatement** à la date du jour : la ligne se met à jour sur place, puis toast C5. Bouton désactivé pendant la requête.
-  - Menu ⋯ : « Fait à une autre date… » (M3), « Modifier l'entretien » (M4), « Supprimer l'entretien » (M6). Sur P07, seulement « Fait à une autre date… », et **pas de menu ⋯ sous 640 px** : l'autre date passe par « Ajouter des détails » du toast (ou un appui long). Sur P10, le menu reste visible à toutes les largeurs.
+  - Bouton **icône Lucide `plus` + libellé « Ajouter une intervention »** (« Intervention » sous 640 px), jamais l'icône seule. Plein si en retard, contour sinon. Il **ouvre M3** (date du jour préremplie) ; l'enregistrement se fait dans la fenêtre, puis toast C5 « Intervention enregistrée » (#489).
+  - Menu ⋯ (P10 seulement) : « Modifier l'entretien » (M4), « Supprimer l'entretien » (M6). P07 n'a pas de menu ⋯ (#489) ; sur P10 il reste visible à toutes les largeurs.
   - Tuile d'icône à la couleur du type d'appareil ; sur P10, un point de statut à la place de la tuile.
   - Lecture seule : ni bouton ni menu.
   - Clic sur la ligne → P10 (sauf si on est déjà sur P10).

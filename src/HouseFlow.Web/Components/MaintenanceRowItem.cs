@@ -3,7 +3,7 @@ using HouseFlow.Web.Rules;
 
 namespace HouseFlow.Web.Components;
 
-/// <summary>Where a C3 row is shown: P07 (menu = « Fait à une autre date… » only, click → P10) or P10.</summary>
+/// <summary>Where a C3 row is shown: P07 (no ⋯ menu, click → P10) or P10.</summary>
 public enum MaintenanceRowContext
 {
     Dashboard,
@@ -49,7 +49,7 @@ public sealed record MaintenanceRowItem
     /// </summary>
     public bool NeedsFirstIntervention => HasPeriod && string.IsNullOrWhiteSpace(NextDueDate);
 
-    /// <summary>« C'est fait », M3 create / edit (owner, RW, tenant with the right).</summary>
+    /// <summary>« Ajouter une intervention », M3 create / edit (owner, RW, tenant with the right).</summary>
     public bool CanLog { get; init; }
 
     /// <summary>M4 edit (owner, RW).</summary>

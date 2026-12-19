@@ -54,9 +54,8 @@ test.describe('Maintenance memo (#416)', () => {
     await openAs(page, s, '/fr/dashboard');
     await expect(row(page, 'Ramonage').getByTestId('maintenance-row-memo-text')).toContainText('Acheter un nouveau filtre');
 
-    // « Fait à une autre date… » (M3, creation) shows it read-only, above the fields.
-    await row(page, 'Ramonage').getByTestId('maintenance-row-menu').click();
-    await page.getByTestId('menu-done-other-date').click();
+    // « Ajouter une intervention » (M3, creation) shows it read-only, above the fields.
+    await row(page, 'Ramonage').getByTestId('add-intervention').click();
     const record = page.getByTestId('record-modal');
     await expect(record.getByTestId('record-memo')).toContainText('Acheter un nouveau filtre');
     await expect(record.getByTestId('record-memo').locator('textarea, input')).toHaveCount(0);
@@ -76,20 +75,20 @@ test.describe('Maintenance memo (#416)', () => {
     await openAs(page, s, '/fr/dashboard');
     await expect(row(page, 'Ramonage')).toBeVisible();
     await expect(row(page, 'Ramonage').getByTestId('maintenance-row-memo')).toHaveCount(0);
-    await row(page, 'Ramonage').getByTestId('maintenance-row-menu').click();
-    await page.getByTestId('menu-done-other-date').click();
+    await row(page, 'Ramonage').getByTestId('add-intervention').click();
     await expect(page.getByTestId('record-modal')).toBeVisible();
     await expect(page.getByTestId('record-memo')).toHaveCount(0); // nothing shown without a memo
   });
 
-  test('« C\'est fait » does not clear the memo', async ({ page, request }) => {
+  test('Recording an intervention does not clear the memo', async ({ page, request }) => {
     const { s, deviceId } = await seed(request);
     await createType(request, s, deviceId, { name: 'Contrôle pression', intervalMonths: 6, lastInterventionDate: monthsAgo(12), notes: 'Racheter un manomètre' });
     await openAs(page, s, `/fr/devices/${deviceId}`);
 
     const r = row(page, 'Contrôle pression');
     await expect(r.getByTestId('maintenance-row-memo-text')).toContainText('Racheter un manomètre');
-    await r.getByTestId('mark-done').click();
+    await r.getByTestId('add-intervention').click();
+    await page.getByTestId('record-save').click();
     await expect(page.getByTestId('toast-recorded')).toBeVisible();
     await expect(r.getByTestId('maintenance-row-memo-text')).toContainText('Racheter un manomètre');
   });

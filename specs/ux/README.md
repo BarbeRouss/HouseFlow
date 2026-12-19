@@ -17,6 +17,8 @@ Les fichiers s'ouvrent directement dans un navigateur, hors ligne :
 
 **Ordre de priorité en cas de conflit :** ce README, puis `ecrans-houseflow.html`, puis `popups-houseflow.html`, puis `spec-refonte-v2.html`.
 
+**Maquettes HTML non redessinées (#489) :** elles montrent encore « C'est fait », « Fait à une autre date » et « Ajouter des détails ». Le bouton de ligne est désormais « Ajouter une intervention » (voir C3, C5, M3 et les décisions 6 et 7 ci-dessous) : le README prime.
+
 Les arbitrages pris en implémentant cette maquette (textes légaux figés, footer partout, couleur du badge de nav, badge « Partagée »…) sont listés dans [`docs/design/01-refonte-ux.md`](../../docs/design/01-refonte-ux.md) § 6 ; ils l'emportent sur les maquettes.
 
 ## Fidélité
@@ -33,8 +35,8 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 3. **P11 Compte : une seule colonne de 720 px, sans menu latéral.** Les ancres `#profil`, `#preferences`, etc. restent dans l'URL.
 4. **Icône de l'app : maison-calendrier dont une case prend la couleur du statut** (détails dans la section Assets).
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
-6. **Sous 640 px, P07 masque le menu ⋯** des lignes d'entretien. « Fait à une autre date » reste accessible par l'action « Ajouter des détails » du toast. Sur P10, le menu ⋯ reste visible.
-7. **« C'est fait » garde toujours son libellé** : icône `check` + texte, y compris sur mobile.
+6. **P07 n'a plus de menu ⋯** (#489) : son seul contenu était « Fait à une autre date… », remplacé par le bouton de ligne. Sur P10, le menu ⋯ (modifier / supprimer l'entretien) reste visible à toutes les largeurs.
+7. **« Ajouter une intervention » remplace « C'est fait »** (#489) : icône `plus` + libellé sur toutes les largeurs, le libellé court « Intervention » sous 640 px, l'icône seule (44 × 44, `aria-label` conservé) sous 360 px. Le bouton ouvre M3 ; rien n'est enregistré par le tap seul.
 8. **M2 ne crée plus d'entretien** (#461) : plus de « Dernière intervention » ; P10 propose l'entretien suggéré (voir Pages et Popups).
 
 ---
@@ -74,7 +76,7 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 | `input-bg` | `#ffffff` | `#16151b` | Fond des champs |
 | `segment` | `#f0ede7` | `#26242d` | Fond des contrôles segmentés, barre de navigateur |
 | `primary` | `#6366f1` | `#6366f1` | Fond des boutons principaux, anneau, cases cochées |
-| `primary-text` | `#4338ca` | `#a5b4fc` | Liens, onglet actif, bouton « C'est fait » en contour |
+| `primary-text` | `#4338ca` | `#a5b4fc` | Liens, onglet actif, bouton « Ajouter une intervention » en contour |
 | `primary-soft` | `#eef0ff` | `#27274f` | Fond de l'onglet actif, badge ADMIN |
 | `brand-panel` | `#6366f1` | `#4f46e5` | Panneau de P02 |
 | `late` / `late-soft` | `#b91c1c` / `#fef2f2` | `#f87171` / `#3b1a1e` | En retard (R1) |
@@ -159,15 +161,15 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 **C3 Ligne d'entretien.**
 - Tuile 44 px (couleur du type) ; titre 16/600 ; méta « appareil · maison » 14 `muted`, sur une ligne avec ellipse.
 - Échéance 15/600 dans la couleur du statut : colonne à droite au-dessus de 640 px, ligne sous le titre en dessous (13/600).
-- **Bouton « C'est fait »** : 44 px de haut, icône `check` + libellé 14/600.
+- **Bouton « Ajouter une intervention »** (`data-testid="add-intervention"`) : 44 px de haut, icône `plus` + libellé 14/600 (EN « Add an intervention ») ; sous 640 px le libellé court « Intervention » (même icône), sous 360 px l'icône seule 44 × 44 (`aria-label` conservé) pour laisser lisibles le statut et le nom. Il **ouvre M3** pour cet entretien, sans rien enregistrer. Un lecteur n'a pas de bouton.
   - En retard : **plein**, fond `primary`, texte blanc.
   - Sinon : **contour**, fond `card`, bordure `input`, texte `primary-text`.
-- Menu `ellipsis` de 32 × 44 px.
+- Menu `ellipsis` de 32 × 44 px, **sur P10 seulement** (modifier / supprimer l'entretien) : P07 n'en a pas.
 - Sur P10, la tuile est remplacée par un point de 10 px dans la couleur du statut, et la méta affiche la fréquence.
 - **Entretien sans période** (P10 seulement : P07 ne liste que ce qui est à traiter) : point `input` (neutre) et, à la place de la
   fréquence, une pastille neutre « Sans période » (point de 7 px + libellé 12/600, fond `muted`) ; la colonne d'échéance affiche
   « Dernier : 8 oct. 2026 » ou « Jamais enregistré » en 15/600 `muted-foreground`. Jamais d'échéance, de « dans n j » ni de
-  « en retard ». « C'est fait » reste en contour. Dans M4, « Sans période » est la dernière option de la liste de fréquence
+  « en retard ». « Ajouter une intervention » reste en contour. Dans M4, « Sans période » est la dernière option de la liste de fréquence
   (EN « No period ») ; elle masque la planification, l'ancrage et « Prochaine échéance ».
 - **Entretien « À renseigner »** (#478 : une période en « Après la dernière fois », aucune intervention, donc aucune échéance) : la fréquence reste affichée et la
   colonne d'échéance affiche le badge neutre « À renseigner » (EN « To fill in ») en 15/600 `muted-foreground`, point `input` ; ni statut, ni « dans n j », ni « en retard ».
@@ -189,7 +191,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 **C5 Toast.**
 - Fond `#18171f` (identique en sombre), rayon 14, pastille de succès de 26 px (`#22c55e`, icône `check`).
 - Titre 15/600 et sous-titre « Prochaine échéance : … » 13 en `#c9c6d0`.
-- Actions « Annuler » et « Ajouter des détails » à droite.
+- Après l'enregistrement d'une intervention (M3) : « Intervention enregistrée » (+ « Prochaine échéance : … »), sans action — la fenêtre était l'étape de confirmation. « Annuler » n'existe que pour une suppression d'enregistrement.
 - Position : en bas au centre sur desktop ; sur mobile, 12 px au-dessus de la barre d'onglets.
 
 **C6 États asynchrones.** Aucune valeur par défaut affichée avant la réponse (spec C6).
@@ -254,11 +256,11 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
   intervention, aucune date devinée), première date de la grille à partir d'aujourd'hui en « À date fixe ». Le mémo et l'avertissement « données sensibles » n'existent que derrière « + Ajouter un mémo » (`type-memo-add`, le focus passe au champ) ;
   déplié d'emblée en modification quand l'entretien a un mémo. Pied en création : **deux boutons** « Ajouter l'entretien » (`type-save`) et « Ajouter l'entretien et encoder une
   intervention » (`type-save-intervention`) empilés (principal en haut) ; en modification un seul « Enregistrer ». Pendant l'enregistrement les deux sont désactivés (le
-  spinner est sur celui qui a été cliqué) ; nom vide : les deux désactivés. Le second bouton crée l'entretien, ferme M4 puis ouvre **M3** (« Fait à une autre date ») pour lui,
+  spinner est sur celui qui a été cliqué) ; nom vide : les deux désactivés. Le second bouton crée l'entretien, ferme M4 puis ouvre **M3** (date du jour) pour lui,
   le focus y est rendu ; annuler M3 laisse l'entretien créé, une erreur d'enregistrement de l'intervention s'affiche dans M3.
 - **M2 :** grille de 4 types (tuiles) ; **pas de « Dernière intervention »** : créer un appareil ne crée aucun entretien (#461). Le champ facultatif « Date de la dernière intervention » n'existe que dans P06.
 - **P10, appareil sans entretien :** l'état vide affiche une carte « Entretien suggéré » (nom du catalogue, fréquence « tous les ans », bouton « Ajouter ») au-dessus du bouton « Ajouter un entretien » (alors secondaire). « Ajouter » ouvre M4 prérempli (nom, fréquence, « Après la dernière fois ») ; rien n'est créé avant son enregistrement. Pas de suggestion pour « Autre », pour un type hors catalogue, ni pour un lecteur ; elle disparaît dès qu'un entretien existe.
-- **M3 :** suggestions de prestataires en liste déroulante sous le champ.
+- **M3 :** suggestions de prestataires en liste déroulante sous le champ. **En création, la date est préremplie à aujourd'hui** (date du navigateur), modifiable, obligatoire, jamais dans le futur : « Enregistrer » est actif tout de suite (#489). Après « Enregistrer » : la fenêtre se ferme et le toast C5 s'affiche ; une erreur reste dans la fenêtre, qui reste ouverte ; « Annuler » ne crée rien.
 - **M5 :** invitation en attente affichée avec un avatar à bordure pointillée et le lien « Renvoyer ».
 
 ---

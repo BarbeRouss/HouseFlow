@@ -105,7 +105,7 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
   nombre et l'unité.
 - **Sans période** : une intervention ponctuelle, sans rythme fixe (piles, ampoule, joint). Elle n'a ni échéance, ni
   mode de planification, ni ancrage, ni état « À renseigner » ; elle ne passe jamais « En retard ».
-  On la crée comme les autres et on l'enregistre avec « C'est fait » (date, notes) ; le mémo et l'historique
+  On la crée comme les autres et on l'enregistre avec « Ajouter une intervention » (date, notes) ; le mémo et l'historique
   restent disponibles. L'écran affiche « Sans période » (badge neutre) puis « Dernier : <date> », ou « Jamais
   enregistré ». Dans la liste d'un appareil, elle vient après les entretiens avec échéance : le dernier réalisé le
   plus récemment d'abord, puis ceux jamais enregistrés, par nom.
@@ -218,7 +218,7 @@ un statut neutre (« pas de statut connu »), jamais « À jour ». Ces entretie
 ### UX
 
 - Accueil centré sur « ce qu'il y a à faire » : tous les entretiens en retard et à faire, toutes
-  maisons confondues, avec « C'est fait » en un clic (annulable)
+  maisons confondues, avec « Ajouter une intervention » (fenêtre de l'intervention, date du jour préremplie)
 - Appareils triés par priorité : en retard → à faire → à jour
 - Historique des entretiens trié par date (plus récent en haut)
 - Fil d'Ariane de navigation (lien « ‹ Parent » sur mobile)
