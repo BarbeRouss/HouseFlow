@@ -3,6 +3,7 @@ using Hangfire;
 using Hangfire.PostgreSql;
 using HouseFlow.API.Analytics;
 using HouseFlow.API.Authentication;
+using HouseFlow.API.BackgroundJobs;
 using HouseFlow.API.Configuration;
 using HouseFlow.API.Extensions;
 using HouseFlow.API.Filters;
@@ -66,6 +67,8 @@ builder.Services.AddHouseFlowHttpEdge(rateLimitingEnabled);
 
 // Database: one registration for every environment (Development, Testing, CI, Staging, Production).
 // Aspire injects ConnectionStrings:houseflow locally; Azure provides it through the container app.
+// The data source is shared as a singleton: EF Core and Hangfire both draw their connections from it,
+// so the Entra ID token (periodic password provider) is renewed for both.
 {
     var connectionString = builder.Configuration.GetConnectionString("houseflow")
         ?? throw new InvalidOperationException("ConnectionStrings:houseflow not configured");
@@ -86,10 +89,11 @@ builder.Services.AddHouseFlowHttpEdge(rateLimitingEnabled);
             var token = await credential.GetTokenAsync(
                 new TokenRequestContext(["https://ossrdbms-aad.database.windows.net/.default"]), ct);
             return token.Token;
-        }, TimeSpan.FromHours(24), TimeSpan.FromSeconds(10));
+        }, TimeSpan.FromHours(1), TimeSpan.FromSeconds(10));
     }
 
     var dataSource = dataSourceBuilder.Build();
+    builder.Services.AddSingleton(dataSource);
 
     // Retries Npgsql transient errors, including 40001 serialization failures.
     builder.Services.AddDbContext<HouseFlowDbContext>(options =>
@@ -200,37 +204,27 @@ builder.Services.AddScoped<DemoDataSeeder>();
 // for a job (CleanupExpiredInvitationsJob) that only needs to run in Production. Every
 // other environment (local dev, CI, preprod, ephemeral PR envs) opts out via this flag
 // instead of paying that background load for nothing.
+// Health checks: DbContext everywhere; the Hangfire server check (tag "live") is added below in production.
+var healthChecks = builder.Services.AddHealthChecks().AddDbContextCheck<HouseFlowDbContext>();
 var hangfireEnabled = false;
 if (builder.Configuration.GetValue<bool>("Hangfire:Enabled"))
 {
-    var hangfireConnStr = builder.Configuration.GetConnectionString("houseflow");
-    if (!string.IsNullOrEmpty(hangfireConnStr))
-    {
-        hangfireEnabled = true;
+    hangfireEnabled = true;
 
-        // For Entra ID auth: get a token and inject it as password in the connection string
-        var hangfireConnBuilder = new NpgsqlConnectionStringBuilder(hangfireConnStr);
-        if (string.IsNullOrEmpty(hangfireConnBuilder.Password))
-        {
-            var credential = new DefaultAzureCredential(new DefaultAzureCredentialOptions
-            {
-                ManagedIdentityClientId = Environment.GetEnvironmentVariable("AZURE_CLIENT_ID")
-            });
-            var tokenResponse = credential.GetToken(
-                new TokenRequestContext(["https://ossrdbms-aad.database.windows.net/.default"]));
-            hangfireConnBuilder.Password = tokenResponse.Token;
-            hangfireConnStr = hangfireConnBuilder.ConnectionString;
-        }
+    builder.Services.AddHangfire((serviceProvider, config) => config
+        .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
+        .UseSimpleAssemblyNameTypeSerializer()
+        .UseRecommendedSerializerSettings()
+        .UsePostgreSqlStorage(
+            options => options.UseConnectionFactory(
+                new DataSourceConnectionFactory(serviceProvider.GetRequiredService<NpgsqlDataSource>())),
+            new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
 
-        builder.Services.AddHangfire(config => config
-            .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
-            .UseSimpleAssemblyNameTypeSerializer()
-            .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(hangfireConnStr),
-                new PostgreSqlStorageOptions { SchemaName = "hangfire" }));
+    builder.Services.AddHangfireServer();
 
-        builder.Services.AddHangfireServer();
-    }
+    // Restarts the API (Container Apps liveness probe on /alive) when the Hangfire server stays down.
+    builder.Services.AddSingleton<HangfireHealthCheck>();
+    healthChecks.AddCheck<HangfireHealthCheck>("hangfire", tags: ["live"]);
 }
 
 // JWT Authentication
@@ -299,9 +293,6 @@ builder.Services.AddHouseFlowMcp();
 
 // Data Protection key ring in the database (issue #503, ADR-005): kept across restarts, shared by every replica.
 builder.Services.AddHouseFlowDataProtection();
-
-// Health checks
-builder.Services.AddHealthChecks().AddDbContextCheck<HouseFlowDbContext>();
 
 // NSwag OpenAPI
 builder.Services.AddOpenApiDocument(config =>
@@ -460,7 +451,7 @@ app.MapHouseFlowMcp();
 app.MapHealthChecks("/health");
 app.MapHealthChecks("/alive", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
-    Predicate = _ => false // No checks, just confirms the app is running
+    Predicate = c => c.Tags.Contains("live") // Only the liveness-tagged checks (hangfire, in production)
 });
 
 app.Run();
