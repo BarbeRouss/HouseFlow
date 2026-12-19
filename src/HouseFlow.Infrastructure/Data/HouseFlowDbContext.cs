@@ -4,13 +4,14 @@ using HouseFlow.Core;
 using HouseFlow.Core.Entities;
 using HouseFlow.Core.Entities.Common;
 using HouseFlow.Core.Enums;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using OpenIddict.EntityFrameworkCore.Models;
 
 namespace HouseFlow.Infrastructure.Data;
 
-public class HouseFlowDbContext : DbContext, IApplicationDbContext
+public class HouseFlowDbContext : DbContext, IApplicationDbContext, IDataProtectionKeyContext
 {
     private Guid? _currentUserId;
     private string? _currentUsername;
@@ -31,6 +32,12 @@ public class HouseFlowDbContext : DbContext, IApplicationDbContext
     public DbSet<Invitation> Invitations => Set<Invitation>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    /// <summary>
+    /// ASP.NET Core Data Protection key ring (#503, ADR-005): shared by every replica and kept across restarts.
+    /// The keys are secrets, stored in clear (ADR-005): purged by <c>dbtools/pseudonymize.sql</c> and never audited.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     /// <summary>
     /// Shadow concurrency token of <see cref="RefreshToken"/>, mapped by Npgsql onto the
@@ -312,7 +319,8 @@ public class HouseFlowDbContext : DbContext, IApplicationDbContext
         foreach (var entry in ChangeTracker.Entries())
         {
             // Skip audit logs themselves and certain entity types
-            if (entry.Entity is AuditLog || entry.State == EntityState.Detached || entry.State == EntityState.Unchanged)
+            // Data Protection keys are secrets (their XML holds the key material): never copied into the audit trail.
+            if (entry.Entity is AuditLog or DataProtectionKey || entry.State == EntityState.Detached || entry.State == EntityState.Unchanged)
                 continue;
 
             // Handle audit trail properties

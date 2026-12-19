@@ -30,6 +30,10 @@ DELETE FROM "OpenIddictTokens";
 DELETE FROM "OpenIddictAuthorizations";
 DELETE FROM "OpenIddictApplications";
 
+-- Clés de Data Protection ASP.NET (issue #503, ADR-005) : des secrets de la prod, stockés en clair
+-- en base. Aucune ne sort, comptes préservés compris ; chaque environnement génère la sienne.
+DELETE FROM "DataProtectionKeys";
+
 -- Une clé d'API est un identifiant : on ne garde que celles des comptes préservés.
 DELETE FROM "ApiKeys"
 WHERE "UserId" NOT IN (SELECT "Id" FROM pseudo_preserved_users);
