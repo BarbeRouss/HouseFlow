@@ -294,9 +294,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
     expect(previewCalls).toHaveLength(callsBefore);
 
-    // And back again: the line comes back with the fixed-date summary.
+    // And back again: the line comes back (and there is no fixed-date summary, #499).
     await modal.getByTestId('type-mode').selectOption('FixedDate');
-    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 15, tous les 1 mois');
+    await expect(modal.getByTestId('type-anchor-day')).toBeVisible();
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveCount(0);
     await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance :');
     await expect(modal.getByTestId('type-next-due')).toHaveAttribute('data-loading', 'false');
 
@@ -397,16 +398,17 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-freq').selectOption('12');
     await expect(modal.getByTestId('type-mode')).toBeVisible();
 
-    // « À date fixe »: the date field and the phrase read back (« le 1er octobre 2026, tous les 1 an »: the picked year is always carried, ADR-004).
+    // « À date fixe »: the date field alone, no phrase read back under it (#499); the picked year is always carried (ADR-004).
     await modal.getByTestId('type-mode').selectOption('FixedDate');
-    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('');
+    await expect(modal.getByTestId('type-anchor-date')).toBeVisible();
     await modal.getByTestId('type-anchor-date').fill('2026-10-01');
-    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 1er octobre 2026, tous les 1 an');
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveCount(0);
     await modal.getByTestId('type-freq').selectOption('1');
     await modal.getByTestId('type-anchor-day').fill('15');
-    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 15, tous les 1 mois');
+    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('15');
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveCount(0);
     await modal.getByTestId('type-mode').selectOption('AfterLastTime');
-    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('');
+    await expect(modal.getByTestId('type-anchor-day')).toHaveCount(0);
 
     // The memo and its warning only exist behind « + Ajouter un mémo ».
     await expect(modal.getByTestId('type-memo')).toHaveCount(0);
