@@ -230,12 +230,13 @@
     private bool _none;
 
     /// <summary>
-    /// « Prochaine échéance » is previewed when a type is created with a period, and when an edited « Sans période » type that has no
-    /// record yet gets one (the API then treats it like a created type: « À renseigner », or the grid from today). Otherwise it depends on
-    /// the records, which the form does not know.
+    /// « Prochaine échéance » is previewed for a « À date fixe » type that is created with a period, or that is edited from « Sans période »
+    /// with no record yet (the API then treats it like a created type: the grid's first date from today). « Après la dernière intervention »
+    /// never has one without an intervention, so no line, no skeleton and no preview call (#492). Otherwise it depends on the records,
+    /// which the form does not know.
     /// </summary>
     private bool ShowsFirstDue =>
-        !_none && (!IsEdit || (Item is { HasPeriod: false, LastInterventionDate: null }));
+        !_none && Fixed && (!IsEdit || (Item is { HasPeriod: false, LastInterventionDate: null }));
 
     private void OnFrequencyChanged(ChangeEventArgs e) => SelectFrequency(e.Value?.ToString() ?? "12");
 
@@ -404,14 +405,12 @@
     }
 
     /// <summary>
-    /// The API's due date, worded like every due date (R4); « À renseigner » when the API gives none (no intervention to start from);
-    /// null while there is no answer.
+    /// The API's due date, worded like every due date (R4); null while there is no answer.
     /// </summary>
     private string? NextDueLabel()
     {
         if (!ShowsFirstDue || _preview?.First is not { } result) return null;
-        if (result.NextDueDate is null) return T("maintenance.toFill");
-        return DateFormatter.ParseDate(result.NextDueDate) is { } due
+        return result.NextDueDate is not null && DateFormatter.ParseDate(result.NextDueDate) is { } due
             ? DateFormatter.Relative(due, ClientDate.Today, Locale, (k, a) => T(k, a))
             : null;
     }
