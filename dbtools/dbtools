@@ -229,29 +229,13 @@ cmd_restore() {
   # the API's: we empty it, including the tables of a PR-specific migration, which the
   # `--migrate` init container will recreate on restart over the restored data.
   # A single transaction: the API never sees a half-restored database.
-  cat >"$tmp/clear.sql" <<'SQL'
-DO $$
-DECLARE stmt text;
-BEGIN
-  FOR stmt IN
-    SELECT format('DROP %s IF EXISTS %I.%I CASCADE',
-                  CASE c.relkind WHEN 'v' THEN 'VIEW' WHEN 'm' THEN 'MATERIALIZED VIEW'
-                                 WHEN 'S' THEN 'SEQUENCE' ELSE 'TABLE' END,
-                  n.nspname, c.relname)
-    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
-  LOOP
-    EXECUTE stmt;
-  END LOOP;
-END $$;
-SQL
   cat >"$tmp/marker.sql" <<SQL
 CREATE TABLE $RESTORE_MARKER (restored_at timestamptz NOT NULL DEFAULT now(), source text NOT NULL);
 INSERT INTO $RESTORE_MARKER (source) VALUES ('$dump_label from $dumped_at');
 SQL
 
   log "Restoring into '$db' ($dump_label from $dumped_at)…"
-  psql_run "$db" -1 -f "$tmp/clear.sql" -f "$tmp/restore.sql" -f "$tmp/marker.sql" >/dev/null
+  psql_run "$db" -1 -f "$SQL_DIR/clear.sql" -f "$tmp/restore.sql" -f "$tmp/marker.sql" >/dev/null
 
   # The proof of the import, readable in the job logs. Descriptive only: the
   # restore is already validated, a schema that has moved must not make it fail.
