@@ -441,7 +441,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await record.getByTestId('record-note').fill('Premier passage');
     await record.getByTestId('record-save').click();
     await expect(record).toBeHidden();
-    await expect(page.getByTestId('toast-recorded')).toContainText('Détartrage');
+    await expect(page.getByTestId('toast-recorded')).toContainText('Intervention enregistrée');
     await expect(page.getByTestId('history-row')).toHaveCount(1);
     // Last done 10 days ago, every 6 months → due in about 5 months (it was « À renseigner » before the intervention).
     // (« Dernier : … » is only shown for « Sans période »; a periodic type shows its due date.)
