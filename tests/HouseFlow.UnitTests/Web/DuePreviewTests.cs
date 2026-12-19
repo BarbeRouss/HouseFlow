@@ -135,22 +135,50 @@ public class DuePreviewTests
     }
 
     [Theory]
-    [InlineData(typeof(ApiException))]
-    [InlineData(typeof(HttpRequestException))]
-    public async Task Update_OnErrorOrOffline_HasNoPreview_AndDoesNotThrow(Type failure)
+    [InlineData(400, true)]
+    [InlineData(500, false)]
+    [InlineData(503, false)]
+    [InlineData(0, false)] // HttpRequestException: offline
+    public async Task Update_OnErrorOrOffline_HasNoPreview_AndDoesNotThrow(int status, bool invalid)
     {
         var probe = new Probe();
         using var preview = probe.Create();
         preview.Update(new[] { Item(6) });
         await WaitAsync(() => !preview.Loading);
         preview.First.Should().NotBeNull();
-        probe.Answer = (_, _) => throw (Exception)(failure == typeof(ApiException) ? new ApiException(400, "invalid") : new HttpRequestException("offline"));
+        probe.Answer = (_, _) => throw (Exception)(status == 0 ? new HttpRequestException("offline") : new ApiException(status, "failure"));
 
         preview.Update(new[] { Item(12) });
         await WaitAsync(() => !preview.Loading);
 
         preview.First.Should().BeNull();
         preview.Find(Item(12)).Should().BeNull();
+        preview.Invalid.Should().Be(invalid); // only a refusal of the inputs (400) is told to the user
+    }
+
+    [Fact]
+    public async Task Update_AfterARefusal_ANewRequestOrNothingToPreview_ResetsInvalid()
+    {
+        var probe = new Probe();
+        probe.Answer = (_, _) => throw new ApiException(400, "anchorMonth is not allowed");
+        using var preview = probe.Create();
+        preview.Update(new[] { Item(1) });
+        await WaitAsync(() => !preview.Loading);
+        preview.Invalid.Should().BeTrue();
+
+        probe.Answer = (items, _) => Task.FromResult(items.Select(i => Result(i.IntervalMonths)).ToList());
+        preview.Update(new[] { Item(3) });
+        preview.Invalid.Should().BeFalse(); // reset as soon as a new request starts
+        await WaitAsync(() => !preview.Loading);
+        preview.Invalid.Should().BeFalse();
+        preview.First.Should().NotBeNull();
+
+        probe.Answer = (_, _) => throw new ApiException(400, "invalid");
+        preview.Update(new[] { Item(6) });
+        await WaitAsync(() => !preview.Loading);
+        preview.Invalid.Should().BeTrue();
+        preview.Update(null);
+        preview.Invalid.Should().BeFalse();
     }
 
     [Fact]

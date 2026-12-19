@@ -12,7 +12,7 @@ namespace HouseFlow.Web.Components;
 /// <see cref="Update"/> is called with what the form stands for at every render and does nothing while it is unchanged.
 /// A change waits <see cref="DebounceMs"/> ms of calm, cancels the call still in flight and ignores its late answer.
 /// While a call is pending the previous values stay (<see cref="Loading"/> is true, for a discreet indicator). A call that fails
-/// (error, offline) leaves no preview at all: typing and saving are never blocked by it.
+/// (error, offline, refused inputs) leaves no preview at all: typing and saving are never blocked by it.
 /// </remarks>
 public sealed class DuePreview : IDisposable
 {
@@ -25,6 +25,7 @@ public sealed class DuePreview : IDisposable
     private string? _requestKey;
     private Dictionary<string, MaintenancePreviewResult> _results = new();
     private MaintenancePreviewResult? _first;
+    private bool _invalid;
 
     public DuePreview(
         Func<IReadOnlyList<MaintenancePreviewItem>, CancellationToken, Task<List<MaintenancePreviewResult>>> fetch,
@@ -40,6 +41,12 @@ public sealed class DuePreview : IDisposable
 
     /// <summary>The preview of the first item last answered; null when there is none (nothing to preview, error, offline).</summary>
     public MaintenancePreviewResult? First => _first;
+
+    /// <summary>
+    /// The last call was refused by the API (400: the inputs make no valid schedule). Unlike an outage (offline, 5xx), the form
+    /// can say so under the field concerned.
+    /// </summary>
+    public bool Invalid => _invalid;
 
     /// <summary>The preview of an item last answered (the same inputs, whatever their position); null when there is none.</summary>
     public MaintenancePreviewResult? Find(MaintenancePreviewItem item) =>
@@ -57,8 +64,9 @@ public sealed class DuePreview : IDisposable
 
         if (key is null)
         {
-            var had = Loading || _first is not null || _results.Count > 0;
+            var had = Loading || _first is not null || _results.Count > 0 || _invalid;
             Loading = false;
+            _invalid = false;
             _results = new();
             _first = null;
             if (had) _changed();
@@ -67,6 +75,7 @@ public sealed class DuePreview : IDisposable
 
         _cts = new CancellationTokenSource();
         Loading = true;
+        _invalid = false;
         _changed();
         _ = RunAsync(items!, _cts.Token);
     }
@@ -75,6 +84,7 @@ public sealed class DuePreview : IDisposable
     {
         Dictionary<string, MaintenancePreviewResult> results = new();
         MaintenancePreviewResult? first = null;
+        var invalid = false;
         try
         {
             await Task.Delay(_debounceMs, ct);
@@ -89,6 +99,10 @@ public sealed class DuePreview : IDisposable
         {
             return; // superseded by a newer request (or disposed): its answer is not wanted
         }
+        catch (ApiException ex) when (ex.StatusCode == 400)
+        {
+            invalid = true; // the API refuses these inputs: the form says so, instead of hiding the line
+        }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException or JsonException)
         {
             // Error or offline: no preview, the form stays usable.
@@ -97,6 +111,7 @@ public sealed class DuePreview : IDisposable
         if (ct.IsCancellationRequested) return;
         _results = results;
         _first = first;
+        _invalid = invalid;
         Loading = false;
         _changed();
     }

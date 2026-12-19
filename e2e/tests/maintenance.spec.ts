@@ -865,6 +865,50 @@ test.describe('Maintenance on the device page (P10)', () => {
     });
   });
 
+  test('M4 « À date fixe » Autre = 1 mois asks the day alone, like « Tous les 1 mois » (#498): preview, save, and the field follows the interval', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Filtre mensuel');
+    await modal.getByTestId('type-freq').selectOption('other');
+    await expect(modal.getByTestId('type-other-count')).toHaveValue('1');
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
+    // Autre = 1 mois: the day of the month alone, never the date picker.
+    await expect(modal.getByTestId('type-anchor-day')).toBeVisible();
+    await expect(modal.getByTestId('type-anchor-date')).toHaveCount(0);
+    await modal.getByTestId('type-anchor-day').fill('10');
+    await expect(modal.getByTestId('type-next-due')).toHaveAttribute('data-loading', 'false');
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance');
+    await expect(modal.getByTestId('type-anchor-preview-error')).toHaveCount(0);
+
+    // 1 → 3 months: the date picker, empty; 3 → 1: the day of the date entered is taken.
+    await modal.getByTestId('type-other-count').fill('3');
+    await expect(modal.getByTestId('type-anchor-date')).toHaveValue('');
+    await expect(modal.getByTestId('type-anchor-day')).toHaveCount(0);
+    await modal.getByTestId('type-anchor-date').fill('2027-05-17');
+    await modal.getByTestId('type-other-count').fill('1');
+    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('17');
+    await expect(modal.getByTestId('type-anchor-date')).toHaveCount(0);
+    // The unit counts too: 1 year = 12 months → the date picker.
+    await modal.getByTestId('type-other-unit').selectOption('years');
+    await expect(modal.getByTestId('type-anchor-date')).toBeVisible();
+    await modal.getByTestId('type-other-unit').selectOption('months');
+    await expect(modal.getByTestId('type-anchor-day')).toHaveValue('17'); // the date was empty: the day stays
+    await modal.getByTestId('type-anchor-day').fill('10');
+
+    const post = page.waitForResponse(r => /\/devices\/[a-f0-9-]+\/maintenances(\?.*)?$/.test(r.url()) && r.request().method() === 'POST');
+    await modal.getByTestId('type-save').click();
+    const response = await post;
+    expect(response.status()).toBe(201);
+    expect(response.request().postDataJSON()).toMatchObject({
+      intervalMonths: 1, scheduleMode: 'FixedDate', anchorDay: 10, anchorMonth: null, anchorYear: null,
+    });
+    await expect(modal).toBeHidden();
+    await expect(row(page, 'Filtre mensuel').getByTestId('maintenance-row-subtitle')).toHaveText('Le 10 de chaque mois');
+  });
+
   test('M4 reopens an existing 2 ans / Autre « À date fixe » type with its frequency and reference date', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await createType(request, s, deviceId, {
