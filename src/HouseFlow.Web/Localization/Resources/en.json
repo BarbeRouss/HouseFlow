@@ -648,6 +648,7 @@
     "anchorDay": "Day of the month",
     "anchorDate": "Date of the first due date",
     "anchorDateRequired": "Choose the date",
+    "previewInvalid": "This schedule isn't valid, check the date.",
     "anchorDateRange": "The date must be between 1 January 2000 and 10 years from now.",
     "anchorDayRequired": "Enter the day of the month.",
     "anchorDayRange": "The day must be between 1 and 31.",

@@ -19,6 +19,13 @@ public static class IntervalRules
     /// <summary>True for the intervals of the frequency select (1 mois, 3 mois, 6 mois, 1 an, 2 ans); any other is « Autre ».</summary>
     public static bool IsPreset(int? intervalMonths) => intervalMonths is 1 or 3 or 6 or 12 or 24;
 
+    /// <summary>
+    /// True when a « À date fixe » anchor is the day of the month alone: an interval of exactly 1 month, whichever entry of the
+    /// frequency list gave it (« Tous les 1 mois » or « Autre » = 1 mois). Any other interval takes a reference date. The API
+    /// decides on the interval too (it refuses a month for a one-month grid), so the form must not decide on the list entry.
+    /// </summary>
+    public static bool AsksDayOnly(int? intervalMonths) => intervalMonths == 1;
+
     public static bool IsFixedDate(string? scheduleMode) => scheduleMode == ScheduleModes.FixedDate;
 
     /// <summary>Earliest reference date of the « À date fixe » picker: the API takes an anchor year from 2000.</summary>
