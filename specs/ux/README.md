@@ -36,7 +36,7 @@ Les arbitrages pris en implémentant cette maquette (textes légaux figés, foot
 4. **Icône de l'app : maison-calendrier dont une case prend la couleur du statut** (détails dans la section Assets).
 5. **Mode sombre** complet, piloté par la préférence Thème de P11 (Clair / Sombre / Système, « Système » par défaut).
 6. **P07 n'a plus de menu ⋯** (#489) : son seul contenu était « Fait à une autre date… », remplacé par le bouton de ligne. Sur P10, le menu ⋯ (modifier / supprimer l'entretien) reste visible à toutes les largeurs.
-7. **« Ajouter une intervention » remplace « C'est fait »** (#489) : icône `plus` + libellé sur toutes les largeurs, le libellé court « Intervention » sous 640 px. Le bouton ouvre M3 ; rien n'est enregistré par le tap seul.
+7. **« Ajouter une intervention » remplace « C'est fait »** (#489) : icône `plus` + libellé sur toutes les largeurs, le libellé court « Intervention » sous 640 px, l'icône seule (44 × 44, `aria-label` conservé) sous 360 px. Le bouton ouvre M3 ; rien n'est enregistré par le tap seul.
 8. **M2 ne crée plus d'entretien** (#461) : plus de « Dernière intervention » ; P10 propose l'entretien suggéré (voir Pages et Popups).
 
 ---
@@ -161,7 +161,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 **C3 Ligne d'entretien.**
 - Tuile 44 px (couleur du type) ; titre 16/600 ; méta « appareil · maison » 14 `muted`, sur une ligne avec ellipse.
 - Échéance 15/600 dans la couleur du statut : colonne à droite au-dessus de 640 px, ligne sous le titre en dessous (13/600).
-- **Bouton « Ajouter une intervention »** (`data-testid="add-intervention"`) : 44 px de haut, icône `plus` + libellé 14/600 (EN « Add an intervention ») ; sous 640 px le libellé court « Intervention » (même icône). Il **ouvre M3** pour cet entretien, sans rien enregistrer. Un lecteur n'a pas de bouton.
+- **Bouton « Ajouter une intervention »** (`data-testid="add-intervention"`) : 44 px de haut, icône `plus` + libellé 14/600 (EN « Add an intervention ») ; sous 640 px le libellé court « Intervention » (même icône), sous 360 px l'icône seule 44 × 44 (`aria-label` conservé) pour laisser lisibles le statut et le nom. Il **ouvre M3** pour cet entretien, sans rien enregistrer. Un lecteur n'a pas de bouton.
   - En retard : **plein**, fond `primary`, texte blanc.
   - Sinon : **contour**, fond `card`, bordure `input`, texte `primary-text`.
 - Menu `ellipsis` de 32 × 44 px, **sur P10 seulement** (modifier / supprimer l'entretien) : P07 n'en a pas.

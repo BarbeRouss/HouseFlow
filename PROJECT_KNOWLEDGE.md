@@ -477,7 +477,7 @@ the (safe) returnUrl or P07; a signed-in user on `/register?invitation=…` goes
   `ToastHost` (C5, above modals, `ToastMessage.Detail`/`Success`), `Logo` (`Size`, `Status` — app icon by status +
   « HouseFlow »), `AppIconScope` (claims the app icon for a layout: fixed `Status`, or none = follow the global status),
   `LocaleBoundary` (`<html lang>`), `RetryIndicator`.
-- `MaintenanceRow` (C3: type tile 44 on P07 / status dot on P10, due date, « Ajouter une intervention » (short label « Intervention » under 640 px), no ⋯ on P07), `MaintenanceRowItem.cs` (its view model, incl. `DeviceType`),
+- `MaintenanceRow` (C3: type tile 44 on P07 / status dot on P10, due date, « Ajouter une intervention » (short label « Intervention » under 640 px, bare plus 44 × 44 under 360 px), no ⋯ on P07), `MaintenanceRowItem.cs` (its view model, incl. `DeviceType`),
   `MaintenanceActions` (hosts M3/M4/M6 + the deletion undo for a list of rows), `MaintenanceRecordModal` (M3),
   `MaintenanceModal` (M4), `LastInterventionPicker` + `LastInterventionDate.cs` (champ date facultatif de P06, #478 ; avant :
   « Je ne sais pas » / « Date précise », #459).

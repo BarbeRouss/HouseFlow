@@ -84,11 +84,12 @@
     @if (Item.CanLog)
     {
         <button type="button" data-testid="add-intervention"
-                class="hf-btn hf-btn-sm shrink-0 @(Item.DueStatus == DueStatus.Overdue ? "hf-btn-primary" : "hf-btn-outline text-primary-text")"
+                class="hf-btn hf-btn-sm shrink-0 max-[359px]:w-11 max-[359px]:px-0 @(Item.DueStatus == DueStatus.Overdue ? "hf-btn-primary" : "hf-btn-outline text-primary-text")"
                 aria-label="@($"{T("maintenance.addIntervention")} — {Item.Name}")"
                 @onclick="AddIntervention" @onclick:stopPropagation="true">
             <LucideIcon Name="plus" Size="16" />
-            <span class="sm:hidden">@T("maintenance.addInterventionShort")</span>
+            @* Under 360 px the button is the bare plus (44 × 44, aria-label kept): the short label would squeeze the status and the name. *@
+            <span class="sm:hidden max-[359px]:hidden">@T("maintenance.addInterventionShort")</span>
             <span class="max-sm:hidden">@T("maintenance.addIntervention")</span>
         </button>
     }

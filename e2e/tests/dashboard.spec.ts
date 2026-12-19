@@ -125,4 +125,41 @@ test.describe('Home (P07)', () => {
     await page.getByTestId('maintenance-row').filter({ hasText: 'Ramonage' }).getByTestId('maintenance-row-subtitle').click();
     await expect(page).toHaveURL(new RegExp(`/fr/devices/${stove}$`));
   });
+
+  test('320 px: the button is the bare plus (44 × 44), the status and the name stay readable (#489)', async ({ page, request }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const s = await registerUser(request);
+    const houseId = await createHouse(request, s);
+    const stove = await createDevice(request, s, houseId, { name: 'Grosse chaudière à granulés', type: 'Poêle à Bois' });
+    await createType(request, s, stove, { name: 'Ramonage du conduit', lastInterventionDate: monthsAgo(26) });
+    await openAs(page, s, '/fr/dashboard');
+
+    const row = page.getByTestId('maintenance-row').filter({ hasText: 'Ramonage du conduit' });
+    const add = row.getByTestId('add-intervention');
+    await expect(add).toBeVisible();
+    await expect(add).toHaveAccessibleName(/Ajouter une intervention — Ramonage du conduit/);
+    const box = (await add.boundingBox())!;
+    expect(box.width).toBeGreaterThanOrEqual(43.5);
+    expect(box.width).toBeLessThanOrEqual(48);
+    expect(box.height).toBeGreaterThanOrEqual(43.5);
+    await expect(add).toHaveText('', { useInnerText: true });
+
+    // The status (« En retard de … j ») is whole and does not overlap the button.
+    const status = row.locator('span[data-status]:visible');
+    await expect(status).toHaveCount(1);
+    await expect(status).toContainText(/En retard de/);
+    const clipped = await status.evaluate(e => e.scrollWidth > e.clientWidth + 1);
+    expect(clipped).toBe(false);
+    const sb = (await status.boundingBox())!;
+    expect(sb.x + sb.width).toBeLessThanOrEqual(box.x + 0.5);
+
+    // The name is not reduced to a few letters.
+    const name = row.getByTestId('maintenance-row-name');
+    const nb = (await name.boundingBox())!;
+    expect(nb.width).toBeGreaterThan(120);
+    expect(nb.x + nb.width).toBeLessThanOrEqual(box.x + 0.5);
+
+    await add.click();
+    await expect(page.getByTestId('record-save')).toBeEnabled();
+  });
 });
