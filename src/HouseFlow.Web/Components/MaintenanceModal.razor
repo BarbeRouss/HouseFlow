@@ -103,9 +103,6 @@
                 }
             </div>
         }
-        @* The phrase read back once the anchor is valid (« le 1er octobre, tous les 1 an »): a summary, not a third control. *@
-        @{ var summary = FixedSummary(); }
-        <p class="@(summary is null ? "sr-only" : "hf-help")" aria-live="polite" data-testid="type-fixed-summary">@summary</p>
     </div>
     @* « Prochaine échéance »: computed by the API (POST /maintenances/preview), never here (ADR-004). The container is always there so the
        polite live region announces the value when it changes; the label stays and a skeleton replaces the value while the call is pending (#488; same line
@@ -560,31 +557,6 @@
     {
         _unitYears = e.Value?.ToString() == "years";
         SyncAnchorField();
-    }
-
-    /// <summary>« le 1er octobre, tous les 1 an »: the phrase read back for an « À date fixe » type whose anchor is valid; null otherwise.</summary>
-    private string? FixedSummary()
-    {
-        if (!Fixed || AnchorError is not null || FrequencyMonths is not { } months) return null;
-        var (day, month, year) = Anchor;
-        if (day is not { } d) return null;
-        var every = Every(months);
-        every = char.ToLower(every[0], DateFormatter.Culture(Locale)) + every[1..];
-        if (month is not { } m) return T("typeModal.fixedSummaryDay", new { date = OrdinalDay(d), every });
-        var culture = DateFormatter.Culture(Locale);
-        var monthName = culture.DateTimeFormat.GetMonthName(m);
-        var date = Locale == "en"
-            ? $"{monthName} {d}" + (year is { } y ? $", {y}" : "")
-            : $"{(d == 1 ? "1er" : d.ToString())} {monthName}" + (year is { } fy ? $" {fy}" : "");
-        return T("typeModal.fixedSummary", new { date, every });
-    }
-
-    /// <summary>The day of a monthly grid: « 1er », « 15 » (fr) / « 1st », « 22nd » (en).</summary>
-    private string OrdinalDay(int day)
-    {
-        if (Locale != "en") return day == 1 ? "1er" : day.ToString();
-        var suffix = day % 100 is >= 11 and <= 13 ? "th" : (day % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
-        return day + suffix;
     }
 
     private async Task SaveAsync(bool logIntervention)

@@ -665,8 +665,6 @@
     "phraseLabel": "Fréquence et planification",
     "everyMonths": "Tous les {count} mois",
     "everyYears": "Tous les {count} {count, plural, one {an} other {ans}}",
-    "fixedSummary": "le {date}, {every}",
-    "fixedSummaryDay": "le {date}, {every}",
     "memoAdd": "+ Ajouter un mémo",
     "addAndLog": "Ajouter l'entretien et encoder une intervention",
     "add": "Ajouter l'entretien",
