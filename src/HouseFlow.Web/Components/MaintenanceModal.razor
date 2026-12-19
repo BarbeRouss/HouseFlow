@@ -100,15 +100,20 @@
         <p class="@(summary is null ? "sr-only" : "hf-help")" aria-live="polite" data-testid="type-fixed-summary">@summary</p>
     </div>
     @* « Prochaine échéance »: computed by the API (POST /maintenances/preview), never here (ADR-004). The container is always there so the
-       polite live region announces the value when it changes; the previous value stays, dimmed, while the next one is loading; no value at all
-       when the call fails or the device is offline (the form stays usable). *@
+       polite live region announces the value when it changes; the label stays and a skeleton replaces the value while the call is pending (#488; same line
+       height, so nothing shifts when the value arrives); no value at all when the call fails or the device is offline (the form stays usable). *@
     @if (ShowsFirstDue)
     {
         <div class="-mt-1 min-h-5" aria-live="polite" aria-busy="@(_preview!.Loading ? "true" : "false")" data-testid="type-next-due-region">
-            @if (NextDueLabel() is { } nextDue)
+            @if (_preview.Loading)
             {
-                <p class="text-sm text-muted-foreground transition-opacity @(_preview.Loading ? "opacity-60" : "")" data-testid="type-next-due"
-                   data-loading="@(_preview.Loading ? "true" : "false")">@T("typeModal.nextDue", new { date = nextDue })</p>
+                <p class="text-sm text-muted-foreground" data-testid="type-next-due" data-loading="true">@T("typeModal.nextDueLabel")
+                    <Skeleton Inline="true" Width="7rem" Height="0.875rem" />
+                </p>
+            }
+            else if (NextDueLabel() is { } nextDue)
+            {
+                <p class="text-sm text-muted-foreground" data-testid="type-next-due" data-loading="false">@T("typeModal.nextDue", new { date = nextDue })</p>
             }
         </div>
     }

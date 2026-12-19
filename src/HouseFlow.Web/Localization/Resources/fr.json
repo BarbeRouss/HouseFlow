@@ -674,6 +674,7 @@
     "save": "Enregistrer",
     "saveError": "L'enregistrement a échoué. Veuillez réessayer.",
     "nextDue": "Prochaine échéance : {date}.",
+    "nextDueLabel": "Prochaine échéance :",
     "memo": "Mémo",
     "memoPlaceholder": "Ex. : acheter un nouveau filtre",
     "memoTooLong": "Le mémo ne peut pas dépasser {max} caractères.",
