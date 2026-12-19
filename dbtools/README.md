@@ -70,7 +70,9 @@ La base d'une PR est vidée et restaurée **dans une seule transaction** : l'API
 le schéma `public` appartient à l'identité de l'environnement (c'est aussi celle de l'API) : le
 job le supprime, y compris les tables d'une migration propre à la branche, que l'init container
 `--migrate` recrée au redémarrage de l'API sur les données restaurées. C'est ce qui fait valider
-les migrations de la PR sur des données de prod.
+les migrations de la PR sur des données de prod. Le vidage est `clear.sql` : les séquences
+d'identité (`IDENTITY`) en sont exclues, PostgreSQL refusant de les supprimer seules, et elles
+partent avec leur table. Le test `DbToolsClearTests` l'exécute deux fois sur une base migrée par EF.
 
 Une table `__dbtools_restore` marque la base restaurée : les pushes suivants de la PR relancent
 le job, qui rend la main aussitôt, et les données modifiées pendant la revue restent en place.

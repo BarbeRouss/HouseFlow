@@ -19,7 +19,7 @@ FROM postgres:16-alpine@sha256:3c5c8892d184f738f4fe282d14ddaa613a38f00f4189d2d94
 # ajoute ~700 Mo pour deux requêtes HTTP qu'un token et curl font aussi bien.
 RUN apk add --no-cache bash curl jq
 
-COPY pseudonymize.sql verify.sql /usr/local/share/dbtools/
+COPY pseudonymize.sql verify.sql clear.sql /usr/local/share/dbtools/
 COPY dbtools /usr/local/bin/dbtools
 RUN chmod 0755 /usr/local/bin/dbtools
 
