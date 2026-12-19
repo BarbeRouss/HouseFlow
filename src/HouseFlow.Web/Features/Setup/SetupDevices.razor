@@ -142,7 +142,16 @@
                                         <span class="block truncate text-sm font-semibold text-foreground">@DisplayName(item.Row)</span>
                                         <span class="block text-[13px] text-muted-foreground">@T(item.Row.Entry.LabelKey)</span>
                                     </span>
-                                    <span class="whitespace-nowrap text-[13px] font-semibold @StatusClass(item.Status)" data-testid="setup-preview-due">@item.Label</span>
+                                    <span class="whitespace-nowrap text-[13px] font-semibold @StatusClass(item.Status)" data-testid="setup-preview-due" data-loading="@(_preview.Loading ? "true" : "false")">
+                                        @if (_preview.Loading)
+                                        {
+                                            <Skeleton Inline="true" Width="7rem" Height="0.8125rem" />
+                                        }
+                                        else
+                                        {
+                                            @item.Label
+                                        }
+                                    </span>
                                 </li>
                             }
                         </ul>

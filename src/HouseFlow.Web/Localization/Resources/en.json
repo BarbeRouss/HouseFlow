@@ -672,6 +672,7 @@
     "save": "Save",
     "saveError": "Saving failed. Please try again.",
     "nextDue": "Next due date: {date}.",
+    "nextDueLabel": "Next due date:",
     "memo": "Memo",
     "memoPlaceholder": "E.g. buy a new filter",
     "memoTooLong": "The memo cannot exceed {max} characters.",

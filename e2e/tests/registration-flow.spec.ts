@@ -72,6 +72,40 @@ test.describe('Registration and setup', () => {
     await expect(page.getByRole('heading', { name: 'Maison des Lilas' })).toBeVisible({ timeout: 10000 });
   });
 
+  test('P06 schedule shows a skeleton in place of each due date while the API computes them (#488)', async ({ page, request }) => {
+    const user = await registerViaApi(request, { firstName: 'Sk', lastName: 'Eleton' });
+    await addRefreshCookie(page.context(), user.refreshCookie);
+    await page.goto('/fr/setup/house');
+
+    const setup = new SetupPage(page);
+    await setup.createHouse('Maison Squelette');
+    await setup.chip('gasBoiler').click();
+    const due = setup.previewRows.first().getByTestId('setup-preview-due');
+    await expect(due).toHaveText('À renseigner');
+    await expect(due).toHaveAttribute('data-loading', 'false');
+    const settled = await due.boundingBox();
+
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/v1/maintenances/preview*', async route => { await gate; await route.continue(); });
+    await setup.frequency('gasBoiler').selectOption('6');
+    await expect(setup.preview).toHaveAttribute('aria-busy', 'true');
+    await expect(setup.preview).toHaveAttribute('aria-live', 'polite');
+    await expect(due).toHaveAttribute('data-loading', 'true');
+    await expect(due.locator('.hf-skeleton')).toBeVisible();
+    await expect(due).not.toContainText('À renseigner');
+    const loading = await due.boundingBox();
+    expect(loading!.height).toBe(settled!.height);
+    await expect(setup.createTasks).toBeEnabled(); // creating is never blocked by the preview
+
+    release();
+    await expect(due).toHaveText('À renseigner');
+    await expect(due.locator('.hf-skeleton')).toHaveCount(0);
+    await expect(setup.preview).toHaveAttribute('aria-busy', 'false');
+    const after = await due.boundingBox();
+    expect(after!.height).toBe(settled!.height);
+  });
+
   test('P06 creates the maintenance with the edited name and frequency', async ({ page, request }) => {
     const user = await registerViaApi(request, { firstName: 'Ed', lastName: 'It' });
     await addRefreshCookie(page.context(), user.refreshCookie);

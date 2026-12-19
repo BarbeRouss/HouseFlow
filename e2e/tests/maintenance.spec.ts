@@ -283,6 +283,55 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(row(page, 'Aperçu').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 6 mois');
   });
 
+  test('M4 « Prochaine échéance » shows a skeleton in place of the value while the API computes it, with no layout shift (#488)', async ({ page, request }) => {
+    const { s, deviceId } = await seedDevice(request);
+    await openDevice(page, s, deviceId);
+    await page.getByTestId('add-maintenance-type').click();
+    const modal = page.getByTestId('type-modal');
+    await modal.getByTestId('type-name').fill('Squelette');
+    const region = modal.getByTestId('type-next-due-region');
+    const nextDue = modal.getByTestId('type-next-due');
+    await expect(nextDue).toContainText('Prochaine échéance : À renseigner');
+    await expect(nextDue).toHaveAttribute('data-loading', 'false');
+    await expect(region).toHaveAttribute('aria-busy', 'false');
+    const settled = await nextDue.boundingBox();
+
+    // Hold the API answer: the label stays, a decorative skeleton replaces the value (no stale value, no jump).
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/api/v1/maintenances/preview*', async route => { await gate; await route.continue(); });
+    await modal.getByTestId('type-freq').selectOption('6');
+    await expect(region).toHaveAttribute('aria-busy', 'true');
+    await expect(region).toHaveAttribute('aria-live', 'polite');
+    await expect(nextDue).toHaveAttribute('data-loading', 'true');
+    await expect(nextDue).toContainText('Prochaine échéance :');
+    await expect(nextDue).not.toContainText('À renseigner');
+    const skeleton = nextDue.locator('.hf-skeleton');
+    await expect(skeleton).toBeVisible();
+    await expect(skeleton).toHaveAttribute('aria-hidden', 'true');
+    const loading = await nextDue.boundingBox();
+    expect(loading!.height).toBe(settled!.height);
+    expect(loading!.y).toBe(settled!.y);
+    await expect(modal.getByTestId('type-save')).toBeEnabled(); // typing and saving are never blocked
+
+    release();
+    await expect(nextDue).toContainText('Prochaine échéance : À renseigner');
+    await expect(nextDue).toHaveAttribute('data-loading', 'false');
+    await expect(skeleton).toHaveCount(0);
+    await expect(region).toHaveAttribute('aria-busy', 'false');
+    const after = await nextDue.boundingBox();
+    expect(after!.height).toBe(settled!.height);
+    expect(after!.y).toBe(settled!.y);
+
+    // In error: the skeleton goes away and no line is left.
+    await page.unroute('**/api/v1/maintenances/preview*');
+    await page.route('**/api/v1/maintenances/preview*', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
+    await modal.getByTestId('type-freq').selectOption('12');
+    await expect(nextDue).toHaveCount(0);
+    await expect(modal.locator('.hf-skeleton')).toHaveCount(0);
+    await expect(modal.getByTestId('type-save')).toBeEnabled();
+  });
+
   test('M4 phrase: « Autre… » and « Sans période » change the phrase, the memo is behind a link, two buttons in creation', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);

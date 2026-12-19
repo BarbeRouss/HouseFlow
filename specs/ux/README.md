@@ -196,6 +196,7 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 
 **C6 États asynchrones.** Aucune valeur par défaut affichée avant la réponse (spec C6).
 - Squelettes : fond `border`, pulsation d'opacité 1 → 0,5 sur 1,2 s.
+- Squelette en ligne (#488), variante `Inline` (un `span` `inline-block`, à placer dans une ligne de texte) : « Prochaine échéance » de **M4** (`type-next-due`) et échéancier de **P06** (`setup-preview-due`, une ligne par entretien). Pendant l'appel d'aperçu (`POST /maintenances/preview`, y compris les 300 ms d'attente), le libellé reste affiché et un squelette de 7 rem de large remplace seulement la valeur : « Prochaine échéance : ▒▒▒▒▒ ». Il est un peu moins haut que la ligne de texte (hauteur de ligne conservée), donc la ligne ne change pas de hauteur à l'arrivée de la valeur. La zone porte `aria-busy="true"` et `aria-live="polite"` (la valeur arrivée est annoncée), le squelette est `aria-hidden`, l'animation s'arrête avec `prefers-reduced-motion`. Seule la dernière requête met à jour l'affichage. En erreur ou hors ligne, le squelette disparaît et la ligne n'est pas affichée (saisie et enregistrement restent possibles). Aucun appel (« Sans période », formulaire incomplet) : pas de squelette. En P06 un seul appel groupé sert tous les entretiens : ils passent tous en squelette ensemble.
 - Pendant le chargement, l'icône de l'app est en variante `none`.
 
 **C7 Footer.** Liens 13 px `muted` centrés : Confidentialité · Conditions d'utilisation · privacy@houseflow.cloud · © 2026 HouseFlow. Bordure haute `border`.

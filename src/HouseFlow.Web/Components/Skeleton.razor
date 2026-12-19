@@ -2,7 +2,14 @@
    prefers-reduced-motion — see .hf-skeleton in Styles/app.input.css). Decorative only: wrap
    a group of skeletons in an element carrying the "loading" status for assistive tech
    (AsyncSection does it). *@
-<div class="hf-skeleton @(Circle ? "rounded-full" : "") @Class" style="@Style" aria-hidden="true"></div>
+@if (Inline)
+{
+    <span class="hf-skeleton inline-block align-middle @Class" style="@Style" aria-hidden="true"></span>
+}
+else
+{
+    <div class="hf-skeleton @(Circle ? "rounded-full" : "") @Class" style="@Style" aria-hidden="true"></div>
+}
 
 @code {
     /// <summary>CSS width, e.g. "45%", "120px".</summary>
@@ -12,6 +19,9 @@
     [Parameter] public string? Height { get; set; }
 
     [Parameter] public bool Circle { get; set; }
+
+    /// <summary>Renders a <c>span</c> (<c>inline-block</c>) to sit inside a line of text (<c>p</c>, <c>span</c>), where a <c>div</c> is invalid.</summary>
+    [Parameter] public bool Inline { get; set; }
     [Parameter] public string? Class { get; set; }
 
     private string Style =>
