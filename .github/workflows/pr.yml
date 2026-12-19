@@ -482,3 +482,51 @@ jobs:
 
       - name: No workflow of the repository bypasses the rule
         run: bash scripts/ci/check-self-hosted-guard.sh
+
+  # ============================================================================
+  # API contract (#425, ADR-003): a PR that breaks the public contract (specs/openapi.yaml, `x-internal`
+  # operations excluded) must raise `info.version` as the versioning policy asks. Reads two YAML files:
+  # no build. The test runs first and proves that the check refuses each faulty case.
+  # ============================================================================
+  api-contract:
+    name: API Contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      OASDIFF_VERSION: 1.46.0
+      OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Install oasdiff (pinned version and checksum)
+        run: |
+          curl -fsSL -o /tmp/oasdiff.tar.gz \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "${OASDIFF_SHA256}  /tmp/oasdiff.tar.gz" | sha256sum --check
+          tar -xzf /tmp/oasdiff.tar.gz -C /tmp oasdiff
+          sudo install /tmp/oasdiff /usr/local/bin/oasdiff
+          oasdiff --version
+
+      - name: The check refuses the faulty cases
+        run: bash scripts/ci/test-check-api-contract.sh
+
+      - name: Compare the contract with the one of the PR base
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          # The checkout is the merge of the PR into its base: the first parent is the base tip.
+          if git rev-parse --verify --quiet HEAD^2 >/dev/null; then
+            base_rev=HEAD^1
+          else
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+            base_rev=FETCH_HEAD
+          fi
+          if ! git show "$base_rev:specs/openapi.yaml" >"$RUNNER_TEMP/base-openapi.yaml"; then
+            echo "No specs/openapi.yaml on the base: nothing to compare."
+            exit 0
+          fi
+          bash scripts/ci/check-api-contract.sh "$RUNNER_TEMP/base-openapi.yaml" specs/openapi.yaml

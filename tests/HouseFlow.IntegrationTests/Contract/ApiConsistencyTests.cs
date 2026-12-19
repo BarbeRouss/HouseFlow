@@ -66,6 +66,23 @@ public class ApiConsistencyTests
     }
 
     [Fact]
+    public async Task ApiResponses_CarryTheApiVersionHeader_OnSuccessAndOn401()
+    {
+        // ADR-003 §5 (#425): HouseFlow-Api-Version = info.version, errors included.
+        var client = await RegisterAsync();
+        var anonymous = _fixture.CreateApiClient();
+
+        var ok = await client.GetAsync("/api/v1/houses");
+        var unauthorized = await anonymous.GetAsync("/api/v1/houses");
+
+        ok.StatusCode.Should().Be(HttpStatusCode.OK);
+        unauthorized.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        foreach (var response in new[] { ok, unauthorized })
+            response.Headers.GetValues("HouseFlow-Api-Version").Should().ContainSingle()
+                .Which.Should().Be(HouseFlow.API.Middleware.ApiContract.Version);
+    }
+
+    [Fact]
     public async Task ModelValidationError_Is400ProblemJson_WithCodeAndErrors()
     {
         var anonymous = _fixture.CreateApiClient();

@@ -1,0 +1,58 @@
+# Internal route changed in a breaking way: ignored by the check.
+# Same as base.yaml except for this one change.
+openapi: 3.0.3
+info:
+  title: Fixture
+  version: 0.6.1
+paths:
+  /items:
+    get:
+      operationId: listItems
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Items
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Item'
+        '404':
+          description: Not found
+  /exposed:
+    get:
+      operationId: getExposed
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Exposed
+  /internal:
+    get:
+      operationId: getInternal
+      x-internal: true
+      parameters:
+        - name: mandatory
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Internal, changed in a way that would break a public route
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+  schemas:
+    Item:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: string
+        status:
+          type: string
+          enum: [ok, late]

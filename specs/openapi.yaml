@@ -48,14 +48,16 @@ info:
       un champ déprécié dans la même majeure, 12 mois pour une version majeure obsolète
       (de l'annonce à l'arrêt). Un préfixe `/api/v2` n'est ouvert que si une rupture est
       inévitable ; `/api/v1` reste alors servi en parallèle pendant le support.
-    - **Version annoncée** : toutes les réponses sous `/api/v1`, erreurs comprises, portent
-      l'en-tête `HouseFlow-Api-Version: <info.version>`.
+    - **Version annoncée** : toutes les réponses sous `/api/v1`, erreurs comprises (401, 403, 404,
+      429, 5xx), portent l'en-tête `HouseFlow-Api-Version: <info.version>` (valeur de ce champ,
+      `0.6.2` aujourd'hui). Elle n'est pas répétée sur chaque réponse du contrat. Les routes hors
+      contrat (`/connect/*`, `/.well-known/*`, `/mcp`, `/health`) ne la portent pas forcément.
     - **Routes internes** : une opération marquée `x-internal: true` n'est pas accessible avec
       `ApiKeyAuth` (session du navigateur, ou anonyme réservé à l'interface). Elle est hors
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.6.1
+  version: 0.6.2
   contact:
     name: HouseFlow Team
 
