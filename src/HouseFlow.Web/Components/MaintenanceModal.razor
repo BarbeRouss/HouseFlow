@@ -72,6 +72,10 @@
                     {
                         <p class="hf-field-error" role="alert" data-testid="type-anchor-day-error">@T(dayError)</p>
                     }
+                    @if (PreviewRefused)
+                    {
+                        <p class="hf-field-error" role="alert" data-testid="type-anchor-preview-error">@T("typeModal.previewInvalid")</p>
+                    }
                 </div>
                 }
                 @if (NeedsDate)
@@ -90,6 +94,10 @@
                         @if (DateError is { } dateError)
                         {
                             <p class="hf-field-error" role="alert" data-testid="type-anchor-date-error">@T(dateError)</p>
+                        }
+                        @if (PreviewRefused)
+                        {
+                            <p class="hf-field-error" role="alert" data-testid="type-anchor-preview-error">@T("typeModal.previewInvalid")</p>
                         }
                     </div>
                 }
@@ -235,6 +243,9 @@
     private bool ShowsFirstDue =>
         !_none && Fixed && (!IsEdit || (Item is { HasPeriod: false, LastInterventionDate: null }));
 
+    /// <summary>The API refused the preview of the schedule (400): said under the anchor field, not hidden (an outage stays silent).</summary>
+    private bool PreviewRefused => ShowsFirstDue && _preview is { Loading: false, Invalid: true };
+
     private void OnFrequencyChanged(ChangeEventArgs e) => SelectFrequency(e.Value?.ToString() ?? "12");
 
     private void OnModeChanged(ChangeEventArgs e) => SetFixed(e.Value?.ToString() == ScheduleModes.FixedDate);
@@ -271,7 +282,6 @@
 
     private void SelectFrequency(string value)
     {
-        var wasMonthly = !_none && _freq == "1";
         _none = value == NoPeriod;
         if (!_none) _freq = value;
         // « Autre » opens on a valid « 1 mois »: the schedule choice shows at once and the form can be saved untouched.
@@ -282,10 +292,34 @@
         }
         // « Aucune » has no schedule at all: no mode, no anchor.
         if (_none) { ClearFixed(); return; }
-        var monthly = _freq == "1";
-        // 1 mois → date picker: the date starts empty. Date picker → 1 mois: the day of the date is kept. Between the others the date stays.
-        if (monthly && !wasMonthly && _anchorDate is { } date) _anchorDay = date.Day;
-        if (!monthly && wasMonthly) _anchorDate = null;
+        SyncAnchorField();
+    }
+
+    /// <summary>
+    /// Whether the anchor field is the day alone (an interval of 1 month) or the date picker (any other), as of the last complete
+    /// interval. It follows the interval, not the entry of the list: « Autre » = 1 mois is a one-month grid too.
+    /// </summary>
+    private bool _dayOnly;
+
+    /// <summary>
+    /// Called after every change of the interval. 1 mois → date picker: the date starts empty. Date picker → 1 mois: the day of the
+    /// date is kept. Between two intervals that take a date, the date stays. An incomplete « Autre » (n emptied while typing) changes nothing.
+    /// </summary>
+    private void SyncAnchorField()
+    {
+        if (_none || FrequencyMonths is not { } months) return;
+        var dayOnly = IntervalRules.AsksDayOnly(months);
+        if (dayOnly == _dayOnly) return;
+        _dayOnly = dayOnly;
+        if (dayOnly)
+        {
+            if (_anchorDate is { } date) _anchorDay = date.Day;
+        }
+        else
+        {
+            _anchorDate = null;
+            _dateTouched = false;
+        }
     }
 
     /// <summary>
@@ -301,8 +335,8 @@
     /// <summary>Chosen period in months (null while « Autre » is incomplete).</summary>
     private int? FrequencyMonths => _freq == Other ? OtherMonths : int.Parse(_freq);
 
-    /// <summary>« À date fixe » for every frequency but 1 mois (which asks the day alone): a date picker gives day, month and, for 2 ans and Autre, year.</summary>
-    private bool NeedsDate => Fixed && _freq != "1";
+    /// <summary>« À date fixe » for every interval but 1 mois (which asks the day alone, « Autre » = 1 mois included): a date picker gives day, month and, for 2 ans and Autre, year.</summary>
+    private bool NeedsDate => Fixed && !IntervalRules.AsksDayOnly(FrequencyMonths);
 
     /// <summary>Translation key of the anchor-day problem of a 1 mois grid (empty or outside 1-31), else null.</summary>
     private string? DayErrorKey
@@ -423,7 +457,11 @@
 
     protected override void OnParametersSet()
     {
-        if (Open && !_wasOpen) Reset();
+        if (Open && !_wasOpen)
+        {
+            Reset();
+            _dayOnly = IntervalRules.AsksDayOnly(FrequencyMonths);
+        }
         _wasOpen = Open;
     }
 
@@ -473,8 +511,8 @@
                     _otherCount = _unitYears ? m / 12 : m;
                 }
             }
-            // The date field reopens on the reference date of the grid (every frequency but 1 mois, which has the day alone).
-            if (item.IsFixedDate && item.AnchorDay is { } day && _freq != "1")
+            // The date field reopens on the reference date of the grid (every interval but 1 mois, which has the day alone).
+            if (item.IsFixedDate && item.AnchorDay is { } day && !IntervalRules.AsksDayOnly(FrequencyMonths))
             {
                 var month = item.AnchorMonth ?? 1;
                 _stored = (FrequencyMonths, day, month, item.AnchorYear);
@@ -509,11 +547,17 @@
     private void OnDayChanged(ChangeEventArgs e) =>
         _anchorDay = int.TryParse(e.Value?.ToString(), out var d) ? d : null;
 
-    private void OnOtherCountChanged(ChangeEventArgs e) =>
+    private void OnOtherCountChanged(ChangeEventArgs e)
+    {
         _otherCount = int.TryParse(e.Value?.ToString(), out var n) ? n : null;
+        SyncAnchorField();
+    }
 
-    private void OnUnitChanged(ChangeEventArgs e) =>
+    private void OnUnitChanged(ChangeEventArgs e)
+    {
         _unitYears = e.Value?.ToString() == "years";
+        SyncAnchorField();
+    }
 
     private async Task SaveAsync(bool logIntervention)
     {

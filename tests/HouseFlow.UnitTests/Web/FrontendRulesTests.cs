@@ -163,6 +163,20 @@ public class FrontendRulesTests
         IntervalRules.IsPreset(intervalMonths).Should().Be(expected);
     }
 
+    // #498: the anchor field follows the interval (1 month = the day alone), not the entry of the frequency list.
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(3, false)]
+    [InlineData(6, false)]
+    [InlineData(12, false)]
+    [InlineData(24, false)]
+    [InlineData(36, false)]
+    [InlineData(null, false)]
+    public void IntervalMonths_AsksDayOnly_OnlyForOneMonth(int? intervalMonths, bool expected)
+    {
+        IntervalRules.AsksDayOnly(intervalMonths).Should().Be(expected);
+    }
+
     // « À date fixe » date picker (#463): date typed ↔ anchor (day, month, year). The year is always sent; the backend keeps it
     // only where it places the grid (MaintenanceSchedule.NormalizeAnchorYear), so the front end holds no rule about it.
     [Theory]

@@ -648,6 +648,7 @@
     "anchorDay": "Jour du mois",
     "anchorDate": "Date de la première échéance",
     "anchorDateRequired": "Choisissez la date",
+    "previewInvalid": "Cette planification n'est pas valide, vérifiez la date.",
     "anchorDateRange": "La date doit être comprise entre le 1er janvier 2000 et dans 10 ans.",
     "anchorDayRequired": "Indiquez le jour du mois.",
     "anchorDayRange": "Le jour doit être compris entre 1 et 31.",
