@@ -251,48 +251,81 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(page.getByTestId('history-row').filter({ hasText: 'Contrôle pression' })).toHaveCount(0);
   });
 
-  test('M4 « Prochaine échéance » comes from the API preview: announced politely, and absent (form still usable) when the call fails', async ({ page, request }) => {
+  test('M4 « Prochaine échéance » only exists in « À date fixe » (#492): no line, no skeleton and no preview call after the last intervention; from the API, polite and absent when the call fails', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
 
-    // The API computes it: one POST /maintenances/preview carrying what the form stands for (no intervention date), no write.
-    const previewCall = page.waitForRequest(r => r.url().includes('/maintenances/preview') && r.method() === 'POST');
+    const previewCalls: string[] = [];
+    page.on('request', r => { if (r.url().includes('/maintenances/preview') && r.method() === 'POST') previewCalls.push(r.postData() ?? ''); });
+
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Aperçu');
+    await expect(modal.getByTestId('type-mode')).toHaveValue('AfterLastTime');
+    // « Après la dernière intervention »: no intervention, so never a due date: no line, no skeleton, no call (waited past the 300 ms debounce).
+    await modal.getByTestId('type-freq').selectOption('6');
+    await page.waitForTimeout(800);
+    await expect(modal.getByTestId('type-next-due-region')).toHaveCount(0);
+    await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
+    await expect(modal.locator('.hf-skeleton')).toHaveCount(0);
+    await expect(modal).not.toContainText('À renseigner');
+    expect(previewCalls).toHaveLength(0);
+
+    // « À date fixe »: the API computes it: one POST /maintenances/preview carrying what the form stands for (no intervention date), no write.
+    const previewCall = page.waitForRequest(r => r.url().includes('/maintenances/preview') && r.method() === 'POST');
+    await modal.getByTestId('type-freq').selectOption('1');
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
+    await modal.getByTestId('type-anchor-day').fill('15');
     const previewBody = (await previewCall).postDataJSON();
-    expect(previewBody).toMatchObject({ items: [{ intervalMonths: 12, scheduleMode: 'AfterLastTime' }] });
+    expect(previewBody).toMatchObject({ items: [{ intervalMonths: 1, scheduleMode: 'FixedDate', anchorDay: 15 }] });
     expect(previewBody.items[0].lastInterventionDate ?? null).toBeNull();
     expect(previewBody.items[0].lastIntervention).toBeUndefined(); // the former { kind } choice is gone
     await expect(modal.getByTestId('type-next-due-region')).toHaveAttribute('aria-live', 'polite');
-    // No intervention in « Après la dernière fois »: the API gives no date, the form says « À renseigner » (never a guessed date).
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : À renseigner');
+    // The value settles once the API has answered (no loading state left behind): a date, never « À renseigner ».
+    await expect(modal.getByTestId('type-next-due')).toHaveAttribute('data-loading', 'false');
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance :');
+    await expect(modal.getByTestId('type-next-due')).not.toContainText('À renseigner');
 
-    // The value settles once the API has answered (no loading state left behind).
+    // Back to « Après la dernière intervention »: the line goes away and nothing is asked again.
+    await modal.getByTestId('type-mode').selectOption('AfterLastTime');
+    await expect(modal.getByTestId('type-next-due-region')).toHaveCount(0);
+    await page.waitForTimeout(800);
+    const callsBefore = previewCalls.length;
+    await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
+    expect(previewCalls).toHaveLength(callsBefore);
+
+    // And back again: the line comes back with the fixed-date summary.
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
+    await expect(modal.getByTestId('type-fixed-summary')).toHaveText('le 15, tous les 1 mois');
+    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance :');
     await expect(modal.getByTestId('type-next-due')).toHaveAttribute('data-loading', 'false');
 
     // Offline or in error: no preview at all, and nothing blocks saving.
     await page.route('**/api/v1/maintenances/preview*', route => route.abort());
-    await modal.getByTestId('type-freq').selectOption('6');
+    await modal.getByTestId('type-anchor-day').fill('20');
     await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
     await expect(modal.getByTestId('type-save')).toBeEnabled();
     const post = page.waitForResponse(r => /\/devices\/[a-f0-9-]+\/maintenances(\?.*)?$/.test(r.url()) && r.request().method() === 'POST');
     await modal.getByTestId('type-save').click();
     expect((await post).status()).toBe(201);
     await expect(modal).toBeHidden();
-    await expect(row(page, 'Aperçu').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les 6 mois');
+    await expect(row(page, 'Aperçu')).toBeVisible();
   });
 
-  test('M4 « Prochaine échéance » shows a skeleton in place of the value while the API computes it, with no layout shift (#488)', async ({ page, request }) => {
+  test('M4 « Prochaine échéance » shows a skeleton in place of the value while the API computes it, with no layout shift (#488, #492: date fixe only)', async ({ page, request }) => {
     const { s, deviceId } = await seedDevice(request);
     await openDevice(page, s, deviceId);
     await page.getByTestId('add-maintenance-type').click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Squelette');
+    await modal.getByTestId('type-freq').selectOption('1');
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
+    await modal.getByTestId('type-anchor-day').fill('15');
     const region = modal.getByTestId('type-next-due-region');
     const nextDue = modal.getByTestId('type-next-due');
-    await expect(nextDue).toContainText('Prochaine échéance : À renseigner');
     await expect(nextDue).toHaveAttribute('data-loading', 'false');
+    await expect(nextDue).toContainText('Prochaine échéance :');
+    await expect(nextDue).not.toContainText('À renseigner');
     await expect(region).toHaveAttribute('aria-busy', 'false');
     const settled = await nextDue.boundingBox();
 
@@ -300,12 +333,11 @@ test.describe('Maintenance on the device page (P10)', () => {
     let release!: () => void;
     const gate = new Promise<void>(resolve => { release = resolve; });
     await page.route('**/api/v1/maintenances/preview*', async route => { await gate; await route.continue(); });
-    await modal.getByTestId('type-freq').selectOption('6');
+    await modal.getByTestId('type-anchor-day').fill('16');
     await expect(region).toHaveAttribute('aria-busy', 'true');
     await expect(region).toHaveAttribute('aria-live', 'polite');
     await expect(nextDue).toHaveAttribute('data-loading', 'true');
     await expect(nextDue).toContainText('Prochaine échéance :');
-    await expect(nextDue).not.toContainText('À renseigner');
     const skeleton = nextDue.locator('.hf-skeleton');
     await expect(skeleton).toBeVisible();
     await expect(skeleton).toHaveAttribute('aria-hidden', 'true');
@@ -315,8 +347,8 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(modal.getByTestId('type-save')).toBeEnabled(); // typing and saving are never blocked
 
     release();
-    await expect(nextDue).toContainText('Prochaine échéance : À renseigner');
     await expect(nextDue).toHaveAttribute('data-loading', 'false');
+    await expect(nextDue).toContainText('Prochaine échéance :');
     await expect(skeleton).toHaveCount(0);
     await expect(region).toHaveAttribute('aria-busy', 'false');
     const after = await nextDue.boundingBox();
@@ -326,10 +358,15 @@ test.describe('Maintenance on the device page (P10)', () => {
     // In error: the skeleton goes away and no line is left.
     await page.unroute('**/api/v1/maintenances/preview*');
     await page.route('**/api/v1/maintenances/preview*', route => route.fulfill({ status: 500, contentType: 'application/json', body: '{}' }));
-    await modal.getByTestId('type-freq').selectOption('12');
+    await modal.getByTestId('type-anchor-day').fill('17');
     await expect(nextDue).toHaveCount(0);
     await expect(modal.locator('.hf-skeleton')).toHaveCount(0);
     await expect(modal.getByTestId('type-save')).toBeEnabled();
+
+    // « Après la dernière intervention »: no skeleton either, the whole line is gone.
+    await modal.getByTestId('type-mode').selectOption('AfterLastTime');
+    await expect(region).toHaveCount(0);
+    await expect(modal.locator('.hf-skeleton')).toHaveCount(0);
   });
 
   test('M4 phrase: « Autre… » and « Sans période » change the phrase, the memo is behind a link, two buttons in creation', async ({ page, request }) => {
@@ -340,10 +377,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Détartrage');
 
-    // The phrase is two native selects; « Prochaine échéance » sits on one line under it (« À renseigner »: no intervention yet).
+    // The phrase is two native selects; « Prochaine échéance » only exists in « À date fixe » (see below): none after the last intervention (#492).
     await expect(modal.getByTestId('type-freq')).toHaveAccessibleName('Fréquence');
     await expect(modal.getByTestId('type-mode')).toHaveAccessibleName('Planification');
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : À renseigner');
+    await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
     await expect(modal.getByTestId('type-other')).toHaveCount(0);
 
     // « Autre… » → « Tous les [n] [mois|ans] » under the phrase.
@@ -352,7 +389,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     await modal.getByTestId('type-freq').selectOption('24');
     await expect(modal.getByTestId('type-other')).toHaveCount(0);
 
-    // « Sans période »: the planification element goes away, so does « Prochaine échéance ».
+    // « Sans période »: the planification element goes away (and there is still no « Prochaine échéance »).
     await modal.getByTestId('type-freq').selectOption('none');
     await expect(modal.getByTestId('type-freq').locator('option:checked')).toHaveText('Sans période');
     await expect(modal.getByTestId('type-mode')).toHaveCount(0);

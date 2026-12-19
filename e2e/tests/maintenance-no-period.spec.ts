@@ -25,9 +25,13 @@ test.describe('Maintenance without period (#420)', () => {
     await page.getByTestId('add-maintenance-type').first().click();
     const modal = page.getByTestId('type-modal');
     await modal.getByTestId('type-name').fill('Piles du détecteur');
-    // The schedule mode, the anchor and « Prochaine échéance » are about a period: shown until « Sans période » is chosen.
+    // The schedule mode and the anchor are about a period: shown until « Sans période » is chosen. « Prochaine échéance » needs « À date fixe » (#492).
     await expect(modal.getByTestId('type-mode')).toBeVisible();
+    await expect(modal.getByTestId('type-next-due')).toHaveCount(0);
+    await modal.getByTestId('type-mode').selectOption('FixedDate');
+    await modal.getByTestId('type-anchor-date').fill('2030-10-01');
     await expect(modal.getByTestId('type-next-due')).toBeVisible();
+    await modal.getByTestId('type-mode').selectOption('AfterLastTime');
     await modal.getByTestId('type-freq').selectOption('none');
     await expect(modal.getByTestId('type-freq')).toHaveValue('none');
     await expect(modal.getByTestId('type-mode')).toHaveCount(0);
@@ -84,8 +88,8 @@ test.describe('Maintenance without period (#420)', () => {
     const modal = page.getByTestId('type-modal');
     await expect(modal.getByTestId('type-freq')).toHaveValue('none');
     await modal.getByTestId('type-freq').selectOption('12');
-    // Never recorded: starts like a created type, with no intervention → « À renseigner » (the application never guesses a date).
-    await expect(modal.getByTestId('type-next-due')).toContainText('Prochaine échéance : À renseigner');
+    // Never recorded: starts like a created type, with no intervention → no due date, so no « Prochaine échéance » line (#492; the application never guesses a date).
+    await expect(modal.getByTestId('type-next-due-region')).toHaveCount(0);
     await modal.getByTestId('type-save').click();
     await expect(row(page, 'Ampoule')).not.toContainText('Sans période');
     await expect(row(page, 'Ampoule').getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
