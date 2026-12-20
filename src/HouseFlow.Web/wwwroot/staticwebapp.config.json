@@ -1,7 +1,11 @@
 {
   "globalHeaders": {
     "Content-Security-Policy": "frame-ancestors 'none'",
-    "X-Frame-Options": "DENY"
+    "Content-Security-Policy-Report-Only": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://eu-assets.i.posthog.com {IMPORTMAP_HASH}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' {API_ORIGIN} https://eu.i.posthog.com https://eu-assets.i.posthog.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'self'; form-action 'self'",
+    "X-Frame-Options": "DENY",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
   },
   "navigationFallback": {
     "rewrite": "/index.html",
