@@ -113,6 +113,8 @@ services:
       # Set by preview.sh (HttpEdgeOptions, issue #351).
       HttpEdge__TrustedProxyNetworks__0: ${PREVIEW_PROXY_NETWORKS:?PREVIEW_PROXY_NETWORKS is missing}
       HttpEdge__ForwardLimit: "2"
+      # Host names the API answers to (issue #542); /health (the healthcheck below) is exempt.
+      HttpEdge__AllowedHosts__0: api-${PR_NUMBER}.${PREVIEW_DOMAIN:-pr.houseflow.cloud}
     networks:
       - default
       - edge

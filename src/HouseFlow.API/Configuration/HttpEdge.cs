@@ -151,6 +151,9 @@ public static class HttpEdge
     {
         app.UseForwardedHeaders();
         app.UseStatusCodePages();
+        // Unknown Host header → 400 (issue #542); after the status code pages for a ProblemDetails body.
+        if (HttpEdgeOptions.From(app.ApplicationServices.GetRequiredService<IConfiguration>()) is { } edge && edge.ResolveAllowedHosts().Length > 0)
+            app.UseMiddleware<HostFilterMiddleware>(edge);
         app.UseHttpsRedirection();
         app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseCors();

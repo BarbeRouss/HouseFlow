@@ -428,7 +428,6 @@ Ces points ne sont **pas** des mesures en place. Ils sont suivis pour correction
 | Limitation des tentatives de connexion par adresse IP seulement, pas par compte ; compteurs en mémoire d'un processus | Une attaque répartie sur beaucoup d'adresses n'est pas freinée ; passer à plusieurs répliques multiplierait les plafonds |
 | Les clés API n'expirent pas | Une clé perdue reste valable jusqu'à sa révocation manuelle |
 | L'API s'exécute sous l'utilisateur `root` du conteneur | Durcissement de conteneur manquant |
-| Pas de politique d'autorisation par défaut (une route sans attribut serait publique) ; `AllowedHosts` non restreint | Compensé aujourd'hui par un test de complétude des routes et par l'ingress qui n'achemine que les noms d'hôte déclarés |
 | Paramètres du dépôt GitHub (approbation des workflows de forks, protection de `main`, secret scanning, portée des secrets) non lisibles pendant l'audit | **Non affirmés** ; vérification demandée à l'éditeur |
 
 Information des utilisateurs : la politique de confidentialité (§ sécurité) ne présente comme acquise aucune des mesures ci-dessus ; elle reste exacte et n'est pas modifiée (version inchangée).

@@ -53,6 +53,16 @@ listed under [Known limitations](#known-limitations), never above.
 - The admin endpoints require the `admin` role carried by the JWT.
 - The MCP server (`/mcp`) accepts OAuth tokens only, with the right audience and a scope covering the tool.
   The public documentation server (`/mcp-docs`) strips every credential before authentication.
+- **Authenticated by default**: a fallback policy requires a signed-in user on every endpoint that declares no
+  authorization, so a route added without `[Authorize]` answers 401. Anonymity is declared with an explicit
+  `[AllowAnonymous]` / `.AllowAnonymous()`: `register`, `login`, `refresh`, `GET /invitations/{token}`,
+  `/connect/authorize`, `/connect/token`, `/connect/register`, `/health`, `/alive`, `/mcp-docs` and
+  `/.well-known/oauth-protected-resource*` (the OpenIddict discovery and key documents are served before
+  authorization). A request to an unknown route without credentials gets 401, not 404.
+- **Accepted hosts**: the `Host` header must be one of `HttpEdge:AllowedHosts` (the API's own host names, set per
+  environment), otherwise 400, so that the URLs built from it (consent page, protected-resource metadata)
+  cannot be steered. `/health` and `/alive` are exempt (the platform probes send the pod address); an empty
+  list disables the filter. The default Azure host name (`*.azurecontainerapps.io`) is not accepted.
 - The REST authorization is tested operation by operation (9 actors x 51 operations), with a completeness guard
   that fails the CI when a route is not classified.
 
@@ -118,8 +128,6 @@ in place.
 - Sign-in attempts are limited per IP address, not per account.
 - API keys do not expire; they stay valid until revoked.
 - The API container does not run under a dedicated non-root user yet.
-- Authorization is explicit per endpoint but has no deny-by-default fallback policy, and the accepted `Host`
-  values are not restricted.
 - Not implemented: e-mail verification, two-factor authentication, password reset and password change.
 - GitHub repository settings (workflow approval for outside contributors, branch protection, secret scanning)
   could not be read during the audit and are not claimed here.

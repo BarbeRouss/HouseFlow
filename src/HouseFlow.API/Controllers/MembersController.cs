@@ -149,6 +149,7 @@ public class InvitationsController : ControllerBase
     /// caller is already a member of the house.
     /// </summary>
     [HttpGet("api/v1/invitations/{token}")]
+    [AllowAnonymous]
     [ProducesResponseType(typeof(InvitationInfoDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetInvitationInfo(string token)
