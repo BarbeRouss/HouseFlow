@@ -64,7 +64,7 @@ test.describe('« À renseigner » — no guessed due date (#478)', () => {
     const [type] = await listMaintenances(request, s, deviceId);
     expect(type.name).toBe('Détartrage');
     expect(type.nextDueDate ?? null).toBeNull();
-    expect(type.status).toBe('none');
+    expect(type.status).toBe('to_fill');
 
     // Out of the counters and of the lists: the house has no status, the home page has no task.
     await openAs(page, s, `/fr/houses/${houseId}`);
@@ -172,13 +172,13 @@ test.describe('« À renseigner » — no guessed due date (#478)', () => {
     const monthly = types.find(t => t.name === 'Relevé compteur')!;
     expect(monthly.nextDueDate).toBe(today);
     expect(monthly.status).not.toBe('overdue');
-    expect(monthly.status).not.toBe('none');
+    expect(monthly.status).not.toBe('to_fill');
     const yearly = types.find(t => t.name === 'Ramonage')!;
     expect(yearly.nextDueDate).not.toBeNull();
     expect(yearly.nextDueDate! >= today).toBe(true);
     expect(yearly.nextDueDate! <= addDays(today, 366)).toBe(true);
     expect(yearly.status).not.toBe('overdue');
-    expect(yearly.status).not.toBe('none');
+    expect(yearly.status).not.toBe('to_fill');
 
     // In the UI: a due date, a status other than « En retard », and never « À renseigner ».
     await openDevice(page, s, deviceId);

@@ -452,7 +452,7 @@ test.describe('Maintenance on the device page (P10)', () => {
     });
     const type = (await res.json()).find((t: { name: string }) => t.name === 'Détartrage');
     expect(type.nextDueDate ?? null).toBeNull();
-    expect(type.status).toBe('none');
+    expect(type.status).toBe('to_fill');
     await expect(page.getByTestId('history-row')).toHaveCount(0);
   });
 
