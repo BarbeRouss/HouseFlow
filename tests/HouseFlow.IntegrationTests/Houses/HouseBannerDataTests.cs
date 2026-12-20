@@ -40,7 +40,7 @@ public class HouseBannerDataTests
     private static async Task<InvitationDto> InviteAsync(HttpClient owner, Guid houseId, string email)
     {
         var response = await owner.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto("CollaboratorRW", email));
+            new CreateInvitationRequestDto(email: email, role: "CollaboratorRW"));
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadAsJsonAsync<InvitationDto>())!;
     }

@@ -1,14 +1,19 @@
 using System.Security.Claims;
+using HouseFlow.API.Generated;
+using HouseFlow.API.Mapping;
 using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using C = HouseFlow.Contracts;
 
 namespace HouseFlow.API.Controllers;
 
+// Verbs and routes come from the generated base (specs/openapi.yaml): never repeated here.
+// `today`: see HousesController.
 [ApiController]
 [Authorize]
-public class DevicesController : ControllerBase
+public class DevicesController : DevicesControllerBase
 {
     private readonly IDeviceService _deviceService;
 
@@ -26,23 +31,24 @@ public class DevicesController : ControllerBase
     /// <summary>
     /// Créer un appareil
     /// </summary>
-    [HttpPost("api/v1/houses/{houseId}/devices")]
-    [ProducesResponseType(typeof(DeviceDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(C.Device), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateDevice(Guid houseId, [FromBody] CreateDeviceRequestDto request)
+    public override async Task<ActionResult<C.Device>> CreateDevice(
+        [FromBody] CreateDeviceRequestDto body, Guid houseId, [FromQuery] DateOnly? today = null,
+        CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var device = await _deviceService.CreateDeviceAsync(houseId, request, userId);
-        return CreatedAtAction(nameof(GetDevice), new { deviceId = device.Id }, device);
+        var device = await _deviceService.CreateDeviceAsync(houseId, body, userId);
+        return CreatedAtAction(nameof(GetDevice), new { deviceId = device.Id }, device.ToContract());
     }
 
     /// <summary>
     /// Détail d'un appareil avec ses types d'entretien
     /// </summary>
-    [HttpGet("api/v1/devices/{deviceId}")]
-    [ProducesResponseType(typeof(DeviceDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.DeviceDetail), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetDevice(Guid deviceId)
+    public override async Task<ActionResult<C.DeviceDetail>> GetDevice(
+        Guid deviceId, [FromQuery] DateOnly? today = null, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var device = await _deviceService.GetDeviceDetailAsync(deviceId, userId);
@@ -52,35 +58,34 @@ public class DevicesController : ControllerBase
             return NotFound();
         }
 
-        return Ok(device);
+        return Ok(device.ToContract());
     }
 
     /// <summary>
     /// Modifier un appareil
     /// </summary>
-    [HttpPut("api/v1/devices/{deviceId}")]
-    [ProducesResponseType(typeof(DeviceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.Device), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateDevice(Guid deviceId, [FromBody] UpdateDeviceRequestDto request)
+    public override async Task<ActionResult<C.Device>> UpdateDevice(
+        [FromBody] UpdateDeviceRequestDto body, Guid deviceId, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var device = await _deviceService.UpdateDeviceAsync(deviceId, request, userId);
+        var device = await _deviceService.UpdateDeviceAsync(deviceId, body, userId);
 
         if (device == null)
         {
             return NotFound();
         }
 
-        return Ok(device);
+        return Ok(device.ToContract());
     }
 
     /// <summary>
     /// Supprimer un appareil
     /// </summary>
-    [HttpDelete("api/v1/devices/{deviceId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteDevice(Guid deviceId)
+    public override async Task<IActionResult> DeleteDevice(Guid deviceId, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var deleted = await _deviceService.DeleteDeviceAsync(deviceId, userId);

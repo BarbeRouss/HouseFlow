@@ -138,7 +138,7 @@ public class HouseColorTests
         var house = await CreateHouseAsync(owner, "Seconde"); // orange
 
         var create = await owner.PostAsJsonAsync($"/api/v1/houses/{house.Id}/invitations",
-            new CreateInvitationRequestDto("CollaboratorRO", NewInviteeEmail()));
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRO"));
         create.EnsureSuccessStatusCode();
         var invitation = await create.Content.ReadAsJsonAsync<InvitationDto>();
 

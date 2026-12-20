@@ -230,7 +230,7 @@ public class SessionHardeningTests
         var houseId = await owner.CreateHouseAsync();
         var inviteeEmail = NewInviteeEmail();
         var created = await owner.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", inviteeEmail.ToUpperInvariant()));
+            new CreateInvitationRequestDto(email: inviteeEmail.ToUpperInvariant(), role: "Tenant"));
         created.StatusCode.Should().Be(HttpStatusCode.Created);
         var invitation = await created.Content.ReadAsJsonAsync<InvitationDto>();
         invitation!.Email.Should().Be(inviteeEmail);
@@ -247,7 +247,7 @@ public class SessionHardeningTests
 
         // Same address in another case: still the same person, already pending/member.
         var again = await owner.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", inviteeEmail.ToUpperInvariant()));
+            new CreateInvitationRequestDto(email: inviteeEmail.ToUpperInvariant(), role: "Tenant"));
         again.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await again.ReadErrorCodeAsync()).Should().Be(ErrorCodes.AlreadyMember);
     }
@@ -262,7 +262,7 @@ public class SessionHardeningTests
         owner.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ownerToken);
         var houseId = await owner.CreateHouseAsync();
         var created = await owner.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", NewInviteeEmail()));
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "Tenant"));
         var invitation = await created.Content.ReadAsJsonAsync<InvitationDto>();
 
         // Invitations predating the email field carry none: anyone holding the link may use it.
