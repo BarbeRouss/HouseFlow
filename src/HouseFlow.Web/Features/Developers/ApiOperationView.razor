@@ -13,7 +13,7 @@
             </div>
         </div>
         <h4 class="m-0 text-base font-semibold text-foreground">
-            <a href="#@Operation.Anchor" class="text-foreground no-underline hover:underline" aria-label="@Operation.SummaryFor(Locale) — #">@Operation.SummaryFor(Locale)</a>
+            <a href="@ApiDocsPage.PathFor(Locale)#@Operation.Anchor" class="text-foreground no-underline hover:underline" aria-label="@Operation.SummaryFor(Locale) — #">@Operation.SummaryFor(Locale)</a>
         </h4>
         @if (!string.IsNullOrWhiteSpace(Operation.Description))
         {

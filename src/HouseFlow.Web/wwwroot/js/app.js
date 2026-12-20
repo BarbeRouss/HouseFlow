@@ -375,6 +375,15 @@
             const hash = decodeURIComponent((location.hash || '').slice(1));
             const target = hash && document.getElementById(hash);
             if (target) target.scrollIntoView();
+        },
+        // #556: Blazor scrolls to a same-page fragment but does not move the focus. A section is not focusable
+        // by default: give it tabindex=-1, then focus it without scrolling (the scroll is already under way).
+        focusHash: function () {
+            const hash = decodeURIComponent((location.hash || '').slice(1));
+            const target = hash && document.getElementById(hash);
+            if (!target) return;
+            if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+            target.focus({ preventScroll: true });
         }
     };
 
