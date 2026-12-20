@@ -4,6 +4,7 @@
 @inject ApiService Api
 @inject NavCounterService NavCounter
 @inject TokenStore Tokens
+@inject SkeletonCountCache SkeletonCounts
 
 @* P07 · Accueil — « qu'est-ce que je dois faire ? » and do it without leaving the page (specs/ux P07).
    Header « Bonjour {prénom} » / « {n} entretien(s) à traiter » / « dont {r} en retard » + score card
@@ -15,17 +16,17 @@
 <div class="hf-gutter mx-auto flex w-full max-w-app flex-col gap-[26px] pb-11 pt-7" data-testid="dashboard-page">
     <MaintenanceActions OnChanged="ReloadAsync">
         <AsyncSection @ref="_section" TItem="HomeData" Load="LoadAsync" HandleNotFound="false"
-                      IsEmpty="d => d.Houses.Count == 0">
+                      IsEmpty="d => d.Houses.Count == 0" OnLoaded="OnLoaded">
             <Loading>
                 <div class="flex flex-col gap-[26px]">
                     <SkeletonHeader />
                     <div class="flex flex-col gap-2.5">
-                        <Skeleton Width="110px" Height="13px" />
-                        <SkeletonRows ShowTile="true" ShowTrailing="true" />
+                        <Skeleton Size="SkeletonSize.SectionTitle" />
+                        <SkeletonRows Count="SkeletonCounts.Get(SkeletonCountCache.Keys.DashboardTasks)" ShowTile="true" ShowTrailing="true" />
                     </div>
                     <div class="flex flex-col gap-3.5">
                         <Skeleton Width="140px" Height="22px" />
-                        <SkeletonHouseCards />
+                        <SkeletonHouseCards Count="SkeletonCounts.Get(SkeletonCountCache.Keys.DashboardHouses)" />
                     </div>
                 </div>
             </Loading>
@@ -105,6 +106,13 @@
             items.Where(i => i.DueStatus != DueStatus.Overdue).ToList(),
             // « À renseigner »: no due date; in the API's order (house, device, name).
             dashboard.ToFill.Select(t => MaintenanceRowItem.From(t)).ToList());
+    }
+
+    /// <summary>C6: the next skeleton has as many rows / cards as this answer (a reload keeps the screen, so it only matters on a later visit).</summary>
+    private void OnLoaded(HomeData data)
+    {
+        SkeletonCounts.Set(SkeletonCountCache.Keys.DashboardTasks, data.Dashboard.Tasks.Count);
+        SkeletonCounts.Set(SkeletonCountCache.Keys.DashboardHouses, data.Houses.Count);
     }
 
     private async Task ReloadAsync()

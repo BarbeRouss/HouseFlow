@@ -1,6 +1,6 @@
 @* C6 list skeleton: Count rows of the real row height (C3/C4, 14 × 16 padding), optional 44 px
    tile (radius 12) on the left, title bar 45–55 %, subtitle 30–35 %, optional block on the right
-   (status / fraction / « Ajouter une intervention »). Fill `border` (.hf-skeleton), framed list by default. *@
+   (due / status — « Days » named size). Fill `border` (.hf-skeleton), framed list by default. *@
 <div class="@(Boxed ? "hf-box" : "") @Class" aria-hidden="true">
     @for (var i = 0; i < Count; i++)
     {
@@ -14,9 +14,15 @@
                 <Skeleton Width="@title" Height="12px" />
                 <Skeleton Width="@sub" Height="10px" />
             </div>
-            @if (ShowTrailing)
+            @if (ShowStatus)
             {
-                <Skeleton Width="72px" Height="12px" Class="max-sm:hidden" />
+                @* C4 device row: status pill + « x/y à jour » (named sizes of the values the API sends). *@
+                <Skeleton Size="SkeletonSize.Badge" Class="max-sm:hidden" />
+                <Skeleton Size="SkeletonSize.Fraction" Class="max-sm:hidden" />
+            }
+            else if (ShowTrailing)
+            {
+                <Skeleton Size="SkeletonSize.Days" Class="max-sm:hidden" />
             }
         </div>
     }
@@ -29,6 +35,9 @@
     [Parameter] public bool Boxed { get; set; } = true;
 
     [Parameter] public bool ShowTrailing { get; set; } = true;
+
+    /// <summary>Status pill + fraction on the right instead of the single due value (C4 device rows, P09).</summary>
+    [Parameter] public bool ShowStatus { get; set; }
 
     /// <summary>44 px tile placeholder on the left (C3 P07 rows, C4 device rows).</summary>
     [Parameter] public bool ShowTile { get; set; }

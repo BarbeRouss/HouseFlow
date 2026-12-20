@@ -10,6 +10,10 @@
   - Empty: the Empty fragment, only after a successful answer for which IsEmpty(value) is true.
   - ReloadAsync(): keeps the previous value on screen (no second skeleton), swaps on arrival. If it
     fails, the old value stays with a discreet « Impossible de mettre à jour… · Réessayer » notice.
+  - Accessibility: one persistent wrapper (display: contents, so it adds no box) carries aria-busy="true" while the
+    first load runs, "false" on arrival and in error. Skeletons are aria-hidden; a small sr-only polite region says
+    « Chargement… » then « Contenu chargé » once the value is there (the list itself is never announced, and a
+    reload does not announce anything: the sentence does not change).
   - Key: change it (e.g. the route id) to load another resource — this one does show skeletons.
 
   Usage:
@@ -22,62 +26,64 @@
     … await _section.ReloadAsync();
 *@
 
-@if (_value is not null && _hasValue)
-{
-    if (_reloadError is not null)
+<div class="contents" data-testid="async-section" aria-busy="@(IsBusy ? "true" : "false")">
+    @if (_value is not null && _hasValue)
     {
-        @* A background reload failed: the previous value stays, with a discreet notice + retry. *@
-        <div class="flex items-center justify-between gap-3 rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm text-warning"
-             role="status" data-testid="async-reload-error">
-            <span>@T("async.reloadError")</span>
-            <button type="button" class="hf-btn hf-btn-ghost hf-btn-sm shrink-0" @onclick="ReloadAsync" disabled="@_loading">
-                <BusyLabel Busy="_loading">@T("async.retry")</BusyLabel>
-            </button>
-        </div>
-    }
-    if (Empty is not null && IsEmpty?.Invoke(_value) == true)
-    {
-        @Empty
-    }
-    else
-    {
-        @ChildContent?.Invoke(_value)
-    }
-}
-else if (_error is not null)
-{
-    if (HandleNotFound && _error is ApiException { StatusCode: 404 or 403 } apiError)
-    {
-        <ErrorPage Code="@apiError.StatusCode" />
-    }
-    else if (Error is not null)
-    {
-        @Error(new AsyncError(_error, RetryAsync))
-    }
-    else
-    {
-        <div class="flex flex-col items-center justify-center gap-3 px-5 py-12 text-center" role="alert" data-testid="async-error">
-            <p class="text-sm text-foreground">@T("async.loadError")</p>
-            <button type="button" class="hf-btn hf-btn-outline" @onclick="RetryAsync" disabled="@_loading">
-                <BusyLabel Busy="_loading">@T("async.retry")</BusyLabel>
-            </button>
-        </div>
-    }
-}
-else
-{
-    <div role="status" aria-busy="true" data-testid="async-loading">
-        <span class="sr-only">@T("async.loading")</span>
-        @if (Loading is not null)
+        if (_reloadError is not null)
         {
-            @Loading
+            @* A background reload failed: the previous value stays, with a discreet notice + retry. *@
+            <div class="flex items-center justify-between gap-3 rounded-md border border-warning-border bg-warning-soft px-3 py-2 text-sm text-warning"
+                 role="status" data-testid="async-reload-error">
+                <span>@T("async.reloadError")</span>
+                <button type="button" class="hf-btn hf-btn-ghost hf-btn-sm shrink-0" @onclick="ReloadAsync" disabled="@_loading">
+                    <BusyLabel Busy="_loading">@T("async.retry")</BusyLabel>
+                </button>
+            </div>
+        }
+        if (Empty is not null && IsEmpty?.Invoke(_value) == true)
+        {
+            @Empty
         }
         else
         {
-            <SkeletonRows />
+            @ChildContent?.Invoke(_value)
         }
-    </div>
-}
+    }
+    else if (_error is not null)
+    {
+        if (HandleNotFound && _error is ApiException { StatusCode: 404 or 403 } apiError)
+        {
+            <ErrorPage Code="@apiError.StatusCode" />
+        }
+        else if (Error is not null)
+        {
+            @Error(new AsyncError(_error, RetryAsync))
+        }
+        else
+        {
+            <div class="flex flex-col items-center justify-center gap-3 px-5 py-12 text-center" role="alert" data-testid="async-error">
+                <p class="text-sm text-foreground">@T("async.loadError")</p>
+                <button type="button" class="hf-btn hf-btn-outline" @onclick="RetryAsync" disabled="@_loading">
+                    <BusyLabel Busy="_loading">@T("async.retry")</BusyLabel>
+                </button>
+            </div>
+        }
+    }
+    else
+    {
+        <div data-testid="async-loading">
+            @if (Loading is not null)
+            {
+                @Loading
+            }
+            else
+            {
+                <SkeletonRows />
+            }
+        </div>
+    }
+    <span class="sr-only" role="status" aria-live="polite" data-testid="async-status">@StatusText</span>
+</div>
 
 @code {
     /// <summary>Fetches the data. Called on first render, on Key change, on retry and on ReloadAsync.</summary>
@@ -112,6 +118,11 @@ else
     public TItem? Value => _value;
 
     public bool HasValue => _hasValue;
+
+    // Busy = the first load is running (skeletons on screen). A reload keeps the value: not busy.
+    private bool IsBusy => _loading && !_hasValue;
+
+    private string StatusText => _hasValue ? T("async.loaded") : IsBusy ? T("async.loading") : "";
 
     protected override async Task OnParametersSetAsync()
     {

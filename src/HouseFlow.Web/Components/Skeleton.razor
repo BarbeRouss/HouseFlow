@@ -1,17 +1,23 @@
 @* C6 skeleton primitive: pulsing muted block (opacity 1 → 0.5 / 1.2 s, off with
    prefers-reduced-motion — see .hf-skeleton in Styles/app.input.css). Decorative only: wrap
    a group of skeletons in an element carrying the "loading" status for assistive tech
-   (AsyncSection does it). *@
+   (AsyncSection does it).
+   Size: a named size for one value coming from the API (badge 5 rem, days 4 rem, fraction 3 rem, section
+   title 8 rem, at the height of the real value — specs/ux README, C6). Width / Height / Class given
+   explicitly win over it. *@
 @if (Inline)
 {
-    <span class="hf-skeleton inline-block align-middle @Class" style="@Style" aria-hidden="true"></span>
+    <span class="hf-skeleton inline-block align-middle @Shape @Class" style="@Style" aria-hidden="true"></span>
 }
 else
 {
-    <div class="hf-skeleton @(Circle ? "rounded-full" : "") @Class" style="@Style" aria-hidden="true"></div>
+    <div class="hf-skeleton @Shape @Class" style="@Style" aria-hidden="true"></div>
 }
 
 @code {
+    /// <summary>Named size of a value (width + height + shape); explicit <see cref="Width"/> / <see cref="Height"/> win.</summary>
+    [Parameter] public SkeletonSize? Size { get; set; }
+
     /// <summary>CSS width, e.g. "45%", "120px".</summary>
     [Parameter] public string? Width { get; set; }
 
@@ -24,6 +30,17 @@ else
     [Parameter] public bool Inline { get; set; }
     [Parameter] public string? Class { get; set; }
 
-    private string Style =>
-        (Width is null ? "" : $"width:{Width};") + (Height is null ? "" : $"height:{Height};");
+    private (string Width, string Height, bool Pill)? Named => Size is { } size ? SkeletonSizes.Of(size) : null;
+
+    private string Style
+    {
+        get
+        {
+            var width = Width ?? Named?.Width;
+            var height = Height ?? Named?.Height;
+            return (width is null ? "" : $"width:{width};") + (height is null ? "" : $"height:{height};");
+        }
+    }
+
+    private string Shape => Circle || Named?.Pill == true ? "rounded-full" : "";
 }

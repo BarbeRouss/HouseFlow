@@ -202,6 +202,20 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 **C6 États asynchrones.** Aucune valeur par défaut affichée avant la réponse (spec C6).
 - Squelettes : fond `border`, pulsation d'opacité 1 → 0,5 sur 1,2 s.
 - Squelette en ligne (#488), variante `Inline` (un `span` `inline-block`, à placer dans une ligne de texte) : « Prochaine échéance » de **M4** (`type-next-due`) et échéancier de **P06** (`setup-preview-due`, une ligne par entretien). Pendant l'appel d'aperçu (`POST /maintenances/preview`, y compris les 300 ms d'attente), le libellé reste affiché et un squelette de 7 rem de large remplace seulement la valeur : « Prochaine échéance : ▒▒▒▒▒ ». Il est un peu moins haut que la ligne de texte (hauteur de ligne conservée), donc la ligne ne change pas de hauteur à l'arrivée de la valeur. La zone porte `aria-busy="true"` et `aria-live="polite"` (la valeur arrivée est annoncée), le squelette est `aria-hidden`, l'animation s'arrête avec `prefers-reduced-motion`. Seule la dernière requête met à jour l'affichage. En erreur ou hors ligne, le squelette disparaît et la ligne n'est pas affichée (saisie et enregistrement restent possibles). Aucun appel (« Sans période », « Après la dernière intervention », formulaire incomplet) : pas de squelette. En P06 un seul appel groupé sert tous les entretiens : ils passent tous en squelette ensemble.
+- **Règle (#517) : toute donnée issue de l'API a un squelette ; jamais de valeur par défaut avant la réponse.** Badge et étiquette d'état d'un entretien / appareil / maison (« À renseigner », « Sans période », « Aucun entretien », statut), fraction « x/y à jour », compteurs, échéance et « dans n j » / « en retard de n j », score, titres de sections « À renseigner (n) » : rendus **uniquement** après la réponse ; avant, un squelette. Une zone chargée passe par `AsyncSection` (aperçus M4 / P06 : leur mécanisme `Inline`), sans composant de chargement parallèle.
+- **Tailles** (composant `Skeleton`, paramètre `Size`, hauteur de la vraie valeur ; `Width` / `Height` explicites restent prioritaires) :
+
+  | Valeur | Largeur | Hauteur | Forme |
+  | --- | --- | --- | --- |
+  | Badge d'état (`SkeletonSize.Badge`) | 5 rem | 24 px | pilule |
+  | Jours / échéance (`Days`) | 4 rem | 15 px | ligne |
+  | Fraction « x/y à jour » (`Fraction`) | 3 rem | 13 px | ligne |
+  | Titre de section avec compteur (`SectionTitle`) | 8 rem | 13 px | ligne |
+  | Ligne de liste (`SkeletonRows`) | 100 % | 72 px mini (padding 14 × 16) | ligne C3 / C4, tuile 44 px en option |
+
+- **Nombre de lignes** : celui du dernier chargement réussi de la même liste dans la session (`SkeletonCountCache`, mémoire de l'onglet, rien en stockage persistant), 3 la première fois, de 1 à 12 (une liste vide donne 1 ligne : pas de saut quand le bloc « vide » arrive).
+- **Rechargement** (retour sur la page, action de l'utilisateur, recalcul après l'enregistrement d'une intervention) : les valeurs connues restent affichées, la ligne n'est jamais vidée, pas de second squelette (`AsyncSection.ReloadAsync`). **Erreur** : le squelette est remplacé par « Impossible de charger cette page. » + « Réessayer », jamais de squelette infini.
+- **Accessibilité** : `AsyncSection` porte `aria-busy="true"` pendant le premier chargement (`false` à l'arrivée et en erreur) ; les squelettes sont `aria-hidden` ; une courte région `aria-live="polite"` réservée aux lecteurs d'écran dit « Chargement… » puis « Contenu chargé » (la liste n'est jamais lue en entier, un rechargement n'annonce rien) ; l'animation s'arrête sous `prefers-reduced-motion`.
 - Pendant le chargement, l'icône de l'app est en variante `none`.
 
 **C7 Footer.** Liens 13 px `muted` centrés : Confidentialité · Conditions d'utilisation · privacy@houseflow.cloud · © 2026 HouseFlow. Bordure haute `border`.
