@@ -139,6 +139,14 @@ export async function registerViaApi(
   };
 }
 
+/** One login attempt straight against the API (no browser), e.g. to burn failed attempts. */
+export async function loginViaApi(
+  request: APIRequestContext,
+  credentials: { email: string; password: string },
+): Promise<APIResponse> {
+  return request.post(`${API_URL}/api/v1/auth/login`, { data: credentials });
+}
+
 /** Create a house owned by the token's user (what P05 does) and return its id. */
 export async function createHouseViaApi(request: APIRequestContext, token: string, name = 'Ma maison'): Promise<string> {
   const res = await request.post(`${API_URL}/api/v1/houses`, {

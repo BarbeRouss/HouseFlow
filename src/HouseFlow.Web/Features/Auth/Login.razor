@@ -46,6 +46,9 @@
                             case LoginError.InvalidCredentials:
                                 @T("auth.invalidCredentials")
                                 break;
+                            case LoginError.Throttled:
+                                @(_retryMinutes is { } minutes ? T("auth.loginThrottled", new { count = minutes }) : T("auth.loginThrottledNoDelay"))
+                                break;
                             default:
                                 @T("common.unexpectedError")
                                 break;
@@ -138,7 +141,7 @@
     /// <summary>"restricted": the session ended because a refresh answered account_restricted (art. 18).</summary>
     [SupplyParameterFromQuery] public string? Reason { get; set; }
 
-    private enum LoginError { InvalidCredentials, AccountRestricted, Unexpected }
+    private enum LoginError { InvalidCredentials, AccountRestricted, Throttled, Unexpected }
 
     private string _email = "";
     private string _password = "";
@@ -147,6 +150,7 @@
     private bool _busy;
     private LoginError? _error;
     private string? _errorCode;
+    private int? _retryMinutes;
     private bool _focusPassword;
     private ElementReference _passwordInput;
 
@@ -186,6 +190,7 @@
         _busy = true;
         _error = null;
         _errorCode = null;
+        _retryMinutes = null;
         try
         {
             var res = await Api.LoginAsync(new LoginRequest(_email, _password, _rememberMe));
@@ -198,6 +203,14 @@
             {
                 // Art. 18: the credentials were right — keep the password.
                 _error = LoginError.AccountRestricted;
+            }
+            else if (ex.StatusCode == 429 || ex.Code is ApiErrorCodes.LoginThrottled or ApiErrorCodes.RateLimited)
+            {
+                // Too many attempts (per account or per IP): say how long to wait, never whether the
+                // account exists. The password is kept — typing it was not the fault — and the form
+                // stays usable: another attempt before the end gets the same message.
+                _error = LoginError.Throttled;
+                _retryMinutes = LoginThrottleWait.Minutes(ex.RetryAfter);
             }
             else if (ex.Code == ApiErrorCodes.InvalidCredentials || ex.StatusCode is 400 or 401)
             {
