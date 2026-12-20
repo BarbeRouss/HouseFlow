@@ -57,7 +57,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.10.0
+  version: 0.11.0
   contact:
     name: HouseFlow Team
 
@@ -2093,12 +2093,18 @@ components:
           type: string
           format: email
           minLength: 1
+          maxLength: 255
           example: "jean.dupont@example.com"
         password:
           type: string
           minLength: 8
+          maxLength: 72
           pattern: "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).{8,}$"
-          description: Minimum 8 caractères, avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial
+          description: >-
+            Minimum 8 caractères, avec au moins une majuscule, une minuscule, un chiffre et un
+            caractère spécial. Maximum 72 caractères et 72 octets UTF-8 (limite de BCrypt : un
+            caractère accentué ou un emoji compte pour plus d'un octet) ; le contrôle en octets est
+            fait côté serveur et refusé en 400 validation_failed.
           example: "MonMotDePasse123!"
         consentAccepted:
           type: boolean
@@ -2118,9 +2124,11 @@ components:
           type: string
           format: email
           minLength: 1
+          maxLength: 255
         password:
           type: string
           minLength: 1
+          maxLength: 1024
         rememberMe:
           type: boolean
           default: false
@@ -3511,6 +3519,7 @@ components:
         password:
           type: string
           minLength: 1
+          maxLength: 1024
           description: Mot de passe actuel, ressaisi pour confirmer la suppression
 
     ConsentStatus:
