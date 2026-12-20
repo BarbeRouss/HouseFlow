@@ -32,7 +32,9 @@ public record DeviceSummaryDto(
     // Most urgent maintenance (earliest next due date) — P09 C4 row: relative date + its name as subtitle
     // when overdue / due. Null when the device has no maintenance type.
     DateOnly? NextDueDate = null,
-    string? NextMaintenanceName = null
+    string? NextMaintenanceName = null,
+    // « À renseigner » types (a period, no intervention yet); included in MaintenancesCount, no status.
+    int ToFillCount = 0
 );
 
 public record DeviceDetailDto(
@@ -55,5 +57,6 @@ public record DeviceDetailDto(
     int UpToDateCount,
     string HouseName,
     string UserRole,
-    CapabilitiesDto Capabilities
+    CapabilitiesDto Capabilities,
+    int ToFillCount = 0
 );

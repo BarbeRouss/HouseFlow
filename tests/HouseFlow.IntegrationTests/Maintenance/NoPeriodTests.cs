@@ -317,9 +317,12 @@ public class NoPeriodTests
         house.MaintenancesCount.Should().Be(0);
         house.Devices.Single().Status.Should().Be("none");
         house.Devices.Single().NextDueDate.Should().BeNull();
+        house.ToFillCount.Should().Be(0); // only « Sans période »: nothing « À renseigner » (#510)
+        house.Devices.Single().ToFillCount.Should().Be(0);
 
         var list = await client.GetFromJsonAsync<HousesListResponseDto>("/api/v1/houses", JsonOptions);
         list!.Houses.Single().Status.Should().Be("none");
+        list.Houses.Single().ToFillCount.Should().Be(0);
 
         var device = await client.GetFromJsonAsync<DeviceDetailDto>($"/api/v1/devices/{deviceId}", JsonOptions);
         device!.Status.Should().Be("none");
@@ -349,6 +352,18 @@ public class NoPeriodTests
         house.OverdueCount.Should().Be(0);
         house.UpToDateCount.Should().Be(0);
         house.Devices.Single().NextDueDate.Should().BeNull();
+
+        // #510: the screens tell « À renseigner » from « Sans période » with this counter — no status, outside MaintenancesCount for
+        // the house, inside it for the device (the « Sans période » type is the other one).
+        house.ToFillCount.Should().Be(1);
+        house.Devices.Single().ToFillCount.Should().Be(1);
+        house.Devices.Single().MaintenancesCount.Should().Be(2);
+        var list = await client.GetFromJsonAsync<HousesListResponseDto>("/api/v1/houses", JsonOptions);
+        list!.Houses.Single().ToFillCount.Should().Be(1);
+        list.Houses.Single().Status.Should().Be("none");
+        var devices = await client.GetFromJsonAsync<List<DeviceSummaryDto>>($"/api/v1/houses/{houseId}/devices", JsonOptions);
+        devices!.Single().ToFillCount.Should().Be(1);
+        devices.Single().Status.Should().Be("none");
 
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
         dashboard!.TotalCount.Should().Be(0);

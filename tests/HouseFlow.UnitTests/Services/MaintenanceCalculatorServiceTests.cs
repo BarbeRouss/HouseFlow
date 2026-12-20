@@ -234,7 +234,55 @@ public class MaintenanceCalculatorServiceTests
         result.Pending.Should().Be(1);
         result.UpToDate.Should().Be(1);
         result.Total.Should().Be(3); // « À renseigner » and « Sans période » are in no counter
+        result.ToFill.Should().Be(1); // …« À renseigner » is only tallied apart (#510)
         result.Score.Should().Be(33);
+    }
+
+    [Fact]
+    public void Summarize_NoType_HasNothingToFill()
+    {
+        var result = _sut.Summarize(Array.Empty<MaintenanceSnapshot>());
+
+        result.Status.Should().Be("none");
+        result.ToFill.Should().Be(0);
+    }
+
+    [Fact]
+    public void Summarize_OnlyNoPeriodTypes_HasNoStatus_NothingToFill()
+    {
+        var result = _sut.Summarize(new[] { Snapshot(null, last: null), Snapshot(null, last: Today.AddMonths(-1)) });
+
+        result.Status.Should().Be("none");
+        result.Total.Should().Be(0);
+        result.ToFill.Should().Be(0);
+    }
+
+    [Fact]
+    public void Summarize_NoPeriodAndToFillTypesWithoutStatus_CountsOnlyTheToFillOnes()
+    {
+        var result = _sut.Summarize(new[] { Snapshot(null, last: null), Snapshot(12, last: null) });
+
+        result.Status.Should().Be("none");
+        result.Total.Should().Be(0);
+        result.ToFill.Should().Be(1);
+    }
+
+    [Fact]
+    public void Summarize_ToFillWithDatedType_KeepsTheStatusTotalAndScore()
+    {
+        var withToFill = _sut.Summarize(new[] { Snapshot(12, last: Today.AddMonths(-1)), Snapshot(12, last: null) });
+        var without = _sut.Summarize(new[] { Snapshot(12, last: Today.AddMonths(-1)) });
+
+        withToFill.ToFill.Should().Be(1);
+        withToFill.Should().Be(without with { ToFill = 1 }); // status, counters, total and score unchanged
+    }
+
+    [Fact]
+    public void Summarize_FixedDateWithoutIntervention_IsNotToFill()
+    {
+        var fixedType = Snapshot(1, last: null) with { ScheduleMode = ScheduleMode.FixedDate, AnchorDay = 16 };
+
+        _sut.Summarize(new[] { fixedType }).ToFill.Should().Be(0);
     }
 
     [Fact]
@@ -243,6 +291,7 @@ public class MaintenanceCalculatorServiceTests
         var result = _sut.Summarize(new[] { Snapshot(12, last: null), Snapshot(6, last: null) });
 
         result.Status.Should().Be("none");
+        result.ToFill.Should().Be(2);
         result.Total.Should().Be(0);
         result.UpToDate.Should().Be(0);
         result.Score.Should().Be(100);

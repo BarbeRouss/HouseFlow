@@ -83,7 +83,8 @@ public class DeviceService : IDeviceService
                     summary.Overdue,
                     summary.UpToDate,
                     next?.NextDueDate,
-                    next?.Name
+                    next?.Name,
+                    summary.ToFill
                 );
             })
             .ToList();
@@ -179,7 +180,8 @@ public class DeviceService : IDeviceService
             summary.UpToDate,
             device.HouseName,
             access.Role!.Value.ToString(),
-            HousePermissions.Capabilities(access)
+            HousePermissions.Capabilities(access),
+            summary.ToFill
         );
     }
 

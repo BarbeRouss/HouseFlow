@@ -2495,6 +2495,13 @@ components:
             maintenancesCount:
               type: integer
               description: Nombre total de types d'entretien avec échéance de la maison (les entretiens « Sans période » et « À renseigner » n'y sont pas comptés)
+            toFillCount:
+              type: integer
+              minimum: 0
+              description: |
+                Nombre d'entretiens « À renseigner » (une période, « Après la dernière fois », aucune intervention) de la
+                maison. Sans statut, hors de `maintenancesCount`. Quand la maison n'a aucun statut (`status` = `none`) et
+                que ce nombre est > 0, l'écran affiche « À renseigner ». Absent = 0.
             status:
               $ref: '#/components/schemas/MaintenanceStatus'
             userRole:
@@ -2665,6 +2672,14 @@ components:
                 Nombre de types d'entretien définis, y compris « Sans période » et « À renseigner ». Ces derniers n'ont pas de statut :
                 ils ne sont dans aucun des compteurs `upToDateCount` / `pendingCount` / `overdueCount` (le total de
                 « {upToDateCount}/… à jour » est donc leur somme).
+            toFillCount:
+              type: integer
+              minimum: 0
+              description: |
+                Nombre d'entretiens « À renseigner » (une période, « Après la dernière fois », aucune intervention) de
+                l'appareil. Sans statut, mais compris dans `maintenancesCount`. Quand l'appareil n'a aucun statut
+                (`status` = `none`) et que ce nombre est > 0, l'écran affiche « À renseigner » ; sinon, avec
+                `maintenancesCount` > 0, « Sans période ». Absent = 0.
             nextDueDate:
               type: string
               format: date

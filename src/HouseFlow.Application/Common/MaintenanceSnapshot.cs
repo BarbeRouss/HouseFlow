@@ -50,7 +50,7 @@ public sealed record MaintenanceSnapshot(
 
 /// <summary>
 /// Status counts of a set of maintenance types (a device, a house, or everything a user can see) — R1/R3.
-/// <see cref="Status"/> is the most urgent status, or <c>none</c> when there is no type at all.
+/// <see cref="Status"/> is the most urgent status, or <c>none</c> when there is no type with a due date.
 /// </summary>
 public sealed record MaintenanceStatusSummary(
     int Total,
@@ -58,7 +58,10 @@ public sealed record MaintenanceStatusSummary(
     int Pending,
     int Overdue,
     string Status,
-    int Score
+    int Score,
+    // « À renseigner » types (NeedsFirstIntervention): no status, so kept out of Total/Score/Status; counted apart so the
+    // device and house summaries can tell « À renseigner » from « Sans période » when they have no status at all.
+    int ToFill = 0
 );
 
 /// <summary>R1 status values shared by maintenance types, devices and houses.</summary>

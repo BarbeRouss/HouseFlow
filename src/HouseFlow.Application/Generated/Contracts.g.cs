@@ -649,7 +649,7 @@ namespace HouseFlow.Contracts
     public partial class HouseSummary : House
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseSummary(string? @address, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @upToDateCount, string? @userRole, string? @zipCode)
+        public HouseSummary(string? @address, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
             : base(address, city, colorKey, createdAt, id, name, zipCode)
         {
             this.Score = @score;
@@ -658,6 +658,7 @@ namespace HouseFlow.Contracts
             this.OverdueCount = @overdueCount;
             this.UpToDateCount = @upToDateCount;
             this.MaintenancesCount = @maintenancesCount;
+            this.ToFillCount = @toFillCount;
             this.Status = @status;
             this.UserRole = @userRole;
             this.DeviceTypes = @deviceTypes;
@@ -700,6 +701,16 @@ namespace HouseFlow.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenancesCount")]
         public int? MaintenancesCount { get; }
+
+        /// <summary>
+        /// Nombre d'entretiens « À renseigner » (une période, « Après la dernière fois », aucune intervention) de la
+        /// <br/>maison. Sans statut, hors de `maintenancesCount`. Quand la maison n'a aucun statut (`status` = `none`) et
+        /// <br/>que ce nombre est &gt; 0, l'écran affiche « À renseigner ». Absent = 0.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("toFillCount")]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int? ToFillCount { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceStatus>))]
@@ -776,8 +787,8 @@ namespace HouseFlow.Contracts
     public partial class HouseDetail : HouseSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @upToDateCount, string? @userRole, string? @zipCode)
-            : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenancesCount, membersCount, name, overdueCount, pendingCount, score, status, upToDateCount, userRole, zipCode)
+        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
+            : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenancesCount, membersCount, name, overdueCount, pendingCount, score, status, toFillCount, upToDateCount, userRole, zipCode)
         {
             this.Devices = @devices;
             this.Capabilities = @capabilities;
@@ -962,7 +973,7 @@ namespace HouseFlow.Contracts
     public partial class DeviceSummary : Device
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, string? @type, int? @upToDateCount)
+        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, string? @type, int? @upToDateCount)
             : base(brand, createdAt, houseId, id, installDate, model, name, type)
         {
             this.Score = @score;
@@ -971,6 +982,7 @@ namespace HouseFlow.Contracts
             this.OverdueCount = @overdueCount;
             this.UpToDateCount = @upToDateCount;
             this.MaintenancesCount = @maintenancesCount;
+            this.ToFillCount = @toFillCount;
             this.NextDueDate = @nextDueDate;
             this.NextMaintenanceName = @nextMaintenanceName;
         }
@@ -1014,6 +1026,17 @@ namespace HouseFlow.Contracts
         public int? MaintenancesCount { get; }
 
         /// <summary>
+        /// Nombre d'entretiens « À renseigner » (une période, « Après la dernière fois », aucune intervention) de
+        /// <br/>l'appareil. Sans statut, mais compris dans `maintenancesCount`. Quand l'appareil n'a aucun statut
+        /// <br/>(`status` = `none`) et que ce nombre est &gt; 0, l'écran affiche « À renseigner » ; sinon, avec
+        /// <br/>`maintenancesCount` &gt; 0, « Sans période ». Absent = 0.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("toFillCount")]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int? ToFillCount { get; }
+
+        /// <summary>
         /// Jour calendaire `yyyy-MM-dd`. Échéance de l'entretien le plus urgent (ligne C4 de P09, R4) ; null sans type d'entretien
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("nextDueDate")]
@@ -1034,8 +1057,8 @@ namespace HouseFlow.Contracts
     public partial class DeviceDetail : DeviceSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
-            : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, overdueCount, pendingCount, score, status, type, upToDateCount)
+        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
+            : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, overdueCount, pendingCount, score, status, toFillCount, type, upToDateCount)
         {
             this.HouseName = @houseName;
             this.UserRole = @userRole;

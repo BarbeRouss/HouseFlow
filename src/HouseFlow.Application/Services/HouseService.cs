@@ -110,7 +110,8 @@ public class HouseService : IHouseService
                     summary.UpToDate,
                     summary.Total,
                     DeviceChips.TypesInCreationOrder(devicesByHouse[first.Id]),
-                    first.MembersCount
+                    first.MembersCount,
+                    summary.ToFill
                 );
             })
             .ToList();
@@ -203,7 +204,8 @@ public class HouseService : IHouseService
                     summary.Overdue,
                     summary.UpToDate,
                     next?.NextDueDate,
-                    next?.Name
+                    next?.Name,
+                    summary.ToFill
                 );
             })
             .ToList();
@@ -229,7 +231,8 @@ public class HouseService : IHouseService
             houseSummary.Total,
             HousePermissions.Capabilities(access),
             DeviceChips.TypesInCreationOrder(deviceSummaries.Select(d => (d.CreatedAt, d.Id, d.Type))),
-            houseInfo.MembersCount
+            houseInfo.MembersCount,
+            houseSummary.ToFill
         );
     }
 

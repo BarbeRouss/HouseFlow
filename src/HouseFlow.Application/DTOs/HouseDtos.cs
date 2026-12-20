@@ -32,7 +32,9 @@ public record HouseSummaryDto(
     // One Device.Type per device, in device creation order (C4 card chips).
     IReadOnlyList<string>? DeviceTypes = null,
     // Owner + accepted members (pending invitations excluded) — "Partagée" badge when > 1.
-    int MembersCount = 1
+    int MembersCount = 1,
+    // « À renseigner » types (a period, no intervention yet): no status, outside MaintenancesCount.
+    int ToFillCount = 0
 );
 
 public record HousesListResponseDto(
@@ -60,7 +62,8 @@ public record HouseDetailDto(
     int MaintenancesCount,
     CapabilitiesDto Capabilities,
     IReadOnlyList<string> DeviceTypes,
-    int MembersCount
+    int MembersCount,
+    int ToFillCount = 0
 );
 
 /// <summary>

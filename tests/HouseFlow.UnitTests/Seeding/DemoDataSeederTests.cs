@@ -129,7 +129,7 @@ public class DemoDataSeederTests
 
         var all = await SnapshotsAsync(context);
         var summary = calculator.Summarize(all);
-        summary.Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43)); // « À renseigner » is counted nowhere
+        summary.Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43, 1)); // « À renseigner » is in no status counter, only in ToFill
 
         var namur = await context.Houses.SingleAsync(h => h.Name == "Maison de Namur");
         var spa = await context.Houses.SingleAsync(h => h.Name == "Chalet de Spa");
@@ -180,7 +180,7 @@ public class DemoDataSeederTests
         Due("Contrôle du circuit").Should().Be(today.AddMonths(19));
         Due("Contrôle de pression").Should().Be(today.AddMonths(5));
 
-        calculator.Summarize(all).Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43));
+        calculator.Summarize(all).Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43, 1));
     }
 
     public static TheoryData<DateTimeOffset> SeedDays => new()
