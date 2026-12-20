@@ -62,9 +62,15 @@ listed under [Known limitations](#known-limitations), never above.
 - Rate limiting per client IP (IPv6: per /64), active in Production and Staging, HTTP 429 with `Retry-After`:
   authentication (login, registration) 5/min; session (refresh, sign-out, revocation) 60/min; OAuth token 30/min;
   OAuth client registration 5/min; MCP documentation 60/min; global fallback 200/min. Counters live in the
-  memory of one process.
+  memory of one process (see `docs/architecture/login-throttle-and-replicas.md`).
 - Invitation tokens are 256 random bits, single-use and bound to the invited e-mail address.
 - Login answers identically for an unknown account and a wrong password.
+- Failed logins are also throttled **per account** (issue #539), which is what the 8-character password policy relies on
+  (CNIL 2022): after 5 consecutive failures on an e-mail address, attempts are refused (HTTP 429 `login_throttled`,
+  `Retry-After`) for 1 minute, then 2, 4, 8 and 15 minutes at most, without checking the password, whether or not
+  the address has an account. A success or 24 hours without failure resets the counter. The state is in the database
+  (a keyed hash of the e-mail, not the address), so it holds with several replicas. A third party who knows an
+  address can delay its owner's login by at most 15 minutes at a time: accepted, rather than a permanent lock-out.
 
 ### 4. HTTP headers and front end
 
@@ -113,7 +119,8 @@ in place.
 - The front end does not set a full Content Security Policy nor the usual hardening headers yet.
 - There is no global limit on request body size, and no maximum length on passwords and e-mail addresses
   in the API contract.
-- Sign-in attempts are limited per IP address, not per account.
+- Sign-in attempts are limited per IP address (in memory of one process) and, since issue #539, per account (in the
+  database, progressive delay up to 15 minutes; see section 3).
 - API keys do not expire; they stay valid until revoked.
 - The API container does not run under a dedicated non-root user yet.
 - Authorization is explicit per endpoint but has no deny-by-default fallback policy, and the accepted `Host`

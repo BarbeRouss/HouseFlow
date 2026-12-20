@@ -112,7 +112,7 @@ public class PseudonymizationTests
 
         violations.Should().BeEquivalentTo(
         [
-            "ApiKeys", "AuditLogs", "DataProtectionKeys", "Houses.Address", "Houses.City", "Houses.Name", "Houses.ZipCode",
+            "ApiKeys", "AuditLogs", "DataProtectionKeys", "LoginThrottles", "Houses.Address", "Houses.City", "Houses.Name", "Houses.ZipCode",
             "Invitations.Email", "Invitations.Token", "Interventions.Notes", "Interventions.Provider", "Maintenances.Notes",
             "OpenIddictApplications", "OpenIddictAuthorizations", "OpenIddictTokens",
             "RefreshTokens", "Users.Email", "Users.FirstName", "Users.LastName", "Users.PasswordHash",
@@ -142,6 +142,8 @@ public class PseudonymizationTests
         (await ScalarAsync(connection, """SELECT count(*) FROM "RefreshTokens" """)).Should().Be(0L);
         (await ScalarAsync(connection, """SELECT count(*) FROM "DataProtectionKeys" """)).Should().Be(0L,
             "the key ring is a production secret: no key leaves it, preserved accounts included");
+        (await ScalarAsync(connection, """SELECT count(*) FROM "LoginThrottles" """)).Should().Be(0L,
+            "failed-login counters hold fingerprints of third parties' e-mails and are keyed with the production secret");
         (await ScalarAsync(connection, """SELECT count(*) FROM "AuditLogs" """)).Should().BeGreaterThan(0L,
             "audit rows are kept, only their personal columns are emptied");
         (await ScalarAsync(connection,
@@ -322,6 +324,11 @@ public class PseudonymizationTests
         {
             FriendlyName = "key-00000000-0000-0000-0000-000000000000",
             Xml = "<key id=\"00000000-0000-0000-0000-000000000000\"><descriptor>production-secret</descriptor></key>",
+        });
+
+        context.LoginThrottles.Add(new LoginThrottle
+        {
+            KeyHash = new byte[32], FailureCount = 3, LastFailureAt = DateTime.UtcNow,
         });
 
         context.AuditLogs.Add(new AuditLog

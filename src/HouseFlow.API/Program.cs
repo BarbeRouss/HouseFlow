@@ -171,6 +171,7 @@ if (args.Contains("--revoke-all-sessions"))
 // Services
 builder.Services.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<HouseFlowDbContext>());
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<ILoginThrottle, HouseFlow.Infrastructure.Auth.LoginThrottle>();
 builder.Services.AddScoped<IHouseMemberService, HouseMemberService>();
 builder.Services.AddScoped<IHouseService, HouseService>();
 builder.Services.AddScoped<IDeviceService, DeviceService>();
