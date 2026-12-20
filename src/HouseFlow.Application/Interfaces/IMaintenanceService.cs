@@ -19,7 +19,6 @@ public interface IMaintenanceService
     Task<InterventionsResponseDto> GetDeviceInterventionsAsync(Guid deviceId, Guid userId);
     Task<InterventionDto?> UpdateInterventionAsync(Guid interventionId, UpdateInterventionRequestDto request, Guid userId);
     Task<bool> DeleteInterventionAsync(Guid interventionId, Guid userId);
-    Task<DueDatesResponseDto> GetDueDatesAsync(Guid userId, int? limit = null);
 
     /// <summary>Home page (P07): every task to handle across visible houses, R3 counters, next up-to-date task.</summary>
     Task<DashboardDto> GetDashboardAsync(Guid userId);

@@ -242,7 +242,7 @@ public class FixedDateScheduleTests
         var detail = await client.GetFromJsonAsync<DeviceDetailDto>($"/api/v1/devices/{deviceId}", JsonOptions);
         var devices = await client.GetDevicesAsync(houseId);
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
-        var upcoming = await client.GetFromJsonAsync<DueDatesResponseDto>("/api/v1/due-dates", JsonOptions);
+        var upcoming = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
 
         fromList.NextDueDate.Should().Be(expectedDue);
         fromList.Status.Should().Be("overdue");
@@ -255,7 +255,7 @@ public class FixedDateScheduleTests
         task.ScheduleMode.Should().Be("FixedDate");
         task.AnchorDay.Should().Be(1);
         task.IntervalMonths.Should().Be(1);
-        var upcomingTask = upcoming!.DueDates.Single(t => t.MaintenanceId == created.Id);
+        var upcomingTask = upcoming!.Tasks.Single(t => t.MaintenanceId == created.Id);
         upcomingTask.NextDueDate.Should().Be(expectedDue);
         upcomingTask.IntervalMonths.Should().Be(1);
     }

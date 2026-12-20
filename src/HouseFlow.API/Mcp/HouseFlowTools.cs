@@ -192,8 +192,14 @@ public sealed class HouseFlowTools
     {
         var userId = await _caller.BeginAsync("list_due_dates", OAuthScopes.HousesRead, cancellationToken);
         UseToday(today);
-        var result = await _maintenance.GetDueDatesAsync(userId, Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit));
-        return result;
+        var dashboard = await _maintenance.GetDashboardAsync(userId);
+        // Same shape as before (dueDates, overdueCount, pendingCount): the dashboard's tasks are the same list, in the same order.
+        return new
+        {
+            DueDates = dashboard.Tasks.Take(Math.Clamp(limit ?? DefaultLimit, 1, MaxLimit)).ToList(),
+            dashboard.OverdueCount,
+            dashboard.PendingCount,
+        };
     }
 
     public const int MaxProviderLength = 200;

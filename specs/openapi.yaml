@@ -57,7 +57,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.9.0
+  version: 0.10.0
   contact:
     name: HouseFlow Team
 
@@ -891,37 +891,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Dashboard'
-
-  /due-dates:
-    get:
-      operationId: getDueDates
-      summary: Liste des entretiens à venir (échéances)
-      x-summary-en: List upcoming maintenance due dates
-      description: |
-        Retourne toutes les tâches d'entretien à faire (fenêtre de 10 % de la période) ou en retard
-        pour l'ensemble des maisons et appareils de l'utilisateur, triées par échéance
-        croissante (les retards d'abord). Préférer `GET /dashboard` pour l'accueil.
-      tags: [Maintenances]
-      security:
-        - bearerAuth: []
-        - ApiKeyAuth: []
-      parameters:
-        - $ref: '#/components/parameters/today'
-        - name: limit
-          in: query
-          description: Nombre maximum de tâches à retourner
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            example: 5
-      responses:
-        '200':
-          description: Liste des tâches à venir
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DueDatesResponse'
 
   /devices/{deviceId}/interventions:
     parameters:
@@ -3087,20 +3056,6 @@ components:
           description: |
             Droits de l'appelant sur la maison de l'entretien (R5) — ex. `canViewCosts` pour afficher
             prestataire et coût dans M3 depuis P07.
-
-    DueDatesResponse:
-      type: object
-      properties:
-        dueDates:
-          type: array
-          items:
-            $ref: '#/components/schemas/DueDate'
-        overdueCount:
-          type: integer
-          description: Nombre de tâches en retard
-        pendingCount:
-          type: integer
-          description: Nombre de tâches à faire (hors retards)
 
     Dashboard:
       type: object

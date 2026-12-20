@@ -1953,43 +1953,6 @@ namespace HouseFlow.Contracts
 
     }
 
-    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
-    public partial class DueDatesResponse
-    {
-        [System.Text.Json.Serialization.JsonConstructor]
-        public DueDatesResponse(System.Collections.Generic.IEnumerable<DueDate>? @dueDates, int? @overdueCount, int? @pendingCount)
-        {
-            this.DueDates = @dueDates;
-            this.OverdueCount = @overdueCount;
-            this.PendingCount = @pendingCount;
-        }
-
-        [System.Text.Json.Serialization.JsonPropertyName("dueDates")]
-        public System.Collections.Generic.IEnumerable<DueDate>? DueDates { get; }
-
-        /// <summary>
-        /// Nombre de tâches en retard
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("overdueCount")]
-        public int? OverdueCount { get; }
-
-        /// <summary>
-        /// Nombre de tâches à faire (hors retards)
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("pendingCount")]
-        public int? PendingCount { get; }
-
-        private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
-
-        [System.Text.Json.Serialization.JsonExtensionData]
-        public System.Collections.Generic.IDictionary<string, object> AdditionalProperties
-        {
-            get { return _additionalProperties ?? (_additionalProperties = new System.Collections.Generic.Dictionary<string, object>()); }
-            set { _additionalProperties = value; }
-        }
-
-    }
-
     /// <summary>
     /// Accueil (P07) — voir `GET /dashboard`
     /// </summary>

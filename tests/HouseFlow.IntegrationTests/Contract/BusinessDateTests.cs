@@ -75,7 +75,6 @@ public class BusinessDateTests
 
     [Theory]
     [InlineData("/api/v1/dashboard")]
-    [InlineData("/api/v1/due-dates")]
     [InlineData("/api/v1/houses")]
     public async Task AnAbsurdToday_Is400ValidationFailed(string url)
     {

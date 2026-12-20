@@ -232,6 +232,41 @@ public class McpServerTests
     }
 
     [Fact]
+    public async Task ListDueDates_TruncatesToLimit_OverdueFirst_AndCountsEveryOne_LikeTheDashboard()
+    {
+        var (user, token) = await ConnectedUserAsync("houses:read houses:write");
+        var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
+        var api = _fixture.CreateApiClient();
+        api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user.AccessToken);
+        var emptyList = Content(await ResultAsync(await McpAsync(token, ToolCall("list_due_dates"))));
+        emptyList.GetProperty("dueDates").GetArrayLength().Should().Be(0);
+        emptyList.GetProperty("overdueCount").GetInt32().Should().Be(0);
+        emptyList.GetProperty("pendingCount").GetInt32().Should().Be(0);
+
+        // Two « À faire » (due in 10 days) and one « En retard » (done two years ago, yearly).
+        foreach (var (name, last) in new[] { ("Pending A", Today.AddMonths(-12).AddDays(10)), ("Pending B", Today.AddMonths(-12).AddDays(11)), ("Overdue", Today.AddMonths(-24)) })
+        {
+            (await api.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances",
+                new HouseFlow.Application.DTOs.CreateMaintenanceRequestDto(name, 12, last))).EnsureSuccessStatusCode();
+        }
+        var dashboard = (await (await api.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<HouseFlow.Application.DTOs.DashboardDto>())!;
+
+        var all = Content(await ResultAsync(await McpAsync(token, ToolCall("list_due_dates"))));
+        var limited = Content(await ResultAsync(await McpAsync(token, ToolCall("list_due_dates", new { limit = 2 }))));
+
+        all.GetProperty("dueDates").GetArrayLength().Should().Be(3);
+        all.GetProperty("dueDates")[0].GetProperty("status").GetString().Should().Be("overdue", "overdue ones come first");
+        all.GetProperty("dueDates")[0].GetProperty("daysUntilDue").GetInt32().Should().BeNegative();
+        limited.GetProperty("dueDates").GetArrayLength().Should().Be(2, "the list is cut to the limit");
+        limited.GetProperty("dueDates")[0].GetProperty("maintenanceName").GetString().Should().Be("Overdue");
+        foreach (var result in new[] { all, limited })
+        {
+            result.GetProperty("overdueCount").GetInt32().Should().Be(1).And.Be(dashboard.OverdueCount, "the counters ignore the limit");
+            result.GetProperty("pendingCount").GetInt32().Should().Be(2).And.Be(dashboard.PendingCount);
+        }
+    }
+
+    [Fact]
     public async Task LogIntervention_OnTheCallersToday_IsAccepted_ADayLaterIsRefused()
     {
         var (user, token) = await ConnectedUserAsync("houses:read houses:write");
