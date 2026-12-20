@@ -733,7 +733,7 @@ accounting retention (`docs/gdpr/README.md` § 7).
 ## Recent Changes (2026-12-20) — SECURITY.md et annexe C du registre RGPD alignés sur l'audit (#532, 2/4 de #520)
 
 - **`SECURITY.md`** réécrit **en anglais** (convention d'une politique de sécurité publique) : 6 sections de mesures calquées sur `docs/security/audit-2026-12-20.md`, « Known limitations » (constats F1–F6 et points non lisibles, sans détail exploitable), signalement (`security@houseflow.cloud`, accusé de réception visé sous 5 jours ouvrés à titre indicatif, périmètre / hors périmètre), lien vers le rapport. Plus de phases, de cases à cocher ni d'historique de versions.
-- **`docs/gdpr/processing-register.md`** v1.19 : annexe C vérifiée contre le code (limites de débit réelles à la place de « 100/minute sur l'API », OAuth 2.1, gardes de démarrage, cloisonnement des identités, audit des dépendances en CI) + nouvelle section C.7 des limites connues ; fiches TR-01 et TR-05 corrigées ; points ouverts n° 5 clos, n° 8 précisé.
+- **`docs/gdpr/processing-register.md`** v1.19 : annexe C vérifiée contre le code (limites de débit réelles à la place de « 100/minute sur l'API », OAuth 2.1, gardes de démarrage, cloisonnement des identités, audit des dépendances en CI) + nouvelle section C.7 des limites connues ; fiche TR-01 corrigée ; points ouverts n° 5 clos, n° 8 précisé.
 - Information des utilisateurs **inchangée** : la politique de confidentialité reste exacte, `GdprPolicy.CurrentPolicyVersion` et `LegalConstants.PolicyVersion` non modifiés. Aucun code, aucune migration, contrat OpenAPI inchangé.
 
 ## Recent Changes (2026-12-20) — Audit de sécurité (#531, sous-issue de #520)
