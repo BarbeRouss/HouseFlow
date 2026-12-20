@@ -10,6 +10,8 @@ Architecture diagrams of HouseFlow and of its agent team.
   the « À date fixe » grid; the form previews call `POST /maintenances/preview`, #479.
 - [`adr-005-data-protection-keys.md`](adr-005-data-protection-keys.md): ADR — ASP.NET Data Protection keys stored in the database,
   unencrypted, purged from the pseudonymized dumps; OpenIddict signing keys unchanged, #503.
+- [`login-throttle-and-replicas.md`](login-throttle-and-replicas.md): per-account failed-login throttle (in the database) vs the
+  per-IP rate limiter (in memory, ceilings multiplied by the number of replicas), #539.
 - [`hf-dispatch-states.md`](hf-dispatch-states.md): the workflow of the agent team (Mermaid, rendered by GitHub):
   issue lifecycle, labels and the transitions allowed per role (`hf-state`), comment routing, priority, delivery
   guarantees, Discord notifications, PR lifecycle with the review slot, dev work list, implementation status.

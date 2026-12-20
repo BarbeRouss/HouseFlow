@@ -95,7 +95,7 @@ namespace HouseFlow.Contracts
         /// <br/>`invalid_credentials`, `account_restricted`, `invalid_refresh_token`, `email_taken`,
         /// <br/>`export_rate_limited`, `invitation_invalid`, `invitation_email_mismatch`,
         /// <br/>`invitation_already_pending`, `invitation_limit_reached`, `already_member`,
-        /// <br/>`own_invitation`, `wrong_password`. Codes génériques par statut : 400
+        /// <br/>`own_invitation`, `wrong_password`, `login_throttled`. Codes génériques par statut : 400
         /// <br/>`validation_failed`, 401 `unauthorized`, 403 `forbidden`, 404 `not_found`,
         /// <br/>429 `rate_limited`. Absent sur les 5xx.
         /// <br/>

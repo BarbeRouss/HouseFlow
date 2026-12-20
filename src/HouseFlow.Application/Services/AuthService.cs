@@ -20,12 +20,15 @@ public class AuthService : IAuthService
     private readonly IApplicationDbContext _context;
     private readonly IConfiguration _configuration;
     private readonly ILogger<AuthService> _logger;
+    private readonly ILoginThrottle _loginThrottle;
 
-    public AuthService(IApplicationDbContext context, IConfiguration configuration, ILogger<AuthService> logger)
+    public AuthService(IApplicationDbContext context, IConfiguration configuration, ILogger<AuthService> logger,
+        ILoginThrottle loginThrottle)
     {
         _context = context;
         _configuration = configuration;
         _logger = logger;
+        _loginThrottle = loginThrottle;
     }
 
     /// <summary>Refresh-token lifetime of a "remember me" session (sliding: renewed on every refresh).</summary>
@@ -195,19 +198,37 @@ public class AuthService : IAuthService
         // Stored emails are canonical (EmailNormalizer): the lookup ignores case and surrounding
         // spaces while staying an exact match on the unique index.
         var email = EmailNormalizer.Normalize(request.Email);
+
+        // Per-account throttle (#539, audit F3): while the e-mail is locked out, the attempt is refused
+        // before anything else is read — no account lookup, no BCrypt, a password that happens to be
+        // right is not even checked — so the answer is the same for an unknown address. A refused
+        // attempt is neither a failure nor an extension of the delay.
+        if (await _loginThrottle.GetRetryAfterAsync(email) is { } retryAfter)
+        {
+            _logger.LogWarning("Login refused - too many consecutive failures");
+            throw new TooManyRequestsException((int)Math.Ceiling(retryAfter.TotalSeconds),
+                "Too many failed login attempts. Please try again later.", ErrorCodes.LoginThrottled);
+        }
+
         var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == email);
 
         if (user == null)
         {
             _logger.LogWarning("Login failed - unknown account");
+            await _loginThrottle.RecordFailureAsync(email);
             throw new AuthenticationFailedException(ErrorCodes.InvalidCredentials, "Invalid email or password");
         }
 
         if (!BCryptNet.Verify(request.Password, user.PasswordHash))
         {
             _logger.LogWarning("Login failed - invalid password for user: {UserId}", user.Id);
+            await _loginThrottle.RecordFailureAsync(email);
             throw new AuthenticationFailedException(ErrorCodes.InvalidCredentials, "Invalid email or password");
         }
+
+        // The password is right: whatever happens next (a restricted account is refused below), this
+        // was not a guess, so the failures stop counting.
+        await _loginThrottle.ResetAsync(email);
 
         EnsureNotRestricted(user);
 

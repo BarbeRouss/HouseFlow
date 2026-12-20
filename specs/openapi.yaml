@@ -219,9 +219,16 @@ paths:
       description: |
         Authentifie un utilisateur et retourne un token JWT. L'email ne tient compte ni de la
         casse ni des espaces autour (les adresses sont stockées en minuscules, sans espaces).
-        Limité à 5 requêtes par minute et par client, avec l'inscription (429). Efface le cookie
-        de session OAuth `oauthSession` d'une identité précédente dans ce navigateur (voir
-        `POST /oauth/session`).
+        Limité à 5 requêtes par minute et par client, avec l'inscription (429 `rate_limited`).
+        Limité aussi par compte : les 5 premiers échecs consécutifs sur une même adresse (qu'elle
+        corresponde ou non à un compte) reçoivent un 401 `invalid_credentials` ; le
+        5e déclenche un blocage de 1 minute, puis 2, 4, 8 et 15 minutes (plafond) à chaque nouvel
+        échec une fois le blocage levé. Pendant le blocage, toute tentative est refusée sans
+        vérifier le mot de passe, même correct : 429 `login_throttled` avec `Retry-After` (secondes
+        restantes), identique que l'adresse ait un compte ou non. Une tentative refusée ne prolonge
+        pas le blocage. Une connexion réussie, ou 24 h sans échec, remet le compteur à zéro.
+        Efface le cookie de session OAuth `oauthSession` d'une identité précédente dans ce
+        navigateur (voir `POST /oauth/session`).
       tags: [Auth]
       requestBody:
         required: true
@@ -249,7 +256,20 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '429':
-          $ref: '#/components/responses/TooManyRequests'
+          description: |
+            Trop de requêtes. `code` :
+            - `rate_limited` : limite de débit par client (adresse IP) ;
+            - `login_throttled` : trop d'échecs consécutifs sur cette adresse e-mail, blocage de 1 à 15 minutes.
+            Dans les deux cas, header `Retry-After` (secondes) repris dans le corps (`retryAfter`).
+          headers:
+            Retry-After:
+              description: Délai en secondes avant de réessayer
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
   /auth/refresh:
     post:
@@ -2056,7 +2076,7 @@ components:
             `invalid_credentials`, `account_restricted`, `invalid_refresh_token`, `email_taken`,
             `export_rate_limited`, `invitation_invalid`, `invitation_email_mismatch`,
             `invitation_already_pending`, `invitation_limit_reached`, `already_member`,
-            `own_invitation`, `wrong_password`. Codes génériques par statut : 400
+            `own_invitation`, `wrong_password`, `login_throttled`. Codes génériques par statut : 400
             `validation_failed`, 401 `unauthorized`, 403 `forbidden`, 404 `not_found`,
             429 `rate_limited`. Absent sur les 5xx.
         errors:
