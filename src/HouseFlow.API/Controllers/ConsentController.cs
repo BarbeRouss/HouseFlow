@@ -33,15 +33,6 @@ public class ConsentController : ControllerBase
         _consentService = consentService;
     }
 
-    [HttpGet]
-    [ProducesResponseType(typeof(ConsentStatusDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetConsentStatus()
-    {
-        var status = await _consentService.GetConsentStatusAsync(GetUserId());
-        return Ok(status);
-    }
-
     [HttpPost]
     [ProducesResponseType(typeof(ConsentStatusDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
