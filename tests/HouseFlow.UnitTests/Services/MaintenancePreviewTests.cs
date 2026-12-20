@@ -54,7 +54,8 @@ public class MaintenancePreviewTests
         var result = PreviewOne(Item(12));
 
         result.NextDueDate.Should().BeNull();
-        result.Status.Should().Be(MaintenanceStatuses.None);
+        result.Status.Should().Be(MaintenanceStatuses.ToFill);
+        result.DaysUntilDue.Should().BeNull();
         PreviewOne(Item(1)).NextDueDate.Should().BeNull();
     }
 
@@ -68,6 +69,7 @@ public class MaintenancePreviewTests
         var old = PreviewOne(Item(12, Today.AddYears(-3)));
         old.NextDueDate.Should().Be(Today.AddYears(-3).AddMonths(12));
         old.Status.Should().Be(MaintenanceStatuses.Overdue);
+        old.DaysUntilDue.Should().Be(old.NextDueDate!.Value.DayNumber - Today.DayNumber).And.BeNegative();
 
         var soon = PreviewOne(Item(12, Today.AddMonths(-12).AddDays(10)));
         soon.Status.Should().Be(MaintenanceStatuses.Pending);
@@ -167,7 +169,7 @@ public class MaintenancePreviewTests
         using var json = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(response, options));
         var items = json.RootElement.GetProperty("items").EnumerateArray().ToList();
 
-        items.Select(i => i.GetProperty("status").GetString()).Should().Equal("overdue", "none", "up_to_date");
+        items.Select(i => i.GetProperty("status").GetString()).Should().Equal("overdue", "to_fill", "up_to_date");
         items[1].GetProperty("nextDueDate").ValueKind.Should().Be(System.Text.Json.JsonValueKind.Null); // « À renseigner »
         items[0].GetProperty("nextDueDate").GetString().Should().Be(Today.AddYears(-3).AddMonths(12).ToString("yyyy-MM-dd"));
     }

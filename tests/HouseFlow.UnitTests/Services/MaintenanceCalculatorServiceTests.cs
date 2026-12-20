@@ -252,7 +252,8 @@ public class MaintenanceCalculatorServiceTests
     {
         var result = _sut.Summarize(new[] { Snapshot(null, last: null), Snapshot(null, last: Today.AddMonths(-1)) });
 
-        result.Status.Should().Be("none");
+        result.Status.Should().Be("no_period");
+        result.NoPeriod.Should().Be(2);
         result.Total.Should().Be(0);
         result.ToFill.Should().Be(0);
     }
@@ -262,7 +263,8 @@ public class MaintenanceCalculatorServiceTests
     {
         var result = _sut.Summarize(new[] { Snapshot(null, last: null), Snapshot(12, last: null) });
 
-        result.Status.Should().Be("none");
+        result.Status.Should().Be("to_fill"); // « À renseigner » ranks above « Sans période »
+        result.NoPeriod.Should().Be(1);
         result.Total.Should().Be(0);
         result.ToFill.Should().Be(1);
     }
@@ -290,7 +292,7 @@ public class MaintenanceCalculatorServiceTests
     {
         var result = _sut.Summarize(new[] { Snapshot(12, last: null), Snapshot(6, last: null) });
 
-        result.Status.Should().Be("none");
+        result.Status.Should().Be("to_fill");
         result.ToFill.Should().Be(2);
         result.Total.Should().Be(0);
         result.UpToDate.Should().Be(0);
@@ -332,7 +334,8 @@ public class MaintenanceCalculatorServiceTests
 
         result.LastInterventionDate.Should().BeNull();
         result.NextDueDate.Should().BeNull();
-        result.Status.Should().Be("none");
+        result.Status.Should().Be("to_fill");
+        result.DaysUntilDue.Should().BeNull();
     }
 
     [Fact]

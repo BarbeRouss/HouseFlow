@@ -50,14 +50,14 @@ info:
       inévitable ; `/api/v1` reste alors servi en parallèle pendant le support.
     - **Version annoncée** : toutes les réponses sous `/api/v1`, erreurs comprises (401, 403, 404,
       429, 5xx), portent l'en-tête `HouseFlow-Api-Version: <info.version>` (valeur de ce champ,
-      `0.6.2` aujourd'hui). Elle n'est pas répétée sur chaque réponse du contrat. Les routes hors
+      `0.7.0` aujourd'hui). Elle n'est pas répétée sur chaque réponse du contrat. Les routes hors
       contrat (`/connect/*`, `/.well-known/*`, `/mcp`, `/health`) ne la portent pas forcément.
     - **Routes internes** : une opération marquée `x-internal: true` n'est pas accessible avec
       `ApiKeyAuth` (session du navigateur, ou anonyme réservé à l'interface). Elle est hors
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.6.2
+  version: 0.7.0
   contact:
     name: HouseFlow Team
 
@@ -352,7 +352,8 @@ paths:
       x-summary-en: List houses
       description: |
         Retourne toutes les maisons de l'utilisateur avec leur score de progression.
-        Utilisé pour le dashboard principal.
+        Utilisé pour le dashboard principal. Les maisons sont triées par le serveur : état agrégé (`status`) dans
+        l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse).
       tags: [Houses]
       parameters:
         - $ref: '#/components/parameters/today'
@@ -488,7 +489,9 @@ paths:
       operationId: getDevices
       summary: Liste des appareils d'une maison
       x-summary-en: List a house's devices
-      description: Retourne tous les appareils d'une maison avec leur statut.
+      description: |
+        Retourne tous les appareils d'une maison avec leur statut. Triés par le serveur : état agrégé (`status`) dans
+        l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse).
       tags: [Devices]
       parameters:
         - $ref: '#/components/parameters/today'
@@ -642,7 +645,10 @@ paths:
       operationId: getMaintenances
       summary: Liste des types d'entretien
       x-summary-en: List a device's maintenance types
-      description: Retourne les types d'entretien définis pour un appareil.
+      description: |
+        Retourne les types d'entretien définis pour un appareil, avec leur état (`status`) et `daysUntilDue`. Triés par
+        le serveur : d'abord ceux qui ont une échéance (la plus proche d'abord, puis nom), puis `to_fill` (nom), puis
+        `no_period` (dernière intervention la plus récente d'abord, jamais enregistré en dernier, puis nom).
       tags: [Maintenances]
       parameters:
         - $ref: '#/components/parameters/today'
@@ -2423,19 +2429,24 @@ components:
 
     MaintenanceStatus:
       type: string
-      enum: [overdue, pending, up_to_date, none]
+      enum: [overdue, pending, to_fill, up_to_date, no_period, none]
       description: |
-        Statut R1 (dates évaluées à la date `today` de l'appelant, voir Conventions) :
+        État d'un entretien, d'un appareil, d'une maison ou de l'accueil (dates évaluées à la date `today` de l'appelant,
+        voir Conventions). Le serveur décide de l'état ; le client ne fait que le traduire et le mettre en forme.
+
+        **Un entretien** a exactement une de ces cinq valeurs (jamais `none`) :
         - overdue : En retard (`nextDueDate < aujourd'hui`)
         - pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
         - up_to_date : À jour (`nextDueDate > aujourd'hui + fenêtre`)
+        - to_fill : « À renseigner » (avec période, « Après la dernière fois », aucune intervention) : pas d'échéance
+        - no_period : « Sans période » (`intervalMonths` nul) : pas d'échéance
         La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
-        3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois.
-        - none : aucun type d'entretien avec échéance (maison / appareil), ou entretien sans échéance : « Sans période »
-          (`intervalMonths` nul) ou « À renseigner » (avec période, `AfterLastTime`, sans aucune intervention) ; ces
-          entretiens n'ont ni échéance ni statut
-        Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent ; les entretiens sans
-        échéance sont ignorés (ni dans les compteurs, ni dans le score).
+        3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois. Un entretien « À date fixe »
+        sans intervention garde son échéance (la grille) : il a un des trois premiers états.
+
+        **Un appareil, une maison, l'accueil** : le pire de `overdue` > `pending` > `up_to_date` parmi les entretiens qui
+        en ont un ; sinon `to_fill` s'il y a au moins un entretien « À renseigner », sinon `no_period` s'il y a au
+        moins un entretien « Sans période », sinon `none` (aucun entretien).
 
     HouseRole:
       type: string
@@ -2494,14 +2505,17 @@ components:
               description: Nombre d'entretiens à jour (« {upToDateCount}/{maintenancesCount} à jour »)
             maintenancesCount:
               type: integer
-              description: Nombre total de types d'entretien avec échéance de la maison (les entretiens « Sans période » et « À renseigner » n'y sont pas comptés)
+              description: |
+                Nombre total d'entretiens de la maison, quel que soit leur état (y compris `to_fill` et `no_period`).
+                Le total de « {upToDateCount}/… à jour » est `upToDateCount` + `pendingCount` + `overdueCount`.
             toFillCount:
               type: integer
               minimum: 0
-              description: |
-                Nombre d'entretiens « À renseigner » (une période, « Après la dernière fois », aucune intervention) de la
-                maison. Sans statut, hors de `maintenancesCount`. Quand la maison n'a aucun statut (`status` = `none`) et
-                que ce nombre est > 0, l'écran affiche « À renseigner ». Absent = 0.
+              description: Nombre d'entretiens `to_fill` (« À renseigner ») de la maison, compris dans `maintenancesCount`.
+            noPeriodCount:
+              type: integer
+              minimum: 0
+              description: Nombre d'entretiens `no_period` (« Sans période ») de la maison, compris dans `maintenancesCount`.
             status:
               $ref: '#/components/schemas/MaintenanceStatus'
             userRole:
@@ -2548,6 +2562,7 @@ components:
           properties:
             devices:
               type: array
+              description: Appareils de la maison, dans l'ordre de `GET /houses/{houseId}/devices` (état agrégé, puis nom)
               items:
                 $ref: '#/components/schemas/DeviceSummary'
             capabilities:
@@ -2669,17 +2684,16 @@ components:
             maintenancesCount:
               type: integer
               description: |
-                Nombre de types d'entretien définis, y compris « Sans période » et « À renseigner ». Ces derniers n'ont pas de statut :
-                ils ne sont dans aucun des compteurs `upToDateCount` / `pendingCount` / `overdueCount` (le total de
-                « {upToDateCount}/… à jour » est donc leur somme).
+                Nombre total d'entretiens de l'appareil, quel que soit leur état (y compris `to_fill` et `no_period`).
+                Le total de « {upToDateCount}/… à jour » est `upToDateCount` + `pendingCount` + `overdueCount`.
             toFillCount:
               type: integer
               minimum: 0
-              description: |
-                Nombre d'entretiens « À renseigner » (une période, « Après la dernière fois », aucune intervention) de
-                l'appareil. Sans statut, mais compris dans `maintenancesCount`. Quand l'appareil n'a aucun statut
-                (`status` = `none`) et que ce nombre est > 0, l'écran affiche « À renseigner » ; sinon, avec
-                `maintenancesCount` > 0, « Sans période ». Absent = 0.
+              description: Nombre d'entretiens `to_fill` (« À renseigner ») de l'appareil, compris dans `maintenancesCount`.
+            noPeriodCount:
+              type: integer
+              minimum: 0
+              description: Nombre d'entretiens `no_period` (« Sans période ») de l'appareil, compris dans `maintenancesCount`.
             nextDueDate:
               type: string
               format: date
@@ -2705,6 +2719,7 @@ components:
               $ref: '#/components/schemas/Capabilities'
             maintenances:
               type: array
+              description: Entretiens de l'appareil, dans l'ordre de `GET /devices/{deviceId}/maintenances`
               items:
                 $ref: '#/components/schemas/MaintenanceWithStatus'
             totalSpent:
@@ -2967,12 +2982,18 @@ components:
           description: |
             Échéance qu'aurait l'entretien créé aujourd'hui (jour calendaire `yyyy-MM-dd`, voir Conventions).
             `null` = « À renseigner » : `AfterLastTime` sans `lastInterventionDate`.
+        daysUntilDue:
+          type: integer
+          nullable: true
+          description: |
+            Nombre de jours entre la date `today` de l'appelant et `nextDueDate` : négatif en retard, 0 le jour même.
+            `null` quand `nextDueDate` est nul.
         status:
           type: string
-          enum: [up_to_date, pending, overdue, none]
+          enum: [up_to_date, pending, overdue, to_fill]
           description: |
             Statut R1 de cette échéance à la date `today` de l'appelant (voir `MaintenanceStatus`) ;
-            `none` quand `nextDueDate` est nul (« À renseigner »).
+            `to_fill` quand `nextDueDate` est nul (« À renseigner »). Jamais `no_period` (une période est toujours fournie).
 
     MaintenanceWithStatus:
       description: Type d'entretien avec son statut actuel
@@ -2982,8 +3003,16 @@ components:
           properties:
             status:
               type: string
-              enum: [up_to_date, pending, overdue, none]
-              description: '`none` pour un type `Sans période` (`intervalMonths` nul) ou « À renseigner » (sans intervention, `AfterLastTime`) : ni échéance ni statut'
+              enum: [overdue, pending, up_to_date, to_fill, no_period]
+              description: |
+                État de l'entretien (voir `MaintenanceStatus`) : `to_fill` pour « À renseigner » (sans intervention,
+                `AfterLastTime`), `no_period` pour « Sans période » (`intervalMonths` nul) ; ni l'un ni l'autre n'a d'échéance.
+            daysUntilDue:
+              type: integer
+              nullable: true
+              description: |
+                Nombre de jours entre la date `today` de l'appelant et `nextDueDate` : négatif en retard, 0 le jour même.
+                `null` sans échéance (`to_fill`, `no_period`).
             lastInterventionDate:
               type: string
               format: date
@@ -3142,8 +3171,14 @@ components:
           type: string
         status:
           type: string
-          enum: [pending, overdue, up_to_date, none]
-          description: up_to_date seulement pour `Dashboard.nextTask` ; none seulement dans `Dashboard.toFill`
+          enum: [pending, overdue, up_to_date, to_fill]
+          description: up_to_date seulement pour `Dashboard.nextTask` ; to_fill seulement dans `Dashboard.toFill`
+        daysUntilDue:
+          type: integer
+          nullable: true
+          description: |
+            Nombre de jours entre la date `today` de l'appelant et `nextDueDate` : négatif en retard, 0 le jour même.
+            `null` seulement dans `Dashboard.toFill`.
         nextDueDate:
           type: string
           format: date
@@ -3222,7 +3257,19 @@ components:
           type: integer
         totalCount:
           type: integer
-          description: Nombre total de types d'entretien visibles
+          description: |
+            Nombre total d'entretiens visibles, quel que soit leur état (y compris `to_fill` et `no_period`). Le total de
+            « {upToDateCount}/… à jour » est `upToDateCount` + `pendingCount` + `overdueCount`.
+        toFillCount:
+          type: integer
+          minimum: 0
+          description: Nombre d'entretiens `to_fill` (« À renseigner ») visibles, compris dans `totalCount`
+        noPeriodCount:
+          type: integer
+          minimum: 0
+          description: Nombre d'entretiens `no_period` (« Sans période ») visibles, compris dans `totalCount`
+        status:
+          $ref: '#/components/schemas/MaintenanceStatus'
         nextTask:
           allOf:
             - $ref: '#/components/schemas/DueDate'
@@ -3232,7 +3279,7 @@ components:
           type: array
           description: >-
             Entretiens « À renseigner » (période, `AfterLastTime`, aucune intervention) : sans échéance (`nextDueDate`
-            nulle, `status` `none`), hors de tous les compteurs ; tri maison, appareil, nom
+            et `daysUntilDue` nuls, `status` `to_fill`), hors des compteurs de statut ; tri maison, appareil, nom
           items:
             $ref: '#/components/schemas/DueDate'
 

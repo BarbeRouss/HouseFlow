@@ -108,13 +108,17 @@ public class HouseService : IHouseService
                     first.Role!.Value.ToString(),
                     summary.Status,
                     summary.UpToDate,
-                    summary.Total,
+                    summary.All,
                     DeviceChips.TypesInCreationOrder(devicesByHouse[first.Id]),
                     first.MembersCount,
-                    summary.ToFill
+                    summary.ToFill,
+                    summary.NoPeriod
                 );
             })
             .ToList();
+
+        // Worst status first, then name: the order is the backend's (the clients show the list as received).
+        houseSummaries = MaintenanceOrdering.ByAggregateStatus(houseSummaries, h => h.Status, h => h.Name, h => h.Id);
 
         var globalScore = houseSummaries.Count > 0
             ? (int)Math.Round(houseSummaries.Average(h => h.Score))
@@ -205,10 +209,12 @@ public class HouseService : IHouseService
                     summary.UpToDate,
                     next?.NextDueDate,
                     next?.Name,
-                    summary.ToFill
+                    summary.ToFill,
+                    summary.NoPeriod
                 );
             })
             .ToList();
+        deviceSummaries = MaintenanceOrdering.ByAggregateStatus(deviceSummaries, d => d.Status, d => d.Name, d => d.Id);
 
         var houseSummary = _calculator.Summarize(snapshotsByDevice.SelectMany(x => x.Snapshots));
 
@@ -228,11 +234,12 @@ public class HouseService : IHouseService
             access.Role!.Value.ToString(),
             houseSummary.Status,
             houseSummary.UpToDate,
-            houseSummary.Total,
+            houseSummary.All,
             HousePermissions.Capabilities(access),
             DeviceChips.TypesInCreationOrder(deviceSummaries.Select(d => (d.CreatedAt, d.Id, d.Type))),
             houseInfo.MembersCount,
-            houseSummary.ToFill
+            houseSummary.ToFill,
+            houseSummary.NoPeriod
         );
     }
 

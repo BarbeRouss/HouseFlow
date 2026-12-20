@@ -56,8 +56,8 @@ internal static class MaintenanceFactory
     /// Due date and status a type created with <paramref name="item"/> would have today, without storing anything
     /// (<c>POST /maintenances/preview</c>). It goes through <see cref="Create"/> — same validation, same anchor-year
     /// normalisation, same « Date de la dernière intervention » rule — then through the calculator the read endpoints use,
-    /// so the preview and the creation cannot disagree. A null due date (« À renseigner ») comes with the status
-    /// <c>none</c>. Throws <see cref="InvalidOperationException"/> (400) when the creation would be refused.
+    /// so the preview and the creation cannot disagree. A null due date comes with the status
+    /// <c>to_fill</c> (« À renseigner ») or <c>no_period</c> (« Sans période »). Throws <see cref="InvalidOperationException"/> (400) when the creation would be refused.
     /// </summary>
     public static MaintenancePreviewResultDto Preview(MaintenancePreviewItemDto item, IMaintenanceCalculatorService calculator)
     {
@@ -74,10 +74,8 @@ internal static class MaintenanceFactory
         var snapshot = new MaintenanceSnapshot(
             type.Id, type.Name, type.IntervalMonths, type.ScheduleMode, type.AnchorDay, type.AnchorMonth, type.AnchorYear,
             type.DeviceId, type.CreatedAt, record?.Date);
-        var due = calculator.CalculateNextDueDate(snapshot);
-        return new MaintenancePreviewResultDto(
-            due,
-            due is { } date ? calculator.CalculateStatus(date, calculator.Today, snapshot.Schedule) : MaintenanceStatuses.None);
+        var classification = calculator.Classify(snapshot);
+        return new MaintenancePreviewResultDto(classification.NextDueDate, classification.Status, classification.DaysUntilDue);
     }
 
     /// <summary>Maps the device-creation body (generated contract) onto the maintenance-type request.</summary>

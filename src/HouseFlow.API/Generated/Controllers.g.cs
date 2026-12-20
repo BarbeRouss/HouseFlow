@@ -117,7 +117,8 @@ namespace HouseFlow.API.Generated
         /// </summary>
         /// <remarks>
         /// Retourne toutes les maisons de l'utilisateur avec leur score de progression.
-        /// <br/>Utilisé pour le dashboard principal.
+        /// <br/>Utilisé pour le dashboard principal. Les maisons sont triées par le serveur : état agrégé (`status`) dans
+        /// <br/>l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse).
         /// </remarks>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
         /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
@@ -188,7 +189,8 @@ namespace HouseFlow.API.Generated
         /// Liste des appareils d'une maison
         /// </summary>
         /// <remarks>
-        /// Retourne tous les appareils d'une maison avec leur statut.
+        /// Retourne tous les appareils d'une maison avec leur statut. Triés par le serveur : état agrégé (`status`) dans
+        /// <br/>l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse).
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
@@ -264,7 +266,9 @@ namespace HouseFlow.API.Generated
         /// Liste des types d'entretien
         /// </summary>
         /// <remarks>
-        /// Retourne les types d'entretien définis pour un appareil.
+        /// Retourne les types d'entretien définis pour un appareil, avec leur état (`status`) et `daysUntilDue`. Triés par
+        /// <br/>le serveur : d'abord ceux qui ont une échéance (la plus proche d'abord, puis nom), puis `to_fill` (nom), puis
+        /// <br/>`no_period` (dernière intervention la plus récente d'abord, jamais enregistré en dernier, puis nom).
         /// </remarks>
         /// <param name="deviceId">ID de l'appareil (UUID)</param>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.

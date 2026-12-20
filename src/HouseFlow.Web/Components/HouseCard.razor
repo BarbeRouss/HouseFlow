@@ -46,7 +46,7 @@
             {
                 <StatusBadge Status="status" />
                 <span class="whitespace-nowrap text-sm tabular-nums text-muted-foreground" data-testid="house-card-fraction">
-                    @T("score.fraction", new { upToDate = House.UpToDateCount, total = House.MaintenancesCount })
+                    @T("score.fraction", new { upToDate = House.UpToDateCount, total = House.UpToDateCount + House.PendingCount + House.OverdueCount })
                 </span>
             }
             else

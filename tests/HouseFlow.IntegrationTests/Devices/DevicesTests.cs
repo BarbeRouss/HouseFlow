@@ -236,15 +236,15 @@ public class DevicesTests
         var type = detail!.Maintenances.Should().ContainSingle().Subject;
         type.Name.Should().Be("Entretien annuel");
         type.NextDueDate.Should().BeNull("« À renseigner »: the application never guesses a due date");
-        type.Status.Should().Be("none");
-        detail.Status.Should().Be("none");
+        type.Status.Should().Be("to_fill");
+        detail.Status.Should().Be("to_fill");
         detail.PendingCount.Should().Be(0);
         detail.OverdueCount.Should().Be(0);
         detail.UpToDateCount.Should().Be(0);
 
         var house = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadAsJsonAsync<HouseDetailDto>();
-        house!.MaintenancesCount.Should().Be(0, "a type to fill in is counted nowhere");
-        house.Status.Should().Be("none");
+        house!.MaintenancesCount.Should().Be(1, "a type to fill in is counted in the total");
+        house.Status.Should().Be("to_fill");
         var dueDates = await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>();
         dueDates!.DueDates.Should().BeEmpty();
     }

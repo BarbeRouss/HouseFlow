@@ -246,7 +246,7 @@ public class ScoresTests
         device.PendingCount.Should().Be(0);
         house!.Score.Should().Be(100);
         house.Status.Should().Be("up_to_date");
-        house.MaintenancesCount.Should().Be(1);
+        house.MaintenancesCount.Should().Be(2, "every maintenance is counted; the fraction is up_to_date + pending + overdue");
     }
 
     #region Global Score Tests

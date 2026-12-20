@@ -37,42 +37,48 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
         return MaintenanceStatuses.UpToDate;
     }
 
+    public MaintenanceClassification Classify(MaintenanceSnapshot snapshot)
+    {
+        if (CalculateNextDueDate(snapshot) is not { } due)
+            return new MaintenanceClassification(
+                snapshot.HasPeriod ? MaintenanceStatuses.ToFill : MaintenanceStatuses.NoPeriod, null, null);
+
+        var today = Today;
+        return new MaintenanceClassification(CalculateStatus(due, today, snapshot.Schedule), due, due.DayNumber - today.DayNumber);
+    }
+
     public MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceSnapshot> maintenances)
     {
-        var today = Today;
-        int total = 0, upToDate = 0, pending = 0, overdue = 0, toFill = 0;
+        int total = 0, upToDate = 0, pending = 0, overdue = 0, toFill = 0, noPeriod = 0;
 
         foreach (var snapshot in maintenances)
         {
-            // « Sans période » and « À renseigner »: no status, counted in neither the total nor the score;
-            // « À renseigner » is only tallied apart.
-            if (CalculateNextDueDate(snapshot) is not { } due)
+            // « À renseigner » and « Sans période »: no status, counted in neither the total nor the score.
+            switch (Classify(snapshot).Status)
             {
-                if (snapshot.NeedsFirstIntervention) toFill++;
-                continue;
-            }
-            total++;
-            switch (CalculateStatus(due, today, snapshot.Schedule))
-            {
+                case MaintenanceStatuses.ToFill: toFill++; continue;
+                case MaintenanceStatuses.NoPeriod: noPeriod++; continue;
                 case MaintenanceStatuses.Overdue: overdue++; break;
                 case MaintenanceStatuses.Pending: pending++; break;
                 default: upToDate++; break;
             }
+            total++;
         }
 
-        var status = total == 0 ? MaintenanceStatuses.None
-            : overdue > 0 ? MaintenanceStatuses.Overdue
+        var status = overdue > 0 ? MaintenanceStatuses.Overdue
             : pending > 0 ? MaintenanceStatuses.Pending
-            : MaintenanceStatuses.UpToDate;
+            : upToDate > 0 ? MaintenanceStatuses.UpToDate
+            : toFill > 0 ? MaintenanceStatuses.ToFill
+            : noPeriod > 0 ? MaintenanceStatuses.NoPeriod
+            : MaintenanceStatuses.None;
         var score = total == 0 ? 100 : (int)Math.Round((double)upToDate / total * 100);
 
-        return new MaintenanceStatusSummary(total, upToDate, pending, overdue, status, score, toFill);
+        return new MaintenanceStatusSummary(total, upToDate, pending, overdue, status, score, toFill, noPeriod);
     }
 
     public MaintenanceWithStatusDto CalculateMaintenanceWithStatus(MaintenanceSnapshot snapshot)
     {
-        // « Sans période » and « À renseigner »: neutral status, no due date.
-        var nextDueDate = CalculateNextDueDate(snapshot);
+        var classification = Classify(snapshot);
 
         return new MaintenanceWithStatusDto(
             snapshot.Id,
@@ -84,10 +90,11 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
             snapshot.AnchorYear,
             snapshot.DeviceId,
             snapshot.CreatedAt,
-            nextDueDate is { } due ? CalculateStatus(due, Today, snapshot.Schedule) : MaintenanceStatuses.None,
+            classification.Status,
             snapshot.LastInterventionDate,
-            nextDueDate,
-            snapshot.Notes
+            classification.NextDueDate,
+            snapshot.Notes,
+            classification.DaysUntilDue
         );
     }
 

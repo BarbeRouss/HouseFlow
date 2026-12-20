@@ -24,7 +24,7 @@ public record DeviceSummaryDto(
     Guid HouseId,
     DateTime CreatedAt,
     int Score,
-    string Status, // overdue, pending, up_to_date, none
+    string Status, // overdue, pending, to_fill, up_to_date, no_period, none (aggregate, see MaintenanceStatuses)
     int PendingCount, // due within the 10 % window, overdue excluded
     int MaintenancesCount,
     int OverdueCount = 0,
@@ -34,7 +34,9 @@ public record DeviceSummaryDto(
     DateOnly? NextDueDate = null,
     string? NextMaintenanceName = null,
     // « À renseigner » types (a period, no intervention yet); included in MaintenancesCount, no status.
-    int ToFillCount = 0
+    int ToFillCount = 0,
+    // « Sans période » types; included in MaintenancesCount, no status.
+    int NoPeriodCount = 0
 );
 
 public record DeviceDetailDto(
@@ -58,5 +60,6 @@ public record DeviceDetailDto(
     string HouseName,
     string UserRole,
     CapabilitiesDto Capabilities,
-    int ToFillCount = 0
+    int ToFillCount = 0,
+    int NoPeriodCount = 0
 );

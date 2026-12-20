@@ -52,7 +52,7 @@ public class DeviceService : IDeviceService
             }
         ).ToListAsync();
 
-        return rows
+        var devices = rows
             .GroupBy(r => r.Id)
             .Select(g =>
             {
@@ -84,10 +84,14 @@ public class DeviceService : IDeviceService
                     summary.UpToDate,
                     next?.NextDueDate,
                     next?.Name,
-                    summary.ToFill
+                    summary.ToFill,
+                    summary.NoPeriod
                 );
             })
             .ToList();
+
+        // Worst status first, then name: the order is the backend's (the clients show the list as received).
+        return MaintenanceOrdering.ByAggregateStatus(devices, d => d.Status, d => d.Name, d => d.Id);
     }
 
     public async Task<DeviceDetailDto?> GetDeviceDetailAsync(Guid deviceId, Guid userId)
@@ -153,7 +157,7 @@ public class DeviceService : IDeviceService
             .ToList();
 
         var summary = _calculator.Summarize(snapshots);
-        var maintenances = snapshots.Select(s => _calculator.CalculateMaintenanceWithStatus(s)).ToList();
+        var maintenances = MaintenanceOrdering.ForDevice(snapshots.Select(s => _calculator.CalculateMaintenanceWithStatus(s)));
         // When no instance has a non-null cost, Postgres's SUM() has nothing to add and the Npgsql provider
         // COALESCEs it to the literal 0.0 (scale 1), whereas the in-memory LINQ Sum() this replaces yields a
         // scale-0 0m for the same case; System.Text.Json serializes those differently ("0.0" vs "0"). Use a
@@ -181,7 +185,8 @@ public class DeviceService : IDeviceService
             device.HouseName,
             access.Role!.Value.ToString(),
             HousePermissions.Capabilities(access),
-            summary.ToFill
+            summary.ToFill,
+            summary.NoPeriod
         );
     }
 

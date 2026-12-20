@@ -42,3 +42,26 @@ the same cases tested on both sides.
 - The `today` the API applies is the caller's (#480): the browser sends it as for every other operation.
 - Alternatives rejected: keeping a copy of the rules in the client and testing both against shared cases (still two implementations);
   compiling the backend rules into the WebAssembly client (couples the client to `HouseFlow.Application` and its dependencies).
+
+## Extension #512 / #513 — the backend also decides the display states, the orders and the days left
+
+Decision of BarbeRouss on #512: « un maximum de logique côté backend ; un jour on fera des notifications, on en aura besoin ».
+The rule of this ADR (the backend is the only implementation) now covers what the screens derived from the due dates:
+
+1. **States.** A maintenance has exactly one `status`: `overdue`, `pending`, `up_to_date` (with a due date), `to_fill` (« À renseigner »:
+   a period, « Après la dernière fois », no intervention) or `no_period` (« Sans période »). `none` is no longer the state of a
+   maintenance. A device, a house and the dashboard have the worst of `overdue` > `pending` > `up_to_date`, else `to_fill`, else
+   `no_period`, else `none` (no maintenance). `MaintenanceCalculatorService.Classify` decides a maintenance, `Summarize` the
+   aggregate and the counters (`overdueCount`, `pendingCount`, `upToDateCount`, `toFillCount`, `noPeriodCount`); « x/y à jour » and the
+   score count only the three states with a due date; `maintenancesCount` / `totalCount` count every maintenance.
+2. **Days left.** `daysUntilDue` (negative when late, 0 on the day, null without a due date) is computed with the `today` of the request.
+3. **Orders.** `MaintenanceOrdering` (pure) is the only place that sorts: the maintenances of a device (due date, then `to_fill`, then
+   `no_period` by latest intervention), the devices of a house and the houses (aggregate state `overdue`, `pending`, `to_fill`,
+   `up_to_date`, `no_period`, `none`, then name). Names are compared with `StringComparer.OrdinalIgnoreCase` (independent of the
+   server culture), then by `Id`: the order is total and stable. The sort is done in memory after the SQL projection (#218 is kept).
+4. **Clients** (Web, MCP, notifications) format and translate; they hold no rule of state, counting, sorting or day counting.
+   Removing the copies still in the Web is #514.
+
+Consequences: API contract 0.6.2 → **0.7.0** (assumed break, ADR-003, pre-launch API): `status` loses `none` for a maintenance and gains
+`to_fill` / `no_period`; `noPeriodCount`, `daysUntilDue`, `Dashboard.status` / `toFillCount` / `noPeriodCount` are new;
+`maintenancesCount` and `Dashboard.totalCount` count every maintenance; the lists are sorted by the server.

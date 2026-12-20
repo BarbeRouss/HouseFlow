@@ -689,7 +689,7 @@ public class RbacPermissionTests
     {
         var ctx = await SetupFullHouseAsync();
         var clients = new[] { (ctx.OwnerClient, true), (ctx.CollabRWClient, true), (ctx.CollabROClient, false), (ctx.TenantClient, true) };
-        // The house set-up may already hold tasks: the « À renseigner » one must not change the counters.
+        // The house set-up may already hold tasks: the « À renseigner » one only adds itself to the total.
         var totalsBefore = new List<int>();
         foreach (var (client, _) in clients)
             totalsBefore.Add((await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>())!.TotalCount);
@@ -707,10 +707,10 @@ public class RbacPermissionTests
             var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
             var row = dashboard!.ToFill.Single(t => t.DeviceId == device!.Id);
             row.NextDueDate.Should().BeNull();
-            row.Status.Should().Be("none");
+            row.Status.Should().Be("to_fill");
             row.CanLogInterventions.Should().Be(canLog);
             dashboard.Tasks.Should().NotContain(t => t.DeviceId == device.Id);
-            dashboard.TotalCount.Should().Be(totalsBefore[i]);
+            dashboard.TotalCount.Should().Be(totalsBefore[i] + 1, "the total counts the « À renseigner » one, no status counter moves");
         }
 
         var (stranger, _) = await RegisterUserAsync("Eve", "Stranger");

@@ -27,6 +27,16 @@ public sealed class HouseFlowTools
         "The user's local date, yyyy-MM-dd, used to compute statuses and to refuse a date in the future. " +
         "Omit it to use today's UTC date; a date more than 2 days from the UTC date is refused.";
 
+    /// <summary>
+    /// What the <c>status</c> values mean, appended to the tools that return one (#513). The server decides them; the
+    /// client only reads them.
+    /// </summary>
+    private const string StatusesDescription =
+        "Each maintenance has a status: overdue, pending (due soon), up_to_date, to_fill (a period but no intervention " +
+        "recorded yet: no due date) or no_period (no period: no due date); daysUntilDue is the number of days to the due " +
+        "date (negative when late, 0 on the day). A device, a house has the worst of overdue > pending > up_to_date, else " +
+        "to_fill, else no_period, else none (no maintenance), with a count per status.";
+
     private readonly McpCaller _caller;
     private readonly RequestBusinessDate _businessDate;
     private readonly IHouseService _houses;
@@ -96,7 +106,8 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "list_houses", Title = "List houses", ReadOnly = true, Destructive = false), Description(
-        "Lists the houses the user can access (owned or shared with them), with their maintenance score. " +
+        "Lists the houses the user can access (owned or shared with them), with their maintenance score, " +
+        "worst status first. " + StatusesDescription + " " +
         "Start here: the returned house ids are needed by the other tools.")]
     public async Task<object> ListHouses(
         [Description("Maximum number of houses to return (1-50, default 25).")] int? limit = null,
@@ -111,7 +122,8 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "get_house", Title = "Get house", ReadOnly = true, Destructive = false), Description(
-        "Details of one house (address, score, devices with their status). Use an id from list_houses.")]
+        "Details of one house (address, score, devices with their status, worst status first). " + StatusesDescription +
+        " Use an id from list_houses.")]
     public async Task<object> GetHouse(
         [Description("Id of the house.")] Guid houseId,
         [Description(TodayDescription)] string? today = null,
@@ -124,8 +136,8 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "list_devices", Title = "List devices", ReadOnly = true, Destructive = false), Description(
-        "Lists the devices (boiler, heat pump, roof...) of a house with their maintenance status. " +
-        "Use a house id from list_houses.")]
+        "Lists the devices (boiler, heat pump, roof...) of a house with their maintenance status, worst status first. " +
+        StatusesDescription + " Use a house id from list_houses.")]
     public async Task<object> ListDevices(
         [Description("Id of the house.")] Guid houseId,
         [Description("Maximum number of devices to return (1-50, default 25).")] int? limit = null,
@@ -139,8 +151,9 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "get_device", Title = "Get device", ReadOnly = true, Destructive = false), Description(
-        "Details of one device: its maintenances (what must be done and how often: intervalMonths is the number of months between two due dates, null for a one-off maintenance without period) and their next due dates. " +
-        "Use a device id from list_devices.")]
+        "Details of one device: its maintenances (what must be done and how often: intervalMonths is the number of months between two due dates, null for a one-off maintenance without period) and their next due dates, " +
+        "those with a due date first (nearest first), then to_fill, then no_period. " + StatusesDescription +
+        " Use a device id from list_devices.")]
     public async Task<object> GetDevice(
         [Description("Id of the device.")] Guid deviceId,
         [Description(TodayDescription)] string? today = null,
@@ -170,8 +183,8 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "list_due_dates", Title = "List due dates", ReadOnly = true, Destructive = false), Description(
-        "The due dates of the maintenances across all the user's houses, overdue ones first, " +
-        "with the number of overdue and pending ones.")]
+        "The due dates of the maintenances to handle (overdue or pending) across all the user's houses, overdue ones first, " +
+        "with the number of overdue and pending ones. Each one has its status and daysUntilDue (negative when late, 0 on the day).")]
     public async Task<object> ListDueDates(
         [Description("Maximum number of due dates to return (1-50, default 25).")] int? limit = null,
         [Description(TodayDescription)] string? today = null,

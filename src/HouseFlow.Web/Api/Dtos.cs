@@ -43,14 +43,22 @@ public sealed class AuthResponse
 
 // ---------- Status / permissions ----------
 
-/// <summary>R1 status values (maintenance types, devices, houses, tasks).</summary>
+/// <summary>
+/// States the API sends (maintenance types, devices, houses, dashboard; contract <c>MaintenanceStatus</c>). A maintenance has
+/// one of the first five; a device, a house or the dashboard has the worst of overdue / pending / up_to_date, else to_fill,
+/// else no_period, else none.
+/// </summary>
 public static class MaintenanceStatus
 {
     public const string Overdue = "overdue";
     /// <summary>À faire: due within the 10 % window.</summary>
     public const string Pending = "pending";
     public const string UpToDate = "up_to_date";
-    /// <summary>House / device without any maintenance type.</summary>
+    /// <summary>« À renseigner »: a period, no intervention yet — no due date, no status.</summary>
+    public const string ToFill = "to_fill";
+    /// <summary>« Sans période »: no interval — no due date, no status.</summary>
+    public const string NoPeriod = "no_period";
+    /// <summary>House / device / dashboard without any maintenance type (never the state of a maintenance).</summary>
     public const string None = "none";
 }
 
@@ -132,10 +140,13 @@ public sealed class HouseSummary
     public int PendingCount { get; set; }
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
+    /// <summary>Every maintenance of the house, whatever its state (« À renseigner » and « Sans période » included).</summary>
     public int MaintenancesCount { get; set; }
-    /// <summary>« À renseigner » types (a period, no intervention yet): no status, outside <see cref="MaintenancesCount"/>.</summary>
+    /// <summary>« À renseigner » types (a period, no intervention yet): no status, included in <see cref="MaintenancesCount"/>.</summary>
     public int ToFillCount { get; set; }
-    /// <summary><see cref="MaintenanceStatus"/>: overdue | pending | up_to_date | none.</summary>
+    /// <summary>« Sans période » types: no status, included in <see cref="MaintenancesCount"/>.</summary>
+    public int NoPeriodCount { get; set; }
+    /// <summary><see cref="MaintenanceStatus"/>: overdue | pending | to_fill | up_to_date | no_period | none.</summary>
     public string Status { get; set; } = MaintenanceStatus.None;
     public string? UserRole { get; set; }
     /// <summary>
@@ -230,7 +241,7 @@ public sealed class DeviceSummary
     public string? CreatedAt { get; set; }
     /// <summary>Obsolete (R3: no percentage on screen).</summary>
     public int Score { get; set; }
-    /// <summary><see cref="MaintenanceStatus"/>: overdue | pending | up_to_date | none.</summary>
+    /// <summary><see cref="MaintenanceStatus"/>: overdue | pending | to_fill | up_to_date | no_period | none.</summary>
     public string Status { get; set; } = MaintenanceStatus.None;
     /// <summary>Due within the 10 % window, overdue excluded.</summary>
     public int PendingCount { get; set; }
@@ -239,6 +250,8 @@ public sealed class DeviceSummary
     public int MaintenancesCount { get; set; }
     /// <summary>« À renseigner » types (a period, no intervention yet): no status, included in <see cref="MaintenancesCount"/>.</summary>
     public int ToFillCount { get; set; }
+    /// <summary>« Sans période » types: no status, included in <see cref="MaintenancesCount"/>.</summary>
+    public int NoPeriodCount { get; set; }
     /// <summary>Next due date of the most urgent maintenance (C4 row); null without maintenance type.</summary>
     public string? NextDueDate { get; set; }
     /// <summary>Name of the most urgent maintenance (C4 subtitle when overdue / due).</summary>
@@ -258,10 +271,12 @@ public sealed class MaintenanceWithStatus
     public int? AnchorYear { get; set; }
     public string DeviceId { get; set; } = "";
     public string? CreatedAt { get; set; }
-    public string Status { get; set; } = "up_to_date"; // up_to_date | pending | overdue | none (« Sans période »)
+    public string Status { get; set; } = "up_to_date"; // overdue | pending | up_to_date | to_fill (« À renseigner ») | no_period (« Sans période »)
     public string? LastInterventionDate { get; set; }
     /// <summary>R2 next due date; null only for a « Sans période » type (<see cref="MaintenanceDto.IntervalMonths"/> null).</summary>
     public string? NextDueDate { get; set; }
+    /// <summary>Days from today to <see cref="NextDueDate"/> (negative when late, 0 on the day); null without due date.</summary>
+    public int? DaysUntilDue { get; set; }
     /// <summary>Memo for the next occurrence (not the intervention notes); null = none.</summary>
     public string? Notes { get; set; }
 }
@@ -286,6 +301,8 @@ public sealed class DeviceDetail
     public int MaintenancesCount { get; set; }
     /// <summary>« À renseigner » types (a period, no intervention yet): no status, included in <see cref="MaintenancesCount"/>.</summary>
     public int ToFillCount { get; set; }
+    /// <summary>« Sans période » types: no status, included in <see cref="MaintenancesCount"/>.</summary>
+    public int NoPeriodCount { get; set; }
     public string? UserRole { get; set; }
     public Capabilities Capabilities { get; set; } = new();
     public List<MaintenanceWithStatus> Maintenances { get; set; } = new();
@@ -385,11 +402,13 @@ public sealed class MaintenancePreviewRequest
 
 /// <summary>
 /// Due date (<c>yyyy-MM-dd</c>) and status (<c>overdue</c> | <c>pending</c> | <c>up_to_date</c>) of a previewed maintenance.
-/// A null due date (status <c>none</c>) is « À renseigner »: no intervention, hence no date.
+/// A null due date (status <c>to_fill</c>) is « À renseigner »: no intervention, hence no date.
 /// </summary>
 public sealed class MaintenancePreviewResult
 {
     public string? NextDueDate { get; set; }
+    /// <summary>Days from today to <see cref="NextDueDate"/> (negative when late, 0 on the day); null without due date.</summary>
+    public int? DaysUntilDue { get; set; }
     public string Status { get; set; } = "";
 }
 
@@ -451,10 +470,12 @@ public sealed class DueDate
     public string DeviceType { get; set; } = "";
     public string HouseId { get; set; } = "";
     public string HouseName { get; set; } = "";
-    /// <summary>pending | overdue (up_to_date only for <see cref="Dashboard.NextTask"/>, none only in <see cref="Dashboard.ToFill"/>).</summary>
+    /// <summary>pending | overdue (up_to_date only for <see cref="Dashboard.NextTask"/>, to_fill only in <see cref="Dashboard.ToFill"/>).</summary>
     public string Status { get; set; } = "pending";
     /// <summary>Null only in <see cref="Dashboard.ToFill"/> (« À renseigner »: a period, no intervention yet).</summary>
     public string? NextDueDate { get; set; }
+    /// <summary>Days from today to <see cref="NextDueDate"/> (negative when late, 0 on the day); null in <see cref="Dashboard.ToFill"/>.</summary>
+    public int? DaysUntilDue { get; set; }
     public string? LastInterventionDate { get; set; }
     /// <summary>Calendar months between two due dates; null = « Sans période ».</summary>
     public int? IntervalMonths { get; set; }
@@ -481,8 +502,16 @@ public sealed class Dashboard
     public int OverdueCount { get; set; }
     public int PendingCount { get; set; }
     public int UpToDateCount { get; set; }
-    /// <summary>All maintenance types: « {UpToDateCount}/{TotalCount} à jour ».</summary>
+    /// <summary>Every visible maintenance, whatever its state (« À renseigner » and « Sans période » included).</summary>
     public int TotalCount { get; set; }
+    /// <summary>« À renseigner » maintenances (no due date), included in <see cref="TotalCount"/>.</summary>
+    public int ToFillCount { get; set; }
+    /// <summary>« Sans période » maintenances (no due date), included in <see cref="TotalCount"/>.</summary>
+    public int NoPeriodCount { get; set; }
+    /// <summary><see cref="MaintenanceStatus"/> of everything visible: overdue | pending | to_fill | up_to_date | no_period | none.</summary>
+    public string Status { get; set; } = MaintenanceStatus.None;
+    /// <summary>Maintenances with a status: the total of « {UpToDateCount}/… à jour » (up to date + pending + overdue).</summary>
+    public int StatusTotal => UpToDateCount + PendingCount + OverdueCount;
     /// <summary>Soonest up-to-date task, for « Tout est à jour · Prochain : … » (null if none).</summary>
     public DueDate? NextTask { get; set; }
     /// <summary>« À renseigner »: a period, no intervention yet. No due date, outside every counter; house, device, name order.</summary>

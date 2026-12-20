@@ -400,7 +400,7 @@ public class DueDatesTests
         var types = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances")).Content.ReadAsJsonAsync<MaintenanceWithStatusDto[]>();
         var type = types!.Single();
         type.NextDueDate.Should().BeNull("« À renseigner »: no due date until the first record");
-        type.Status.Should().Be("none");
+        type.Status.Should().Be("to_fill");
         type.LastInterventionDate.Should().BeNull();
     }
 
@@ -487,7 +487,7 @@ public class DueDatesTests
         var type = types!.Single();
         type.LastInterventionDate.Should().BeNull();
         type.NextDueDate.Should().BeNull();
-        type.Status.Should().Be("none");
+        type.Status.Should().Be("to_fill");
     }
 
     [Fact]
@@ -504,13 +504,13 @@ public class DueDatesTests
 
         var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
         dashboard!.Tasks.Should().ContainSingle().Which.MaintenanceName.Should().Be("Datée");
-        dashboard.TotalCount.Should().Be(1);
+        dashboard.TotalCount.Should().Be(2, "every visible maintenance, « À renseigner » included");
         dashboard.PendingCount.Should().Be(1);
         dashboard.NextTask.Should().BeNull("neither the dated type (to handle) nor « À renseigner » is an up-to-date next task");
 
         var device = await (await client.GetAsync($"/api/v1/devices/{deviceId}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
         device!.Maintenances.Should().HaveCount(2, "the type is listed, with no due date and the status none");
-        device.Maintenances.Single(t => t.Name == "À renseigner").Status.Should().Be("none");
+        device.Maintenances.Single(t => t.Name == "À renseigner").Status.Should().Be("to_fill");
         device.Maintenances.Single(t => t.Name == "À renseigner").NextDueDate.Should().BeNull();
         device.PendingCount.Should().Be(1);
         device.UpToDateCount.Should().Be(0);
@@ -519,7 +519,7 @@ public class DueDatesTests
         device.Score.Should().Be(0, "only the dated type counts, and it is not up to date");
 
         var house = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadAsJsonAsync<HouseDetailDto>();
-        house!.MaintenancesCount.Should().Be(1);
+        house!.MaintenancesCount.Should().Be(2, "« À renseigner » is counted in the total");
         house.PendingCount.Should().Be(1);
         house.UpToDateCount.Should().Be(0);
         house.Devices.Single().NextMaintenanceName.Should().Be("Datée");
@@ -532,23 +532,23 @@ public class DueDatesTests
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("À renseigner", 12, null));
 
         var device = await (await client.GetAsync($"/api/v1/devices/{deviceId}")).Content.ReadAsJsonAsync<DeviceDetailDto>();
-        device!.Status.Should().Be("none");
+        device!.Status.Should().Be("to_fill");
         device.PendingCount.Should().Be(0);
         device.OverdueCount.Should().Be(0);
         device.UpToDateCount.Should().Be(0);
         device.Score.Should().Be(100);
 
         var house = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadAsJsonAsync<HouseDetailDto>();
-        house!.Status.Should().Be("none");
-        house.MaintenancesCount.Should().Be(0);
+        house!.Status.Should().Be("to_fill");
+        house.MaintenancesCount.Should().Be(1, "« À renseigner » is counted in the total");
         house.Score.Should().Be(100);
-        house.Devices.Single().Status.Should().Be("none");
+        house.Devices.Single().Status.Should().Be("to_fill");
         house.Devices.Single().NextDueDate.Should().BeNull();
         house.Devices.Single().NextMaintenanceName.Should().BeNull();
 
         var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
         dashboard!.Tasks.Should().BeEmpty();
-        dashboard.TotalCount.Should().Be(0);
+        dashboard.TotalCount.Should().Be(1, "« À renseigner » is counted in the total");
         dashboard.NextTask.Should().BeNull();
         (await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>())!.DueDates.Should().BeEmpty();
     }
@@ -625,7 +625,7 @@ public class DueDatesTests
         (await client.DeleteAsync($"/api/v1/interventions/{older!.Id}")).StatusCode.Should().Be(HttpStatusCode.NoContent);
         var afterAll = await Read();
         afterAll.NextDueDate.Should().BeNull("no record left: « À renseigner » again, no guessed date");
-        afterAll.Status.Should().Be("none");
+        afterAll.Status.Should().Be("to_fill");
     }
 
     [Fact]
@@ -644,7 +644,7 @@ public class DueDatesTests
             .SelectMany(h => h.GetProperty("devices").EnumerateArray())
             .SelectMany(d => d.GetProperty("maintenances").EnumerateArray())
             .Single(t => t.GetProperty("name").GetString() == "Filtres à renseigner");
-        type.GetProperty("status").GetString().Should().Be("none");
+        type.GetProperty("status").GetString().Should().Be("to_fill");
     }
 
     // One export per hour and per user: the CSV has its own user.
@@ -748,7 +748,7 @@ public class DueDatesTests
         house.OverdueCount.Should().Be(1);
         house.PendingCount.Should().Be(1);
         house.UpToDateCount.Should().Be(1);
-        house.MaintenancesCount.Should().Be(3);
+        house.MaintenancesCount.Should().Be(4);
 
         var vmc = house.Devices.Single(d => d.Id == device.Id);
         vmc.Status.Should().Be("overdue");
@@ -771,7 +771,7 @@ public class DueDatesTests
         var summary = list!.Houses.Single(h => h.Id == houseId);
         summary.Status.Should().Be("overdue");
         summary.UpToDateCount.Should().Be(1);
-        summary.MaintenancesCount.Should().Be(3);
+        summary.MaintenancesCount.Should().Be(4);
         overdue.Should().NotBeNull();
     }
 

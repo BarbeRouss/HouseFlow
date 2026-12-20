@@ -26,8 +26,16 @@ public interface IMaintenanceCalculatorService
     string CalculateStatus(DateOnly nextDueDate, DateOnly today, MaintenanceSchedule schedule);
 
     /// <summary>
-    /// Counts and most urgent status of a set of types (device, house, dashboard). Types without due date
-    /// (« Sans période », « À renseigner ») are ignored: a set made only of them has no status (<c>none</c>).
+    /// R1 classification of one type: <c>overdue</c> / <c>pending</c> / <c>up_to_date</c> with its due date and the days
+    /// left (negative when late, 0 on the day), <c>to_fill</c> (« À renseigner ») or <c>no_period</c> (« Sans période »),
+    /// both without due date. The only place where a type gets its status.
+    /// </summary>
+    MaintenanceClassification Classify(MaintenanceSnapshot snapshot);
+
+    /// <summary>
+    /// Counts and aggregate status of a set of types (device, house, dashboard): the worst of overdue &gt; pending &gt;
+    /// up_to_date, else <c>to_fill</c>, else <c>no_period</c>, else <c>none</c>. « À renseigner » and « Sans période »
+    /// types are counted apart and stay out of the total used for « x/y à jour » and of the score.
     /// </summary>
     MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceSnapshot> maintenances);
 
