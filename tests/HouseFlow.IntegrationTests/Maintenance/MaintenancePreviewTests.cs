@@ -82,7 +82,7 @@ public class MaintenancePreviewTests
             created.StatusCode.Should().Be(HttpStatusCode.Created, $"case {i}");
             var typeId = (await created.Content.ReadAsJsonAsync<MaintenanceDto>())!.Id;
 
-            var list = await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances?today={today}", JsonOptions);
+            var list = await client.GetMaintenancesAsync(deviceId, $"?today={today}");
             var read = list!.Single(t => t.Id == typeId);
 
             (read.NextDueDate is { } due ? Day(due) : null).Should().Be(previews[i].NextDueDate, $"case {i}");
@@ -184,7 +184,7 @@ public class MaintenancePreviewTests
 
         (await PreviewAsync(client, Day(Today), new { intervalMonths = 12 })).EnsureSuccessStatusCode();
 
-        var list = await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances", JsonOptions);
+        var list = await client.GetMaintenancesAsync(deviceId);
         list.Should().BeEmpty();
     }
 

@@ -104,7 +104,7 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public void Summarize_IgnoresNoPeriodTypes_NeitherInTheTotalNorInTheScore()
+    public void Summarize_IgnoresNoPeriodTypes_NotInTheTotal()
     {
         var overdue = Snapshot(12, last: Date(2024, 1, 1));
         var upToDate = Snapshot(12, last: Date(2026, 5, 1));
@@ -118,7 +118,6 @@ public class MaintenanceNoPeriodTests
         summary.UpToDate.Should().Be(1);
         summary.Pending.Should().Be(0);
         summary.Status.Should().Be(MaintenanceStatuses.Overdue);
-        summary.Score.Should().Be(50);
     }
 
     [Fact]
@@ -139,7 +138,6 @@ public class MaintenanceNoPeriodTests
 
         summary.Status.Should().Be(MaintenanceStatuses.UpToDate);
         summary.Total.Should().Be(1);
-        summary.Score.Should().Be(100);
     }
 
     [Fact]
@@ -199,7 +197,8 @@ public class MaintenanceNoPeriodTests
     private Task<Maintenance> StoredAsync(Guid maintenanceId) => _context.Maintenances.AsNoTracking().SingleAsync(t => t.Id == maintenanceId);
 
     private async Task<MaintenanceWithStatusDto> ReadAsync(Guid maintenanceId) =>
-        (await CreateService().GetDeviceMaintenancesAsync(_deviceId, _ownerId)).Single(t => t.Id == maintenanceId);
+        (await new DeviceService(_context, _real, new HouseMemberService(_context)).GetDeviceDetailAsync(_deviceId, _ownerId))!
+            .Maintenances.Single(t => t.Id == maintenanceId);
 
     private async Task LogAsync(Guid maintenanceId, DateOnly date) =>
         await CreateService().CreateInterventionAsync(maintenanceId, new CreateInterventionRequestDto(date: date, cost: null, provider: null, notes: null), _ownerId);

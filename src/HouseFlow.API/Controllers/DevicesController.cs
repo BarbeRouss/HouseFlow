@@ -26,19 +26,6 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
-    /// Liste des appareils d'une maison
-    /// </summary>
-    [HttpGet("api/v1/houses/{houseId}/devices")]
-    [ProducesResponseType(typeof(IEnumerable<DeviceSummaryDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetHouseDevices(Guid houseId)
-    {
-        var userId = GetUserId();
-        var devices = await _deviceService.GetHouseDevicesAsync(houseId, userId);
-        return Ok(devices);
-    }
-
-    /// <summary>
     /// Créer un appareil
     /// </summary>
     [HttpPost("api/v1/houses/{houseId}/devices")]
@@ -109,20 +96,6 @@ public class DevicesController : ControllerBase
     }
 
     /// <summary>
-    /// Liste des types d'entretien d'un appareil
-    /// </summary>
-    [HttpGet("api/v1/devices/{deviceId}/maintenances")]
-    [ProducesResponseType(typeof(IEnumerable<MaintenanceWithStatusDto>), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    public async Task<IActionResult> GetDeviceMaintenances(Guid deviceId)
-    {
-        var userId = GetUserId();
-        var types = await _maintenanceService.GetDeviceMaintenancesAsync(deviceId, userId);
-        return Ok(types);
-    }
-
-    /// <summary>
     /// Créer un type d'entretien
     /// </summary>
     [HttpPost("api/v1/devices/{deviceId}/maintenances")]
@@ -132,7 +105,7 @@ public class DevicesController : ControllerBase
     {
         var userId = GetUserId();
         var type = await _maintenanceService.CreateMaintenanceAsync(deviceId, request, userId);
-        return CreatedAtAction(nameof(GetDeviceMaintenances), new { deviceId }, type);
+        return CreatedAtAction(nameof(GetDevice), new { deviceId }, type);
     }
 
     /// <summary>

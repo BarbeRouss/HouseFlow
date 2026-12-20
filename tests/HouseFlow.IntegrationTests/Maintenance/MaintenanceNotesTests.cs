@@ -56,8 +56,8 @@ public class MaintenanceNotesTests
 
     private static async Task<MaintenanceWithStatusDto> ListedAsync(HttpClient client, Guid deviceId, Guid maintenanceId)
     {
-        var list = await (await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances"))
-            .Content.ReadAsJsonAsync<List<MaintenanceWithStatusDto>>();
+        var list = await (await client.GetAsync($"/api/v1/devices/{deviceId}"))
+            .Content.ReadMaintenancesAsync();
         return list!.Single(t => t.Id == maintenanceId);
     }
 

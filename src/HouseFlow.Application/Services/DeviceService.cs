@@ -19,81 +19,6 @@ public class DeviceService : IDeviceService
         _memberService = memberService;
     }
 
-    public async Task<IEnumerable<DeviceSummaryDto>> GetHouseDevicesAsync(Guid houseId, Guid userId)
-    {
-        // Any member can view devices
-        await _memberService.EnsureAccessAsync(houseId, userId, HousePermissions.Viewers);
-
-        // Flat projection: one row per (device, maintenance type), single SQL statement instead of the
-        // previous Include().ThenInclude() split-query chain materializing every instance.
-        var rows = await (
-            from d in _context.Devices
-            where d.HouseId == houseId
-            from t in d.Maintenances.DefaultIfEmpty()
-            orderby d.Id
-            select new
-            {
-                d.Id,
-                d.Name,
-                d.Type,
-                d.Brand,
-                d.Model,
-                d.InstallDate,
-                d.CreatedAt,
-                MaintenancesCount = d.Maintenances.Count,
-                TypeName = t.Name,
-                t.IntervalMonths,
-                ScheduleMode = (ScheduleMode?)t.ScheduleMode,
-                t.AnchorDay,
-                t.AnchorMonth,
-                t.AnchorYear,
-                TypeCreatedAt = (DateTime?)t.CreatedAt,
-                LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date)
-            }
-        ).ToListAsync();
-
-        var devices = rows
-            .GroupBy(r => r.Id)
-            .Select(g =>
-            {
-                var first = g.First();
-                var snapshots = g
-                    .Where(r => r.TypeCreatedAt != null)
-                    .Select(r => new MaintenanceSnapshot(
-                        Guid.Empty, r.TypeName ?? string.Empty, r.IntervalMonths,
-                        r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, Guid.Empty,
-                        r.TypeCreatedAt!.Value, r.LastInterventionDate))
-                    .ToList();
-                var summary = _calculator.Summarize(snapshots);
-                var next = _calculator.MostUrgent(snapshots);
-
-                return new DeviceSummaryDto(
-                    first.Id,
-                    first.Name,
-                    first.Type,
-                    first.Brand,
-                    first.Model,
-                    first.InstallDate,
-                    houseId,
-                    first.CreatedAt,
-                    summary.Score,
-                    summary.Status,
-                    summary.Pending,
-                    first.MaintenancesCount,
-                    summary.Overdue,
-                    summary.UpToDate,
-                    next?.NextDueDate,
-                    next?.Name,
-                    summary.ToFill,
-                    summary.NoPeriod
-                );
-            })
-            .ToList();
-
-        // Worst status first, then name: the order is the backend's (the clients show the list as received).
-        return MaintenanceOrdering.ByAggregateStatus(devices, d => d.Status, d => d.Name, d => d.Id);
-    }
-
     public async Task<DeviceDetailDto?> GetDeviceDetailAsync(Guid deviceId, Guid userId)
     {
         // Device-level scalars and aggregates, one row, computed once by PostgreSQL — sum(Cost)/count(*)
@@ -173,7 +98,6 @@ public class DeviceService : IDeviceService
             device.InstallDate,
             device.HouseId,
             device.CreatedAt,
-            summary.Score,
             summary.Status,
             summary.Pending,
             device.MaintenancesCount,

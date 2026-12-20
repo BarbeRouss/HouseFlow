@@ -10,7 +10,7 @@ info:
     - Gestion des appareils (CRUD)
     - Gestion des entretiens (CRUD)
     - Enregistrement des interventions
-    - Calcul des scores de progression
+    - Suivi de l'état des entretiens
 
     ## Conventions
     - **Erreurs** : ProblemDetails (`application/problem+json`, schéma `ErrorResponse`) avec un
@@ -57,7 +57,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.7.0
+  version: 0.8.0
   contact:
     name: HouseFlow Team
 
@@ -351,7 +351,7 @@ paths:
       summary: Liste des maisons
       x-summary-en: List houses
       description: |
-        Retourne toutes les maisons de l'utilisateur avec leur score de progression.
+        Retourne toutes les maisons de l'utilisateur avec l'état de leurs entretiens.
         Utilisé pour le dashboard principal. Les maisons sont triées par le serveur : état agrégé (`status`) dans
         l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse).
       tags: [Houses]
@@ -362,7 +362,7 @@ paths:
         - ApiKeyAuth: []
       responses:
         '200':
-          description: Liste des maisons avec scores
+          description: Liste des maisons
           content:
             application/json:
               schema:
@@ -484,33 +484,6 @@ paths:
   /houses/{houseId}/devices:
     parameters:
       - $ref: '#/components/parameters/houseId'
-
-    get:
-      operationId: getDevices
-      summary: Liste des appareils d'une maison
-      x-summary-en: List a house's devices
-      description: |
-        Retourne tous les appareils d'une maison avec leur statut. Triés par le serveur : état agrégé (`status`) dans
-        l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse).
-      tags: [Devices]
-      parameters:
-        - $ref: '#/components/parameters/today'
-      security:
-        - bearerAuth: []
-        - ApiKeyAuth: []
-      responses:
-        '200':
-          description: Liste des appareils
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DeviceSummary'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
 
     post:
       operationId: createDevice
@@ -640,34 +613,6 @@ paths:
   /devices/{deviceId}/maintenances:
     parameters:
       - $ref: '#/components/parameters/deviceId'
-
-    get:
-      operationId: getMaintenances
-      summary: Liste des types d'entretien
-      x-summary-en: List a device's maintenance types
-      description: |
-        Retourne les types d'entretien définis pour un appareil, avec leur état (`status`) et `daysUntilDue`. Triés par
-        le serveur : d'abord ceux qui ont une échéance (la plus proche d'abord, puis nom), puis `to_fill` (nom), puis
-        `no_period` (dernière intervention la plus récente d'abord, jamais enregistré en dernier, puis nom).
-      tags: [Maintenances]
-      parameters:
-        - $ref: '#/components/parameters/today'
-      security:
-        - bearerAuth: []
-        - ApiKeyAuth: []
-      responses:
-        '200':
-          description: Liste des types d'entretien
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MaintenanceWithStatus'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
 
     post:
       operationId: createMaintenance
@@ -2486,11 +2431,6 @@ components:
         - $ref: '#/components/schemas/House'
         - type: object
           properties:
-            score:
-              type: integer
-              minimum: 0
-              maximum: 100
-              description: Obsolète (pas de pourcentage à l'écran, R3) — pourcentage d'entretiens à jour
             devicesCount:
               type: integer
               description: Nombre d'appareils
@@ -2546,11 +2486,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HouseSummary'
-        globalScore:
-          type: integer
-          minimum: 0
-          maximum: 100
-          description: Score global (moyenne de toutes les maisons)
         nextColorKey:
           $ref: '#/components/schemas/HouseColorKey'
 
@@ -2562,7 +2497,8 @@ components:
           properties:
             devices:
               type: array
-              description: Appareils de la maison, dans l'ordre de `GET /houses/{houseId}/devices` (état agrégé, puis nom)
+              description: >-
+                Appareils de la maison, triés par le serveur : état agrégé (`status`) dans l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse)
               items:
                 $ref: '#/components/schemas/DeviceSummary'
             capabilities:
@@ -2665,11 +2601,6 @@ components:
         - $ref: '#/components/schemas/Device'
         - type: object
           properties:
-            score:
-              type: integer
-              minimum: 0
-              maximum: 100
-              description: Obsolète (pas de pourcentage à l'écran, R3) — pourcentage d'entretiens à jour
             status:
               $ref: '#/components/schemas/MaintenanceStatus'
             pendingCount:
@@ -2719,7 +2650,8 @@ components:
               $ref: '#/components/schemas/Capabilities'
             maintenances:
               type: array
-              description: Entretiens de l'appareil, dans l'ordre de `GET /devices/{deviceId}/maintenances`
+              description: >-
+                Entretiens de l'appareil, triés par le serveur : d'abord ceux qui ont une échéance (la plus proche d'abord, puis nom), puis `to_fill` (nom), puis `no_period` (dernière intervention la plus récente d'abord, jamais enregistré en dernier, puis nom)
               items:
                 $ref: '#/components/schemas/MaintenanceWithStatus'
             totalSpent:

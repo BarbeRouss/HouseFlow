@@ -116,7 +116,7 @@ namespace HouseFlow.API.Generated
         /// Liste des maisons
         /// </summary>
         /// <remarks>
-        /// Retourne toutes les maisons de l'utilisateur avec leur score de progression.
+        /// Retourne toutes les maisons de l'utilisateur avec l'état de leurs entretiens.
         /// <br/>Utilisé pour le dashboard principal. Les maisons sont triées par le serveur : état agrégé (`status`) dans
         /// <br/>l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse).
         /// </remarks>
@@ -124,7 +124,7 @@ namespace HouseFlow.API.Generated
         /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
         /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
         /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
-        /// <returns>Liste des maisons avec scores</returns>
+        /// <returns>Liste des maisons</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("houses", Name = "getHouses")]
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HousesListResponse>> GetHouses([Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
@@ -186,22 +186,6 @@ namespace HouseFlow.API.Generated
     public abstract class DevicesControllerBase : Microsoft.AspNetCore.Mvc.ControllerBase
     {
         /// <summary>
-        /// Liste des appareils d'une maison
-        /// </summary>
-        /// <remarks>
-        /// Retourne tous les appareils d'une maison avec leur statut. Triés par le serveur : état agrégé (`status`) dans
-        /// <br/>l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse).
-        /// </remarks>
-        /// <param name="houseId">ID de la maison (UUID)</param>
-        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
-        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
-        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
-        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
-        /// <returns>Liste des appareils</returns>
-        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("houses/{houseId}/devices", Name = "getDevices")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IEnumerable<DeviceSummary>>> GetDevices([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
-
-        /// <summary>
         /// Ajouter un appareil
         /// </summary>
         /// <remarks>
@@ -262,23 +246,6 @@ namespace HouseFlow.API.Generated
     [Microsoft.AspNetCore.Mvc.Route("api/v1")]
     public abstract class MaintenancesControllerBase : Microsoft.AspNetCore.Mvc.ControllerBase
     {
-        /// <summary>
-        /// Liste des types d'entretien
-        /// </summary>
-        /// <remarks>
-        /// Retourne les types d'entretien définis pour un appareil, avec leur état (`status`) et `daysUntilDue`. Triés par
-        /// <br/>le serveur : d'abord ceux qui ont une échéance (la plus proche d'abord, puis nom), puis `to_fill` (nom), puis
-        /// <br/>`no_period` (dernière intervention la plus récente d'abord, jamais enregistré en dernier, puis nom).
-        /// </remarks>
-        /// <param name="deviceId">ID de l'appareil (UUID)</param>
-        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
-        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
-        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
-        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
-        /// <returns>Liste des types d'entretien</returns>
-        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/maintenances", Name = "getMaintenances")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.IEnumerable<MaintenanceWithStatus>>> GetMaintenances([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
-
         /// <summary>
         /// Ajouter un type d'entretien
         /// </summary>

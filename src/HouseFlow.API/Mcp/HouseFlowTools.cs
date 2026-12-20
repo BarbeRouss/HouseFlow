@@ -106,7 +106,7 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "list_houses", Title = "List houses", ReadOnly = true, Destructive = false), Description(
-        "Lists the houses the user can access (owned or shared with them), with their maintenance score, " +
+        "Lists the houses the user can access (owned or shared with them), with their maintenance status, " +
         "worst status first. " + StatusesDescription + " " +
         "Start here: the returned house ids are needed by the other tools.")]
     public async Task<object> ListHouses(
@@ -118,11 +118,11 @@ public sealed class HouseFlowTools
         var userId = await _caller.BeginAsync("list_houses", OAuthScopes.HousesRead, cancellationToken);
         UseToday(today);
         var result = await _houses.GetUserHousesAsync(userId);
-        return new { GlobalScore = result.GlobalScore, Houses = Paginate(result.Houses, limit, offset) };
+        return new { Houses = Paginate(result.Houses, limit, offset) };
     }
 
     [McpServerTool(Name = "get_house", Title = "Get house", ReadOnly = true, Destructive = false), Description(
-        "Details of one house (address, score, devices with their status, worst status first). " + StatusesDescription +
+        "Details of one house (address, status, devices with their status, worst status first). " + StatusesDescription +
         " Use an id from list_houses.")]
     public async Task<object> GetHouse(
         [Description("Id of the house.")] Guid houseId,
@@ -147,7 +147,7 @@ public sealed class HouseFlowTools
     {
         var userId = await _caller.BeginAsync("list_devices", OAuthScopes.HousesRead, cancellationToken);
         UseToday(today);
-        return await Guarded(Target.House, async () => Paginate(await _devices.GetHouseDevicesAsync(houseId, userId), limit, offset));
+        return await Guarded(Target.House, async () => Paginate((await _houses.GetHouseDetailAsync(houseId, userId) ?? throw new KeyNotFoundException()).Devices, limit, offset));
     }
 
     [McpServerTool(Name = "get_device", Title = "Get device", ReadOnly = true, Destructive = false), Description(

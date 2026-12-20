@@ -35,7 +35,7 @@ public interface IMaintenanceCalculatorService
     /// <summary>
     /// Counts and aggregate status of a set of types (device, house, dashboard): the worst of overdue &gt; pending &gt;
     /// up_to_date, else <c>to_fill</c>, else <c>no_period</c>, else <c>none</c>. « À renseigner » and « Sans période »
-    /// types are counted apart and stay out of the total used for « x/y à jour » and of the score.
+    /// types are counted apart and stay out of the total used for « x/y à jour ».
     /// </summary>
     MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceSnapshot> maintenances);
 

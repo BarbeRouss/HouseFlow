@@ -660,10 +660,9 @@ namespace HouseFlow.Contracts
     public partial class HouseSummary : House
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseSummary(string? @address, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
+        public HouseSummary(string? @address, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
             : base(address, city, colorKey, createdAt, id, name, zipCode)
         {
-            this.Score = @score;
             this.DevicesCount = @devicesCount;
             this.PendingCount = @pendingCount;
             this.OverdueCount = @overdueCount;
@@ -676,13 +675,6 @@ namespace HouseFlow.Contracts
             this.DeviceTypes = @deviceTypes;
             this.MembersCount = @membersCount;
         }
-
-        /// <summary>
-        /// Obsolète (pas de pourcentage à l'écran, R3) — pourcentage d'entretiens à jour
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("score")]
-        [System.ComponentModel.DataAnnotations.Range(0, 100)]
-        public int? Score { get; }
 
         /// <summary>
         /// Nombre d'appareils
@@ -766,22 +758,14 @@ namespace HouseFlow.Contracts
     public partial class HousesListResponse
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HousesListResponse(int? @globalScore, System.Collections.Generic.IEnumerable<HouseSummary>? @houses, HouseColorKey? @nextColorKey)
+        public HousesListResponse(System.Collections.Generic.IEnumerable<HouseSummary>? @houses, HouseColorKey? @nextColorKey)
         {
             this.Houses = @houses;
-            this.GlobalScore = @globalScore;
             this.NextColorKey = @nextColorKey;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("houses")]
         public System.Collections.Generic.IEnumerable<HouseSummary>? Houses { get; }
-
-        /// <summary>
-        /// Score global (moyenne de toutes les maisons)
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("globalScore")]
-        [System.ComponentModel.DataAnnotations.Range(0, 100)]
-        public int? GlobalScore { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("nextColorKey")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<HouseColorKey>))]
@@ -805,15 +789,15 @@ namespace HouseFlow.Contracts
     public partial class HouseDetail : HouseSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
-            : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenancesCount, membersCount, name, noPeriodCount, overdueCount, pendingCount, score, status, toFillCount, upToDateCount, userRole, zipCode)
+        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
+            : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenancesCount, membersCount, name, noPeriodCount, overdueCount, pendingCount, status, toFillCount, upToDateCount, userRole, zipCode)
         {
             this.Devices = @devices;
             this.Capabilities = @capabilities;
         }
 
         /// <summary>
-        /// Appareils de la maison, dans l'ordre de `GET /houses/{houseId}/devices` (état agrégé, puis nom)
+        /// Appareils de la maison, triés par le serveur : état agrégé (`status`) dans l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("devices")]
         public System.Collections.Generic.IEnumerable<DeviceSummary>? Devices { get; }
@@ -994,10 +978,9 @@ namespace HouseFlow.Contracts
     public partial class DeviceSummary : Device
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, string? @type, int? @upToDateCount)
+        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, string? @type, int? @upToDateCount)
             : base(brand, createdAt, houseId, id, installDate, model, name, type)
         {
-            this.Score = @score;
             this.Status = @status;
             this.PendingCount = @pendingCount;
             this.OverdueCount = @overdueCount;
@@ -1008,13 +991,6 @@ namespace HouseFlow.Contracts
             this.NextDueDate = @nextDueDate;
             this.NextMaintenanceName = @nextMaintenanceName;
         }
-
-        /// <summary>
-        /// Obsolète (pas de pourcentage à l'écran, R3) — pourcentage d'entretiens à jour
-        /// </summary>
-        [System.Text.Json.Serialization.JsonPropertyName("score")]
-        [System.ComponentModel.DataAnnotations.Range(0, 100)]
-        public int? Score { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceStatus>))]
@@ -1081,8 +1057,8 @@ namespace HouseFlow.Contracts
     public partial class DeviceDetail : DeviceSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
-            : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, noPeriodCount, overdueCount, pendingCount, score, status, toFillCount, type, upToDateCount)
+        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
+            : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, noPeriodCount, overdueCount, pendingCount, status, toFillCount, type, upToDateCount)
         {
             this.HouseName = @houseName;
             this.UserRole = @userRole;
@@ -1106,7 +1082,7 @@ namespace HouseFlow.Contracts
         public Capabilities? Capabilities { get; }
 
         /// <summary>
-        /// Entretiens de l'appareil, dans l'ordre de `GET /devices/{deviceId}/maintenances`
+        /// Entretiens de l'appareil, triés par le serveur : d'abord ceux qui ont une échéance (la plus proche d'abord, puis nom), puis `to_fill` (nom), puis `no_period` (dernière intervention la plus récente d'abord, jamais enregistré en dernier, puis nom)
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenances")]
         public System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? Maintenances { get; }

@@ -151,7 +151,7 @@ public class MaintenanceClassificationTests
     }
 
     [Fact]
-    public void Summarize_FractionAndScoreCountOnlyTheThreeStatuses()
+    public void Summarize_FractionCountsOnlyTheThreeStatuses()
     {
         var summary = Summarize(
             Snapshot(12, Today.AddMonths(-1)), // up to date
@@ -159,7 +159,6 @@ public class MaintenanceClassificationTests
             Snapshot(12), Snapshot(null)); // to fill, no period
 
         (summary.UpToDate, summary.Total).Should().Be((1, 2)); // « 1/2 à jour »
-        summary.Score.Should().Be(50);
         summary.All.Should().Be(4);
     }
 

@@ -101,7 +101,6 @@ public class HouseService : IHouseService
                     first.City,
                     first.CreatedAt,
                     first.ColorKey,
-                    summary.Score,
                     first.DeviceCount,
                     summary.Pending,
                     summary.Overdue,
@@ -120,16 +119,12 @@ public class HouseService : IHouseService
         // Worst status first, then name: the order is the backend's (the clients show the list as received).
         houseSummaries = MaintenanceOrdering.ByAggregateStatus(houseSummaries, h => h.Status, h => h.Name, h => h.Id);
 
-        var globalScore = houseSummaries.Count > 0
-            ? (int)Math.Round(houseSummaries.Average(h => h.Score))
-            : 100;
-
         // Owned houses are all in the list (the owner always has access), so the rotation needs no extra query.
         var nextColorKey = HouseColors.Next(houseSummaries
             .Where(h => h.UserRole == nameof(HouseRole.Owner))
             .Select(h => h.ColorKey));
 
-        return new HousesListResponseDto(houseSummaries, globalScore, nextColorKey);
+        return new HousesListResponseDto(houseSummaries, nextColorKey);
     }
 
     public async Task<HouseDetailDto?> GetHouseDetailAsync(Guid houseId, Guid userId)
@@ -201,7 +196,6 @@ public class HouseService : IHouseService
                     x.Device.InstallDate,
                     houseId,
                     x.Device.CreatedAt,
-                    summary.Score,
                     summary.Status,
                     summary.Pending,
                     x.Device.MaintenancesCount,
@@ -226,7 +220,6 @@ public class HouseService : IHouseService
             houseInfo.City,
             houseInfo.CreatedAt,
             houseInfo.ColorKey,
-            houseSummary.Score,
             houseInfo.DeviceCount,
             houseSummary.Pending,
             houseSummary.Overdue,

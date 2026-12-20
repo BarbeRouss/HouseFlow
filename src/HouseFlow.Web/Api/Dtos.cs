@@ -133,8 +133,6 @@ public sealed class HouseSummary
     public string? CreatedAt { get; set; }
     /// <summary>Banner colour (<see cref="HouseColorKeys"/>).</summary>
     public string ColorKey { get; set; } = HouseColorKeys.Indigo;
-    /// <summary>Obsolete (R3: no percentage on screen). Use UpToDateCount / MaintenancesCount.</summary>
-    public int Score { get; set; }
     public int DevicesCount { get; set; }
     /// <summary>Due within the 10 % window, overdue excluded.</summary>
     public int PendingCount { get; set; }
@@ -161,8 +159,6 @@ public sealed class HouseSummary
 public sealed class HousesListResponse
 {
     public List<HouseSummary> Houses { get; set; } = new();
-    /// <summary>Obsolete (R3: no percentage on screen).</summary>
-    public int GlobalScore { get; set; }
     /// <summary>Colour the caller's next house will get (P05 tile) — <see cref="HouseColorKeys"/>.</summary>
     public string NextColorKey { get; set; } = HouseColorKeys.Indigo;
 }
@@ -177,8 +173,6 @@ public sealed class HouseDetail
     public string? CreatedAt { get; set; }
     /// <summary>Banner colour (<see cref="HouseColorKeys"/>).</summary>
     public string ColorKey { get; set; } = HouseColorKeys.Indigo;
-    /// <summary>Obsolete (R3: no percentage on screen).</summary>
-    public int Score { get; set; }
     public int DevicesCount { get; set; }
     public int PendingCount { get; set; }
     public int OverdueCount { get; set; }
@@ -239,8 +233,6 @@ public sealed class DeviceSummary
     public string? InstallDate { get; set; }
     public string HouseId { get; set; } = "";
     public string? CreatedAt { get; set; }
-    /// <summary>Obsolete (R3: no percentage on screen).</summary>
-    public int Score { get; set; }
     /// <summary><see cref="MaintenanceStatus"/>: overdue | pending | to_fill | up_to_date | no_period | none.</summary>
     public string Status { get; set; } = MaintenanceStatus.None;
     /// <summary>Due within the 10 % window, overdue excluded.</summary>
@@ -292,8 +284,6 @@ public sealed class DeviceDetail
     public string HouseId { get; set; } = "";
     public string? HouseName { get; set; }
     public string? CreatedAt { get; set; }
-    /// <summary>Obsolete (R3: no percentage on screen).</summary>
-    public int Score { get; set; }
     public string? Status { get; set; }
     public int PendingCount { get; set; }
     public int OverdueCount { get; set; }

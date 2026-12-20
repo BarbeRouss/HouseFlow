@@ -199,7 +199,6 @@ public class MaintenanceCalculatorServiceTests
         result.Status.Should().Be("none");
         result.Total.Should().Be(0);
         result.UpToDate.Should().Be(0);
-        result.Score.Should().Be(100);
     }
 
     [Fact]
@@ -214,7 +213,6 @@ public class MaintenanceCalculatorServiceTests
         result.Status.Should().Be("up_to_date");
         result.UpToDate.Should().Be(2);
         result.Total.Should().Be(2);
-        result.Score.Should().Be(100);
     }
 
     [Fact]
@@ -235,7 +233,6 @@ public class MaintenanceCalculatorServiceTests
         result.UpToDate.Should().Be(1);
         result.Total.Should().Be(3); // « À renseigner » and « Sans période » are in no counter
         result.ToFill.Should().Be(1); // …« À renseigner » is only tallied apart (#510)
-        result.Score.Should().Be(33);
     }
 
     [Fact]
@@ -270,13 +267,13 @@ public class MaintenanceCalculatorServiceTests
     }
 
     [Fact]
-    public void Summarize_ToFillWithDatedType_KeepsTheStatusTotalAndScore()
+    public void Summarize_ToFillWithDatedType_KeepsTheStatusAndTotal()
     {
         var withToFill = _sut.Summarize(new[] { Snapshot(12, last: Today.AddMonths(-1)), Snapshot(12, last: null) });
         var without = _sut.Summarize(new[] { Snapshot(12, last: Today.AddMonths(-1)) });
 
         withToFill.ToFill.Should().Be(1);
-        withToFill.Should().Be(without with { ToFill = 1 }); // status, counters, total and score unchanged
+        withToFill.Should().Be(without with { ToFill = 1 }); // status, counters and total unchanged
     }
 
     [Fact]
@@ -288,7 +285,7 @@ public class MaintenanceCalculatorServiceTests
     }
 
     [Fact]
-    public void Summarize_OnlyToFillTypes_HasNoStatus_NoCounter_AndFullScore()
+    public void Summarize_OnlyToFillTypes_HasNoStatus_NoCounter()
     {
         var result = _sut.Summarize(new[] { Snapshot(12, last: null), Snapshot(6, last: null) });
 
@@ -296,7 +293,6 @@ public class MaintenanceCalculatorServiceTests
         result.ToFill.Should().Be(2);
         result.Total.Should().Be(0);
         result.UpToDate.Should().Be(0);
-        result.Score.Should().Be(100);
     }
 
     [Fact]

@@ -20,30 +20,6 @@ public class MaintenanceService : IMaintenanceService
         _memberService = memberService;
     }
 
-    public async Task<IEnumerable<MaintenanceWithStatusDto>> GetDeviceMaintenancesAsync(Guid deviceId, Guid userId)
-    {
-        var houseId = await _context.Devices
-            .Where(d => d.Id == deviceId)
-            .Select(d => (Guid?)d.HouseId)
-            .FirstOrDefaultAsync()
-            ?? throw new KeyNotFoundException("Device not found");
-
-        await _memberService.EnsureAccessAsync(houseId, userId, HousePermissions.Viewers);
-
-        var snapshots = await _context.Maintenances
-            .AsNoTracking()
-            .Where(t => t.DeviceId == deviceId)
-            .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id)
-            .Select(t => new MaintenanceSnapshot(
-                t.Id, t.Name, t.IntervalMonths, t.ScheduleMode, t.AnchorDay, t.AnchorMonth, t.AnchorYear,
-                t.DeviceId, t.CreatedAt,
-                t.Interventions.Max(i => (DateOnly?)i.Date),
-                t.Notes))
-            .ToListAsync();
-
-        return MaintenanceOrdering.ForDevice(snapshots.Select(_calculator.CalculateMaintenanceWithStatus));
-    }
-
     public async Task<MaintenanceDto> CreateMaintenanceAsync(Guid deviceId, CreateMaintenanceRequestDto request, Guid userId)
     {
         var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);

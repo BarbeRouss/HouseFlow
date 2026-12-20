@@ -84,8 +84,8 @@ public class InterventionsTests
         var (client, _, deviceId, maintenanceId) = await CreateAuthenticatedClientWithMaintenanceAsync();
 
         // Get initial status (should have no LastInterventionDate)
-        var beforeResponse = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
-        var beforeTypes = await beforeResponse.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var beforeResponse = await client.GetAsync($"/api/v1/devices/{deviceId}");
+        var beforeTypes = await beforeResponse.Content.ReadMaintenancesAsync();
         var beforeType = beforeTypes!.First(t => t.Id == maintenanceId);
         beforeType.LastInterventionDate.Should().BeNull();
 
@@ -96,8 +96,8 @@ public class InterventionsTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{maintenanceId}/interventions", request);
 
         // Assert
-        var afterResponse = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
-        var afterTypes = await afterResponse.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var afterResponse = await client.GetAsync($"/api/v1/devices/{deviceId}");
+        var afterTypes = await afterResponse.Content.ReadMaintenancesAsync();
         var afterType = afterTypes!.First(t => t.Id == maintenanceId);
 
         afterType.LastInterventionDate.Should().NotBeNull();
@@ -107,14 +107,10 @@ public class InterventionsTests
     }
 
     [Fact]
-    public async Task CreateIntervention_UpdatesDeviceScore()
+    public async Task CreateIntervention_UpdatesDeviceStatus()
     {
         // Arrange
         var (client, _, deviceId, maintenanceId) = await CreateAuthenticatedClientWithMaintenanceAsync();
-
-        // Get initial device score (should be 100% with no maintenance types needing action)
-        var beforeResponse = await client.GetAsync($"/api/v1/devices/{deviceId}");
-        var beforeDevice = await beforeResponse.Content.ReadAsJsonAsync<DeviceDetailDto>();
 
         // Log maintenance
         var request = new CreateInterventionRequestDto(date: Today, cost: 100m, provider: null, notes: null);
@@ -124,9 +120,8 @@ public class InterventionsTests
         var afterResponse = await client.GetAsync($"/api/v1/devices/{deviceId}");
         var afterDevice = await afterResponse.Content.ReadAsJsonAsync<DeviceDetailDto>();
 
-        // Assert - Score should be 100% after logging maintenance
-        afterDevice!.Score.Should().Be(100);
-        afterDevice.Status.Should().Be("up_to_date");
+        // Assert - the device is up to date after logging the maintenance
+        afterDevice!.Status.Should().Be("up_to_date");
     }
 
     [Fact]

@@ -259,7 +259,7 @@ public class RbacPermissionTests
             (ctx.CollabROClient, "CollaboratorRO"),
             (ctx.TenantClient, "Tenant") })
         {
-            var response = await client.GetAsync($"/api/v1/houses/{ctx.HouseId}/devices");
+            var response = await client.GetAsync($"/api/v1/houses/{ctx.HouseId}");
             response.StatusCode.Should().Be(HttpStatusCode.OK, $"{role} should be able to list devices");
         }
     }

@@ -50,7 +50,7 @@ public class NoPeriodTests
         client.PutAsJsonAsync($"/api/v1/maintenances/{maintenanceId}", body);
 
     private static async Task<List<MaintenanceWithStatusDto>> ListTypesAsync(HttpClient client, Guid deviceId) =>
-        (await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances", JsonOptions))!;
+        (await client.GetMaintenancesAsync(deviceId)).ToList();
 
     private static async Task<Guid> CreateNoPeriodAsync(HttpClient client, Guid deviceId, string name = "Piles")
     {
@@ -361,7 +361,7 @@ public class NoPeriodTests
         var list = await client.GetFromJsonAsync<HousesListResponseDto>("/api/v1/houses", JsonOptions);
         list!.Houses.Single().ToFillCount.Should().Be(1);
         list.Houses.Single().Status.Should().Be("to_fill");
-        var devices = await client.GetFromJsonAsync<List<DeviceSummaryDto>>($"/api/v1/houses/{houseId}/devices", JsonOptions);
+        var devices = await client.GetDevicesAsync(houseId);
         devices!.Single().ToFillCount.Should().Be(1);
         devices.Single().Status.Should().Be("to_fill");
 

@@ -192,7 +192,7 @@ instants réels (création, connexion, journaux) restent en UTC, avec leur heure
 
 Un entretien **sans période** ou **« À renseigner »** (période, « après la dernière fois », aucune intervention) n'a pas de
 statut : il est ignoré par le statut d'un appareil, d'une maison et de l'icône de l'app, par leurs compteurs (en retard / à
-faire / à jour), par le score et par l'accueil. Un appareil, une maison ou une app qui n'a que des entretiens sans statut a
+faire / à jour), par l'accueil. Un appareil, une maison ou une app qui n'a que des entretiens sans statut a
 un statut neutre (« pas de statut connu »), jamais « À jour ». Ces entretiens affichent un badge neutre (« Sans période »,
 « À renseigner ») à la place du statut et de l'échéance.
 
@@ -287,7 +287,7 @@ User
   invitations en attente. Un collaborateur RW l'ouvre en mode restreint (membres en lecture seule,
   invitation de locataires uniquement)
 - Les cartes de maison signalent une maison **partagée avec moi** (dont je ne suis pas propriétaire)
-- Le dashboard des collaborateurs/locataires montre les mêmes scores que le propriétaire (sauf coûts masqués pour les locataires)
+- Le dashboard des collaborateurs/locataires montre les mêmes états que le propriétaire (sauf coûts masqués pour les locataires)
 - Pas de notification in-app pour les invitations
 
 ### Hors scope Phase 2

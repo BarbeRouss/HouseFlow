@@ -191,7 +191,6 @@ public class HousesTests
         houseDetail!.Id.Should().Be(createdHouse.Id);
         houseDetail.Name.Should().Be("Ma Maison Detaillee");
         houseDetail.Devices.Should().NotBeNull();
-        houseDetail.Score.Should().Be(100); // No devices = 100% score
         houseDetail.Status.Should().Be("none");
         houseDetail.MaintenancesCount.Should().Be(0);
         houseDetail.UserRole.Should().Be("Owner");
