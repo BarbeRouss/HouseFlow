@@ -68,7 +68,7 @@
                                data-testid="dashboard-houses-all">@T("dashboard.housesAll")</a>
                         </div>
                         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="dashboard-houses">
-                            @foreach (var house in HouseCard.Sort(data.Houses))
+                            @foreach (var house in data.Houses)
                             {
                                 <HouseCard @key="house.Id" House="house" />
                             }
@@ -98,14 +98,12 @@
         NavCounter.SetFrom(dashboard);
 
         // Each task carries the caller's R5 rights on its house (C5 « Annuler », M3 provider / cost).
-        var items = dashboard.Tasks
-            .OrderBy(t => DateFormatter.ParseDate(t.NextDueDate) ?? DateOnly.MaxValue)
-            .Select(t => MaintenanceRowItem.From(t))
-            .ToList();
+        // Tasks, houses and « À renseigner » come in the order the API sends (soonest first): the page sorts nothing.
+        var items = dashboard.Tasks.Select(t => MaintenanceRowItem.From(t)).ToList();
         return new HomeData(dashboard, houses,
             items.Where(i => i.DueStatus == DueStatus.Overdue).ToList(),
             items.Where(i => i.DueStatus != DueStatus.Overdue).ToList(),
-            // « À renseigner »: already sorted (house, device, name) by the API; no due date, no rule here.
+            // « À renseigner »: no due date; in the API's order (house, device, name).
             dashboard.ToFill.Select(t => MaintenanceRowItem.From(t)).ToList());
     }
 

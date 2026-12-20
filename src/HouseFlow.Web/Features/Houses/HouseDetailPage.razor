@@ -138,7 +138,7 @@
                     else
                     {
                         <div class="hf-box" data-testid="devices-list">
-                            @foreach (var device in DeviceRow.Sort(house.Devices))
+                            @foreach (var device in house.Devices)
                             {
                                 <DeviceRow @key="device.Id" Device="device" />
                             }

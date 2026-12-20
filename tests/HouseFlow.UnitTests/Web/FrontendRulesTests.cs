@@ -39,35 +39,75 @@ public class FrontendRulesTests
     [InlineData("overdue", DueStatus.Overdue)]
     [InlineData("pending", DueStatus.Due)]
     [InlineData("up_to_date", DueStatus.Ok)]
+    [InlineData("to_fill", DueStatus.ToFill)]
+    [InlineData("no_period", DueStatus.NoPeriod)]
+    [InlineData("none", DueStatus.None)]
     public void FromApi_MapsApiStatuses(string api, DueStatus expected)
     {
         StatusRules.FromApi(api).Should().Be(expected);
     }
 
-    [Fact]
-    public void FromApi_UnknownStatus_ReturnsNull()
+    [Theory]
+    [InlineData("whatever")]
+    [InlineData("due")] // never interpreted: only the values of the contract
+    [InlineData("OVERDUE")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void FromApi_UnknownStatus_ReturnsNull_SoNoBadgeIsShown(string? api)
     {
-        StatusRules.FromApi("whatever").Should().BeNull();
+        StatusRules.FromApi(api).Should().BeNull();
+    }
+
+    [Fact]
+    public void LabelKey_IsOneLabelPerState()
+    {
+        var states = Enum.GetValues<DueStatus>();
+        states.Select(StatusRules.LabelKey).Should().OnlyHaveUniqueItems().And.HaveCount(6);
+        StatusRules.LabelKey(DueStatus.ToFill).Should().Be("status.toFill");
+        StatusRules.LabelKey(DueStatus.NoPeriod).Should().Be("status.noPeriod");
+        StatusRules.LabelKey(DueStatus.None).Should().Be("status.none");
     }
 
     [Theory]
+    [InlineData(DueStatus.Overdue, true)]
+    [InlineData(DueStatus.Due, true)]
+    [InlineData(DueStatus.Ok, true)]
+    [InlineData(DueStatus.ToFill, false)]
+    [InlineData(DueStatus.NoPeriod, false)]
+    [InlineData(DueStatus.None, false)]
+    public void HasDueDate_OnlyForTheStatesThatCountInTheFraction(DueStatus status, bool expected)
+    {
+        StatusRules.HasDueDate(status).Should().Be(expected);
+    }
+
+    // daysUntilDue comes from the API (negative when late, 0 on the day): the front end subtracts no date.
+    [Theory]
     [InlineData(0, "aujourd'hui")]
+    [InlineData(-1, "en retard de 1 j")]
     [InlineData(-24, "en retard de 24 j")]
+    [InlineData(1, "dans 1 j")]
     [InlineData(12, "dans 12 j")]
     [InlineData(60, "dans 60 j")]
     [InlineData(-60, "en retard de 60 j")]
-    public void Relative_WithinSixtyDays_IsRelative(int offsetDays, string expected)
+    public void Relative_WithinSixtyDays_IsRelative(int daysUntilDue, string expected)
     {
-        DateFormatter.Relative(Today.AddDays(offsetDays), Today, "fr", Fr).Should().Be(expected);
+        DateFormatter.Relative(daysUntilDue, Today.AddDays(daysUntilDue), "fr", Fr).Should().Be(expected);
     }
 
     [Fact]
-    public void Relative_BeyondSixtyDays_IsMonthAndYear()
+    public void Relative_BeyondSixtyDays_IsMonthAndYear_OfTheDueDate()
     {
-        DateFormatter.Relative(new DateOnly(2027, 3, 10), Today, "fr", Fr).Should().Be("mars 2027");
-        DateFormatter.Relative(new DateOnly(2027, 3, 10), Today, "en", Fr).Should().Be("March 2027");
+        var due = new DateOnly(2027, 3, 10);
+        DateFormatter.Relative(61, due, "fr", Fr).Should().Be("mars 2027");
+        DateFormatter.Relative(61, due, "en", Fr).Should().Be("March 2027");
         // Full month name, never the abbreviation (« octobre 2026 », not « oct. 2026 »).
         DateFormatter.MonthYear(new DateOnly(2026, 10, 1), "fr").Should().Be("octobre 2026");
+    }
+
+    [Fact]
+    public void Relative_BeyondSixtyDays_WithoutDueDate_StaysInDays()
+    {
+        DateFormatter.Relative(90, null, "fr", Fr).Should().Be("dans 90 j");
     }
 
     [Theory]
@@ -83,7 +123,7 @@ public class FrontendRulesTests
     [Fact]
     public void Relative_OverdueBeyondSixtyDays_StaysRelative()
     {
-        DateFormatter.Relative(Today.AddDays(-90), Today, "fr", Fr).Should().Be("en retard de 90 j");
+        DateFormatter.Relative(-90, Today.AddDays(-90), "fr", Fr).Should().Be("en retard de 90 j");
     }
 
     [Fact]

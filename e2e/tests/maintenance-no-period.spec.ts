@@ -108,6 +108,10 @@ test.describe('Maintenance without period (#420)', () => {
     await expect(device).not.toContainText(/à jour|en retard|à faire/i);
     await expect(page.getByText(/\d+\/\d+ à jour/)).toHaveCount(0);
 
+    // The house carries the API's aggregated state `no_period`: « Sans période » (#513, #514).
+    await openAs(page, s, '/fr/houses');
+    await expect(page.getByTestId('house-card-no-status')).toHaveText('Sans période');
+
     await openAs(page, s, '/fr/dashboard');
     await expect(page.getByTestId('maintenance-row')).toHaveCount(0);
   });

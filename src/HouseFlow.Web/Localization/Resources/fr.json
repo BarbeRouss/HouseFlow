@@ -99,7 +99,6 @@
     "add": "Ajouter une maison",
     "devicesCount": "{count, plural, one {{count} appareil} other {{count} appareils}}",
     "shared": "Partagée",
-    "noMaintenance": "Aucun entretien",
     "emptyTitle": "Ajoutez votre maison",
     "emptyText": "Choisissez vos équipements, on calcule les échéances.",
     "start": "Commencer",
@@ -133,7 +132,6 @@
     }
   },
   "devices": {
-    "noPeriod": "Sans période",
     "title": "Appareils",
     "house": "Maison",
     "types": {
@@ -145,7 +143,6 @@
     },
     "add": "Ajouter un appareil",
     "empty": "Aucun appareil",
-    "noMaintenance": "Aucun entretien",
     "modalAddTitle": "Nouvel appareil",
     "modalEditTitle": "Modifier l'appareil",
     "fieldType": "Type",
@@ -159,10 +156,8 @@
     "addShort": "Ajouter"
   },
   "maintenance": {
-    "noPeriod": "Sans période",
     "lastDone": "Dernier : {date}",
     "neverRecorded": "Jamais enregistré",
-    "toFill": "À renseigner",
     "providerPlaceholder": "Nom de l'entreprise",
     "providerHint": "Indiquez une raison sociale ou un nom d'entreprise, sans coordonnées personnelles.",
     "notesSensitiveDataHint": "N'indiquez pas de données sensibles (santé, etc.).",
@@ -570,7 +565,10 @@
   "status": {
     "overdue": "En retard",
     "due": "À faire",
-    "ok": "À jour"
+    "ok": "À jour",
+    "toFill": "À renseigner",
+    "noPeriod": "Sans période",
+    "none": "Aucun entretien"
   },
   "dates": {
     "today": "aujourd'hui",

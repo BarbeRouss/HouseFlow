@@ -17,6 +17,7 @@
     cell reads « Dernier : {date} » / « Jamais enregistré » in muted text (P10 only: P07 never lists them).
   - « À renseigner » (#478: a period, no intervention yet, so no due date): no status either; the interval words stay and the due
     cell reads the neutral « À renseigner » (P10 only: P07 lists tasks with a due date).
+  The state (status), the number of days and the order come from the API (ADR-004): this row only formats and translates them.
   Needs a <MaintenanceActions> ancestor, except in Preview (P01 DemoData: no link, no menu, no
   action — the caller also wraps it in `inert`).
 *@
@@ -45,10 +46,10 @@
             <span class="truncate text-base font-semibold text-foreground" data-testid="maintenance-row-name">@Item.Name</span>
         }
         <span class="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
-            @if (!IsDashboard && !Item.HasPeriod)
+            @if (!IsDashboard && Item.DueStatus == DueStatus.NoPeriod)
             {
                 @* « Sans période »: a neutral badge stands where the interval words would be. *@
-                <StatusBadge Text="@T("maintenance.noPeriod")" Class="shrink-0 py-0.5 text-xs" />
+                <StatusBadge Status="DueStatus.NoPeriod" Class="shrink-0 py-0.5 text-xs" />
             }
             else
             {
@@ -145,15 +146,25 @@
     private bool HasMenu => !Preview && !IsDashboard && (Item.CanEdit || Item.CanDelete);
     private string DeviceUrl => $"/{Locale}/devices/{Item.DeviceId}";
     /// <summary>« En retard de 8 j » / « Dans 12 j » / « Octobre 2026 »: capitalised at the start of its cell (specs/ux C3).</summary>
-    private string DueText => !Item.HasPeriod ? LastDoneText
-        : Item.NeedsFirstIntervention ? T("maintenance.toFill")
-        : DueLabel(Item.NextDueDate);
+    private string DueText => Item.DueStatus switch
+    {
+        DueStatus.NoPeriod => LastDoneText,
+        DueStatus.ToFill => T(StatusRules.LabelKey(DueStatus.ToFill)),
+        _ => DueLabel(Item.DaysUntilDue, Item.NextDueDate),
+    };
 
     /// <summary>« Sans période »: « Dernier : 8 oct. 2026 » / « Jamais enregistré » — never a due date, a delay or « en retard ».</summary>
     private string LastDoneText => DateFormatter.ParseDate(Item.LastInterventionDate) is { } last
         ? T("maintenance.lastDone", new { date = DateFormatter.Absolute(last, Locale) })
         : T("maintenance.neverRecorded");
-    private string StatusAttr => Item.DueStatus?.ToString().ToLowerInvariant() ?? "none";
+    /// <summary>overdue | due | ok for a state with a due date; none for the neutral states (À renseigner, Sans période) and unknown values.</summary>
+    private string StatusAttr => Item.DueStatus switch
+    {
+        DueStatus.Overdue => "overdue",
+        DueStatus.Due => "due",
+        DueStatus.Ok => "ok",
+        _ => "none",
+    };
 
     private string DotClass => Item.DueStatus switch
     {

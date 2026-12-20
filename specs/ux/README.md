@@ -291,6 +291,12 @@ Pas de nouvel état par rapport à la spec v2, sauf :
 - `User.theme` (`light` | `dark` | `system`), appliqué via une classe `.dark` sur `<html>`, avant le premier rendu pour éviter un flash de thème ;
 - le statut global exposé à C1, C2 et au favicon (même source que le badge).
 
+**Le backend seul décide des états, des ordres et des nombres de jours ; le frontend formate et traduit** (ADR-004, #514). Les listes
+(maisons, appareils, entretiens, tâches de P07) s'affichent dans l'ordre reçu ; une seule étiquette par état de l'API : `overdue`
+« En retard », `pending` « À faire », `up_to_date` « À jour », `to_fill` « À renseigner », `no_period` « Sans période », `none`
+« Aucun entretien » (état agrégé seulement) ; « aujourd'hui », « dans n j » et « en retard de n j » viennent de `daysUntilDue`.
+Un état inconnu n'affiche aucun badge.
+
 ## Vérification (définition de « terminé »)
 - [ ] Chaque page correspond à `ecrans-houseflow.html` dans les 6 combinaisons (3 largeurs × 2 thèmes).
 - [ ] Aucune couleur écrite en dur dans `Features/` : uniquement les tokens ci-dessus.

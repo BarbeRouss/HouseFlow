@@ -89,7 +89,11 @@ frontend (`ClientDate`).
 **Seul le backend calcule les dates d'échéance** (#479, `docs/architecture/adr-004-backend-computes-due-dates.md`) : échéance,
 statut R1, fenêtre « à faire », grille « À date fixe » et ancrage n'ont qu'une implémentation, `MaintenanceSchedule` et
 `MaintenanceCalculatorService`. Le frontend n'affiche que ce que l'API renvoie (`nextDueDate`, `status`, `maintenanceNextDueDate`) et
-n'en met en forme que le libellé (« dans 5 j », « octobre 2027 », couleurs). Les aperçus « Prochaine échéance » des formulaires (M4,
+n'en met en forme que le libellé (« dans 5 j », « octobre 2027 », couleurs). **Le backend seul décide des états, des ordres et des
+nombres de jours ; le frontend formate et traduit** (#514) : il affiche les listes dans l'ordre reçu (aucun tri), le `status` reçu
+(un libellé par état : `overdue`, `pending`, `up_to_date`, `to_fill`, `no_period`, `none` ; un état inconnu n'affiche aucun badge) et
+`daysUntilDue` pour « aujourd'hui / dans n j / en retard de n j » (la date `nextDueDate` ne sert qu'au mois et à l'année au-delà de
+60 jours). La page de démo publique, sans API, écrit ses états, jours et ordre en dur (`DemoData`, ADR-004 §4). Les aperçus « Prochaine échéance » des formulaires (M4,
 P06) appellent `POST /maintenances/preview`, qui passe par le même chemin que la création : sans écriture, pas de règle copiée.
 
 ---
