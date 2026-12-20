@@ -274,6 +274,15 @@ jobs:
           docker build -t api:latest -f src/HouseFlow.API/Dockerfile .
           docker build -t dbtools:latest dbtools
 
+      # #541: the images pushed to production must not run as root (UID of the user the image starts with).
+      - name: Check the images do not run as root
+        run: |
+          for image in api:latest dbtools:latest; do
+            uid=$(docker run --rm --entrypoint id "$image" -u)
+            echo "$image runs as UID $uid"
+            [ "$uid" != "0" ] || { echo "::error::$image runs as root (UID 0): add a USER instruction to its Dockerfile"; exit 1; }
+          done
+
       - name: Tag & push the images
         env:
           VERSION: ${{ steps.version.outputs.tag }}
