@@ -66,6 +66,7 @@ public class OAuthConnectController : ControllerBase
 
     [HttpGet("~/" + OpenIddictSetup.AuthorizationEndpoint)]
     [HttpPost("~/" + OpenIddictSetup.AuthorizationEndpoint)]
+    [AllowAnonymous] // signs the user in itself (login redirect, consent), see the class remarks
     [IgnoreAntiforgeryToken]
     public async Task<IActionResult> Authorize(CancellationToken cancellationToken)
     {
@@ -166,6 +167,7 @@ public class OAuthConnectController : ControllerBase
     // ------------------------------------------------------------------ token endpoint
 
     [HttpPost("~/" + OpenIddictSetup.TokenEndpoint)]
+    [AllowAnonymous] // the client authenticates with its code / refresh token + PKCE
     [IgnoreAntiforgeryToken]
     [Produces("application/json")]
     [EnableRateLimiting(RateLimitPolicies.Token)]
@@ -228,6 +230,7 @@ public class OAuthConnectController : ControllerBase
     /// redirect URIs restricted by <see cref="RedirectUriPolicy"/>, consent always explicit.
     /// </summary>
     [HttpPost("~/" + OpenIddictSetup.RegistrationEndpoint)]
+    [AllowAnonymous]
     [IgnoreAntiforgeryToken]
     [Consumes("application/json")]
     [Produces("application/json")]

@@ -103,6 +103,8 @@ Alignée sur la configuration d'un environnement non permanent de la racine Terr
 
 - **PostgreSQL par mot de passe et sans TLS** (`SSL Mode=Disable`) : réseau interne du projet, données
   pseudonymisées, durée bornée. La prod et la preprod gardent TLS + Entra.
+- **Hôtes acceptés** (`HttpEdge__AllowedHosts__0=api-<n>.pr.houseflow.cloud`, #542) : tout autre `Host` reçoit 400 ;
+  `/health` et `/alive` sont exemptés (le healthcheck sonde `localhost:8080`).
 - **Proxys de confiance** (`HttpEdge__TrustedProxyNetworks__0`, `HttpEdge__ForwardLimit=2`) : le sous-réseau du
   réseau `previews` (d'où l'API voit le Traefik de la LXC) et le Traefik du homelab ; deux sauts de
   `X-Forwarded-For` consommés. Ce qu'un client a lui-même mis dans l'en-tête, plus à gauche, n'est jamais

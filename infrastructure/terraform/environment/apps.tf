@@ -178,6 +178,16 @@ resource "azurerm_container_app" "api" {
           value = env.value
         }
       }
+      # Noms d'hôte acceptés par l'API (#542) : seul son FQDN public ; l'hôte par défaut *.azurecontainerapps.io
+      # n'est pas accepté (personne ne l'utilise). Les sondes /alive et /health sont exemptées du filtrage (elles
+      # envoient l'IP du pod en `Host`) : un hôte manquant donne des 400 visibles, jamais une boucle de redémarrage.
+      dynamic "env" {
+        for_each = local.api_fqdn != null ? { "0" = local.api_fqdn } : {}
+        content {
+          name  = "HttpEdge__AllowedHosts__${env.key}"
+          value = env.value
+        }
+      }
       # Hangfire ne tourne qu'en prod (l'unique instance permanente) : ailleurs
       # il ne ferait que polir PostgreSQL en fond pour un job de nettoyage qui
       # n'a rien à nettoyer sur une base éphémère (issue #218).

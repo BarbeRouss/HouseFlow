@@ -68,6 +68,7 @@ public class InvitationsController : InvitationsControllerBase
     /// Get invitation info by token (public - no auth required). With a JWT, also tells whether the
     /// caller is already a member of the house.
     /// </summary>
+    [AllowAnonymous]
     [ProducesResponseType(typeof(C.InvitationInfo), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public override async Task<ActionResult<C.InvitationInfo>> GetInvitationInfo(

@@ -427,7 +427,6 @@ Ces points ne sont **pas** des mesures en place. Ils sont suivis pour correction
 | Le frontend n'a ni CSP complète ni les en-têtes de durcissement usuels (`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`) | Défense en profondeur contre l'injection de script manquante ; les protections actuelles sont l'encodage automatique de Blazor et le jeton d'accès gardé en mémoire |
 | Les plafonds de limitation de débit par adresse IP sont en mémoire d'un processus (la limitation des échecs de connexion par compte, elle, est en base : #539) | Passer à plusieurs répliques multiplierait les plafonds par IP ; voir [la note d'architecture](../architecture/login-throttle-and-replicas.md) |
 | L'API s'exécute sous l'utilisateur `root` du conteneur | Durcissement de conteneur manquant |
-| Pas de politique d'autorisation par défaut (une route sans attribut serait publique) ; `AllowedHosts` non restreint | Compensé aujourd'hui par un test de complétude des routes et par l'ingress qui n'achemine que les noms d'hôte déclarés |
 | Paramètres du dépôt GitHub (approbation des workflows de forks, protection de `main`, secret scanning, portée des secrets) non lisibles pendant l'audit | **Non affirmés** ; vérification demandée à l'éditeur |
 
 Information des utilisateurs : la politique de confidentialité (§ sécurité) ne présente comme acquise aucune des mesures ci-dessus ; elle reste exacte et n'est pas modifiée (version inchangée).

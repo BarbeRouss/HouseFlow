@@ -286,7 +286,8 @@ builder.Services.AddAuthentication(options =>
         };
     });
 
-builder.Services.AddAuthorization();
+// Authenticated by default, public routes opt out explicitly (issue #542): see AuthorizationSetup.
+builder.Services.AddHouseFlowAuthorization();
 
 // OAuth 2.1 authorization server for third-party clients (Claude via MCP, issue #304): OpenIddict,
 // protocol endpoints under /connect and /.well-known, keys derived from the JWT key.
@@ -459,11 +460,11 @@ app.UseMiddleware<AuditContextMiddleware>();
 app.MapControllers();
 app.MapHouseFlowMcp();
 
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
 app.MapHealthChecks("/alive", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
     Predicate = c => c.Tags.Contains("live") // Only the liveness-tagged checks (hangfire, in production)
-});
+}).AllowAnonymous();
 
 app.Run();
 
