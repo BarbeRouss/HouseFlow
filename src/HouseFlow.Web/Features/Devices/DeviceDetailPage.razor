@@ -218,11 +218,9 @@
         var historyTask = Api.GetDeviceInterventionsAsync(DeviceId);
         var device = await deviceTask;
         var history = await historyTask;
-        var types = MaintenanceRowItem.Sort(device.Maintenances.Select(t => MaintenanceRowItem.From(t, device)));
-        var records = history.Interventions
-            .OrderByDescending(r => DateFormatter.ParseDate(r.Date) ?? DateOnly.MinValue)
-            .ThenByDescending(r => r.CreatedAt)
-            .ToList();
+        var types = device.Maintenances.Select(t => MaintenanceRowItem.From(t, device)).ToList();
+        // The API sends the history most recent first (GET /devices/{id}/interventions): no sort here.
+        var records = history.Interventions;
         _providers = MaintenanceActions.DistinctProviders(records);
         return new PageData(device, history, types, records, records.Sum(r => r.Cost ?? 0));
     }

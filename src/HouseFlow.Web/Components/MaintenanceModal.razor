@@ -241,7 +241,7 @@
     /// which the form does not know.
     /// </summary>
     private bool ShowsFirstDue =>
-        !_none && Fixed && (!IsEdit || (Item is { HasPeriod: false, LastInterventionDate: null }));
+        !_none && Fixed && (!IsEdit || (Item is { IntervalMonths: null, LastInterventionDate: null }));
 
     /// <summary>The API refused the preview of the schedule (400): said under the anchor field, not hidden (an outage stays silent).</summary>
     private bool PreviewRefused => ShowsFirstDue && _preview is { Loading: false, Invalid: true };
@@ -441,8 +441,8 @@
     private string? NextDueLabel()
     {
         if (!ShowsFirstDue || _preview?.First is not { } result) return null;
-        return result.NextDueDate is not null && DateFormatter.ParseDate(result.NextDueDate) is { } due
-            ? DateFormatter.Relative(due, ClientDate.Today, Locale, (k, a) => T(k, a))
+        return result is { NextDueDate: not null, DaysUntilDue: { } days }
+            ? DateFormatter.Relative(days, DateFormatter.ParseDate(result.NextDueDate), Locale, (k, a) => T(k, a))
             : null;
     }
 
@@ -485,7 +485,7 @@
         if (Item is { } item)
         {
             _name = item.Name;
-            if (!item.HasPeriod)
+            if (item.IntervalMonths is null)
             {
                 // Reopens on « Sans période »; the frequency behind it is the default, should the user pick a period.
                 _none = true;

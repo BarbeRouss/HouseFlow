@@ -26,6 +26,8 @@ public sealed record MaintenanceRowItem
     public string? HouseName { get; init; }
     public string? Status { get; init; }
     public string? NextDueDate { get; init; }
+    /// <summary>Days to <see cref="NextDueDate"/> as the API computes them (negative when late, 0 on the day); null without due date.</summary>
+    public int? DaysUntilDue { get; init; }
     public string? LastInterventionDate { get; init; }
     /// <summary>Calendar months between two due dates; null = « Sans période ».</summary>
     public int? IntervalMonths { get; init; } = 12;
@@ -40,15 +42,6 @@ public sealed record MaintenanceRowItem
 
     public bool IsFixedDate => IntervalRules.IsFixedDate(ScheduleMode);
 
-    /// <summary>False for « Sans période »: no due date, no status, never « En retard ».</summary>
-    public bool HasPeriod => IntervalRules.HasPeriod(IntervalMonths);
-
-    /// <summary>
-    /// « À renseigner »: a period but no due date, because there is no intervention yet to start from (the application never guesses
-    /// a date). No status either: a neutral badge stands where the status and the due date would be.
-    /// </summary>
-    public bool NeedsFirstIntervention => HasPeriod && string.IsNullOrWhiteSpace(NextDueDate);
-
     /// <summary>« Ajouter une intervention », M3 create / edit (owner, RW, tenant with the right).</summary>
     public bool CanLog { get; init; }
 
@@ -61,7 +54,8 @@ public sealed record MaintenanceRowItem
     /// <summary>Provider and cost fields in M3.</summary>
     public bool CanViewCosts { get; init; } = true;
 
-    public DueStatus? DueStatus => StatusRules.ForMaintenance(IntervalMonths, Status);
+    /// <summary>The state the API sent (overdue, pending, up_to_date, to_fill, no_period); null for an unknown value: no badge.</summary>
+    public DueStatus? DueStatus => StatusRules.FromApi(Status);
 
     /// <summary>P07 row: rights from the task's <see cref="DueDate.Capabilities"/> (none → read-only).</summary>
     public static MaintenanceRowItem From(DueDate t) => new()
@@ -74,6 +68,7 @@ public sealed record MaintenanceRowItem
         HouseName = t.HouseName,
         Status = t.Status,
         NextDueDate = t.NextDueDate,
+        DaysUntilDue = t.DaysUntilDue,
         LastInterventionDate = t.LastInterventionDate,
         IntervalMonths = t.IntervalMonths,
         ScheduleMode = t.ScheduleMode,
@@ -97,6 +92,7 @@ public sealed record MaintenanceRowItem
         HouseName = device.HouseName,
         Status = t.Status,
         NextDueDate = t.NextDueDate,
+        DaysUntilDue = t.DaysUntilDue,
         LastInterventionDate = t.LastInterventionDate,
         IntervalMonths = t.IntervalMonths,
         ScheduleMode = t.ScheduleMode,
@@ -109,11 +105,4 @@ public sealed record MaintenanceRowItem
         CanDelete = device.Capabilities.CanDelete,
         CanViewCosts = device.Capabilities.CanViewCosts,
     };
-
-    /// <summary>
-    /// List order of a device's maintenances: those with a due date first (soonest first, then by name); then the
-    /// « Sans période » ones — most recently done first, never recorded last, ties by name.
-    /// </summary>
-    public static List<MaintenanceRowItem> Sort(IEnumerable<MaintenanceRowItem> items) =>
-        MaintenanceOrder.Sort(items, i => i.IntervalMonths, i => i.NextDueDate, i => i.LastInterventionDate, i => i.Name);
 }

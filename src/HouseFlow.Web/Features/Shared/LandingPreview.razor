@@ -125,7 +125,7 @@
     private string Overdue => T("dashboard.overdueSubtitle", new { count = _demo.OverdueCount });
 
     /// <summary>« En retard de 8 j », « Dans 12 j »: capital at the start of the cell (specs/ux C3).</summary>
-    private string Due(MaintenanceRowItem row) => DueLabel(row.NextDueDate);
+    private string Due(MaintenanceRowItem row) => DueLabel(row.DaysUntilDue, row.NextDueDate);
 
     /// <summary>« Ajouter une intervention »: filled when overdue, outline otherwise (C3).</summary>
     private static string DoneClass(MaintenanceRowItem row) => row.DueStatus == DueStatus.Overdue

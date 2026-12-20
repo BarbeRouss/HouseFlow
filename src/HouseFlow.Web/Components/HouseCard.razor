@@ -7,7 +7,7 @@
   (UserRole ≠ Owner, decision 19), decorative `house` 60 px at 22 % top-right; body: name 17/600,
   « {ville} · {n} appareils » 14 muted, status pill + « x/y à jour ». Whole card clickable: the
   link sits on the name, stretched over the card (::after), focus ring on the card.
-  Grid (page): grid gap-4 sm:grid-cols-2 lg:grid-cols-3. Sort with HouseCard.Sort.
+  Grid (page): grid gap-4 sm:grid-cols-2 lg:grid-cols-3. Listed in the order the API sends.
   E2E: house-card, house-card-link, house-card-subtitle, house-card-fraction, house-shared.
 *@
 <article class="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-input has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring @Class"
@@ -42,16 +42,16 @@
             <p class="truncate text-sm text-muted-foreground" data-testid="house-card-subtitle">@Subtitle</p>
         </div>
         <div class="flex items-center justify-between gap-3">
-            @if (Status is { } status)
+            @if (Status is { } status && StatusRules.HasDueDate(status))
             {
                 <StatusBadge Status="status" />
                 <span class="whitespace-nowrap text-sm tabular-nums text-muted-foreground" data-testid="house-card-fraction">
                     @T("score.fraction", new { upToDate = House.UpToDateCount, total = House.UpToDateCount + House.PendingCount + House.OverdueCount })
                 </span>
             }
-            else
+            else if (Status is { } neutral)
             {
-                <span class="hf-pill" data-status="none" data-testid="house-card-no-status"><span class="hf-dot"></span>@T(House.ToFillCount > 0 ? "maintenance.toFill" : "houses.noMaintenance")</span>
+                <span class="hf-pill" data-status="none" data-testid="house-card-no-status"><span class="hf-dot"></span>@T(StatusRules.LabelKey(neutral))</span>
             }
         </div>
     </div>
@@ -77,12 +77,6 @@
     private int ChipCount => House.DeviceTypes.Count <= MaxChips + 1 ? House.DeviceTypes.Count : MaxChips;
     private IEnumerable<string> ShownTypes => House.DeviceTypes.Take(ChipCount);
     private int Hidden => House.DeviceTypes.Count - ChipCount;
-
-    /// <summary>C4 order shared by P07 and P08: status (En retard, À faire, À jour, none) then name.</summary>
-    public static List<HouseSummary> Sort(IEnumerable<HouseSummary> houses) => houses
-        .OrderBy(h => (int?)StatusRules.FromApi(h.Status) ?? int.MaxValue)
-        .ThenBy(h => h.Name, StringComparer.CurrentCultureIgnoreCase)
-        .ToList();
 
     /// <summary>« {ville} · {n} appareils » (address when no city, count alone when neither).</summary>
     private string Subtitle

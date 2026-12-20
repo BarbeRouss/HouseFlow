@@ -29,18 +29,21 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
     protected string FormatMonthYear(string? iso) =>
         DateFormatter.ParseDate(iso) is { } d ? DateFormatter.MonthYear(d, Loc.Locale) : iso ?? "";
 
-    /// <summary>R4 relative label against today (the user's date): "en retard de 24 j", "aujourd'hui", "dans 12 j", "mars 2027".</summary>
-    protected string RelativeDate(DateOnly due) =>
-        DateFormatter.Relative(due, ClientDate.Today, Loc.Locale, (k, a) => Loc.T(k, a));
-
-    protected string RelativeDate(string? iso) =>
-        DateFormatter.ParseDate(iso) is { } d ? RelativeDate(d) : iso ?? "";
+    /// <summary>
+    /// R4 relative label from the API's <c>daysUntilDue</c>: "en retard de 24 j", "aujourd'hui", "dans 12 j", and "mars 2027" beyond
+    /// 60 days (from <paramref name="nextDueDate"/>). The front end subtracts no date; without days (nothing from the API) the
+    /// absolute date is shown.
+    /// </summary>
+    protected string RelativeDate(int? daysUntilDue, string? nextDueDate) =>
+        daysUntilDue is { } days
+            ? DateFormatter.Relative(days, DateFormatter.ParseDate(nextDueDate), Loc.Locale, (k, a) => Loc.T(k, a))
+            : FormatDate(nextDueDate);
 
     /// <summary>
-    /// <see cref="RelativeDate(string?)"/> with a capital initial, for a due date opening its cell
+    /// <see cref="RelativeDate(int?, string?)"/> with a capital initial, for a due date opening its cell
     /// (specs/ux C3): « En retard de 8 j », « Dans 12 j », « Octobre 2026 ».
     /// </summary>
-    protected string DueLabel(string? iso) => Capitalize(RelativeDate(iso));
+    protected string DueLabel(int? daysUntilDue, string? nextDueDate) => Capitalize(RelativeDate(daysUntilDue, nextDueDate));
 
     /// <summary>Capital initial in the app locale (« octobre 2026 » → « Octobre 2026 »).</summary>
     protected string Capitalize(string text) => DateFormatter.Capitalize(text, Loc.Locale);

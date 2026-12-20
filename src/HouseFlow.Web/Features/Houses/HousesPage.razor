@@ -39,7 +39,7 @@
         </Empty>
         <ChildContent Context="list">
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" data-testid="houses-list">
-                @foreach (var house in HouseCard.Sort(list.Houses))
+                @foreach (var house in list.Houses)
                 {
                     <HouseCard @key="house.Id" House="house" />
                 }

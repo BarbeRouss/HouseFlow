@@ -99,7 +99,6 @@
     "add": "Add a house",
     "devicesCount": "{count, plural, one {{count} device} other {{count} devices}}",
     "shared": "Shared",
-    "noMaintenance": "No maintenance",
     "emptyTitle": "Add your house",
     "emptyText": "Pick your equipment, we work out the due dates.",
     "start": "Get started",
@@ -133,7 +132,6 @@
     }
   },
   "devices": {
-    "noPeriod": "No period",
     "title": "Devices",
     "house": "House",
     "types": {
@@ -145,7 +143,6 @@
     },
     "add": "Add a device",
     "empty": "No devices",
-    "noMaintenance": "No maintenance",
     "modalAddTitle": "New device",
     "modalEditTitle": "Edit device",
     "fieldType": "Type",
@@ -159,10 +156,8 @@
     "addShort": "Add"
   },
   "maintenance": {
-    "noPeriod": "No period",
     "lastDone": "Last: {date}",
     "neverRecorded": "Never recorded",
-    "toFill": "To fill in",
     "providerPlaceholder": "Company name",
     "providerHint": "Enter a company or business name, without personal contact details.",
     "notesSensitiveDataHint": "Do not enter sensitive data (health, etc.).",
@@ -570,7 +565,10 @@
   "status": {
     "overdue": "Overdue",
     "due": "Due soon",
-    "ok": "Up to date"
+    "ok": "Up to date",
+    "toFill": "To fill in",
+    "noPeriod": "No period",
+    "none": "No maintenance"
   },
   "dates": {
     "today": "today",

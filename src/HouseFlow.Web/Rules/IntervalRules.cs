@@ -13,9 +13,6 @@ public static class IntervalRules
     /// <summary>Upper bound of the interval accepted by the API (10 years).</summary>
     public const int MaxMonths = 120;
 
-    /// <summary>False for « Sans période »: nothing is due, nothing is overdue.</summary>
-    public static bool HasPeriod(int? intervalMonths) => intervalMonths is not null;
-
     /// <summary>True for the intervals of the frequency select (1 mois, 3 mois, 6 mois, 1 an, 2 ans); any other is « Autre ».</summary>
     public static bool IsPreset(int? intervalMonths) => intervalMonths is 1 or 3 or 6 or 12 or 24;
 

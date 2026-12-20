@@ -1,48 +1,66 @@
 using System.Globalization;
+using HouseFlow.Web.Api;
 
 namespace HouseFlow.Web.Rules;
 
-/// <summary>R1 maintenance status, as the API computes it. Order matters: lower = more urgent.</summary>
+/// <summary>
+/// State of a maintenance, a device, a house or the dashboard, as the API sends it (<c>MaintenanceStatus</c>): the backend alone
+/// decides it (ADR-004), the front end only maps it to a label and a colour.
+/// </summary>
 public enum DueStatus
 {
-    /// <summary>En retard: nextDueDate &lt; today.</summary>
+    /// <summary>En retard (<c>overdue</c>).</summary>
     Overdue = 0,
 
-    /// <summary>À faire: today ≤ nextDueDate ≤ today + 10 % of the period.</summary>
+    /// <summary>À faire (<c>pending</c>).</summary>
     Due = 1,
 
-    /// <summary>À jour: nextDueDate beyond the "À faire" window.</summary>
+    /// <summary>À jour (<c>up_to_date</c>).</summary>
     Ok = 2,
+
+    /// <summary>À renseigner (<c>to_fill</c>): a period, no intervention yet, so no due date.</summary>
+    ToFill = 3,
+
+    /// <summary>Sans période (<c>no_period</c>): no interval, so no due date.</summary>
+    NoPeriod = 4,
+
+    /// <summary>Aucun entretien (<c>none</c>): aggregated states only (device, house, dashboard without any maintenance).</summary>
+    None = 5,
 }
 
 /// <summary>
-/// R1 status as the API sends it (<c>overdue</c>, <c>pending</c>, <c>up_to_date</c>): the front end never computes a status or
-/// a due date (ADR-004), it only reads them and picks the label. The « À faire » window and « today » are the API's business.
+/// The API status read for display (<c>overdue</c>, <c>pending</c>, <c>up_to_date</c>, <c>to_fill</c>, <c>no_period</c>, <c>none</c>):
+/// the front end never computes a status, an order or a number of days (ADR-004), it only picks the label. One label per state.
 /// </summary>
 public static class StatusRules
 {
-    /// <summary>
-    /// Status of a maintenance row: the one the API sent. Null for a « Sans période » maintenance (no interval): it has no
-    /// status, whatever the API or a stale date says.
-    /// </summary>
-    public static DueStatus? ForMaintenance(int? intervalMonths, string? apiStatus) =>
-        intervalMonths is null ? null : FromApi(apiStatus);
-
-    /// <summary>Maps the API status strings (<c>overdue</c>, <c>pending</c>, <c>up_to_date</c>).</summary>
-    public static DueStatus? FromApi(string? status) => status?.Trim().ToLowerInvariant() switch
+    /// <summary>Maps the API status strings; an unknown value is never interpreted (null: no badge).</summary>
+    public static DueStatus? FromApi(string? status) => status switch
     {
-        "overdue" => DueStatus.Overdue,
-        "pending" or "due" => DueStatus.Due,
-        "up_to_date" or "uptodate" or "ok" => DueStatus.Ok,
+        MaintenanceStatus.Overdue => DueStatus.Overdue,
+        MaintenanceStatus.Pending => DueStatus.Due,
+        MaintenanceStatus.UpToDate => DueStatus.Ok,
+        MaintenanceStatus.ToFill => DueStatus.ToFill,
+        MaintenanceStatus.NoPeriod => DueStatus.NoPeriod,
+        MaintenanceStatus.None => DueStatus.None,
         _ => null,
     };
 
-    /// <summary>i18n key of the status label ("En retard", "À faire", "À jour").</summary>
+    /// <summary>
+    /// True for the states that carry a due date and count in « x/y à jour »; false for « À renseigner », « Sans période » and
+    /// « Aucun entretien », which have a neutral label instead.
+    /// </summary>
+    public static bool HasDueDate(DueStatus status) => status is DueStatus.Overdue or DueStatus.Due or DueStatus.Ok;
+
+    /// <summary>i18n key of the label of the state: one label per state.</summary>
     public static string LabelKey(DueStatus status) => status switch
     {
         DueStatus.Overdue => "status.overdue",
         DueStatus.Due => "status.due",
-        _ => "status.ok",
+        DueStatus.Ok => "status.ok",
+        DueStatus.ToFill => "status.toFill",
+        DueStatus.NoPeriod => "status.noPeriod",
+        _ => "status.none",
     };
 }
 
@@ -79,18 +97,19 @@ public static class DateFormatter
         string.IsNullOrEmpty(text) ? text : char.ToUpper(text[0], Culture(locale)) + text[1..];
 
     /// <summary>
-    /// R4 relative label for a due date. <paramref name="t"/> resolves the keys
-    /// <c>dates.today</c>, <c>dates.overdueBy</c> and <c>dates.inDays</c> (arg <c>count</c>).
+    /// R4 relative label of a due date, from the number of days the API sends (<c>daysUntilDue</c>: negative when late, 0 on the day):
+    /// the front end subtracts no date. <paramref name="t"/> resolves the keys <c>dates.today</c>, <c>dates.overdueBy</c> and
+    /// <c>dates.inDays</c> (arg <c>count</c>). Beyond the window the month and year of <paramref name="due"/> (the API's
+    /// <c>nextDueDate</c>) are used.
     /// </summary>
-    public static string Relative(DateOnly due, DateOnly today, string? locale, Func<string, object?, string> t)
+    public static string Relative(int daysUntilDue, DateOnly? due, string? locale, Func<string, object?, string> t)
     {
-        var days = due.DayNumber - today.DayNumber;
-        if (days == 0) return t("dates.today", null);
+        if (daysUntilDue == 0) return t("dates.today", null);
         // Decision 21: an overdue item is always "en retard de N j", however old.
-        if (days > RelativeWindowDays) return MonthYear(due, locale);
-        return days < 0
-            ? t("dates.overdueBy", new { count = -days })
-            : t("dates.inDays", new { count = days });
+        if (daysUntilDue > RelativeWindowDays && due is { } date) return MonthYear(date, locale);
+        return daysUntilDue < 0
+            ? t("dates.overdueBy", new { count = -daysUntilDue })
+            : t("dates.inDays", new { count = daysUntilDue });
     }
 
     /// <summary>
