@@ -47,7 +47,7 @@
         {
             try
             {
-                await Api.UpdateUserSettingsAsync(new UserSettings { Theme = Theme.Current, Language = newLocale });
+                await Api.UpdateUserSettingsAsync(new UserSettings { Theme = ContractValues.ToSettingsTheme(Theme.Current), Language = ContractValues.ToSettingsLanguage(newLocale) });
             }
             catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
             {

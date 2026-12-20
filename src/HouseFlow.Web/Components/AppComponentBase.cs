@@ -25,6 +25,9 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
 
     protected string FormatDate(DateOnly date) => DateFormatter.Absolute(date, Loc.Locale);
 
+    /// <summary>Absolute date of an instant sent by the API (UTC date-time): its UTC calendar day, as the ISO text gave it.</summary>
+    protected string FormatDate(DateTime instant) => FormatDate(DateOnly.FromDateTime(instant));
+
     /// <summary>Month + year "mars 2027" / "March 2027".</summary>
     protected string FormatMonthYear(string? iso) =>
         DateFormatter.ParseDate(iso) is { } d ? DateFormatter.MonthYear(d, Loc.Locale) : iso ?? "";

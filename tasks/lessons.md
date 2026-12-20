@@ -622,3 +622,14 @@ Même ordre d'idée : un Traefik < 3.6 ne se connecte pas à Docker 29 (« clien
 ### Une nouvelle route sous `/maintenances` casse les matchers E2E « includes('/maintenances') »
 **Contexte:** #479 (`POST /maintenances/preview`, appelé par M4 et P06 à chaque modification).
 **Leçon:** (1) Les `waitForResponse` / `page.on('request')` E2E qui filtrent sur `url().includes('/maintenances') && POST` captent aussi l'aperçu : viser `/devices/{id}/maintenances` par regex. (2) Un enum NSwag (`Up_to_date`) ne se sérialise pas avec la valeur du contrat (`up_to_date`) via `JsonStringEnumConverter` : pour une réponse dont l'enum a des valeurs en snake_case, garder un DTO écrit à la main avec un `string` (comme `MaintenanceWithStatusDto.Status`) et le prouver par un test de sérialisation. (3) Une valeur `description:` YAML contenant « : » doit être entre guillemets, sinon NSwag échoue sans message clair (« invalid mapping »).
+
+## 2026-12-20
+
+### Client NSwag du front : deux réglages que les tests d'erreur révèlent
+**Contexte:** #553 (client Blazor généré depuis `specs/openapi.yaml`).
+**Cause:** (1) pour une réponse **déclarée** dans le contrat (400, 401, 409, 429…), le client lit le corps en flux et laisse `GeneratedApiException.Response` vide : le `code` ProblemDetails et le `retryAfter` du corps sont perdus. (2) NSwag pose le convertisseur d'enum sur les **propriétés**, pas sur un enum utilisé comme élément de liste (`List<OAuthScope>` : « houses:read » ne se désérialise pas).
+**Leçon:** brancher les deux dans `Api/GeneratedClientSettings.cs` (`ReadResponseAsString = true`, convertisseur par enum d'élément de liste) et garder des tests qui passent par le client avec un `HttpMessageHandler` factice (erreur 429, liste d'enums) : un test qui n'appelle que le mapper ne les voit pas.
+
+### `git status -- 'src/*/Generated'` ne voit pas un dossier non suivi plus profond
+**Contexte:** #553 (le front génère dans `src/HouseFlow.Web/Api/Generated`, un niveau plus bas que le backend).
+**Leçon:** pour contrôler la dérive de tous les dossiers `Generated`, filtrer la sortie (`git status --porcelain --untracked-files=all -- src | grep '/Generated/'`) plutôt que de compter sur un pathspec à `*`.

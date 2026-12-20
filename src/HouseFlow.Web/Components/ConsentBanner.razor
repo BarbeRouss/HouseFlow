@@ -56,7 +56,7 @@
         _error = null;
         try
         {
-            await Api.RecordConsentAsync(new ConsentRequest(true, LegalConstants.PolicyVersion));
+            await Api.RecordConsentAsync(new ConsentRequest { Accepted = true, PolicyVersion = LegalConstants.PolicyVersion });
 
             // Reflète l'acceptation dans la session courante : la bannière disparaît sans rechargement.
             if (Tokens.User is { } user && !string.IsNullOrEmpty(Tokens.AccessToken))

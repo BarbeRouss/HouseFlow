@@ -37,8 +37,9 @@ COPY src/HouseFlow.WebHost/ HouseFlow.WebHost/
 COPY --from=css /web/wwwroot/css/app.css HouseFlow.Web/wwwroot/css/app.css
 # SkipTailwindCss: app.css comes from the `css` stage; the MSBuild target would otherwise re-run on the
 # mtime comparison (unreliable with the layer cache) and fail, the SDK image having no npm.
-RUN dotnet publish HouseFlow.Web/HouseFlow.Web.csproj -c Release -p:SkipTailwindCss=true -o /app/web
-RUN dotnet publish HouseFlow.WebHost/HouseFlow.WebHost.csproj -c Release -p:SkipTailwindCss=true -o /app/host
+# SkipNswagGeneration: the generated API client (Api/Generated/ApiClient.g.cs, #553) is committed, the image has no nswag tool.
+RUN dotnet publish HouseFlow.Web/HouseFlow.Web.csproj -c Release -p:SkipTailwindCss=true -p:SkipNswagGeneration=true -o /app/web
+RUN dotnet publish HouseFlow.WebHost/HouseFlow.WebHost.csproj -c Release -p:SkipTailwindCss=true -p:SkipNswagGeneration=true -o /app/host
 
 FROM runtime
 COPY --from=build /app/host .

@@ -74,8 +74,8 @@
     {
         var parts = new List<string>(3);
         if (app.RedirectHosts is { Count: > 0 } hosts) parts.Add(string.Join(", ", hosts));
-        if (OAuthScopes.Summary(app.Scopes) is { } scopes) parts.Add(T($"connectedApps.scopes.{scopes}"));
-        if (!string.IsNullOrEmpty(app.CreatedAt)) parts.Add(T("connectedApps.authorizedOn", new { date = FormatDate(app.CreatedAt) }));
+        if (OAuthScopes.Summary(app.Scopes.Wire()) is { } scopes) parts.Add(T($"connectedApps.scopes.{scopes}"));
+        parts.Add(T("connectedApps.authorizedOn", new { date = FormatDate(app.CreatedAt) }));
         return string.Join(" · ", parts);
     }
 

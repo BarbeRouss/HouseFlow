@@ -311,7 +311,7 @@ jobs:
           dotnet-version: "11.0.x"
 
       - name: Publish the Blazor frontend
-        run: dotnet publish src/HouseFlow.Web -c Release -o publish --nologo
+        run: dotnet publish src/HouseFlow.Web -c Release -o publish --nologo -p:SkipNswagGeneration=true
 
       - name: Upload the wwwroot
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

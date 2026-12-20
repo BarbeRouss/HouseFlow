@@ -62,7 +62,7 @@ else
                     <div class="hf-box" data-testid="admin-users">
                         @foreach (var user in page.Users)
                         {
-                            var isSelf = user.Id == Tokens.User?.Id;
+                            var isSelf = string.Equals(user.Id.ToString(), Tokens.User?.Id, StringComparison.OrdinalIgnoreCase);
                             var name = $"{user.FirstName} {user.LastName}".Trim();
                             <div class="flex items-center gap-3 border-b border-divider px-4 py-3 last:border-b-0" data-testid="admin-user-row" data-email="@user.Email">
                                 <Avatar Name="@name" Size="38" Decorative="true" />
