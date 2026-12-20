@@ -40,6 +40,12 @@ public class HouseFlowDbContext : DbContext, IApplicationDbContext, IDataProtect
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     /// <summary>
+    /// Failed-login counters per e-mail fingerprint (#539). Written by SQL only (<c>LoginThrottle</c>), never through
+    /// the change tracker, so never audited.
+    /// </summary>
+    public DbSet<LoginThrottle> LoginThrottles => Set<LoginThrottle>();
+
+    /// <summary>
     /// Shadow concurrency token of <see cref="RefreshToken"/>, mapped by Npgsql onto the
     /// PostgreSQL <c>xmin</c> system column (a <c>uint</c> row version).
     /// </summary>
@@ -227,6 +233,13 @@ public class HouseFlowDbContext : DbContext, IApplicationDbContext, IDataProtect
             entity.Property<uint>(RefreshTokenConcurrencyToken).IsRowVersion();
         });
 
+        // Per-account login throttle (#539): keyed by the HMAC of the normalized e-mail.
+        modelBuilder.Entity<LoginThrottle>(entity =>
+        {
+            entity.HasKey(e => e.KeyHash);
+            entity.Property(e => e.KeyHash).HasMaxLength(32);
+        });
+
         // ApiKey configuration
         modelBuilder.Entity<ApiKey>(entity =>
         {
@@ -320,7 +333,7 @@ public class HouseFlowDbContext : DbContext, IApplicationDbContext, IDataProtect
         {
             // Skip audit logs themselves and certain entity types
             // Data Protection keys are secrets (their XML holds the key material): never copied into the audit trail.
-            if (entry.Entity is AuditLog or DataProtectionKey || entry.State == EntityState.Detached || entry.State == EntityState.Unchanged)
+            if (entry.Entity is AuditLog or DataProtectionKey or LoginThrottle || entry.State == EntityState.Detached || entry.State == EntityState.Unchanged)
                 continue;
 
             // Handle audit trail properties

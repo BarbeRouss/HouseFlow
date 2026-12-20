@@ -370,6 +370,26 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("Invitations");
             });
 
+        modelBuilder.Entity("HouseFlow.Core.Entities.LoginThrottle", b =>
+            {
+                b.Property<byte[]>("KeyHash")
+                    .HasMaxLength(32)
+                    .HasColumnType("bytea");
+
+                b.Property<int>("FailureCount")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("LastFailureAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("LockedUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("KeyHash");
+
+                b.ToTable("LoginThrottles");
+            });
+
         modelBuilder.Entity("HouseFlow.Core.Entities.Maintenance", b =>
             {
                 b.Property<Guid>("Id")

@@ -62,9 +62,16 @@ namespace HouseFlow.API.Generated
         /// <remarks>
         /// Authentifie un utilisateur et retourne un token JWT. L'email ne tient compte ni de la
         /// <br/>casse ni des espaces autour (les adresses sont stockées en minuscules, sans espaces).
-        /// <br/>Limité à 5 requêtes par minute et par client, avec l'inscription (429). Efface le cookie
-        /// <br/>de session OAuth `oauthSession` d'une identité précédente dans ce navigateur (voir
-        /// <br/>`POST /oauth/session`).
+        /// <br/>Limité à 5 requêtes par minute et par client, avec l'inscription (429 `rate_limited`).
+        /// <br/>Limité aussi par compte : les 5 premiers échecs consécutifs sur une même adresse (qu'elle
+        /// <br/>corresponde ou non à un compte) reçoivent un 401 `invalid_credentials` ; le
+        /// <br/>5e déclenche un blocage de 1 minute, puis 2, 4, 8 et 15 minutes (plafond) à chaque nouvel
+        /// <br/>échec une fois le blocage levé. Pendant le blocage, toute tentative est refusée sans
+        /// <br/>vérifier le mot de passe, même correct : 429 `login_throttled` avec `Retry-After` (secondes
+        /// <br/>restantes), identique que l'adresse ait un compte ou non. Une tentative refusée ne prolonge
+        /// <br/>pas le blocage. Une connexion réussie, ou 24 h sans échec, remet le compteur à zéro.
+        /// <br/>Efface le cookie de session OAuth `oauthSession` d'une identité précédente dans ce
+        /// <br/>navigateur (voir `POST /oauth/session`).
         /// </remarks>
         /// <returns>Connexion réussie</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("auth/login", Name = "login")]

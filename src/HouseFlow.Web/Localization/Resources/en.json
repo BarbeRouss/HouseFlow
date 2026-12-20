@@ -37,6 +37,8 @@
     "showPassword": "Show password",
     "hidePassword": "Hide password",
     "invalidCredentials": "Incorrect email or password.",
+    "loginThrottled": "Too many attempts. Try again in {count, plural, one {{count} minute} other {{count} minutes}}.",
+    "loginThrottledNoDelay": "Too many attempts. Try again in a few minutes.",
     "accountRestricted": "Your account is temporarily suspended. To find out more, write to ",
     "accountRestrictedSuffix": ".",
     "createAccountLink": "Create an account",

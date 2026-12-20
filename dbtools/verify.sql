@@ -41,6 +41,8 @@ checks (name, n) AS (
     UNION ALL
     SELECT 'DataProtectionKeys', count(*) FROM "DataProtectionKeys"
     UNION ALL
+    SELECT 'LoginThrottles', count(*) FROM "LoginThrottles"
+    UNION ALL
     SELECT 'ApiKeys', count(*) FROM "ApiKeys"
     WHERE "UserId" NOT IN (SELECT "Id" FROM preserved_users)
     UNION ALL

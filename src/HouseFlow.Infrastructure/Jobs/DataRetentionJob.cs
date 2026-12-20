@@ -140,6 +140,16 @@ public class DataRetentionJob
         yield return ("delete revoked or expired OAuth tokens", ct => DeleteOAuthTokensAsync(now, ct));
         yield return ("delete revoked OAuth authorizations", ct => DeleteOAuthAuthorizationsAsync(now, ct));
         yield return ("delete unused OAuth clients", ct => DeleteUnusedOAuthClientsAsync(now, ct));
+
+        // 9. Compteurs d'échecs de connexion (#539) : 24 h sans échec (Art. 5(1)(e) ; sécurité, Art. 32).
+        //    Le blocage maximal dure 15 min : aucune ligne encore active n'est supprimée.
+        yield return ("delete stale login throttles", ct => DeleteLoginThrottlesAsync(now, ct));
+    }
+
+    private Task<int> DeleteLoginThrottlesAsync(DateTime now, CancellationToken ct)
+    {
+        var cutoff = now - LoginThrottlePolicy.ResetAfter;
+        return _context.LoginThrottles.Where(t => t.LastFailureAt < cutoff).ExecuteDeleteAsync(ct);
     }
 
     // ---------------------------------------------------------------- IP anonymization

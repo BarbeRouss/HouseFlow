@@ -869,6 +869,11 @@ public static class ApiErrorCodes
     /// on the boot or mid-session refresh it must NOT clear the session (only a 401 does).
     /// </summary>
     public const string RateLimited = "rate_limited";
+    /// <summary>
+    /// Login 429: too many consecutive failures on this e-mail (1 to 15 minutes lock-out), with
+    /// <see cref="ApiException.RetryAfter"/>. Same answer whether or not the e-mail has an account.
+    /// </summary>
+    public const string LoginThrottled = "login_throttled";
 }
 
 /// <summary>Error body: RFC 9457 ProblemDetails (+ <c>code</c>); legacy <c>{ error }</c> bodies still parse.</summary>

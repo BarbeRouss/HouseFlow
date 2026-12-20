@@ -32,6 +32,9 @@ public static class ErrorCodes
 
     /// <summary>429 from the request rate limiter (header Retry-After).</summary>
     public const string RateLimited = "rate_limited";
+
+    /// <summary>429 on login: too many consecutive failures on this e-mail (header Retry-After), whether or not it has an account.</summary>
+    public const string LoginThrottled = "login_throttled";
 }
 
 /// <summary>An exception carrying one of <see cref="ErrorCodes"/>.</summary>
