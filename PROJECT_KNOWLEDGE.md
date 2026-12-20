@@ -733,6 +733,12 @@ certification check, legal review of the policy/terms texts, backup-restore test
 exercise, and — before any sale — a geographic address plus CGV/withdrawal/payment processor/7-year
 accounting retention (`docs/gdpr/README.md` § 7).
 
+## Recent Changes (2026-12-20) — Conteneurs hors `root` (#541, F5 de #520, audit de sécurité)
+
+- `src/HouseFlow.API/Dockerfile` et `src/HouseFlow.WebHost/Dockerfile` : `USER $APP_UID` (utilisateur `app`, UID 1654, de l'image `aspnet`) ; `dbtools/Dockerfile` : `USER postgres` (UID 70). L'API n'écrit rien sur disque (journaux console / OTLP, clés Data Protection en base) ; si un chemin inscriptible devient nécessaire : `chown $APP_UID` dans le Dockerfile, jamais de retour à `root`.
+- Exception : le service `restore` de la preview homelab (`deploy/preview/compose.yaml`) garde `user: "0:0"`, car il lit puis supprime le dump 0600 de l'hôte. Les Container Apps Jobs (`dump` / `restore` Azure) tournent en `postgres` : à surveiller au prochain run Azure (non testable localement).
+- CI : `pr.yml` (job `docker-images`, API + frontend) et `pipeline.yml` (api + dbtools) échouent si `docker run --entrypoint id <image> -u` renvoie `0`. Constat 6.5 de l'audit marqué corrigé.
+
 ## Recent Changes (2026-12-20) — Outillage de génération et contrôle de dérive (#550, 1/5 de #549)
 
 - **Enums générés** : `[EnumMember]` de NSwag remplacé par `[JsonStringEnumMemberName]` après génération (target MSBuild + `scripts/generate-api.sh`) : un enum multi-mots sérialise la valeur du contrat (`up_to_date`), plus `Up_to_date`. Test `GeneratedEnumSerializationTests`. Aucun type généré à enum multi-mots n'était exposé : pas de changement de comportement HTTP.

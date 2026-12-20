@@ -314,6 +314,16 @@ jobs:
       - name: Build Frontend image (Blazor WASM + WebHost)
         run: docker build -t frontend:pr -f src/HouseFlow.WebHost/Dockerfile .
 
+      # #541: the images must not run as root. `id -u` is the UID of the user the image really starts with
+      # (USER instruction included), so the check goes red if a USER is removed.
+      - name: Check the images do not run as root (UID != 0)
+        run: |
+          for image in api:pr frontend:pr; do
+            uid=$(docker run --rm --entrypoint id "$image" -u)
+            echo "$image runs as UID $uid"
+            [ "$uid" != "0" ] || { echo "::error::$image runs as root (UID 0): add a USER instruction to its Dockerfile"; exit 1; }
+          done
+
       - name: Smoke test frontend image
         run: |
           docker run -d --rm --name frontend -p 3000:3000 -e API_BASE_URL=https://api.example.test frontend:pr
