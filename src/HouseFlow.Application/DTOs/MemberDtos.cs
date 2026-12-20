@@ -1,6 +1,7 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace HouseFlow.Application.DTOs;
+
+// UpdateMemberRoleRequestDto, UpdateMemberPermissionsRequestDto, CreateInvitationRequestDto → generated as
+// HouseFlow.Contracts.* (see ContractAliases.cs)
 
 public record HouseMemberDto(
     Guid Id,
@@ -12,16 +13,6 @@ public record HouseMemberDto(
     bool CanLogInterventions,
     bool CanViewCosts,
     DateTime CreatedAt // date the member joined the house
-);
-
-public record UpdateMemberRoleRequestDto(
-    [Required(ErrorMessage = "Role is required")]
-    string Role
-);
-
-public record UpdateMemberPermissionsRequestDto(
-    bool? CanLogInterventions,
-    bool? CanViewCosts
 );
 
 public record InvitationDto(
@@ -36,16 +27,6 @@ public record InvitationDto(
     DateTime CreatedAt,
     string? Email = null,
     bool IsExpired = false
-);
-
-public record CreateInvitationRequestDto(
-    [Required(ErrorMessage = "Role is required")]
-    string Role,
-
-    [Required(ErrorMessage = "Email is required")]
-    [EmailAddress(ErrorMessage = "Invalid email format")]
-    [StringLength(255, MinimumLength = 1, ErrorMessage = "Email cannot exceed 255 characters")]
-    string Email
 );
 
 /// <summary>Public view of an invitation (P04). <see cref="IsAlreadyMember"/> is null for anonymous callers.</summary>

@@ -99,9 +99,14 @@ public class RestRouteCompletenessTests
                 var classRoute = controller.GetCustomAttributes<RouteAttribute>(inherit: true).FirstOrDefault()?.Template;
                 return controller.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly)
                     .Where(m => m.GetCustomAttribute<NonActionAttribute>() == null)
-                    .SelectMany(m => m.GetCustomAttributes<HttpMethodAttribute>(inherit: true)
-                        .SelectMany(http => http.HttpMethods.Select(verb =>
-                            new RouteInfo(verb.ToUpperInvariant(), Normalize(Combine(classRoute, http.Template)), $"{controller.Name}.{m.Name}"))));
+                    .SelectMany(m =>
+                    {
+                        // An override of a generated base carries no attribute itself: the verb and the [Route] come from the abstract operation.
+                        var methodRoute = m.GetCustomAttributes<RouteAttribute>(inherit: true).FirstOrDefault()?.Template;
+                        return m.GetCustomAttributes<HttpMethodAttribute>(inherit: true)
+                            .SelectMany(http => http.HttpMethods.Select(verb =>
+                                new RouteInfo(verb.ToUpperInvariant(), Normalize(Combine(classRoute, http.Template ?? methodRoute)), $"{controller.Name}.{m.Name}")));
+                    });
             })
             .ToList();
 

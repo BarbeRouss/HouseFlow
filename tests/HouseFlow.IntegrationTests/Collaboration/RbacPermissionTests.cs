@@ -48,7 +48,7 @@ public class RbacPermissionTests
         var inviteeEmail = NewInviteeEmail();
         var createResponse = await ownerClient.PostAsJsonAsync(
             $"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto(role, inviteeEmail));
+            new CreateInvitationRequestDto(email: inviteeEmail, role: role));
         createResponse.StatusCode.Should().Be(HttpStatusCode.Created, $"Owner should be able to create {role} invitation");
         var invitation = await createResponse.Content.ReadAsJsonAsync<InvitationDto>();
 
@@ -768,7 +768,7 @@ public class RbacPermissionTests
         {
             var response = await ctx.OwnerClient.PostAsJsonAsync(
                 $"/api/v1/houses/{ctx.HouseId}/invitations",
-                new CreateInvitationRequestDto(role, NewInviteeEmail()));
+                new CreateInvitationRequestDto(email: NewInviteeEmail(), role: role));
             response.StatusCode.Should().Be(HttpStatusCode.Created, $"Owner should invite {role}");
         }
     }
@@ -781,7 +781,7 @@ public class RbacPermissionTests
 
         var response = await ctx.CollabRWClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", NewInviteeEmail()));
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "Tenant"));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         (await response.Content.ReadAsJsonAsync<InvitationDto>())!.Role.Should().Be("Tenant");
     }
@@ -795,7 +795,7 @@ public class RbacPermissionTests
         {
             var response = await ctx.CollabRWClient.PostAsJsonAsync(
                 $"/api/v1/houses/{ctx.HouseId}/invitations",
-                new CreateInvitationRequestDto(role, NewInviteeEmail()));
+                new CreateInvitationRequestDto(email: NewInviteeEmail(), role: role));
             response.StatusCode.Should().Be(HttpStatusCode.Forbidden, $"RW must not invite {role}");
             (await response.ReadErrorCodeAsync()).Should().Be("forbidden");
         }
@@ -806,9 +806,9 @@ public class RbacPermissionTests
     {
         var ctx = await SetupFullHouseAsync();
         (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/invitations",
-            new CreateInvitationRequestDto("CollaboratorRO", NewInviteeEmail()))).EnsureSuccessStatusCode();
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRO"))).EnsureSuccessStatusCode();
         (await ctx.OwnerClient.PostAsJsonAsync($"/api/v1/houses/{ctx.HouseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", NewInviteeEmail()))).EnsureSuccessStatusCode();
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "Tenant"))).EnsureSuccessStatusCode();
 
         var ownerList = await (await ctx.OwnerClient.GetAsync($"/api/v1/houses/{ctx.HouseId}/invitations"))
             .Content.ReadAsJsonAsync<InvitationDto[]>();
@@ -831,7 +831,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.CollabROClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", NewInviteeEmail()));
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "Tenant"));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -841,7 +841,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.TenantClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", NewInviteeEmail()));
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "Tenant"));
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
     }
 
@@ -851,7 +851,7 @@ public class RbacPermissionTests
         var ctx = await SetupFullHouseAsync();
         var response = await ctx.OwnerClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/invitations",
-            new CreateInvitationRequestDto("Owner", NewInviteeEmail()));
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "Owner"));
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 
@@ -950,7 +950,7 @@ public class RbacPermissionTests
 
         var response = await strangerClient.PostAsJsonAsync(
             $"/api/v1/houses/{ctx.HouseId}/invitations",
-            new CreateInvitationRequestDto("CollaboratorRW", NewInviteeEmail()));
+            new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRW"));
         response.StatusCode.Should().BeOneOf(HttpStatusCode.Forbidden, HttpStatusCode.NotFound);
     }
 

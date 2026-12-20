@@ -56,7 +56,7 @@ public class MemberTests
     {
         // Owner creates invitation
         var inviteeEmail = NewInviteeEmail();
-        var createRequest = new CreateInvitationRequestDto(role, inviteeEmail);
+        var createRequest = new CreateInvitationRequestDto(email: inviteeEmail, role: role);
         var createResponse = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", createRequest);
         var invitation = await createResponse.Content.ReadAsJsonAsync<InvitationDto>();
 
@@ -263,7 +263,7 @@ public class MemberTests
         var (memberClient, _) = await AddMemberToHouseAsync(ownerClient, houseId, "CollaboratorRW");
         var pendingEmail = NewInviteeEmail();
         (await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", pendingEmail))).EnsureSuccessStatusCode();
+            new CreateInvitationRequestDto(email: pendingEmail, role: "Tenant"))).EnsureSuccessStatusCode();
 
         var asMember = await memberClient.GetAsync("/api/v1/collaborators");
         var asStranger = await (await CreateAuthenticatedClientAsync()).GetAsync("/api/v1/collaborators");
@@ -296,7 +296,7 @@ public class MemberTests
         var (ownerClient, houseId) = await CreateAuthenticatedClientWithHouseAsync();
         var pendingEmail = NewInviteeEmail();
         (await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto("CollaboratorRW", pendingEmail))).EnsureSuccessStatusCode();
+            new CreateInvitationRequestDto(email: pendingEmail, role: "CollaboratorRW"))).EnsureSuccessStatusCode();
 
         var result = await (await ownerClient.GetAsync("/api/v1/collaborators")).Content.ReadAsJsonAsync<AllCollaboratorsResponseDto>();
 

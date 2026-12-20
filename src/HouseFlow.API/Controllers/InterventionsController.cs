@@ -1,14 +1,19 @@
 using System.Security.Claims;
+using HouseFlow.API.Generated;
+using HouseFlow.API.Mapping;
 using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using C = HouseFlow.Contracts;
 
 namespace HouseFlow.API.Controllers;
 
+// Verbs and routes come from the generated base (specs/openapi.yaml): never repeated here.
+// `today`: see HousesController.
 [ApiController]
 [Authorize]
-public class InterventionsController : ControllerBase
+public class InterventionsController : InterventionsControllerBase
 {
     private readonly IMaintenanceService _maintenanceService;
 
@@ -23,41 +28,43 @@ public class InterventionsController : ControllerBase
         return Guid.Parse(userIdClaim ?? throw new UnauthorizedAccessException());
     }
 
-    [HttpPost("api/v1/maintenances/{maintenanceId}/interventions")]
-    [ProducesResponseType(typeof(InterventionCreatedDto), StatusCodes.Status201Created)]
-    public async Task<IActionResult> CreateIntervention(Guid maintenanceId, [FromBody] CreateInterventionRequestDto request)
+    [ProducesResponseType(typeof(C.InterventionCreated), StatusCodes.Status201Created)]
+    public override async Task<ActionResult<C.InterventionCreated>> CreateIntervention(
+        [FromBody] CreateInterventionRequestDto body, Guid maintenanceId, [FromQuery] DateOnly? today = null,
+        CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var instance = await _maintenanceService.CreateInterventionAsync(maintenanceId, request, userId);
-        return CreatedAtAction(nameof(CreateIntervention), new { maintenanceId }, instance);
+        var instance = await _maintenanceService.CreateInterventionAsync(maintenanceId, body, userId);
+        return CreatedAtAction(nameof(CreateIntervention), new { maintenanceId }, instance.ToContract());
     }
 
     /// <summary>
     /// Modifier une instance d'entretien
     /// </summary>
-    [HttpPut("api/v1/interventions/{interventionId}")]
-    [ProducesResponseType(typeof(InterventionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.Intervention), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateIntervention(Guid interventionId, [FromBody] UpdateInterventionRequestDto request)
+    public override async Task<ActionResult<C.Intervention>> UpdateIntervention(
+        [FromBody] C.UpdateInterventionRequest body, Guid interventionId, [FromQuery] DateOnly? today = null,
+        CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var instance = await _maintenanceService.UpdateInterventionAsync(interventionId, request, userId);
+        var instance = await _maintenanceService.UpdateInterventionAsync(interventionId, body.ToApplication(), userId);
 
         if (instance == null)
         {
             return NotFound();
         }
 
-        return Ok(instance);
+        return Ok(instance.ToContract());
     }
 
     /// <summary>
     /// Supprimer une instance d'entretien
     /// </summary>
-    [HttpDelete("api/v1/interventions/{interventionId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteIntervention(Guid interventionId)
+    public override async Task<IActionResult> DeleteIntervention(
+        Guid interventionId, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var deleted = await _maintenanceService.DeleteInterventionAsync(interventionId, userId);
@@ -73,13 +80,13 @@ public class InterventionsController : ControllerBase
     /// <summary>
     /// Historique des entretiens d'un appareil
     /// </summary>
-    [HttpGet("api/v1/devices/{deviceId}/interventions")]
-    [ProducesResponseType(typeof(InterventionsResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.InterventionsResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetDeviceInterventions(Guid deviceId)
+    public override async Task<ActionResult<C.InterventionsResponse>> GetDeviceInterventions(
+        Guid deviceId, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var history = await _maintenanceService.GetDeviceInterventionsAsync(deviceId, userId);
-        return Ok(history);
+        return Ok(history.ToContract());
     }
 }

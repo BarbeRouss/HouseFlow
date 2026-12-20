@@ -60,12 +60,15 @@ public class ApiKeySecurityContractTests
         {
             if (method.GetCustomAttribute<NonActionAttribute>() != null) continue;
 
+            // An override of a generated base carries no attribute itself: the verb and the [Route] come from the abstract operation.
+            var methodRoute = method.GetCustomAttributes<RouteAttribute>(inherit: true).FirstOrDefault()?.Template;
+
             foreach (var http in method.GetCustomAttributes<HttpMethodAttribute>(inherit: true))
             {
                 foreach (var verb in http.HttpMethods)
                     yield return new Action(
                         verb.ToUpperInvariant(),
-                        Normalize(Combine(classRoute, http.Template)),
+                        Normalize(Combine(classRoute, http.Template ?? methodRoute)),
                         $"{controller.Name}.{method.Name}",
                         AcceptsApiKey(controller, method));
             }
