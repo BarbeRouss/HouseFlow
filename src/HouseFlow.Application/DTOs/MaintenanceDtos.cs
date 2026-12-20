@@ -178,12 +178,6 @@ public record DueDateDto(
     int? DaysUntilDue = null
 );
 
-public record DueDatesResponseDto(
-    IEnumerable<DueDateDto> DueDates,
-    int OverdueCount,
-    int PendingCount
-);
-
 /// <summary>Home page (P07): every task to handle + R3 counters + the next up-to-date task.</summary>
 public record DashboardDto(
     IEnumerable<DueDateDto> Tasks,

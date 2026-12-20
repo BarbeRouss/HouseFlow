@@ -334,8 +334,8 @@ public class NoPeriodTests
         dashboard.Tasks.Should().BeEmpty();
         dashboard.NextTask.Should().BeNull();
 
-        var upcoming = await client.GetFromJsonAsync<DueDatesResponseDto>("/api/v1/due-dates", JsonOptions);
-        upcoming!.DueDates.Should().BeEmpty();
+        var upcoming = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
+        upcoming!.Tasks.Should().BeEmpty();
     }
 
     [Fact]
@@ -369,7 +369,7 @@ public class NoPeriodTests
         dashboard!.TotalCount.Should().Be(2);
         dashboard.Tasks.Should().BeEmpty();
         dashboard.NextTask.Should().BeNull();
-        (await client.GetFromJsonAsync<DueDatesResponseDto>("/api/v1/due-dates", JsonOptions))!.DueDates.Should().BeEmpty();
+        (await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions))!.Tasks.Should().BeEmpty();
         // « À renseigner » is listed apart (#481); « Sans période » never is.
         dashboard.ToFill.Should().ContainSingle().Which.MaintenanceName.Should().Be("À renseigner");
     }

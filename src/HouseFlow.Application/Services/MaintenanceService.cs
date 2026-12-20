@@ -265,18 +265,6 @@ public class MaintenanceService : IMaintenanceService
         return true;
     }
 
-    public async Task<DueDatesResponseDto> GetDueDatesAsync(Guid userId, int? limit = null)
-    {
-        var all = await GetAllTasksAsync(userId);
-        var toHandle = all.Tasks.Where(IsToHandle).ToList();
-
-        var overdueCount = toHandle.Count(t => t.Status == MaintenanceStatuses.Overdue);
-        var pendingCount = toHandle.Count - overdueCount;
-        var result = limit.HasValue ? toHandle.Take(limit.Value).ToList() : toHandle;
-
-        return new DueDatesResponseDto(result, overdueCount, pendingCount);
-    }
-
     public async Task<DashboardDto> GetDashboardAsync(Guid userId)
     {
         // Status, counters (R3) and the total all come from the calculator's summary of every visible maintenance.

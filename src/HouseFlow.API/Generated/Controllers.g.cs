@@ -375,23 +375,6 @@ namespace HouseFlow.API.Generated
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("dashboard", Name = "getDashboard")]
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Dashboard>> GetDashboard([Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
-        /// <summary>
-        /// Liste des entretiens à venir (échéances)
-        /// </summary>
-        /// <remarks>
-        /// Retourne toutes les tâches d'entretien à faire (fenêtre de 10 % de la période) ou en retard
-        /// <br/>pour l'ensemble des maisons et appareils de l'utilisateur, triées par échéance
-        /// <br/>croissante (les retards d'abord). Préférer `GET /dashboard` pour l'accueil.
-        /// </remarks>
-        /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
-        /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
-        /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
-        /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
-        /// <param name="limit">Nombre maximum de tâches à retourner</param>
-        /// <returns>Liste des tâches à venir</returns>
-        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("due-dates", Name = "getDueDates")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<DueDatesResponse>> GetDueDates([Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, [Microsoft.AspNetCore.Mvc.FromQuery] int? limit = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
-
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NSwag", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]

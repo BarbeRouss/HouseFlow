@@ -80,37 +80,6 @@ public class MaintenanceController : ControllerBase
     }
 }
 
-[ApiController]
-[Route("api/v1/due-dates")]
-[Authorize]
-public class DueDatesController : ControllerBase
-{
-    private readonly IMaintenanceService _maintenanceService;
-
-    public DueDatesController(IMaintenanceService maintenanceService)
-    {
-        _maintenanceService = maintenanceService;
-    }
-
-    private Guid GetUserId()
-    {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        return Guid.Parse(userIdClaim ?? throw new UnauthorizedAccessException());
-    }
-
-    /// <summary>
-    /// Liste des tâches d'entretien à venir (pending et overdue)
-    /// </summary>
-    [HttpGet]
-    [ProducesResponseType(typeof(DueDatesResponseDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetDueDates([FromQuery] int? limit = null)
-    {
-        var userId = GetUserId();
-        var result = await _maintenanceService.GetDueDatesAsync(userId, limit);
-        return Ok(result);
-    }
-}
-
 /// <summary>Home page (P07): every task to handle + counters, across all houses the user can see.</summary>
 [ApiController]
 [Route("api/v1/dashboard")]

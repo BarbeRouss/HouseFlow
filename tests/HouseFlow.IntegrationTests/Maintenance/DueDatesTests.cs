@@ -52,25 +52,25 @@ public class DueDatesTests
     #region Get Upcoming Tasks Tests
 
     [Fact]
-    public async Task GetDueDates_NoMaintenances_ReturnsEmpty()
+    public async Task GetDashboard_NoMaintenances_ReturnsEmpty()
     {
         // Arrange
         var (client, _, _) = await CreateAuthenticatedClientWithDeviceAsync();
 
         // Act
-        var response = await client.GetAsync("/api/v1/due-dates");
+        var response = await client.GetAsync("/api/v1/dashboard");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        var result = await response.Content.ReadAsJsonAsync<DashboardDto>();
         result.Should().NotBeNull();
-        result!.DueDates.Should().BeEmpty();
+        result!.Tasks.Should().BeEmpty();
         result.OverdueCount.Should().Be(0);
         result.PendingCount.Should().Be(0);
     }
 
     [Fact]
-    public async Task GetDueDates_WithPendingMaintenance_ReturnsPendingTask()
+    public async Task GetDashboard_WithPendingMaintenance_ReturnsPendingTask()
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
@@ -80,24 +80,24 @@ public class DueDatesTests
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mtRequest);
 
         // Act
-        var response = await client.GetAsync("/api/v1/due-dates");
+        var response = await client.GetAsync("/api/v1/dashboard");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        var result = await response.Content.ReadAsJsonAsync<DashboardDto>();
         result.Should().NotBeNull();
-        result!.DueDates.Should().HaveCount(1);
+        result!.Tasks.Should().HaveCount(1);
         result.PendingCount.Should().Be(1);
         result.OverdueCount.Should().Be(0);
 
-        var task = result.DueDates.First();
+        var task = result.Tasks.First();
         task.MaintenanceName.Should().Be("Revision Annuelle");
         task.Status.Should().Be("pending");
         task.DeviceId.Should().Be(deviceId);
     }
 
     [Fact]
-    public async Task GetDueDates_WithUpToDateMaintenance_ReturnsEmpty()
+    public async Task GetDashboard_WithUpToDateMaintenance_ReturnsEmpty()
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
@@ -112,19 +112,19 @@ public class DueDatesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{mt!.Id}/interventions", logRequest);
 
         // Act
-        var response = await client.GetAsync("/api/v1/due-dates");
+        var response = await client.GetAsync("/api/v1/dashboard");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        var result = await response.Content.ReadAsJsonAsync<DashboardDto>();
         result.Should().NotBeNull();
-        result!.DueDates.Should().BeEmpty();
+        result!.Tasks.Should().BeEmpty();
         result.PendingCount.Should().Be(0);
         result.OverdueCount.Should().Be(0);
     }
 
     [Fact]
-    public async Task GetDueDates_WithOverdueMaintenance_ReturnsOverdueTask()
+    public async Task GetDashboard_WithOverdueMaintenance_ReturnsOverdueTask()
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
@@ -139,34 +139,34 @@ public class DueDatesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{mt!.Id}/interventions", logRequest);
 
         // Act
-        var response = await client.GetAsync("/api/v1/due-dates");
+        var response = await client.GetAsync("/api/v1/dashboard");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        var result = await response.Content.ReadAsJsonAsync<DashboardDto>();
         result.Should().NotBeNull();
-        result!.DueDates.Should().HaveCount(1);
+        result!.Tasks.Should().HaveCount(1);
         result.OverdueCount.Should().Be(1);
 
-        var task = result.DueDates.First();
+        var task = result.Tasks.First();
         task.Status.Should().Be("overdue");
     }
 
     [Fact]
-    public async Task GetDueDates_Unauthenticated_Returns401()
+    public async Task GetDashboard_Unauthenticated_Returns401()
     {
         // Arrange
         var client = CreateClient();
 
         // Act
-        var response = await client.GetAsync("/api/v1/due-dates");
+        var response = await client.GetAsync("/api/v1/dashboard");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
-    public async Task GetDueDates_IncludesHouseAndDeviceInfo()
+    public async Task GetDashboard_IncludesHouseAndDeviceInfo()
     {
         // Arrange
         var (client, houseId, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
@@ -176,12 +176,12 @@ public class DueDatesTests
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mtRequest);
 
         // Act
-        var response = await client.GetAsync("/api/v1/due-dates");
+        var response = await client.GetAsync("/api/v1/dashboard");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadAsJsonAsync<DueDatesResponseDto>();
-        var task = result!.DueDates.First();
+        var result = await response.Content.ReadAsJsonAsync<DashboardDto>();
+        var task = result!.Tasks.First();
 
         task.HouseId.Should().Be(houseId);
         task.DeviceId.Should().Be(deviceId);
@@ -190,7 +190,7 @@ public class DueDatesTests
     }
 
     [Fact]
-    public async Task GetDueDates_ReturnsTasksSortedByDueDate()
+    public async Task GetDashboard_ReturnsTasksSortedByDueDate()
     {
         // Arrange
         var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
@@ -214,16 +214,16 @@ public class DueDatesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{mt3!.Id}/interventions", log3);
 
         // Act
-        var response = await client.GetAsync("/api/v1/due-dates");
+        var response = await client.GetAsync("/api/v1/dashboard");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        var result = await response.Content.ReadAsJsonAsync<DashboardDto>();
         result.Should().NotBeNull();
-        result!.DueDates.Should().HaveCountGreaterThanOrEqualTo(2);
+        result!.Tasks.Should().HaveCountGreaterThanOrEqualTo(2);
 
         // R1 sorts every task by due date — overdue ones naturally come first.
-        var tasksList = result.DueDates.ToList();
+        var tasksList = result.Tasks.ToList();
         tasksList.Select(t => t.NextDueDate).Should().BeInAscendingOrder();
         tasksList[0].Status.Should().Be("overdue");
         tasksList[0].MaintenanceName.Should().Be("Nettoyage Mensuel");
@@ -235,36 +235,7 @@ public class DueDatesTests
     }
 
     [Fact]
-    public async Task GetDueDates_RespectsLimit()
-    {
-        // Arrange
-        var (client, _, deviceId) = await CreateAuthenticatedClientWithDeviceAsync();
-
-        // Create 3 maintenance types (all pending: due in 10 days, inside the 10 % window)
-        var mt1Request = new CreateMaintenanceRequestDto("Type A", 12, DueInTenDays(12));
-        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt1Request);
-
-        var mt2Request = new CreateMaintenanceRequestDto("Type B", 24, DueInTenDays(24));
-        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt2Request);
-
-        var mt3Request = new CreateMaintenanceRequestDto("Type C", 12, DueInTenDays(12));
-        await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", mt3Request);
-
-        // Act - request with limit=2
-        var response = await client.GetAsync("/api/v1/due-dates?limit=2");
-
-        // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var result = await response.Content.ReadAsJsonAsync<DueDatesResponseDto>();
-        result.Should().NotBeNull();
-        result!.DueDates.Should().HaveCount(2);
-
-        // Counts should reflect ALL tasks, not just the limited ones
-        result.PendingCount.Should().Be(3);
-    }
-
-    [Fact]
-    public async Task GetDueDates_OnlyReturnsUserTasks()
+    public async Task GetDashboard_OnlyReturnsUserTasks()
     {
         // Arrange - User 1 creates a device with maintenance type
         var (client1, _, deviceId1) = await CreateAuthenticatedClientWithDeviceAsync();
@@ -277,19 +248,19 @@ public class DueDatesTests
         await client2.PostAsJsonAsync($"/api/v1/devices/{deviceId2}/maintenances", mt2Request);
 
         // Act - User 1 fetches upcoming tasks
-        var response1 = await client1.GetAsync("/api/v1/due-dates");
-        var result1 = await response1.Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        var response1 = await client1.GetAsync("/api/v1/dashboard");
+        var result1 = await response1.Content.ReadAsJsonAsync<DashboardDto>();
 
         // Act - User 2 fetches upcoming tasks
-        var response2 = await client2.GetAsync("/api/v1/due-dates");
-        var result2 = await response2.Content.ReadAsJsonAsync<DueDatesResponseDto>();
+        var response2 = await client2.GetAsync("/api/v1/dashboard");
+        var result2 = await response2.Content.ReadAsJsonAsync<DashboardDto>();
 
         // Assert - Each user only sees their own tasks
-        result1!.DueDates.Should().HaveCount(1);
-        result1.DueDates.First().MaintenanceName.Should().Be("User1 Task");
+        result1!.Tasks.Should().HaveCount(1);
+        result1.Tasks.First().MaintenanceName.Should().Be("User1 Task");
 
-        result2!.DueDates.Should().HaveCount(1);
-        result2.DueDates.First().MaintenanceName.Should().Be("User2 Task");
+        result2!.Tasks.Should().HaveCount(1);
+        result2.Tasks.First().MaintenanceName.Should().Be("User2 Task");
     }
 
     #endregion
@@ -497,12 +468,11 @@ public class DueDatesTests
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("À renseigner", 12, null));
         await client.PostAsJsonAsync($"/api/v1/devices/{deviceId}/maintenances", TypeRequest("Datée", 12, DueInTenDays(12)));
 
-        var dueDates = await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>();
-        dueDates!.DueDates.Should().ContainSingle().Which.MaintenanceName.Should().Be("Datée");
-        dueDates.PendingCount.Should().Be(1);
-        dueDates.OverdueCount.Should().Be(0);
-
         var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
+        dashboard!.Tasks.Should().ContainSingle().Which.MaintenanceName.Should().Be("Datée");
+        dashboard.PendingCount.Should().Be(1);
+        dashboard.OverdueCount.Should().Be(0);
+
         dashboard!.Tasks.Should().ContainSingle().Which.MaintenanceName.Should().Be("Datée");
         dashboard.TotalCount.Should().Be(2, "every visible maintenance, « À renseigner » included");
         dashboard.PendingCount.Should().Be(1);
@@ -550,7 +520,6 @@ public class DueDatesTests
         dashboard!.Tasks.Should().BeEmpty();
         dashboard.TotalCount.Should().Be(1, "« À renseigner » is counted in the total");
         dashboard.NextTask.Should().BeNull();
-        (await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>())!.DueDates.Should().BeEmpty();
     }
 
     [Fact]
