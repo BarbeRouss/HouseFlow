@@ -34,14 +34,30 @@ var demoMode = Environment.GetEnvironmentVariable("DEMO_MODE") ?? "false";
 var hostWebPort = int.TryParse(Environment.GetEnvironmentVariable("HOST_WEB_PORT"), out var webPort) ? webPort : (int?)null;
 var hostApiPort = int.TryParse(Environment.GetEnvironmentVariable("HOST_API_PORT"), out var apiPort) ? apiPort : (int?)null;
 
-app.MapGet("/appsettings.json", (HttpRequest request) =>
-{
-    var resolvedApiBaseUrl = hostWebPort is not null && hostApiPort is not null && request.Host.Port == hostWebPort
+// Same resolution for the runtime config and for the connect-src of the security headers below.
+string ResolveApiBaseUrl(HttpRequest request) =>
+    hostWebPort is not null && hostApiPort is not null && request.Host.Port == hostWebPort
         ? $"{request.Scheme}://{request.Host.Host}:{hostApiPort}"
         : apiBaseUrl;
-    return Results.Json(new { ApiBaseUrl = resolvedApiBaseUrl, DemoMode = demoMode },
-        new JsonSerializerOptions { PropertyNamingPolicy = null });
+
+// Security headers (#537): the values come from staticwebapp.config.json, the file the Static Web App applies in Azure.
+// Registered BEFORE the static files and the fallback so they also sit on the index.html served for a deep route
+// (/fr/login). The config file is read by this host, not served by it (the Static Web App does not serve it either).
+var securityHeaders = SecurityHeaders.Load(app.Environment.WebRootFileProvider);
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.Equals("/" + SecurityHeaders.ConfigFile, StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    securityHeaders.Apply(context.Response, ResolveApiBaseUrl(context.Request));
+    await next();
 });
+
+app.MapGet("/appsettings.json", (HttpRequest request) =>
+    Results.Json(new { ApiBaseUrl = ResolveApiBaseUrl(request), DemoMode = demoMode },
+        new JsonSerializerOptions { PropertyNamingPolicy = null }));
 
 app.UseBlazorFrameworkFiles();
 app.UseStaticFiles();
