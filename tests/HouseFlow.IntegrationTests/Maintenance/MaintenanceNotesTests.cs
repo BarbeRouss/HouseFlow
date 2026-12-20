@@ -214,8 +214,8 @@ public class MaintenanceNotesTests
                 LastInterventionDate: Today.AddYears(-2), Notes: "Mémo de la tâche due"));
         var dueType = await due.Content.ReadAsJsonAsync<MaintenanceDto>();
 
-        var upcoming = await (await client.GetAsync("/api/v1/due-dates")).Content.ReadAsJsonAsync<DueDatesResponseDto>();
-        upcoming!.DueDates.Single(t => t.MaintenanceId == dueType!.Id).Notes.Should().Be("Mémo de la tâche due");
+        var upcoming = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
+        upcoming!.Tasks.Single(t => t.MaintenanceId == dueType!.Id).Notes.Should().Be("Mémo de la tâche due");
 
         var dashboard = await (await client.GetAsync("/api/v1/dashboard")).Content.ReadAsJsonAsync<DashboardDto>();
         dashboard!.Tasks.Single(t => t.MaintenanceId == dueType!.Id).Notes.Should().Be("Mémo de la tâche due");

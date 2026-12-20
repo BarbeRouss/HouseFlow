@@ -429,21 +429,17 @@ public class MaintenanceNoPeriodTests
     }
 
     [Fact]
-    public async Task DueDatesAndDashboard_IgnoreNoPeriodTypes()
+    public async Task Dashboard_IgnoresNoPeriodTypes()
     {
         var annual = await CreateAsync(12, name: "Chaudière");
         await LogAsync(annual.Id, _real.Today.AddYears(-2));
         await CreateAsync(null, name: "Piles");
         var service = CreateService();
 
-        var upcoming = await service.GetDueDatesAsync(_ownerId);
+        await CreateAsync(12, name: "À renseigner"); // a period but no intervention yet: no due date, so not a task
         var dashboard = await service.GetDashboardAsync(_ownerId);
 
-        await CreateAsync(12, name: "À renseigner"); // a period but no intervention yet: no due date, so not a task
-        upcoming = await service.GetDueDatesAsync(_ownerId);
-        dashboard = await service.GetDashboardAsync(_ownerId);
-
-        upcoming.DueDates.Select(t => t.MaintenanceId).Should().Equal(annual.Id);
+        dashboard.Tasks.Select(t => t.MaintenanceId).Should().Equal(annual.Id);
         dashboard.TotalCount.Should().Be(3, "the total counts every maintenance: overdue, « Sans période », « À renseigner »");
         dashboard.NoPeriodCount.Should().Be(1);
         dashboard.ToFillCount.Should().Be(1);

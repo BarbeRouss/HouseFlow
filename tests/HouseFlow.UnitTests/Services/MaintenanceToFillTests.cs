@@ -132,15 +132,15 @@ public class MaintenanceToFillTests
     }
 
     [Fact]
-    public async Task ToFill_NeverShowsAnotherUsersHouses_AndThe_DueDatesList_IgnoresIt()
+    public async Task ToFill_NeverShowsAnotherUsersHouses_AndThe_Tasks_IgnoreIt()
     {
         var device = await SeedDeviceAsync();
         await AddTypeAsync(device, "Entretien");
 
         var other = await CreateService().GetDashboardAsync(Guid.NewGuid());
-        var dueDates = await CreateService().GetDueDatesAsync(_ownerId);
+        var owner = await CreateService().GetDashboardAsync(_ownerId);
 
         other.ToFill.Should().BeEmpty();
-        dueDates.DueDates.Should().BeEmpty();
+        owner.Tasks.Should().BeEmpty();
     }
 }
