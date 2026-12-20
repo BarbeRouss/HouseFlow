@@ -1,5 +1,6 @@
 using System.Globalization;
 using HouseFlow.Web.Api;
+using HouseFlow.Web.Api.Generated;
 
 namespace HouseFlow.Web.Rules;
 
@@ -34,14 +35,14 @@ public enum DueStatus
 /// </summary>
 public static class StatusRules
 {
-    /// <summary>Maps the API status strings; an unknown value is never interpreted (null: no badge).</summary>
-    public static DueStatus? FromApi(string? status) => status switch
+    /// <summary>Maps the contract's <see cref="MaintenanceStatus"/>; a value out of the enum is never interpreted (null: no badge).</summary>
+    public static DueStatus? FromApi(MaintenanceStatus status) => status switch
     {
         MaintenanceStatus.Overdue => DueStatus.Overdue,
         MaintenanceStatus.Pending => DueStatus.Due,
-        MaintenanceStatus.UpToDate => DueStatus.Ok,
-        MaintenanceStatus.ToFill => DueStatus.ToFill,
-        MaintenanceStatus.NoPeriod => DueStatus.NoPeriod,
+        MaintenanceStatus.Up_to_date => DueStatus.Ok,
+        MaintenanceStatus.To_fill => DueStatus.ToFill,
+        MaintenanceStatus.No_period => DueStatus.NoPeriod,
         MaintenanceStatus.None => DueStatus.None,
         _ => null,
     };
@@ -110,21 +111,6 @@ public static class DateFormatter
         return daysUntilDue < 0
             ? t("dates.overdueBy", new { count = -daysUntilDue })
             : t("dates.inDays", new { count = daysUntilDue });
-    }
-
-    /// <summary>
-    /// Parses an API calendar day ("2026-10-08"). A date is a day without time zone: a value carrying a time
-    /// ("2026-10-08T00:00:00Z") is read by its date part, never converted. Machine format → invariant parsing
-    /// (display formatting is what R4 localizes). Null when missing or unreadable.
-    /// </summary>
-    public static DateOnly? ParseDate(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return null;
-        var s = value.Trim();
-
-        return s.Length >= 10 && DateOnly.TryParseExact(s[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d)
-            ? d
-            : null;
     }
 }
 

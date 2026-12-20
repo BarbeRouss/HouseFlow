@@ -25,7 +25,7 @@
                         Providers="@(Providers ?? _loadedProviders)"
                         OnSaved="OnRecordSaved" OnDeleted="OnRecordDeleted" />
 
-<MaintenanceModal Open="_typeOpen" OnClose="() => _typeOpen = false" Item="_typeItem" DeviceId="@_typeDeviceId" DeviceName="@_typeDeviceName"
+<MaintenanceModal Open="_typeOpen" OnClose="() => _typeOpen = false" Item="_typeItem" DeviceId="_typeDeviceId" DeviceName="@_typeDeviceName"
                       Suggestion="_typeSuggestion"
                       OnSaved="OnTypeSaved" />
 
@@ -55,7 +55,7 @@
 
     private bool _typeOpen;
     private MaintenanceRowItem? _typeItem;
-    private string? _typeDeviceId;
+    private Guid? _typeDeviceId;
     private string? _typeDeviceName;
     private DeviceCatalog.Entry? _typeSuggestion;
 
@@ -68,7 +68,7 @@
     private ToastMessage RecordedToast(Intervention created) =>
         new(T("toast.interventionRecorded"), Array.Empty<ToastAction>(), TestId: "toast-recorded",
             // The next due date is the API's (answer of the creation). « Sans période »: nothing is due next, so no « Prochain : … » line.
-            Detail: DateFormatter.ParseDate(created.MaintenanceNextDueDate) is { } next
+            Detail: created is InterventionCreated { MaintenanceNextDueDate: { } next }
                 ? T("toast.nextDue", new { date = DateFormatter.MonthYear(next, Locale) })
                 : null,
             Success: true);
@@ -95,7 +95,7 @@
         if (Providers is null) _ = LoadProvidersAsync(item.DeviceId);
     }
 
-    private async Task LoadProvidersAsync(string deviceId)
+    private async Task LoadProvidersAsync(Guid deviceId)
     {
         try
         {
@@ -112,7 +112,7 @@
 
     /// <summary>Distinct non-empty providers, most recent first.</summary>
     public static IReadOnlyList<string> DistinctProviders(IEnumerable<Intervention> records) =>
-        records.OrderByDescending(r => DateFormatter.ParseDate(r.Date) ?? DateOnly.MinValue)
+        records.OrderByDescending(r => r.Date)
             .Select(r => r.Provider?.Trim())
             .Where(p => !string.IsNullOrEmpty(p))
             .Select(p => p!)
@@ -170,7 +170,7 @@
     // ---------- M4 ----------
 
     /// <summary>P10 « Ajouter un entretien »; with a <paramref name="suggestion"/> (P10 empty state), M4 opens pre-filled from it.</summary>
-    public void OpenTypeCreate(string deviceId, string? deviceName = null, DeviceCatalog.Entry? suggestion = null)
+    public void OpenTypeCreate(Guid deviceId, string? deviceName = null, DeviceCatalog.Entry? suggestion = null)
     {
         _typeItem = null;
         _typeSuggestion = suggestion;
@@ -206,14 +206,14 @@
     }
 
     /// <summary>The type the API just returned, as the C3 row item M3 works on (the creator can log and edit it).</summary>
-    private MaintenanceRowItem ToRowItem(MaintenanceDto type) => new()
+    private MaintenanceRowItem ToRowItem(Maintenance type) => new()
     {
         TypeId = type.Id,
         Name = type.Name,
         DeviceId = type.DeviceId,
         DeviceName = _typeDeviceName ?? "",
         IntervalMonths = type.IntervalMonths,
-        ScheduleMode = type.ScheduleMode,
+        ScheduleMode = type.ScheduleMode.ToMode(),
         AnchorDay = type.AnchorDay,
         AnchorMonth = type.AnchorMonth,
         AnchorYear = type.AnchorYear,

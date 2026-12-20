@@ -154,7 +154,7 @@
     };
 
     /// <summary>« Sans période »: « Dernier : 8 oct. 2026 » / « Jamais enregistré » — never a due date, a delay or « en retard ».</summary>
-    private string LastDoneText => DateFormatter.ParseDate(Item.LastInterventionDate) is { } last
+    private string LastDoneText => Item.LastInterventionDate is { } last
         ? T("maintenance.lastDone", new { date = DateFormatter.Absolute(last, Locale) })
         : T("maintenance.neverRecorded");
     /// <summary>overdue | due | ok for a state with a due date; none for the neutral states (À renseigner, Sans période) and unknown values.</summary>

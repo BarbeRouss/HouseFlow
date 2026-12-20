@@ -2239,7 +2239,9 @@ components:
           maxLength: 200
           nullable: true
         colorKey:
-          $ref: '#/components/schemas/HouseColorKey'
+          allOf:
+            - $ref: '#/components/schemas/HouseColorKey'
+          nullable: true
 
     UpdateHouseRequest:
       type: object
@@ -2266,7 +2268,9 @@ components:
           maxLength: 200
           nullable: true
         colorKey:
-          $ref: '#/components/schemas/HouseColorKey'
+          allOf:
+            - $ref: '#/components/schemas/HouseColorKey'
+          nullable: true
 
     HouseColorKey:
       type: string

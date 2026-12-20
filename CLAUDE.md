@@ -27,6 +27,7 @@
   2. `dotnet build src/HouseFlow.Web` (build du frontend Blazor WebAssembly — compile aussi la CSS Tailwind via le target MSBuild `BuildTailwindCss`, plus besoin d'un `npm run build:css` séparé)
   2bis. `node --check src/HouseFlow.Web/wwwroot/js/*.js` (syntaxe des fichiers JS, aussi contrôlée par la CI dans `Web Checks (Blazor)`)
   3. `bash scripts/verify-e2e.sh` (E2E Playwright — démarre l'API + le frontend Blazor si nécessaire)
+- **Aucun DTO d'API écrit à la main** (backend comme front) : `specs/openapi.yaml` d'abord, `scripts/generate-api.sh`, le build impose le reste (voir Phase 2).
 - **Ne JAMAIS push sans avoir exécuté les 3 étapes.** Un hook PreToolUse bloque le push si l'étape 3 (E2E) n'a pas été faite dans la dernière minute.
 - Les tests E2E détectent des régressions invisibles aux tests unitaires (routing, intégration API, flows UI complets).
 - Passe TOUJOURS par le devcontainer pour ces étapes plutôt que d'installer/lancer les dépendances directement sur la machine — dépendances garanties cohérentes, aucun risque de conflit avec une autre feature en cours. Depuis une worktree : `scripts/feature-env.sh up <nom>` puis `scripts/feature-env.sh exec <nom> -- <commande>` pour chacune de ces étapes (voir section 7 et `.devcontainer/README.md`).
@@ -163,6 +164,13 @@ Quand l'utilisateur dit « implémente » ou « go », ou quand un agent de l'é
 2. Créer une branche nommée `feature/<n>-<sujet-en-kebab-case>`
    (ex. `feature/201-fix-login-redirect`) — `<n>` est le numéro de l'issue
 3. Exécuter critère par critère (TodoWrite pour le suivi en session)
+   - **API-first, aucun DTO d'API écrit à la main** (#554) : pour changer un endpoint, un champ ou un enum, modifier
+     `specs/openapi.yaml` d'abord, régénérer (`scripts/generate-api.sh`), puis laisser le build imposer le reste, côté
+     backend (`Application/Generated/Contracts.g.cs`, `API/Generated/Controllers.g.cs`) comme côté front
+     (`src/HouseFlow.Web/Api/Generated/ApiClient.g.cs`). Le job `api-codegen-drift` de la CI échoue si le code généré
+     diverge du contrat. Dans le front, `ApiService` délègue aux clients générés ; ce qui n'est pas le contrat
+     (`ApiException` dans `Api/ApiErrors.cs`, `DataExportFile` dans `Api/UiTypes.cs`, valeurs du fil dans
+     `Api/ContractValues.cs`) ne porte jamais le nom d'un type du contrat.
 4. Mettre à jour `PROJECT_KNOWLEDGE.md` à la fin
 5. PR avec `Closes #XX` dans la description — l'issue se ferme au merge
 6. Si le périmètre bouge en cours de route, **éditer l'issue** pour qu'elle reste vraie

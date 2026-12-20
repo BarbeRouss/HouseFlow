@@ -11,7 +11,7 @@
   E2E: house-card, house-card-link, house-card-subtitle, house-card-fraction, house-shared.
 *@
 <article class="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors hover:border-input has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-ring @Class"
-         data-testid="house-card" data-house-id="@House.Id" data-status="@House.Status" data-house-color="@House.ColorKey">
+         data-testid="house-card" data-house-id="@House.Id" data-status="@House.Status.Wire()" data-house-color="@House.ColorKey.Wire()">
     <div class="hf-house-banner relative flex h-[104px] items-end gap-1.5 p-3.5">
         <LucideIcon Name="house" Size="60" Class="pointer-events-none absolute right-3.5 top-2.5 opacity-[.22]" aria-hidden="true" />
         <div class="flex items-end gap-1.5" aria-hidden="true">
@@ -71,7 +71,7 @@
     private DueStatus? Status => StatusRules.FromApi(House.Status);
 
     /// <summary>Shared WITH me (I am not the owner) — decision 19.</summary>
-    private bool IsShared => !string.IsNullOrEmpty(House.UserRole) && House.UserRole != HouseRoles.Owner;
+    private bool IsShared => !string.IsNullOrEmpty(House.UserRole) && House.UserRole != HouseRole.Owner.Wire();
 
     // With exactly MaxChips + 1 devices a « +1 » chip would take the last chip's place: show them all.
     private int ChipCount => House.DeviceTypes.Count <= MaxChips + 1 ? House.DeviceTypes.Count : MaxChips;
