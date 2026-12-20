@@ -43,4 +43,7 @@ RUN dotnet publish HouseFlow.WebHost/HouseFlow.WebHost.csproj -c Release -p:Skip
 FROM runtime
 COPY --from=build /app/host .
 COPY --from=build /app/web/wwwroot ./wwwroot
+# Unprivileged user of the aspnet image (UID 1654, $APP_UID), as for the API (#541). The host only reads its files;
+# port 3000 is above 1024.
+USER $APP_UID
 ENTRYPOINT ["dotnet", "HouseFlow.WebHost.dll"]

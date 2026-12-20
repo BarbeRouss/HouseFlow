@@ -739,6 +739,12 @@ Migration `AddApiKeyExpiresAt` (colonne `ApiKeys.ExpiresAt` nullable, clés exis
 - **Front (P11 « Clés API »)** : groupe radio « Expiration » (30 jours / 90 jours / 1 an présélectionné / Jamais, remis à « 1 an » à l'annulation et après création) ; ligne de clé « Expire le … » / « N'expire jamais » ; clé expirée = badge « Expirée le … » (`late`), toujours révocable ; `MaxKeys` compare le nombre de clés non expirées (affichage seulement, le serveur reste l'autorité) ; le bloc « clé créée » rappelle l'expiration. Dates en heure locale du navigateur.
 - **Tests** : unitaires `ApiKeyExpiryTests` (horloge contrôlée), intégration `ApiKeyExpiryTests` (401 identique à une clé inconnue, liste, limite, purge dans `DataRetentionJobTests`), E2E (création « 1 an » et « Jamais »).
 
+## Recent Changes (2026-12-20) — Conteneurs hors `root` (#541, F5 de #520, audit de sécurité)
+
+- `src/HouseFlow.API/Dockerfile` et `src/HouseFlow.WebHost/Dockerfile` : `USER $APP_UID` (utilisateur `app`, UID 1654, de l'image `aspnet`) ; `dbtools/Dockerfile` : `USER postgres` (UID 70). L'API n'écrit rien sur disque (journaux console / OTLP, clés Data Protection en base) ; si un chemin inscriptible devient nécessaire : `chown $APP_UID` dans le Dockerfile, jamais de retour à `root`.
+- Exception : le service `restore` de la preview homelab (`deploy/preview/compose.yaml`) garde `user: "0:0"`, car il lit puis supprime le dump 0600 de l'hôte. Les Container Apps Jobs (`dump` / `restore` Azure) tournent en `postgres` : à surveiller au prochain run Azure (non testable localement).
+- CI : `pr.yml` (job `docker-images`, API + frontend) et `pipeline.yml` (api + dbtools) échouent si `docker run --entrypoint id <image> -u` renvoie `0`. Constat 6.5 de l'audit marqué corrigé.
+
 ## Recent Changes (2026-12-20) — CSP et en-têtes de sécurité du front (#537, correctif F1 de l'audit #531, sous-issue de #520)
 
 - **Source unique des valeurs** : `globalHeaders` de `src/HouseFlow.Web/wwwroot/staticwebapp.config.json`. Ajouts :

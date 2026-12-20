@@ -31,4 +31,9 @@ RUN dotnet publish HouseFlow.API/HouseFlow.API.csproj -c Release -o /app/publish
 
 FROM runtime
 COPY --from=build /app/publish .
+# Unprivileged user of the aspnet image (UID 1654, $APP_UID): a remote code execution in the API does not give root
+# in the container (#541). The files stay owned by root and read-only for it: the API cannot rewrite its binaries.
+# It writes nothing to disk (logs: console / OTLP, Data Protection keys: database). If a writable path ever becomes
+# necessary, create it above with `chown $APP_UID`, never go back to root. Port 8080 is above 1024.
+USER $APP_UID
 ENTRYPOINT ["dotnet", "HouseFlow.API.dll"]
