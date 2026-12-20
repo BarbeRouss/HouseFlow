@@ -1,20 +1,46 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Generate backend code from OpenAPI spec using NSwag
-# Usage: ./scripts/generate-api.sh
+# Regenerate every backend file derived from specs/openapi.yaml with NSwag, then post-process the enums.
+# Usage: ./scripts/generate-api.sh   (needs `dotnet tool restore` once)
+#
+# The generated files (src/*/Generated/*.g.cs) are COMMITTED: the API Docker image has no nswag tool and publishes
+# with -p:SkipNswagGeneration=true. The api-codegen-drift job of .github/workflows/pr.yml runs this script and fails
+# when the result differs from what is committed, so the contract and the generated code cannot drift apart.
+#
+# The MSBuild targets (GenerateContracts / GenerateControllers) run the same nswag configuration and the same
+# post-processing; keep the regular expression below identical to the one of the PostProcessGeneratedEnums task.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 
 cd "$ROOT_DIR"
 
-echo "Generating DTOs from OpenAPI spec..."
-dotnet nswag run nswag-dtos.json
+# NSwag writes [EnumMember(Value = @"up_to_date")], which System.Text.Json ignores (it would write "Up_to_date").
+# Replace it with the attribute System.Text.Json honours (.NET 9+).
+postprocess_enums() {
+  local file="$1" tmp
+  tmp="$(mktemp)"
+  sed -E 's/System\.Runtime\.Serialization\.EnumMember\(Value = @"([^"]*)"\)/System.Text.Json.Serialization.JsonStringEnumMemberName("\1")/g' "$file" > "$tmp"
+  cat "$tmp" > "$file"
+  rm -f "$tmp"
+}
 
-echo "Generating controller bases from OpenAPI spec..."
-dotnet nswag run nswag-controllers.json
+shopt -s nullglob
+configs=(nswag-*.json)
+if [ "${#configs[@]}" -eq 0 ]; then
+  echo "No nswag-*.json found in $ROOT_DIR" >&2
+  exit 1
+fi
+
+for config in "${configs[@]}"; do
+  echo "Generating from $config..."
+  dotnet nswag run "$config"
+  # Every output declared by the configuration ("output": "<path>" ; "output": null is the in-memory document).
+  while IFS= read -r output; do
+    echo "  post-processing $output"
+    postprocess_enums "$output"
+  done < <(grep -oE '"output": *"[^"]+"' "$config" | sed -E 's/.*: *"([^"]+)"/\1/')
+done
 
 echo "Code generation complete."
-echo "  - DTOs:        src/HouseFlow.Application/Generated/Contracts.g.cs"
-echo "  - Controllers: src/HouseFlow.API/Generated/Controllers.g.cs"

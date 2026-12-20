@@ -512,6 +512,41 @@ jobs:
         run: bash scripts/ci/check-self-hosted-guard.sh
 
   # ============================================================================
+  # Generated code drift (#550): src/*/Generated/*.g.cs are committed (the API Docker image has no nswag tool),
+  # so nothing else proves they match specs/openapi.yaml. Regenerates them with the script a developer runs
+  # locally, and fails on any difference. No build: it only needs the nswag tool.
+  # ============================================================================
+  api-codegen-drift:
+    name: API Codegen Drift
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Restore dotnet tools
+        run: dotnet tool restore
+
+      - name: Regenerate the code from specs/openapi.yaml
+        run: bash scripts/generate-api.sh
+
+      - name: The committed generated files match the contract
+        run: |
+          # `status` also catches a generated file that is not committed yet.
+          if [ -n "$(git status --porcelain -- 'src/*/Generated')" ]; then
+            echo "::error::The generated files (src/*/Generated/*.g.cs) do not match specs/openapi.yaml and the nswag-*.json configurations. Run 'bash scripts/generate-api.sh' and commit the result."
+            git status --short -- 'src/*/Generated'
+            git diff --stat -- 'src/*/Generated'
+            exit 1
+          fi
+
+  # ============================================================================
   # API contract (#425, ADR-003): a PR that breaks the public contract (specs/openapi.yaml, `x-internal`
   # operations excluded) must raise `info.version` as the versioning policy asks. Reads two YAML files:
   # no build. The test runs first and proves that the check refuses each faulty case.

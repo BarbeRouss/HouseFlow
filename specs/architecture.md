@@ -105,6 +105,14 @@ contrôleurs en sont générés par NSwag (`nswag-dtos.json`, `nswag-controllers
 d'endpoints recopiée dans un document deviendrait fausse en silence — c'était le cas de celle qui
 figurait ici, restée sur `/api/...` alors que l'API est versionnée `/api/v1/...`.
 
+Chaîne de génération : `scripts/generate-api.sh` (et les cibles MSBuild `GenerateContracts` / `GenerateControllers`)
+produit `src/HouseFlow.Application/Generated/Contracts.g.cs` et `src/HouseFlow.API/Generated/Controllers.g.cs`,
+puis réécrit les `[EnumMember(Value = "x")]` de NSwag en `[JsonStringEnumMemberName("x")]` (System.Text.Json
+ignore `EnumMember` et écrirait `Up_to_date` au lieu de `up_to_date`). Les fichiers générés sont **commités** :
+l'image Docker de l'API n'embarque pas l'outil nswag et publie avec `SkipNswagGeneration=true`. Le job
+`api-codegen-drift` de la CI régénère tout et échoue sur la moindre différence : le contrat et le code généré ne
+peuvent pas diverger. Un contrôleur concret par base générée (`XxxController` pour `XxxControllerBase`).
+
 ---
 
 ## Modèle d'autorisation (RBAC)
@@ -157,7 +165,7 @@ Ce que OAuth ne couvre pas : une fois `houses:write` accordé, le client agit av
 
 Configuration (section `OAuth`, tout optionnel) : `WebBaseUrl` (défaut : première origine de `CORS__ORIGINS`),
 `Issuer` et `Resources` (défaut : hôte de la requête — à fixer en production), durées. Implémentation :
-`src/HouseFlow.API/OAuth/`, `Controllers/OAuthConnectController.cs`, `Controllers/OAuthAuthorizationsController.cs`,
+`src/HouseFlow.API/OAuth/`, `Controllers/OAuthConnectController.cs`, `Controllers/OAuthController.cs`,
 `src/HouseFlow.Application/OAuth/`, écrans `src/HouseFlow.Web/Features/OAuth/`, tests `tests/HouseFlow.IntegrationTests/OAuth/`.
 ### Client ID Metadata Documents (CIMD, issue #308)
 
