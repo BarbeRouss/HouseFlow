@@ -34,17 +34,56 @@ var demoMode = Environment.GetEnvironmentVariable("DEMO_MODE") ?? "false";
 var hostWebPort = int.TryParse(Environment.GetEnvironmentVariable("HOST_WEB_PORT"), out var webPort) ? webPort : (int?)null;
 var hostApiPort = int.TryParse(Environment.GetEnvironmentVariable("HOST_API_PORT"), out var apiPort) ? apiPort : (int?)null;
 
-app.MapGet("/appsettings.json", (HttpRequest request) =>
-{
-    var resolvedApiBaseUrl = hostWebPort is not null && hostApiPort is not null && request.Host.Port == hostWebPort
+// Same resolution for the runtime config and for the connect-src of the security headers below.
+string ResolveApiBaseUrl(HttpRequest request) =>
+    hostWebPort is not null && hostApiPort is not null && request.Host.Port == hostWebPort
         ? $"{request.Scheme}://{request.Host.Host}:{hostApiPort}"
         : apiBaseUrl;
-    return Results.Json(new { ApiBaseUrl = resolvedApiBaseUrl, DemoMode = demoMode },
-        new JsonSerializerOptions { PropertyNamingPolicy = null });
+
+// Security headers (#537): the values come from staticwebapp.config.json, the file the Static Web App applies in Azure.
+// Registered BEFORE the static files and the fallback so they also sit on the index.html served for a deep route
+// (/fr/login). The config file is read by this host, not served by it (the Static Web App does not serve it either).
+var securityHeaders = SecurityHeaders.Load(app.Environment.WebRootFileProvider);
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.Equals("/" + SecurityHeaders.ConfigFile, StringComparison.OrdinalIgnoreCase))
+    {
+        context.Response.StatusCode = StatusCodes.Status404NotFound;
+        return;
+    }
+    securityHeaders.Apply(context.Response, ResolveApiBaseUrl(context.Request));
+    await next();
 });
 
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+// A terminal middleware rather than app.MapGet: in development MapStaticAssets maps the appsettings.json file of
+// HouseFlow.Web on the same route, and the file would win over the endpoint. Here nothing can.
+app.Use(async (context, next) =>
+{
+    if (HttpMethods.IsGet(context.Request.Method)
+        && context.Request.Path.Equals("/appsettings.json", StringComparison.OrdinalIgnoreCase))
+    {
+        await Results.Json(new { ApiBaseUrl = ResolveApiBaseUrl(context.Request), DemoMode = demoMode },
+            new JsonSerializerOptions { PropertyNamingPolicy = null }).ExecuteAsync(context);
+        return;
+    }
+    await next();
+});
+
+if (app.Environment.IsDevelopment())
+{
+    // Static web assets manifest mode (dev-web.sh, E2E CI): the fingerprinted name of blazor.webassembly.js
+    // (the one index.html references) is only an endpoint of the manifest, not a file the file provider
+    // resolves, so UseStaticFiles answers 404. MapStaticAssets serves every manifest endpoint, fingerprinted
+    // or not. It replaces UseBlazorFrameworkFiles here: that one is a branch whose terminal delegate throws as
+    // soon as an endpoint is matched.
+    app.MapStaticAssets();
+}
+else
+{
+    // Published image: the WASM output sits physically in wwwroot.
+    app.UseBlazorFrameworkFiles();
+    app.UseStaticFiles();
+}
 app.MapFallbackToFile("index.html");
 
 app.Run();

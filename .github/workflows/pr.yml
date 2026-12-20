@@ -320,12 +320,28 @@ jobs:
           for i in $(seq 1 20); do curl -sf http://localhost:3000/ >/dev/null && break; sleep 2; done
           curl -sf http://localhost:3000/ | grep -q '<script type="importmap">{' || { echo "::error::index.html placeholders not resolved"; docker logs frontend; exit 1; }
           curl -sf http://localhost:3000/appsettings.json | grep -q '"ApiBaseUrl":"https://api.example.test"' || { echo "::error::/appsettings.json does not reflect API_BASE_URL"; exit 1; }
+          # Security headers (#537): sent on the document AND on the index.html fallback of a deep route, with the API
+          # origin of the environment and the hash of the import map actually served. The reference hash is computed with
+          # openssl, independently of the C# of the host.
+          for path in / /fr/login; do
+            headers=$(curl -sfD - -o /dev/null "http://localhost:3000$path")
+            echo "$headers" | grep -qi '^content-security-policy-report-only: ' || { echo "::error::no Content-Security-Policy-Report-Only on $path"; echo "$headers"; exit 1; }
+            echo "$headers" | grep -qi '^content-security-policy: frame-ancestors' || { echo "::error::no enforced frame-ancestors on $path"; exit 1; }
+            echo "$headers" | grep -qi '^x-content-type-options: nosniff' || { echo "::error::no nosniff on $path"; exit 1; }
+            echo "$headers" | grep -qi '^referrer-policy: strict-origin-when-cross-origin' || { echo "::error::no Referrer-Policy on $path"; exit 1; }
+            echo "$headers" | grep -qi '^permissions-policy: ' || { echo "::error::no Permissions-Policy on $path"; exit 1; }
+            [ "$(echo "$headers" | grep -ci '^content-security-policy-report-only: ')" = 1 ] || { echo "::error::Report-Only header duplicated on $path"; exit 1; }
+            echo "$headers" | grep -i '^content-security-policy-report-only: ' | grep -q "connect-src 'self' https://api.example.test " || { echo "::error::API origin missing from connect-src on $path"; echo "$headers"; exit 1; }
+            expected=$(curl -sf "http://localhost:3000$path" | python3 -c "import re,sys; sys.stdout.buffer.write(re.search(rb'<script type=\"importmap\">(.*?)</script>', sys.stdin.buffer.read(), re.S).group(1))" | openssl dgst -sha256 -binary | base64)
+            echo "$headers" | grep -i '^content-security-policy-report-only: ' | grep -qF "'sha256-$expected'" || { echo "::error::import map hash 'sha256-$expected' missing from script-src on $path"; echo "$headers"; exit 1; }
+          done
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:3000/staticwebapp.config.json)" = 404 ] || { echo "::error::staticwebapp.config.json must not be served"; exit 1; }
           docker stop frontend
 
   # ============================================================================
-  # E2E Tests (Playwright) — API + Blazor WASM dev server as direct processes
-  # (mirrors scripts/verify-e2e.sh; the WASM dev server serves _framework, which
-  # the thin WebHost used by Aspire does not in a plain `dotnet run`).
+  # E2E Tests (Playwright) — API + frontend (HouseFlow.WebHost) as direct processes
+  # (mirrors scripts/verify-e2e.sh; WebHost serves the _framework output through the static
+  # web assets manifest and sends the security headers, #537).
   # ============================================================================
   e2e-tests:
     name: E2E Tests (Playwright)
@@ -388,6 +404,7 @@ jobs:
         run: |
           dotnet build src/HouseFlow.API/HouseFlow.API.csproj -c Debug --no-restore
           dotnet build src/HouseFlow.Web/HouseFlow.Web.csproj -c Debug --no-restore
+          dotnet build src/HouseFlow.WebHost/HouseFlow.WebHost.csproj -c Debug --no-restore
 
       # Mirrors scripts/dev-api.sh: the second CORS origin + SameSite=None let the E2E suite
       # drive the frontend cross-site (127.0.0.1:3000 → localhost:5203).
@@ -403,20 +420,21 @@ jobs:
           dotnet run --project src/HouseFlow.API --no-build > /tmp/api.log 2>&1 &
           echo "API starting..."
 
-      - name: Start Blazor WASM dev server (:3000)
-        run: |
-          DEMO_MODE="true" dotnet run --project src/HouseFlow.Web --no-build --urls http://0.0.0.0:3000 > /tmp/web.log 2>&1 &
-          echo "Web starting..."
+      # The frontend is served by HouseFlow.WebHost, as in scripts/verify-e2e.sh and in the previews (#537): it is
+      # the host that sends the security headers (CSP Report-Only…) of staticwebapp.config.json, which the E2E
+      # suite (csp.spec.ts) watches. The WASM dev server would send none. DEMO_MODE shows the demo-login button;
+      # API_BASE_URL is what the host serves as /appsettings.json.
+      - name: Start the frontend (HouseFlow.WebHost, :3000)
+        run: bash scripts/dev-web.sh start
 
       - name: Wait for services
         run: |
           for i in $(seq 1 60); do curl -sf http://localhost:5203/swagger/index.html >/dev/null 2>&1 && break; sleep 3; done
-          for i in $(seq 1 60); do curl -sf http://localhost:3000/_framework/dotnet.js >/dev/null 2>&1 && break; sleep 3; done
           if ! curl -sf http://localhost:5203/swagger/index.html >/dev/null 2>&1; then
             echo "::error::API failed to start"; tail -150 /tmp/api.log; exit 1
           fi
-          if ! curl -sf http://localhost:3000/_framework/dotnet.js >/dev/null 2>&1; then
-            echo "::error::Blazor frontend failed to start"; tail -150 /tmp/web.log; exit 1
+          if ! bash scripts/dev-web.sh wait; then
+            echo "::error::Blazor frontend failed to start"; tail -150 /tmp/web-3000.log; exit 1
           fi
           echo "API and frontend are ready."
 
