@@ -28,18 +28,6 @@ public class OAuthSessionCookieTests
         cookie.Should().NotContainEquivalentOf("max-age", "a Max-Age would outlive the expiry date");
     }
 
-    /// <summary>A registered user's refresh cookie, as the browser would send it back.</summary>
-    private async Task<(TestUser User, string RefreshCookie)> RegisterWithRefreshCookieAsync()
-    {
-        var response = await _oauth.Http.PostAsJsonAsync("/api/v1/auth/register", new RegisterRequestDto(
-            email: $"oauth-cookie-{Guid.NewGuid():N}@example.com", firstName: "Cookie", lastName: "User",
-            password: "Password123!", consentAccepted: true));
-        response.EnsureSuccessStatusCode();
-        var auth = await response.Content.ReadAsJsonAsync<AuthResponseDto>();
-        var refreshCookie = response.Headers.GetValues("Set-Cookie").Single(c => c.StartsWith("refreshToken=")).Split(';')[0];
-        return (new TestUser(auth!.User.Id, auth.AccessToken), refreshCookie);
-    }
-
     [Fact]
     public async Task Register_ClearsTheOAuthSessionCookie()
     {
@@ -74,20 +62,6 @@ public class OAuthSessionCookieTests
         await _oauth.OpenSessionAsync(user);
 
         var response = await _oauth.SendAsBearer(HttpMethod.Post, "/api/v1/auth/logout", user.AccessToken);
-
-        response.StatusCode.Should().Be(HttpStatusCode.OK);
-        ShouldExpireTheSessionCookie(response);
-    }
-
-    [Fact]
-    public async Task RevokingTheRefreshToken_ClearsTheOAuthSessionCookie()
-    {
-        var (user, refreshCookie) = await RegisterWithRefreshCookieAsync();
-        var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/auth/revoke");
-        request.Headers.Authorization = new("Bearer", user.AccessToken);
-        request.Headers.Add("Cookie", refreshCookie);
-
-        var response = await _oauth.Http.SendAsync(request);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         ShouldExpireTheSessionCookie(response);

@@ -57,7 +57,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.7.0
+  version: 0.8.0
   contact:
     name: HouseFlow Team
 
@@ -263,7 +263,7 @@ paths:
         issue du même login (détection de vol). Deux présentations simultanées d'un même
         token actif n'en tournent qu'une : l'autre reçoit le jeton frère de la fenêtre de
         grâce. Limite propre à la session (60 requêtes par minute et par client, partagée
-        avec logout et revoke), distincte de celle de login / register : un 429 est
+        avec logout), distincte de celle de login / register : un 429 est
         transitoire (réessayer après `Retry-After`), il ne signifie pas que la session est
         perdue — seul un 401 le signifie.
       tags: [Auth]
@@ -308,37 +308,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MessageResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-
-  /auth/revoke:
-    post:
-      operationId: revokeRefreshToken
-      summary: Révoquer le refresh token courant
-      x-summary-en: Revoke the current refresh token
-      x-houseflow-public: false
-      description: |
-        Révoque la session du cookie `refreshToken` (toute sa famille de tokens, comme
-        `/auth/logout`) et efface le cookie, ainsi que le cookie de session OAuth `oauthSession`.
-        Contrairement à `/auth/logout`, échoue si le cookie est absent, le token inconnu ou sa
-        session déjà entièrement révoquée.
-      tags: [Auth]
-      security:
-        - bearerAuth: []
-        - ApiKeyAuth: []
-      responses:
-        '200':
-          description: Token révoqué
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MessageResponse'
-        '400':
-          description: Cookie absent, token inconnu ou session déjà révoquée (`invalid_refresh_token`)
-          content:
-            application/problem+json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
 
@@ -1819,25 +1788,6 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
 
   /users/me/consent:
-    get:
-      operationId: getConsentStatus
-      x-internal: true
-      summary: Statut d'acceptation des CGU / de la politique de confidentialité
-      description: |
-        Renvoie la date et la version acceptées par l'utilisateur courant, la version
-        en vigueur, et si une (ré)acceptation est nécessaire (bannière frontend).
-      tags: [Users]
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Statut d'acceptation
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ConsentStatus'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
     post:
       operationId: recordConsent
       x-internal: true
@@ -1872,23 +1822,6 @@ paths:
           $ref: '#/components/responses/Unauthorized'
 
   /users/settings:
-    get:
-      operationId: getUserSettings
-      summary: Préférences d'affichage (thème, langue)
-      x-summary-en: Get display preferences
-      tags: [Users]
-      security:
-        - bearerAuth: []
-        - ApiKeyAuth: []
-      responses:
-        '200':
-          description: Préférences
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserSettings'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
     put:
       operationId: updateUserSettings
       summary: Modifier ses préférences d'affichage (/settings, section Préférences)
@@ -2156,7 +2089,7 @@ components:
       description: |
         Limite de débit atteinte (`rate_limited`), header `Retry-After` (secondes, exposé en CORS)
         repris dans le corps (`retryAfter`). Transitoire : réessayer après ce délai. Limites par client (adresse IP, /64 en IPv6) : login + register
-        5/min, refresh + logout + revoke 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,
+        5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,
         `/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure
         (production, previews) uniquement.
       headers:

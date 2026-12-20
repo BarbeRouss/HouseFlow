@@ -40,31 +40,29 @@ public class ConsentServiceTests
     }
 
     [Fact]
-    public async Task GetConsentStatusAsync_ForLegacyUser_ReportsConsentRequired()
+    public void IsConsentRequired_ForLegacyUser_IsTrue()
     {
-        using var context = new HouseFlowDbContext(_dbContextOptions);
-        var user = await SeedUserAsync(context);
-        var service = new ConsentService(context, _mockLogger.Object);
-
-        var status = await service.GetConsentStatusAsync(user.Id);
-
-        status.ConsentGivenAt.Should().BeNull();
-        status.ConsentPolicyVersion.Should().BeNull();
-        status.ConsentRequired.Should().BeTrue();
-        status.CurrentPolicyVersion.Should().Be(GdprPolicy.CurrentPolicyVersion);
+        GdprPolicy.IsConsentRequired(null, null).Should().BeTrue();
     }
 
     [Fact]
-    public async Task GetConsentStatusAsync_ForUpToDateUser_ReportsNoConsentRequired()
+    public async Task RecordConsentAsync_ForLegacyUser_ClearsConsentRequired()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var user = await SeedUserAsync(context, DateTime.UtcNow, GdprPolicy.CurrentPolicyVersion);
+        var user = await SeedUserAsync(context);
+        GdprPolicy.IsConsentRequired(user.ConsentGivenAt, user.ConsentPolicyVersion).Should().BeTrue();
         var service = new ConsentService(context, _mockLogger.Object);
 
-        var status = await service.GetConsentStatusAsync(user.Id);
+        var status = await service.RecordConsentAsync(user.Id, true, GdprPolicy.CurrentPolicyVersion);
 
         status.ConsentRequired.Should().BeFalse();
         status.ConsentPolicyVersion.Should().Be(GdprPolicy.CurrentPolicyVersion);
+    }
+
+    [Fact]
+    public void IsConsentRequired_ForUpToDateUser_IsFalse()
+    {
+        GdprPolicy.IsConsentRequired(DateTime.UtcNow, GdprPolicy.CurrentPolicyVersion).Should().BeFalse();
     }
 
     [Fact]

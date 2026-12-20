@@ -4,6 +4,7 @@ using HouseFlow.Application.DTOs;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using static HouseFlow.IntegrationTests.TestHelpers;
 
 namespace HouseFlow.IntegrationTests.Authentication;
@@ -97,30 +98,19 @@ public class ConsentTests
     }
 
     [Fact]
-    public async Task GetConsentStatus_WithoutAuthentication_Returns401()
-    {
-        var client = CreateClient();
-
-        var response = await client.GetAsync("/api/v1/users/me/consent");
-
-        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-    }
-
-    [Fact]
-    public async Task GetConsentStatus_AfterRegistration_ReturnsTheAcceptedVersion()
+    public async Task Me_AfterRegistration_ReturnsTheAcceptedVersion()
     {
         var client = CreateClient();
         var auth = await RegisterAsync(client);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
 
-        var response = await client.GetAsync("/api/v1/users/me/consent");
+        var response = await client.GetAsync("/api/v1/users/me");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var status = await response.Content.ReadAsJsonAsync<ConsentStatusDto>();
-        status!.ConsentRequired.Should().BeFalse();
-        status.ConsentGivenAt.Should().NotBeNull();
-        status.ConsentPolicyVersion.Should().Be(GdprPolicy.CurrentPolicyVersion);
-        status.CurrentPolicyVersion.Should().Be(GdprPolicy.CurrentPolicyVersion);
+        var me = await response.Content.ReadFromJsonAsync<JsonElement>();
+        me.GetProperty("consentRequired").GetBoolean().Should().BeFalse();
+        me.GetProperty("consentGivenAt").ValueKind.Should().NotBe(JsonValueKind.Null);
+        me.GetProperty("consentPolicyVersion").GetString().Should().Be(GdprPolicy.CurrentPolicyVersion);
     }
 
     [Fact]
@@ -140,9 +130,10 @@ public class ConsentTests
         status.ConsentGivenAt.Should().NotBeNull();
 
         // L'acceptation est persistée : elle est relue à l'identique.
-        var reread = await client.GetAsync("/api/v1/users/me/consent");
-        var rereadStatus = await reread.Content.ReadAsJsonAsync<ConsentStatusDto>();
-        rereadStatus!.ConsentGivenAt.Should().BeCloseTo(status.ConsentGivenAt!.Value, TimeSpan.FromSeconds(5));
+        var reread = await client.GetAsync("/api/v1/users/me");
+        var me = await reread.Content.ReadFromJsonAsync<JsonElement>();
+        me.GetProperty("consentGivenAt").GetDateTime().Should().BeCloseTo(status.ConsentGivenAt!.Value, TimeSpan.FromSeconds(5));
+        me.GetProperty("consentPolicyVersion").GetString().Should().Be(GdprPolicy.CurrentPolicyVersion);
     }
 
     [Fact]
