@@ -336,6 +336,10 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+// DEMO_MODE seeds an administrator with a known password: never in Production (security audit #531).
+StartupGuards.EnsureDemoModeAllowed(app.Configuration, app.Environment);
+StartupGuards.EnsureCorsOriginsAllowed(corsOrigins, app.Environment);
+
 // Auto-migrate in Development (local dev + integration tests via Aspire)
 // Production/Staging use --migrate flag or init containers for controlled deployments
 if (app.Environment.IsDevelopment())

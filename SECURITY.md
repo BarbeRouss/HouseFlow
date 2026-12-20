@@ -44,9 +44,9 @@ export ConnectionStrings__DefaultConnection="your-database-connection-string"
   - Range validation for numeric fields
 
 **Examples**:
-- Email: Valid format, max 255 characters
-- Passwords: 12-255 characters, complexity requirements
-- Names: 1-255 characters
+- Email: valid format (database column: 255 characters)
+- Passwords: 8 characters minimum, 4 character categories (see 1.4); no maximum in the contract yet
+- Names: 1-100 characters (`specs/openapi.yaml` is the source of truth for every limit)
 - Zip codes: Alphanumeric pattern validation
 
 #### 1.3 Rate Limiting ✅
@@ -80,7 +80,7 @@ Rate limiting is automatically enabled in Production and Staging environments.
 
 **Password Regex** (`specs/openapi.yaml`, `RegisterRequest.password`):
 ```regex
-^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{12,}$
+^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$
 ```
 
 ### Phase 2: Important Security Improvements (COMPLETED)
