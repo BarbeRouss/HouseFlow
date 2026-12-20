@@ -34,6 +34,10 @@ DELETE FROM "OpenIddictApplications";
 -- en base. Aucune ne sort, comptes préservés compris ; chaque environnement génère la sienne.
 DELETE FROM "DataProtectionKeys";
 
+-- Compteurs d'échecs de connexion (issue #539) : une empreinte d'e-mail par ligne, calculée avec la clé de
+-- la prod, donc sans usage ailleurs, et qui peut concerner des tiers sans compte. Rien ne sort.
+DELETE FROM "LoginThrottles";
+
 -- Une clé d'API est un identifiant : on ne garde que celles des comptes préservés.
 DELETE FROM "ApiKeys"
 WHERE "UserId" NOT IN (SELECT "Id" FROM pseudo_preserved_users);

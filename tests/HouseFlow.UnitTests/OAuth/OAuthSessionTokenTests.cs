@@ -93,7 +93,7 @@ public class OAuthSessionTokenTests
         }).Build();
         using var context = new HouseFlowDbContext(new DbContextOptionsBuilder<HouseFlowDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
-        var accessToken = new AuthService(context, configuration, NullLogger<AuthService>.Instance)
+        var accessToken = new AuthService(context, configuration, NullLogger<AuthService>.Instance, new HouseFlow.UnitTests.Services.FakeLoginThrottle())
             .GenerateJwtToken(Guid.NewGuid(), "user@example.com");
 
         OAuthSessionToken.Validate(accessToken, Key, Issuer).Should().BeNull();

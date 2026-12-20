@@ -16,7 +16,7 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219154603_AddDataProtectionKeys";
+    public override string LastMigrationId => "20261220183344_AddLoginThrottles";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -365,6 +365,26 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
                     .IsUnique();
 
                 b.ToTable("Invitations");
+            });
+
+        modelBuilder.Entity("HouseFlow.Core.Entities.LoginThrottle", b =>
+            {
+                b.Property<byte[]>("KeyHash")
+                    .HasMaxLength(32)
+                    .HasColumnType("bytea");
+
+                b.Property<int>("FailureCount")
+                    .HasColumnType("integer");
+
+                b.Property<DateTime>("LastFailureAt")
+                    .HasColumnType("timestamp with time zone");
+
+                b.Property<DateTime?>("LockedUntil")
+                    .HasColumnType("timestamp with time zone");
+
+                b.HasKey("KeyHash");
+
+                b.ToTable("LoginThrottles");
             });
 
         modelBuilder.Entity("HouseFlow.Core.Entities.Maintenance", b =>

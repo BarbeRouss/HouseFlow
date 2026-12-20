@@ -37,6 +37,7 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Components/DeviceVisuals.cs" Link="Web/Components/DeviceVisuals.cs" />
     <!-- OAuth (#304): returnUrl guard and consent-screen scopes of the /oauth pages. -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Auth/OAuthReturnUrl.cs" Link="Web/Auth/OAuthReturnUrl.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Auth/LoginThrottleWait.cs" Link="Web/Features/Auth/LoginThrottleWait.cs" />
     <!-- MCP server address shown in P11 « Connecter Claude » (#386). -->
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Features/Settings/McpServerUrl.cs" Link="Web/Features/Settings/McpServerUrl.cs" />
     <!-- Tools documented on the public connector page (#401), kept in sync with HouseFlowTools by a test. -->

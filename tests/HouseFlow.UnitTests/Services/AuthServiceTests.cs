@@ -38,7 +38,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var request = new RegisterRequestDto(firstName: "Test", lastName: "User", email: "test@example.com", password: "Password123!", consentAccepted: true);
 
         // Act
@@ -65,7 +65,7 @@ public class AuthServiceTests
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
         var (houseId, token) = await SeedInvitationAsync(context, "invitee@example.com");
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var result = await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "In", lastName: "Vitee", email: "Invitee@Example.com", password: "Password123!", consentAccepted: true),
@@ -85,7 +85,7 @@ public class AuthServiceTests
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
         var (_, token) = await SeedInvitationAsync(context, "invitee@example.com");
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var act = async () => await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Other", lastName: "User", email: "other@example.com", password: "Password123!", consentAccepted: true),
@@ -99,7 +99,7 @@ public class AuthServiceTests
     public async Task RegisterAsync_WithUnknownInvitation_IsRefused()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var act = async () => await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Test", lastName: "User", email: "x@example.com", password: "Password123!", consentAccepted: true),
@@ -137,7 +137,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var request = new RegisterRequestDto(firstName: "Test", lastName: "User", email: "refused@example.com", password: "Password123!", consentAccepted: false);
 
         // Act
@@ -157,7 +157,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var before = DateTime.UtcNow;
 
         // Act
@@ -179,7 +179,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         // Act
         await authService.RegisterAsync(
@@ -203,7 +203,7 @@ public class AuthServiceTests
     {
         // Arrange — un compte créé avant l'introduction des CGU versionnées.
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Legacy", lastName: "User", email: "legacy@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -225,7 +225,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Old", lastName: "Policy", email: "outdated@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -248,7 +248,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         await authService.RegisterAsync(new RegisterRequestDto(firstName: "User", lastName: "One", email: "test@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
 
@@ -264,7 +264,7 @@ public class AuthServiceTests
     public async Task LoginAsync_ShouldRecordLastLoginAt()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "last@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
 
         var before = DateTime.UtcNow;
@@ -279,7 +279,7 @@ public class AuthServiceTests
     public async Task LoginAsync_WhenProcessingRestricted_ShouldBeRefused_Art18()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "restricted@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
 
         var user = await context.Users.SingleAsync(u => u.Email == "restricted@example.com");
@@ -298,7 +298,7 @@ public class AuthServiceTests
     public async Task RegisterAsync_AuditEntries_ShouldCarryTheNewUserId()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var result = await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "audit@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
 
         var orphan = await context.AuditLogs.AsNoTracking()
@@ -312,7 +312,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "test@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
 
@@ -326,11 +326,89 @@ public class AuthServiceTests
     }
 
     [Fact]
+    public async Task LoginAsync_WhileThrottled_ShouldRefuseBeforeCheckingThePassword()
+    {
+        using var context = new HouseFlowDbContext(_dbContextOptions);
+        var throttle = new FakeLoginThrottle();
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, throttle);
+        await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "locked@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
+        throttle.RetryAfter = TimeSpan.FromSeconds(90.2);
+
+        // The right password, and a differently written address: still refused, and not counted.
+        var act = async () => await authService.LoginAsync(
+            new LoginRequestDto(email: "  Locked@Example.com ", password: "Password123!", rememberMe: false), "127.0.0.1");
+
+        var thrown = (await act.Should().ThrowAsync<TooManyRequestsException>()).Which;
+        thrown.ErrorCode.Should().Be(ErrorCodes.LoginThrottled);
+        thrown.RetryAfterSeconds.Should().Be(91);
+        throttle.Failures.Should().BeEmpty();
+        throttle.Resets.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LoginAsync_WhileThrottled_ShouldAnswerTheSameForAnUnknownEmail()
+    {
+        using var context = new HouseFlowDbContext(_dbContextOptions);
+        var throttle = new FakeLoginThrottle { RetryAfter = TimeSpan.FromMinutes(3) };
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, throttle);
+
+        var act = async () => await authService.LoginAsync(
+            new LoginRequestDto(email: "nobody@example.com", password: "Whatever123!", rememberMe: false), "127.0.0.1");
+
+        var thrown = (await act.Should().ThrowAsync<TooManyRequestsException>()).Which;
+        thrown.ErrorCode.Should().Be(ErrorCodes.LoginThrottled);
+        thrown.RetryAfterSeconds.Should().Be(180);
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithWrongPasswordOrUnknownEmail_ShouldRecordAFailureOnTheNormalizedEmail()
+    {
+        using var context = new HouseFlowDbContext(_dbContextOptions);
+        var throttle = new FakeLoginThrottle();
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, throttle);
+        await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "count@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
+
+        await FluentActions.Awaiting(() => authService.LoginAsync(
+            new LoginRequestDto(email: "Count@example.com", password: "Wrong1234!", rememberMe: false), "127.0.0.1"))
+            .Should().ThrowAsync<AuthenticationFailedException>();
+        await FluentActions.Awaiting(() => authService.LoginAsync(
+            new LoginRequestDto(email: "nobody@example.com", password: "Wrong1234!", rememberMe: false), "127.0.0.1"))
+            .Should().ThrowAsync<AuthenticationFailedException>();
+
+        throttle.Failures.Should().Equal("count@example.com", "nobody@example.com");
+        throttle.Resets.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task LoginAsync_WithTheRightPassword_ShouldResetTheFailures_EvenForARestrictedAccount()
+    {
+        using var context = new HouseFlowDbContext(_dbContextOptions);
+        var throttle = new FakeLoginThrottle();
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, throttle);
+        await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "reset@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
+
+        await authService.LoginAsync(new LoginRequestDto(email: "reset@example.com", password: "Password123!", rememberMe: false), "127.0.0.1");
+        throttle.Resets.Should().Equal("reset@example.com");
+
+        var user = await context.Users.SingleAsync(u => u.Email == "reset@example.com");
+        user.ProcessingRestrictedAt = DateTime.UtcNow;
+        await context.SaveChangesAsync();
+
+        await FluentActions.Awaiting(() => authService.LoginAsync(
+            new LoginRequestDto(email: "reset@example.com", password: "Password123!", rememberMe: false), "127.0.0.1"))
+            .Should().ThrowAsync<AuthenticationFailedException>();
+
+        // A restricted account gave the right password: not a failure (Art. 18 path unchanged), and reset.
+        throttle.Failures.Should().BeEmpty();
+        throttle.Resets.Should().Equal("reset@example.com", "reset@example.com");
+    }
+
+    [Fact]
     public async Task LoginAsync_WithInvalidPassword_ShouldThrowException()
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "test@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
 
@@ -347,7 +425,7 @@ public class AuthServiceTests
     public async Task RefreshTokenAsync_WhenProcessingRestricted_ShouldBeRefusedWithCode_Art18()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var registered = await authService.RegisterAsync(new RegisterRequestDto(firstName: "Test", lastName: "User", email: "restricted-refresh@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
 
         var user = await context.Users.SingleAsync(u => u.Email == "restricted-refresh@example.com");
@@ -379,7 +457,7 @@ public class AuthServiceTests
         context.Users.Add(legacyUser);
         await context.SaveChangesAsync();
 
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         // Act
         var result = await authService.LoginAsync(
@@ -396,7 +474,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var registerResult = await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Test", lastName: "User", email: "test@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -423,7 +501,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var registered = await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Active", lastName: "User", email: "stale@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -450,7 +528,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var registered = await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Active", lastName: "User", email: "fresh@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -476,7 +554,7 @@ public class AuthServiceTests
         // Arrange — un horodatage technique n'a rien à faire dans le journal d'audit :
         // l'auditer produirait une entrée quotidienne par utilisateur, pour rien.
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var registered = await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Audit", lastName: "User", email: "audit-lastlogin@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -508,7 +586,7 @@ public class AuthServiceTests
     public async Task LoginAsync_WithRememberMe_IssuesYearLongPersistentSession()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         await authService.RegisterAsync(Registration(), "127.0.0.1");
 
         var result = await authService.LoginAsync(Login(rememberMe: true), "127.0.0.1");
@@ -524,7 +602,7 @@ public class AuthServiceTests
     public async Task LoginAsync_WithoutRememberMe_IssuesShortSessionWithSessionCookie()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         await authService.RegisterAsync(Registration(), "127.0.0.1");
 
         var result = await authService.LoginAsync(Login(rememberMe: false), "127.0.0.1");
@@ -539,7 +617,7 @@ public class AuthServiceTests
     public async Task RefreshTokenAsync_KeepsFamilyAndRememberMe_AndSlidesExpiry()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         await authService.RegisterAsync(Registration(), "127.0.0.1");
         var login = await authService.LoginAsync(Login(rememberMe: true), "127.0.0.1");
         var first = await context.RefreshTokens.AsNoTracking().SingleAsync(rt => rt.Token == TokenHasher.Hash(login.RefreshToken!));
@@ -560,7 +638,7 @@ public class AuthServiceTests
     public async Task RefreshTokenAsync_RotatedTokenReusedWithinGrace_ReturnsCurrentTokenWithoutRevoking()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var registered = await authService.RegisterAsync(Registration(), "127.0.0.1");
         var a1 = registered.RefreshToken!;
         var a2 = (await authService.RefreshTokenAsync(a1, "127.0.0.1")).RefreshToken!;
@@ -589,7 +667,7 @@ public class AuthServiceTests
         // A reload during the boot refresh drops the response after the server has rotated the
         // token: the browser keeps the old cookie. Twice in a row used to revoke the family.
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var a1 = (await authService.RegisterAsync(Registration(), "127.0.0.1")).RefreshToken!;
         var lostRotation = (await authService.RefreshTokenAsync(a1, "127.0.0.1")).RefreshToken!;
         var lostSibling = (await authService.RefreshTokenAsync(a1, "127.0.0.1")).RefreshToken!;
@@ -611,7 +689,7 @@ public class AuthServiceTests
         // The sibling has been rotated by someone: a further replay of the parent means two
         // parties hold it (stolen cookie looped within the window) — reuse detection applies.
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var a1 = (await authService.RegisterAsync(Registration(), "127.0.0.1")).RefreshToken!;
         var a2 = (await authService.RefreshTokenAsync(a1, "127.0.0.1")).RefreshToken!;
         var sibling = (await authService.RefreshTokenAsync(a1, "127.0.0.1")).RefreshToken!;
@@ -632,7 +710,7 @@ public class AuthServiceTests
     public async Task RefreshTokenAsync_RotatedTokenReusedOutsideGrace_RevokesFamilyButNotOtherSessions()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         await authService.RegisterAsync(Registration(), "127.0.0.1");
         var deviceA = await authService.LoginAsync(Login(rememberMe: true), "10.0.0.1");
         var deviceB = await authService.LoginAsync(Login(rememberMe: true), "10.0.0.2");
@@ -663,7 +741,7 @@ public class AuthServiceTests
     public async Task LoginAsync_BeyondMaxSessions_EvictsLeastRecentlyUsedSession()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var sessions = new List<string> { (await authService.RegisterAsync(Registration(), "127.0.0.1")).RefreshToken! };
         for (var i = 1; i < AuthService.MaxSessionsPerUser; i++)
             sessions.Add((await authService.LoginAsync(Login(rememberMe: false), $"10.0.0.{i}")).RefreshToken!);
@@ -690,7 +768,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var registerResult = await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Test", lastName: "User", email: "test@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -709,7 +787,7 @@ public class AuthServiceTests
         // Logout must end the session, not just the cookie's token: the grace sibling (a thief's,
         // or a race loser's) and a replacement whose response was lost stay usable otherwise.
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         await authService.RegisterAsync(Registration(), "127.0.0.1");
         var otherDevice = (await authService.LoginAsync(Login(rememberMe: true), "10.0.0.2")).RefreshToken!;
         var a1 = (await authService.LoginAsync(Login(rememberMe: true), "10.0.0.1")).RefreshToken!;
@@ -732,7 +810,7 @@ public class AuthServiceTests
     public async Task RevokeTokenAsync_OfAnAlreadyRevokedSession_Throws()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         var token = (await authService.RegisterAsync(Registration(), "127.0.0.1")).RefreshToken!;
         await authService.RevokeTokenAsync(token, "127.0.0.1");
 
@@ -745,7 +823,7 @@ public class AuthServiceTests
     public async Task RegisterAsync_StoresTheCanonicalEmail_AndLoginIgnoresCaseAndSpaces()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var registered = await authService.RegisterAsync(Registration("  Jean.Dupont@Example.COM "), "127.0.0.1");
 
@@ -762,7 +840,7 @@ public class AuthServiceTests
     public async Task RegisterAsync_WithACaseVariantOfAnExistingEmail_IsRefusedAsTaken()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
         await authService.RegisterAsync(Registration("owner@example.com"), "127.0.0.1");
 
         var act = async () => await authService.RegisterAsync(Registration("Owner@Example.com"), "127.0.0.1");
@@ -779,7 +857,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         // Act
         var registerResult = await authService.RegisterAsync(
@@ -796,7 +874,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var registerResult = await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Test", lastName: "User", email: "test@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -823,7 +901,7 @@ public class AuthServiceTests
     {
         // Arrange
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var registerResult = await authService.RegisterAsync(
             new RegisterRequestDto(firstName: "Test", lastName: "User", email: "test@example.com", password: "Password123!", consentAccepted: true), "127.0.0.1");
@@ -856,7 +934,7 @@ public class AuthServiceTests
     public async Task RefreshTokenAsync_WithUnknownToken_ShouldThrow()
     {
         using var context = new HouseFlowDbContext(_dbContextOptions);
-        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object);
+        var authService = new AuthService(context, _mockConfiguration.Object, _mockLogger.Object, new FakeLoginThrottle());
 
         var act = async () => await authService.RefreshTokenAsync("not-a-token", "127.0.0.1");
 
