@@ -51,6 +51,9 @@ services:
   restore:
     image: ghcr.io/barberouss/houseflow-preview-dbtools:${IMAGE_TAG:-pr-${PR_NUMBER}}
     command: ["restore"]
+    # The image runs as `postgres` (#541), but the dump on the host is 0600 and owned by the deploying user, and
+    # dbtools deletes it afterwards: this one-shot, offline service reads and removes it as root, as before.
+    user: "0:0"
     restart: "no"
     depends_on:
       postgres:

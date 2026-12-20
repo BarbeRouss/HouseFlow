@@ -23,11 +23,38 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../ContractAliases.cs" Link="ContractAliases.cs" />
   </ItemGroup>
 
+  <!--
+    Post-processing of the NSwag output (#550): NSwag annotates enum members with
+    [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")], which System.Text.Json ignores (it would write
+    "Up_to_date"). The attribute System.Text.Json honours is [JsonStringEnumMemberName("up_to_date")] (.NET 9+).
+    The SAME substitution lives in scripts/generate-api.sh (sed): both must produce identical bytes, the
+    api-codegen-drift job of pr.yml checks it. Keep the two regular expressions identical.
+  -->
+  <UsingTask TaskName="PostProcessGeneratedEnums" TaskFactory="RoslynCodeTaskFactory"
+             AssemblyFile="$(MSBuildToolsPath)/Microsoft.Build.Tasks.Core.dll">
+    <ParameterGroup>
+      <File ParameterType="System.String" Required="true" />
+    </ParameterGroup>
+    <Task>
+      <Using Namespace="System.IO" />
+      <Using Namespace="System.Text.RegularExpressions" />
+      <Code Type="Fragment" Language="cs"><![CDATA[
+        var text = System.IO.File.ReadAllText(File);
+        var updated = Regex.Replace(
+            text,
+            "System\\.Runtime\\.Serialization\\.EnumMember\\(Value = @\"([^\"]*)\"\\)",
+            "System.Text.Json.Serialization.JsonStringEnumMemberName(\"$1\")");
+        if (updated != text) System.IO.File.WriteAllText(File, updated, new System.Text.UTF8Encoding(false));
+      ]]></Code>
+    </Task>
+  </UsingTask>
+
   <Target Name="GenerateContracts" BeforeTargets="BeforeCompile"
-          Inputs="$(MSBuildThisFileDirectory)../../specs/openapi.yaml"
+          Inputs="$(MSBuildThisFileDirectory)../../specs/openapi.yaml;$(MSBuildThisFileDirectory)../../nswag-dtos.json"
           Outputs="$(MSBuildThisFileDirectory)Generated/Contracts.g.cs"
           Condition="Exists('$(MSBuildThisFileDirectory)../../specs/openapi.yaml') And '$(SkipNswagGeneration)' != 'true'">
     <Exec Command="dotnet nswag run $(MSBuildThisFileDirectory)../../nswag-dtos.json" WorkingDirectory="$(MSBuildThisFileDirectory)../../" />
+    <PostProcessGeneratedEnums File="$(MSBuildThisFileDirectory)Generated/Contracts.g.cs" />
   </Target>
 
 </Project>
