@@ -1,26 +1,41 @@
 using System.Net;
 using System.Net.Http.Json;
+using HouseFlow.Web.Api.Generated;
 using HouseFlow.Web.Rules;
 
 namespace HouseFlow.Web.Api;
 
-/// <summary>Typed wrapper over the HouseFlow REST API (all paths under /api/v1).</summary>
+/// <summary>
+/// The front's API façade (all paths under /api/v1). The ACCOUNT scope (tags Auth, Users, Admin, ApiKeys, OAuth) is a thin
+/// layer over the clients generated from specs/openapi.yaml (Api/Generated, #553): the HTTP call and the types come from the
+/// contract, this class only turns the client's <see cref="GeneratedApiException"/> into the front's <see cref="ApiException"/>
+/// (<see cref="ApiErrorMapper"/>). The house scope is still hand-written below (#554 moves it).
+/// Session, refresh and retry are not here: <c>AuthMessageHandler</c> sits on the HttpClient of every call.
+/// </summary>
 public sealed class ApiService
 {
     private readonly HttpClient _http;
+    private readonly IAuthClient _auth;
+    private readonly IUsersClient _users;
+    private readonly IAdminClient _admin;
+    private readonly IApiKeysClient _apiKeys;
+    private readonly IOAuthClient _oauth;
 
-    public ApiService(HttpClient http) => _http = http;
-
-    // ---------- Auth ----------
-    public Task<AuthResponse> RegisterAsync(RegisterRequest req, string? invitationToken = null)
+    public ApiService(HttpClient http, IAuthClient auth, IUsersClient users, IAdminClient admin, IApiKeysClient apiKeys, IOAuthClient oauth)
     {
-        var url = string.IsNullOrEmpty(invitationToken)
-            ? "/api/v1/auth/register"
-            : $"/api/v1/auth/register?invitationToken={Uri.EscapeDataString(invitationToken)}";
-        return PostAsync<AuthResponse>(url, req);
+        _http = http;
+        _auth = auth;
+        _users = users;
+        _admin = admin;
+        _apiKeys = apiKeys;
+        _oauth = oauth;
     }
 
-    public Task<AuthResponse> LoginAsync(LoginRequest req) => PostAsync<AuthResponse>("/api/v1/auth/login", req);
+    // ---------- Auth ----------
+    public Task<AuthResponse> RegisterAsync(RegisterRequest req, string? invitationToken = null) =>
+        CallAsync(ct => _auth.RegisterAsync(req, string.IsNullOrEmpty(invitationToken) ? null : invitationToken, ct));
+
+    public Task<AuthResponse> LoginAsync(LoginRequest req) => CallAsync(ct => _auth.LoginAsync(req, ct));
 
     // POST /auth/refresh is not here: Auth/SessionRefresher owns it (single-flight, retry on 429/5xx/network).
 
@@ -30,8 +45,9 @@ public sealed class ApiService
     /// </summary>
     public async Task LogoutAsync()
     {
-        try { using var _ = await _http.PostAsync("/api/v1/auth/logout", null); }
+        try { await _auth.LogoutAsync(); }
         catch (HttpRequestException) { /* best-effort: session is cleared locally anyway */ }
+        catch (GeneratedApiException) { /* an error status is not surfaced either */ }
     }
 
     // ---------- Houses ----------
@@ -106,31 +122,33 @@ public sealed class ApiService
     public Task RemoveMemberAsync(string memberId) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/members/{memberId}");
 
     // ---------- Settings / API keys ----------
-    public Task<UserSettings> UpdateUserSettingsAsync(UserSettings settings) => PutAsync<UserSettings>("/api/v1/users/settings", settings);
-    public Task<List<ApiKey>> GetApiKeysAsync() => GetAsync<List<ApiKey>>("/api/v1/users/api-keys");
-    public Task<CreateApiKeyResponse> CreateApiKeyAsync(CreateApiKeyRequest req) => PostAsync<CreateApiKeyResponse>("/api/v1/users/api-keys", req);
-    public Task RevokeApiKeyAsync(string id) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/users/api-keys/{id}");
+    public Task<UserSettings> UpdateUserSettingsAsync(UserSettings settings) => CallAsync(ct => _users.UpdateUserSettingsAsync(settings, ct));
+    public Task<List<ApiKeyDto>> GetApiKeysAsync() => CallAsync(ct => _apiKeys.ListApiKeysAsync(ct));
+    public Task<CreateApiKeyResponse> CreateApiKeyAsync(CreateApiKeyRequest req) => CallAsync(ct => _apiKeys.CreateApiKeyAsync(req, ct));
+    public Task RevokeApiKeyAsync(Guid id) => CallAsync(ct => _apiKeys.RevokeApiKeyAsync(id, ct));
 
     // ---------- Account (RGPD) ----------
     /// <summary>RGPD Art. 15 — profil de l'utilisateur connecté.</summary>
-    public Task<UserProfile> GetMyProfileAsync() => GetAsync<UserProfile>("/api/v1/users/me");
+    public Task<UserProfile> GetMyProfileAsync() => CallAsync(ct => _users.GetMyProfileAsync(ct));
 
     /// <summary>RGPD Art. 16 — rectification du prénom, du nom et de l'email.</summary>
-    public Task<UserProfile> UpdateMyProfileAsync(UpdateProfileRequest req) => PutAsync<UserProfile>("/api/v1/users/me", req);
+    public Task<UserProfile> UpdateMyProfileAsync(UpdateProfileRequest req) => CallAsync(ct => _users.UpdateMyProfileAsync(req, ct));
 
     /// <summary>RGPD Art. 17 — suppression définitive du compte.</summary>
     public Task DeleteMyAccountAsync(string password) =>
-        SendVoidAsync(HttpMethod.Delete, "/api/v1/users/me", new DeleteAccountRequest { Password = password });
+        CallAsync(ct => _users.DeleteMyAccountAsync(new DeleteAccountRequest { Password = password }, ct));
 
     /// <summary>
     /// RGPD Art. 15 + 20 — télécharge l'export des données. <paramref name="format"/>
     /// vaut <c>json</c> ou <c>csv</c> (archive ZIP). Le nom de fichier est lu dans
     /// l'en-tête Content-Disposition renvoyé par l'API.
+    /// Appel écrit à la main : la réponse du contrat est soit un JSON, soit un ZIP (content negotiation), ce que le
+    /// client généré ne sait pas rendre (il ne lit que le JSON) ; le fichier est transmis tel quel.
     /// </summary>
     public async Task<DataExportFile> ExportMyDataAsync(string format)
     {
         using var resp = await _http.GetAsync(Today($"/api/v1/users/me/export?format={Uri.EscapeDataString(format)}"));
-        if (!resp.IsSuccessStatusCode) throw await ToExceptionAsync(resp);
+        if (!resp.IsSuccessStatusCode) throw await ApiErrorMapper.FromResponseAsync(resp);
 
         var contentType = resp.Content.Headers.ContentType?.MediaType ?? "application/octet-stream";
         var fileName = resp.Content.Headers.ContentDisposition?.FileNameStar
@@ -150,7 +168,7 @@ public sealed class ApiService
     // so the browser stores the oauthSession cookie these answers set (Path=/connect, HttpOnly).
 
     /// <summary>Sets the oauthSession cookie that identifies the user on /connect/authorize (session cookie, valid 10 min).</summary>
-    public Task CreateOAuthSessionAsync() => SendVoidAsync(HttpMethod.Post, "/api/v1/oauth/session");
+    public Task CreateOAuthSessionAsync() => CallAsync(ct => _oauth.CreateOAuthSessionAsync(ct));
 
     /// <summary>
     /// The application asking for access; 404 not_found if unknown. The id travels in the query string
@@ -158,11 +176,10 @@ public sealed class ApiService
     /// the application's origin is verified.
     /// </summary>
     public Task<OAuthClientInfo> GetOAuthClientAsync(string clientId, string? redirectUri = null) =>
-        GetAsync<OAuthClientInfo>($"/api/v1/oauth/clients?clientId={Uri.EscapeDataString(clientId)}"
-            + (string.IsNullOrEmpty(redirectUri) ? "" : $"&redirectUri={Uri.EscapeDataString(redirectUri)}"));
+        CallAsync(ct => _oauth.GetOAuthClientAsync(clientId, string.IsNullOrEmpty(redirectUri) ? null : redirectUri, ct));
 
     public Task<List<OAuthAuthorization>> GetOAuthAuthorizationsAsync() =>
-        GetAsync<List<OAuthAuthorization>>("/api/v1/oauth/authorizations");
+        CallAsync(ct => _oauth.ListOAuthAuthorizationsAsync(ct));
 
     /// <summary>
     /// « Autoriser »: records the consent for the request's redirect URI — its host is the one
@@ -171,29 +188,41 @@ public sealed class ApiService
     /// oauthSession cookie. 400 validation_failed if the redirect URI is not registered for the client.
     /// </summary>
     public Task<OAuthAuthorization> GrantOAuthAuthorizationAsync(string clientId, string redirectUri, IEnumerable<string> scopes) =>
-        PostAsync<OAuthAuthorization>("/api/v1/oauth/authorizations",
-            new GrantOAuthAuthorizationRequest { ClientId = clientId, RedirectUri = redirectUri, Scopes = scopes.ToList() });
+        CallAsync(ct => _oauth.GrantOAuthAuthorizationAsync(
+            new GrantOAuthAuthorizationRequest { ClientId = clientId, RedirectUri = redirectUri, Scopes = scopes.Select(ContractValues.ToOAuthScope).ToList() }, ct));
 
     /// <summary>« Révoquer »: the authorization and every token issued under it stop working at once.</summary>
-    public Task RevokeOAuthAuthorizationAsync(string id) =>
-        SendVoidAsync(HttpMethod.Delete, $"/api/v1/oauth/authorizations/{Uri.EscapeDataString(id)}");
+    public Task RevokeOAuthAuthorizationAsync(string id) => CallAsync(ct => _oauth.RevokeOAuthAuthorizationAsync(id, ct));
 
     // ---------- Consent / legal ----------
-    public Task<ConsentStatus> RecordConsentAsync(ConsentRequest req) => PostAsync<ConsentStatus>("/api/v1/users/me/consent", req);
+    public Task<ConsentStatus> RecordConsentAsync(ConsentRequest req) => CallAsync(ct => _users.RecordConsentAsync(req, ct));
 
     // ---------- Admin ----------
-    public Task<AdminStats> GetAdminStatsAsync() => GetAsync<AdminStats>("/api/v1/admin/stats");
-    public Task<AdminUsersPage> GetAdminUsersAsync(string? search = null, int page = 1, int pageSize = 20)
-    {
-        var query = $"?page={page}&pageSize={pageSize}";
-        if (!string.IsNullOrWhiteSpace(search)) query += $"&search={Uri.EscapeDataString(search.Trim())}";
-        return GetAsync<AdminUsersPage>($"/api/v1/admin/users{query}");
-    }
-    public Task<AdminUser> SetUserAdminAsync(string userId, bool isAdmin) =>
-        PutAsync<AdminUser>($"/api/v1/admin/users/{userId}/admin", new { isAdmin });
+    public Task<AdminStats> GetAdminStatsAsync() => CallAsync(ct => _admin.GetAdminStatsAsync(ct));
+    public Task<AdminUsersPage> GetAdminUsersAsync(string? search = null, int page = 1, int pageSize = 20) =>
+        CallAsync(ct => _admin.ListAdminUsersAsync(string.IsNullOrWhiteSpace(search) ? null : search.Trim(), page, pageSize, ct));
+    public Task<AdminUser> SetUserAdminAsync(Guid userId, bool isAdmin) =>
+        CallAsync(ct => _admin.SetUserAdminAsync(userId, new SetUserAdminRequest { IsAdmin = isAdmin }, ct));
 
     // ---------- transport ----------
     private static string Today(string url) => ClientDate.WithToday(url);
+
+    /// <summary>
+    /// Runs a call of a generated client and maps its error to the front's <see cref="ApiException"/> — the same mapping as
+    /// the hand-written calls (<see cref="ApiErrorMapper"/>), so every screen keeps its messages and its branching on
+    /// the status and the ProblemDetails <c>code</c>.
+    /// </summary>
+    private static async Task<T> CallAsync<T>(Func<CancellationToken, Task<T>> call)
+    {
+        try { return await call(CancellationToken.None); }
+        catch (GeneratedApiException ex) { throw ApiErrorMapper.FromGenerated(ex); }
+    }
+
+    private static async Task CallAsync(Func<CancellationToken, Task> call)
+    {
+        try { await call(CancellationToken.None); }
+        catch (GeneratedApiException ex) { throw ApiErrorMapper.FromGenerated(ex); }
+    }
 
     private async Task<T> GetAsync<T>(string url)
     {
@@ -218,65 +247,13 @@ public sealed class ApiService
         using var req = new HttpRequestMessage(method, url);
         if (body is not null) req.Content = JsonContent.Create(body);
         using var resp = await _http.SendAsync(req);
-        if (!resp.IsSuccessStatusCode) throw await ToExceptionAsync(resp);
+        if (!resp.IsSuccessStatusCode) throw await ApiErrorMapper.FromResponseAsync(resp);
     }
 
     private static async Task<T> ReadAsync<T>(HttpResponseMessage resp)
     {
-        if (!resp.IsSuccessStatusCode) throw await ToExceptionAsync(resp);
+        if (!resp.IsSuccessStatusCode) throw await ApiErrorMapper.FromResponseAsync(resp);
         var value = await resp.Content.ReadFromJsonAsync<T>();
         return value ?? throw new ApiException((int)resp.StatusCode, "Empty response");
     }
-
-    /// <summary>
-    /// Maps an error response to an <see cref="ApiException"/> carrying the HTTP status and the
-    /// ProblemDetails <c>code</c> (see <see cref="ApiErrorCodes"/>) so pages can branch on them.
-    /// </summary>
-    private static async Task<ApiException> ToExceptionAsync(HttpResponseMessage resp)
-    {
-        var status = (int)resp.StatusCode;
-        string message = resp.ReasonPhrase ?? "Request failed";
-        string? code = null;
-        double? bodyRetryAfter = null;
-
-        if (resp.Content.Headers.ContentLength != 0 && IsJson(resp.Content.Headers.ContentType?.MediaType))
-        {
-            try
-            {
-                var body = await resp.Content.ReadFromJsonAsync<ApiErrorBody>();
-                code = string.IsNullOrWhiteSpace(body?.Code) ? null : body!.Code;
-                message = FirstNonBlank(body?.Detail, body?.Error, body?.Message, body?.Title) ?? message;
-                bodyRetryAfter = body?.RetryAfter;
-            }
-            catch (System.Text.Json.JsonException)
-            {
-                // Malformed JSON error body: the status code alone still drives the UI.
-            }
-        }
-
-        return new ApiException(status, message, code, RetryAfterOf(resp, bodyRetryAfter));
-    }
-
-    /// <summary>
-    /// <c>Retry-After</c> as a delay (seconds form or HTTP date); else the 429 body's <c>retryAfter</c>
-    /// (seconds); null when neither is present.
-    /// </summary>
-    private static TimeSpan? RetryAfterOf(HttpResponseMessage resp, double? bodyRetryAfterSeconds)
-    {
-        var retryAfter = resp.Headers.RetryAfter;
-        if (retryAfter?.Delta is { } delta) return delta;
-        if (retryAfter?.Date is { } date)
-        {
-            var wait = date - DateTimeOffset.UtcNow;
-            return wait > TimeSpan.Zero ? wait : TimeSpan.Zero;
-        }
-        return bodyRetryAfterSeconds is double seconds && seconds > 0 ? TimeSpan.FromSeconds(seconds) : null;
-    }
-
-    private static bool IsJson(string? mediaType) =>
-        mediaType is not null && (mediaType.EndsWith("/json", StringComparison.OrdinalIgnoreCase)
-            || mediaType.EndsWith("+json", StringComparison.OrdinalIgnoreCase));
-
-    private static string? FirstNonBlank(params string?[] values) =>
-        values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v));
 }

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using HouseFlow.Web.Api;
 
 namespace HouseFlow.Web.Auth;
 
@@ -27,9 +28,9 @@ public sealed class AuthUser
 
     public string FullName => $"{FirstName} {LastName}".Trim();
 
-    public static AuthUser FromDto(Api.UserDto u) => new()
+    public static AuthUser FromDto(Api.Generated.User u) => new()
     {
-        Id = u.Id, Email = u.Email, FirstName = u.FirstName, LastName = u.LastName,
-        Theme = u.Theme, Language = u.Language, IsAdmin = u.IsAdmin, ConsentRequired = u.ConsentRequired
+        Id = u.Id.ToString(), Email = u.Email, FirstName = u.FirstName, LastName = u.LastName,
+        Theme = u.Theme.Wire(), Language = u.Language.Wire(), IsAdmin = u.IsAdmin, ConsentRequired = u.ConsentRequired
     };
 }

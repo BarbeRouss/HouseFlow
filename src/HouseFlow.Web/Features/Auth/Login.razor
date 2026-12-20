@@ -193,7 +193,7 @@
         _retryMinutes = null;
         try
         {
-            var res = await Api.LoginAsync(new LoginRequest(_email, _password, _rememberMe));
+            var res = await Api.LoginAsync(new LoginRequest { Email = _email, Password = _password, RememberMe = _rememberMe });
             await ApplyLogin(res);
         }
         catch (ApiException ex)
@@ -249,10 +249,10 @@
         await Tokens.SetSessionAsync(res.AccessToken, AuthUser.FromDto(res.User));
         AuthState.NotifyChanged();
 
-        if (!string.IsNullOrEmpty(res.User.Theme) && res.User.Theme is "light" or "dark" or "system")
-            await Theme.SetThemeAsync(res.User.Theme);
+        await Theme.SetThemeAsync(res.User.Theme.Wire());
 
-        var target = Localizer.IsSupported(res.User.Language) ? res.User.Language! : Locale;
+        var language = res.User.Language.Wire();
+        var target = Localizer.IsSupported(language) ? language : Locale;
         Redirect.SetFormRedirecting();
         Nav.NavigateTo(AppRoutes.AfterLogin(ReturnUrl, target), replace: true);
     }

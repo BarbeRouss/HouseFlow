@@ -55,6 +55,12 @@
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Components/LastInterventionDate.cs" Link="Web/Components/LastInterventionDate.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Components/DuePreview.cs" Link="Web/Components/DuePreview.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Api/Dtos.cs" Link="Web/Api/Dtos.cs" />
+    <!-- Client generated from specs/openapi.yaml for the front (#553), its error mapping and the wire values of its enums.
+         Not Api/ContractAliases.cs: its global aliases (RegisterRequest...) would shadow HouseFlow.Contracts in the tests. -->
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Api/Generated/ApiClient.g.cs" Link="Web/Api/Generated/ApiClient.g.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Api/GeneratedClientSettings.cs" Link="Web/Api/GeneratedClientSettings.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Api/ApiErrorMapper.cs" Link="Web/Api/ApiErrorMapper.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)../../src/HouseFlow.Web/Api/ContractValues.cs" Link="Web/Api/ContractValues.cs" />
   </ItemGroup>
 
   <ItemGroup>

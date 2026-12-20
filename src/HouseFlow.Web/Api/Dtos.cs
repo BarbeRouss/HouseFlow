@@ -2,44 +2,19 @@ using System.Text.Json.Serialization;
 
 namespace HouseFlow.Web.Api;
 
-// HAND-WRITTEN client contracts, mirrored from specs/openapi.yaml (the backend's source of truth).
-// scripts/generate-api.sh only regenerates the backend: any API change must be copied here by hand.
+// HAND-WRITTEN client contracts, mirrored from specs/openapi.yaml (the backend's source of truth), for the house scope
+// (houses, devices, maintenances, interventions, members, invitations, dashboard): any API change on those must be copied
+// here by hand until #554 moves them to the generated client.
+//
+// The ACCOUNT scope (tags Auth, Users, Admin, ApiKeys, OAuth) is no longer here (#553): its types and calls are generated
+// from specs/openapi.yaml into Api/Generated/ApiClient.g.cs (nswag-web-client.json), aliased by Api/ContractAliases.cs.
+// What stays here besides the house scope is what is not the contract: the error types (ApiException, ApiErrorCodes,
+// ApiErrorBody) and the display states (DataExportFile).
 //
 // System.Net.Http.Json uses web defaults (camelCase, case-insensitive), which
 // matches the ASP.NET Core backend's JSON output, so PascalCase names bind fine.
 // Dates are ISO strings; calendar dates (intervention / due / install dates) are days without time or time zone
 // ("2027-03-01"), instants (createdAt…) are UTC date-times.
-
-// ---------- Auth ----------
-// ConsentAccepted : acceptation des Conditions générales d'utilisation (contrat, RGPD
-// Art. 6(1)(b)) — obligatoire, le backend refuse l'inscription sans elle.
-public sealed record RegisterRequest(string FirstName, string LastName, string Email, string Password, bool ConsentAccepted);
-public sealed record LoginRequest(string Email, string Password, bool RememberMe = false);
-
-public sealed class UserDto
-{
-    public string Id { get; set; } = "";
-    public string FirstName { get; set; } = "";
-    public string LastName { get; set; } = "";
-    public string Email { get; set; } = "";
-    public string? Theme { get; set; }
-    public string? Language { get; set; }
-
-    /// <summary>True si l'utilisateur doit (ré)accepter les CGU / la politique en vigueur.</summary>
-    public bool ConsentRequired { get; set; }
-    public bool IsAdmin { get; set; }
-}
-
-public sealed class AuthResponse
-{
-    public string AccessToken { get; set; } = "";
-    public string? RefreshToken { get; set; }
-    public int ExpiresIn { get; set; }
-    public UserDto User { get; set; } = new();
-
-    /// <summary>Registration with an invitation token only: the house joined (P03 → P09). Null otherwise.</summary>
-    public string? JoinedHouseId { get; set; }
-}
 
 // ---------- Status / permissions ----------
 
@@ -604,43 +579,7 @@ public sealed class CreateInvitationRequest
     public string Role { get; set; } = "";
 }
 
-// ---------- Settings / API keys ----------
-public sealed class UserSettings
-{
-    public string Theme { get; set; } = "system";
-    public string Language { get; set; } = "fr";
-}
-
 // ---------- Account (RGPD) ----------
-
-/// <summary>Profil de l'utilisateur connecté (GET/PUT /users/me).</summary>
-public sealed class UserProfile
-{
-    public string Id { get; set; } = "";
-    public string FirstName { get; set; } = "";
-    public string LastName { get; set; } = "";
-    public string Email { get; set; } = "";
-    public string Theme { get; set; } = "system";
-    public string Language { get; set; } = "fr";
-    public string? CreatedAt { get; set; }
-    public string? ConsentGivenAt { get; set; }
-    public string? ConsentPolicyVersion { get; set; }
-    public bool ConsentRequired { get; set; }
-}
-
-/// <summary>Rectification du profil (RGPD Art. 16). Limits: 100 / 100 / 255 characters. 409 <c>email_taken</c>.</summary>
-public sealed class UpdateProfileRequest
-{
-    public string FirstName { get; set; } = "";
-    public string LastName { get; set; } = "";
-    public string Email { get; set; } = "";
-}
-
-/// <summary>Suppression du compte, confirmée par ressaisie du mot de passe (RGPD Art. 17).</summary>
-public sealed class DeleteAccountRequest
-{
-    public string Password { get; set; } = "";
-}
 
 /// <summary>Fichier d'export renvoyé par GET /users/me/export (RGPD Art. 15 + 20).</summary>
 public sealed class DataExportFile
@@ -648,144 +587,6 @@ public sealed class DataExportFile
     public byte[] Content { get; set; } = [];
     public string FileName { get; set; } = "";
     public string ContentType { get; set; } = "application/octet-stream";
-}
-
-public sealed class ApiKey
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Prefix { get; set; } = "";
-    public string Scope { get; set; } = "";
-    public string? CreatedAt { get; set; }
-    public string? LastUsedAt { get; set; }
-    /// <summary>UTC date-time; null = never expires (#540). A past value = expired key.</summary>
-    public string? ExpiresAt { get; set; }
-}
-
-public sealed class CreateApiKeyRequest
-{
-    public string Name { get; set; } = "";
-    public string Scope { get; set; } = "ReadWrite";
-    /// <summary>30, 90 or 365; null = never expires (#540). The server computes the date.</summary>
-    public int? ExpiresInDays { get; set; }
-}
-
-public sealed class CreateApiKeyResponse
-{
-    public string Id { get; set; } = "";
-    public string Name { get; set; } = "";
-    public string Key { get; set; } = "";
-    public string Prefix { get; set; } = "";
-    public string Scope { get; set; } = "";
-    public string? ExpiresAt { get; set; }
-}
-
-// ---------- OAuth (#304): consent screen, P11 « Applications connectées » ----------
-// Scope values: Auth/OAuthScopes (houses:read, houses:write; offline_access is never listed).
-
-/// <summary>GET /oauth/clients?clientId=…: an application registered through DCR or identified by a metadata document, as the consent screen shows it.</summary>
-public sealed class OAuthClientInfo
-{
-    public string ClientId { get; set; } = "";
-
-    /// <summary>Chosen by whoever registered the client (anonymous DCR): never proof of identity.</summary>
-    public string ClientName { get; set; } = "";
-    public string? ClientUri { get; set; }
-
-    /// <summary>
-    /// host[:port] of the registered redirect URIs — ASCII host (punycode), IPv6 in brackets, port
-    /// only when not the scheme's default (Auth/OAuthReturnUrl.RedirectHost). The consent screen
-    /// names the request's own redirect host only when it is one of these.
-    /// </summary>
-    public List<string> RedirectHosts { get; set; } = new();
-
-    /// <summary>Scopes this client may request.</summary>
-    public List<string> Scopes { get; set; } = new();
-
-    /// <summary>
-    /// Host of the metadata-document client_id (#308), set only when the request on screen sends the
-    /// user back to that host: the client's verified identity. Null for a DCR client or a loopback redirection.
-    /// </summary>
-    public string? VerifiedClientOrigin { get; set; }
-}
-
-/// <summary>A connected application: the user's valid authorization for a client (newest first).</summary>
-public sealed class OAuthAuthorization
-{
-    public string Id { get; set; } = "";
-    public string ClientId { get; set; } = "";
-    public string ClientName { get; set; } = "";
-
-    /// <summary>
-    /// Where the application receives access: the redirect hosts the user consented to — not every
-    /// host the client registered — same format as <see cref="OAuthClientInfo.RedirectHosts"/>.
-    /// May be empty.
-    /// </summary>
-    public List<string> RedirectHosts { get; set; } = new();
-
-    public List<string> Scopes { get; set; } = new();
-    public string? CreatedAt { get; set; }
-}
-
-/// <summary>
-/// POST /oauth/authorizations — « Autoriser »: the scopes the user ticked, for the request's redirect
-/// URI (400 validation_failed if the scopes are empty or not allowed, or the redirect URI is not
-/// registered for the client).
-/// </summary>
-public sealed class GrantOAuthAuthorizationRequest
-{
-    public string ClientId { get; set; } = "";
-
-    /// <summary>
-    /// The redirect_uri of the authorization request, as is: the API records its host as consented,
-    /// and a later request to another host of the same client asks the user again.
-    /// </summary>
-    public string RedirectUri { get; set; } = "";
-
-    public List<string> Scopes { get; set; } = new();
-}
-
-// ---------- Consent / legal ----------
-
-/// <summary>Acceptation des CGU en vigueur par un utilisateur existant (bannière de ré-acceptation).</summary>
-public sealed record ConsentRequest(bool Accepted, string PolicyVersion);
-
-/// <summary>Statut d'acceptation des CGU / de la politique renvoyé par POST /users/me/consent.</summary>
-public sealed class ConsentStatus
-{
-    public string? ConsentGivenAt { get; set; }
-    public string? ConsentPolicyVersion { get; set; }
-    public bool ConsentRequired { get; set; }
-    public string CurrentPolicyVersion { get; set; } = "";
-}
-
-// ---------- Admin ----------
-public sealed class AdminStats
-{
-    public int Users { get; set; }
-    public int Admins { get; set; }
-    public int Houses { get; set; }
-    public int Devices { get; set; }
-    public int Interventions { get; set; }
-}
-
-public sealed class AdminUser
-{
-    public string Id { get; set; } = "";
-    public string Email { get; set; } = "";
-    public string FirstName { get; set; } = "";
-    public string LastName { get; set; } = "";
-    public bool IsAdmin { get; set; }
-    public string? CreatedAt { get; set; }
-    public int HousesCount { get; set; }
-}
-
-public sealed class AdminUsersPage
-{
-    public List<AdminUser> Users { get; set; } = new();
-    public int Total { get; set; }
-    public int Page { get; set; }
-    public int PageSize { get; set; }
 }
 
 // ---------- Errors ----------

@@ -276,17 +276,17 @@
         {
             var token = IsInvitationMode ? InvitationToken : null;
             var res = await Api.RegisterAsync(
-                new RegisterRequest(_firstName.Trim(), _lastName.Trim(), _email.Trim(), _password, ConsentAccepted: true), token);
+                new RegisterRequest { FirstName = _firstName.Trim(), LastName = _lastName.Trim(), Email = _email.Trim(), Password = _password, ConsentAccepted = true }, token);
             await Tokens.SetSessionAsync(res.AccessToken, AuthUser.FromDto(res.User));
             AuthState.NotifyChanged();
             Redirect.SetFormRedirecting();
 
             if (token is not null)
             {
-                if (!string.IsNullOrEmpty(res.JoinedHouseId))
+                if (res.JoinedHouseId is { } joinedHouseId)
                 {
                     Toasts.Show(T("invitations.joined", new { house = _invitation!.HouseName }));
-                    Nav.NavigateTo($"/{Locale}/houses/{res.JoinedHouseId}", replace: true);
+                    Nav.NavigateTo($"/{Locale}/houses/{joinedHouseId}", replace: true);
                 }
                 else
                 {

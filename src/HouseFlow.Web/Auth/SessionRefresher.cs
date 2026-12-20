@@ -146,8 +146,8 @@ public sealed class SessionRefresher
     private async Task StoreAsync(AuthResponse data)
     {
         // The refresh answer carries the user (as login does); fall back to the one already held.
-        if (!string.IsNullOrEmpty(data.User?.Id))
-            await _tokens.SetSessionAsync(data.AccessToken, AuthUser.FromDto(data.User));
+        if (data.User is { } refreshed && refreshed.Id != Guid.Empty)
+            await _tokens.SetSessionAsync(data.AccessToken, AuthUser.FromDto(refreshed));
         else if (_tokens.User is { } user)
             await _tokens.SetSessionAsync(data.AccessToken, user);
         else

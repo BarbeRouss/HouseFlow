@@ -1,0 +1,53 @@
+{
+  "runtime": "Net110",
+  "documentGenerator": {
+    "fromDocument": {
+      "url": "specs/openapi.yaml",
+      "output": null
+    }
+  },
+  "codeGenerators": {
+    "openApiToCSharpClient": {
+      "generateClientClasses": true,
+      "generateClientInterfaces": true,
+      "generateDtoTypes": true,
+      "operationGenerationMode": "MultipleClientsFromFirstTagAndOperationId",
+      "useBaseUrl": false,
+      "injectHttpClient": true,
+      "disposeHttpClient": false,
+      "generateExceptionClasses": true,
+      "exceptionClass": "GeneratedApiException",
+      "generateOptionalParameters": true,
+      "generateJsonMethods": false,
+      "generateDefaultValues": true,
+      "generateDataAnnotations": false,
+      "generateOptionalPropertiesAsNullable": false,
+      "generateNullableReferenceTypes": true,
+      "namespace": "HouseFlow.Web.Api.Generated",
+      "classStyle": "Poco",
+      "jsonLibrary": "SystemTextJson",
+      "dateType": "System.DateOnly",
+      "dateTimeType": "System.DateTime",
+      "timeType": "System.TimeSpan",
+      "timeSpanType": "System.TimeSpan",
+      "arrayType": "System.Collections.Generic.List",
+      "arrayInstanceType": "System.Collections.Generic.List",
+      "arrayBaseType": "System.Collections.Generic.List",
+      "dictionaryType": "System.Collections.Generic.IDictionary",
+      "dictionaryInstanceType": "System.Collections.Generic.Dictionary",
+      "dictionaryBaseType": "System.Collections.Generic.Dictionary",
+      "responseArrayType": "System.Collections.Generic.List",
+      "parameterArrayType": "System.Collections.Generic.IEnumerable",
+      "anyType": "object",
+      "requiredPropertiesMustBeDefined": true,
+      "enforceFlagEnums": false,
+      "handleReferences": false,
+      "inlineNamedArrays": false,
+      "inlineNamedDictionaries": false,
+      "inlineNamedTuples": true,
+      "inlineNamedAny": false,
+      "excludedTypeNames": [],
+      "output": "src/HouseFlow.Web/Api/Generated/ApiClient.g.cs"
+    }
+  }
+}

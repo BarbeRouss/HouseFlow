@@ -99,4 +99,19 @@
     <Exec Command="&quot;$(ApiDocsDotnet)&quot; &quot;@(ApiDocsToolAssembly)&quot; &quot;$(MSBuildProjectDirectory)/../../specs/openapi.yaml&quot; &quot;$(MSBuildProjectDirectory)/wwwroot/developers&quot;" />
   </Target>
 
+  <!--
+    Typed client and DTOs of the API (#549, #553): src/HouseFlow.Web/Api/Generated/ApiClient.g.cs is generated from
+    specs/openapi.yaml by NSwag (nswag-web-client.json, then the enum post-processing of src/Directory.Build.targets),
+    like the backend files. The generated file is COMMITTED: the Docker image and the publish job have no nswag tool
+    and pass -p:SkipNswagGeneration=true; the api-codegen-drift job of pr.yml checks it against the contract.
+    Incremental: it re-runs only when the contract or the configuration changed.
+  -->
+  <Target Name="GenerateApiClient" BeforeTargets="BeforeCompile"
+          Inputs="$(MSBuildThisFileDirectory)../../specs/openapi.yaml;$(MSBuildThisFileDirectory)../../nswag-web-client.json"
+          Outputs="$(MSBuildThisFileDirectory)Api/Generated/ApiClient.g.cs"
+          Condition="Exists('$(MSBuildThisFileDirectory)../../specs/openapi.yaml') And '$(SkipNswagGeneration)' != 'true'">
+    <Exec Command="dotnet nswag run $(MSBuildThisFileDirectory)../../nswag-web-client.json" WorkingDirectory="$(MSBuildThisFileDirectory)../../" />
+    <PostProcessGeneratedEnums File="$(MSBuildThisFileDirectory)Api/Generated/ApiClient.g.cs" />
+  </Target>
+
 </Project>

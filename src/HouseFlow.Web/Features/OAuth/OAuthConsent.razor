@@ -238,7 +238,7 @@
         }
 
         _client = client;
-        _scopes = OAuthScopes.Displayed(OAuthReturnUrl.Parameter(Request!, "scope"), client.Scopes);
+        _scopes = OAuthScopes.Displayed(OAuthReturnUrl.Parameter(Request!, "scope"), client.Scopes.Wire());
         if (_scopes.Count == 0)
         {
             Refuse(OAuthErrorKind.NoScope);

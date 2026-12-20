@@ -46,6 +46,8 @@ builder.Services.AddHttpClient("api", client => client.BaseAddress = new Uri(api
 builder.Services.AddScoped(sp => sp.GetRequiredService<IHttpClientFactory>().CreateClient("api"));
 // Static files served next to the app (same origin, no auth): the generated API reference of /developers/api (#399).
 builder.Services.AddHttpClient("static", client => client.BaseAddress = new Uri(builder.HostEnvironment.BaseAddress));
+// Clients generated from specs/openapi.yaml (account scope, #553): same handler pipeline, rooted at /api/v1/.
+builder.Services.AddGeneratedApiClients(apiBaseUrl);
 builder.Services.AddScoped<ApiService>();
 
 // App services.

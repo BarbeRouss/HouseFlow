@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Regenerate every backend file derived from specs/openapi.yaml with NSwag, then post-process the enums.
+# Regenerate every file derived from specs/openapi.yaml with NSwag (backend and Blazor front client), then post-process the enums.
 # Usage: ./scripts/generate-api.sh   (needs `dotnet tool restore` once)
 #
-# The generated files (src/*/Generated/*.g.cs) are COMMITTED: the API Docker image has no nswag tool and publishes
-# with -p:SkipNswagGeneration=true. The api-codegen-drift job of .github/workflows/pr.yml runs this script and fails
+# The generated files (src/*/Generated/*.g.cs, src/HouseFlow.Web/Api/Generated/ApiClient.g.cs) are COMMITTED: the Docker
+# images have no nswag tool and publish with -p:SkipNswagGeneration=true. The api-codegen-drift job of .github/workflows/pr.yml runs this script and fails
 # when the result differs from what is committed, so the contract and the generated code cannot drift apart.
 #
-# The MSBuild targets (GenerateContracts / GenerateControllers) run the same nswag configuration and the same
+# The MSBuild targets (GenerateContracts / GenerateControllers / GenerateApiClient) run the same nswag configuration and the same
 # post-processing; keep the regular expression below identical to the one of the PostProcessGeneratedEnums task.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

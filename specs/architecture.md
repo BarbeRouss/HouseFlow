@@ -115,6 +115,14 @@ peuvent pas diverger. Un contrôleur concret par base générée (`XxxController
 hérite de la base, implémente chaque opération par `override` sans redéclarer verbe ni route, et répond avec les
 types du contrat (mapping depuis les DTO des services dans `API/Mapping`).
 
+**Front Blazor** (#553) : la chaîne `specs/openapi.yaml` → client et DTO du front est la même, avec sa propre
+configuration (`nswag-web-client.json`) et sa sortie commitée `src/HouseFlow.Web/Api/Generated/ApiClient.g.cs`
+(un client par tag OpenAPI, `HttpClient` injecté). Un champ renommé dans le contrat casse donc le build du front au
+lieu d'un écran en production. Le front garde à la main ce qui n'est pas le contrat : la session et le refresh
+(`AuthMessageHandler`, sur le `HttpClient` des clients générés), le retry, la conversion des erreurs HTTP en
+`ApiException` (`ApiErrorMapper`) et les états d'affichage. Périmètre branché à ce jour : le compte (tags `Auth`,
+`Users`, `Admin`, `ApiKeys`, `OAuth`) ; la maison suit (#554).
+
 ---
 
 ## Modèle d'autorisation (RBAC)

@@ -45,7 +45,7 @@
         if (Tokens.User is null || string.IsNullOrEmpty(Tokens.AccessToken)) return;
         try
         {
-            await Api.UpdateUserSettingsAsync(new UserSettings { Theme = value, Language = Locale });
+            await Api.UpdateUserSettingsAsync(new UserSettings { Theme = ContractValues.ToSettingsTheme(value), Language = ContractValues.ToSettingsLanguage(Locale) });
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
