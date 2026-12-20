@@ -151,14 +151,15 @@ namespace HouseFlow.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("email")]
         [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(255, MinimumLength = 1)]
         public string Email { get; }
 
         /// <summary>
-        /// Minimum 8 caractères, avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial
+        /// Minimum 8 caractères, avec au moins une majuscule, une minuscule, un chiffre et un caractère spécial. Maximum 72 caractères et 72 octets UTF-8 (limite de BCrypt : un caractère accentué ou un emoji compte pour plus d'un octet) ; le contrôle en octets est fait côté serveur et refusé en 400 validation_failed.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("password")]
         [System.ComponentModel.DataAnnotations.Required]
-        [System.ComponentModel.DataAnnotations.StringLength(int.MaxValue, MinimumLength = 8)]
+        [System.ComponentModel.DataAnnotations.StringLength(72, MinimumLength = 8)]
         [System.ComponentModel.DataAnnotations.RegularExpression(@"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$")]
         public string Password { get; }
 
@@ -198,10 +199,12 @@ namespace HouseFlow.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("email")]
         [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(255, MinimumLength = 1)]
         public string Email { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("password")]
         [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(1024, MinimumLength = 1)]
         public string Password { get; }
 
         /// <summary>
@@ -2926,6 +2929,7 @@ namespace HouseFlow.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("password")]
         [System.ComponentModel.DataAnnotations.Required]
+        [System.ComponentModel.DataAnnotations.StringLength(1024, MinimumLength = 1)]
         public string Password { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;

@@ -14,6 +14,15 @@ public partial class RegisterRequest : IValidatableObject
         {
             yield return new ValidationResult("Invalid email format", new[] { nameof(Email) });
         }
+
+        // The contract's maxLength counts characters; BCrypt reads 72 bytes (issue #538), and an accented
+        // letter or an emoji takes more than one. Refused here, before the account lookup: never hashed, never truncated.
+        if (!HouseFlow.Application.Common.RequestLimits.FitsNewPasswordBytes(Password))
+        {
+            yield return new ValidationResult(
+                $"Password must not exceed {HouseFlow.Application.Common.RequestLimits.MaxNewPasswordBytes} bytes in UTF-8",
+                new[] { nameof(Password) });
+        }
     }
 }
 

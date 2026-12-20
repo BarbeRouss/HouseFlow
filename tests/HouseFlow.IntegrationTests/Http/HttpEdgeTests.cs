@@ -246,6 +246,27 @@ public class HttpEdgeTests
     }
 
     [Fact]
+    public async Task BodyOverOneMegabyte_Returns413ProblemDetails_WithCorsHeaders_AndSmallerOnesPass()
+    {
+        await using var host = await EdgeHost.StartAsync();
+
+        async Task<HttpResponseMessage> Post(int bytes, string ip)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "/refresh") { Content = new ByteArrayContent(new byte[bytes]) };
+            request.Headers.Add("Origin", Origin);
+            request.Headers.Add("X-Forwarded-For", ip);
+            return await host.Client.SendAsync(request);
+        }
+
+        var rejected = await Post(1_048_577, "198.51.100.40");
+        rejected.StatusCode.Should().Be(HttpStatusCode.RequestEntityTooLarge);
+        rejected.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json");
+        rejected.Headers.GetValues("Access-Control-Allow-Origin").Should().ContainSingle(Origin);
+
+        (await Post(1_048_576, "198.51.100.41")).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task SessionRefresh_HasItsOwnGenerousLimit_IndependentOfTheCredentialsOne()
     {
         await using var host = await EdgeHost.StartAsync();

@@ -224,4 +224,42 @@ test.describe('Registration and setup', () => {
     await expect(register.emailError.getByRole('link', { name: /se connecter/i })).toBeVisible();
     await expect(page).toHaveURL(/\/fr\/register/);
   });
+
+  test('The password field stops at 72 characters and the email field at 255 (#538)', async ({ page }) => {
+    const register = new RegisterPage(page);
+    await register.goto();
+    await page.waitForLoadState('networkidle');
+
+    await expect(register.passwordInput).toHaveAttribute('maxlength', '72');
+    await expect(register.emailInput).toHaveAttribute('maxlength', '255');
+    await expect(page.locator('#password-hint')).toContainText('72');
+
+    // Typing past the limit is blocked by the browser: only the first 72 characters are kept.
+    await register.passwordInput.click();
+    await register.passwordInput.pressSequentially('Aa1!' + 'a'.repeat(80), { delay: 5 });
+    await expect(register.passwordInput).toHaveValue('Aa1!' + 'a'.repeat(68));
+  });
+
+  test('A password of 72 two-byte characters is refused before any API call, and kept (#538)', async ({ page }) => {
+    let registerCalls = 0;
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.url().includes('/auth/register')) registerCalls++;
+    });
+
+    const register = new RegisterPage(page);
+    await register.goto();
+    await page.waitForLoadState('networkidle');
+
+    // 72 characters (the maxlength lets them in) but 140 bytes in UTF-8: BCrypt would only read 72.
+    const password = 'Aa1!' + 'é'.repeat(68);
+    await register.fillByPaste('Jean', 'Dupont', generateTestEmail(), password);
+    await register.registerButton.click();
+
+    const error = page.getByTestId('register-password-error');
+    await expect(error).toContainText('Le mot de passe ne doit pas dépasser 72 caractères et 72 octets');
+    await expect(register.passwordInput).toBeFocused();
+    await expect(register.passwordInput).toHaveValue(password);
+    await expect(page).toHaveURL(/\/fr\/register/);
+    expect(registerCalls).toBe(0);
+  });
 });

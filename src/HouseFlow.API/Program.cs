@@ -43,6 +43,11 @@ try
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Global request body limit (issue #538). Kestrel enforces it on every body, chunked included; the
+// HttpEdge middleware answers the same 413 on the declared Content-Length (TestServer ignores Kestrel options).
+// [RequestSizeLimit] on an endpoint (e.g. /connect/register, 16 KB) stays stricter.
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = RequestLimits.MaxBodyBytes);
+
 // Serilog: async console (Log Analytics) and, in production only, PostHog Logs over OTLP (issue #450).
 builder.Host.UseSerilog((context, _, logger) => LoggingSetup.Configure(
     logger, context.Configuration, warning => Log.Warning("{Warning}", warning)));
