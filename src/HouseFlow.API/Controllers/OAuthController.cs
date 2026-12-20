@@ -21,14 +21,14 @@ namespace HouseFlow.API.Controllers;
 // travels in the app's JWT — never in an API key handed to an integration.
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
 [EnableRateLimiting(RateLimitPolicies.Session)]
-public class OAuthAuthorizationsController : ControllerBase
+public class OAuthController : ControllerBase
 {
     private readonly OAuthConsentService _consents;
     private readonly OAuthSessionCookie _sessionCookie;
-    private readonly ILogger<OAuthAuthorizationsController> _logger;
+    private readonly ILogger<OAuthController> _logger;
 
-    public OAuthAuthorizationsController(
-        OAuthConsentService consents, OAuthSessionCookie sessionCookie, ILogger<OAuthAuthorizationsController> logger)
+    public OAuthController(
+        OAuthConsentService consents, OAuthSessionCookie sessionCookie, ILogger<OAuthController> logger)
     {
         _consents = consents;
         _sessionCookie = sessionCookie;

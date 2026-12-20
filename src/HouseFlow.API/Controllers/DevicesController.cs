@@ -11,12 +11,10 @@ namespace HouseFlow.API.Controllers;
 public class DevicesController : ControllerBase
 {
     private readonly IDeviceService _deviceService;
-    private readonly IMaintenanceService _maintenanceService;
 
-    public DevicesController(IDeviceService deviceService, IMaintenanceService maintenanceService)
+    public DevicesController(IDeviceService deviceService)
     {
         _deviceService = deviceService;
-        _maintenanceService = maintenanceService;
     }
 
     private Guid GetUserId()
@@ -93,31 +91,5 @@ public class DevicesController : ControllerBase
         }
 
         return NoContent();
-    }
-
-    /// <summary>
-    /// Créer un type d'entretien
-    /// </summary>
-    [HttpPost("api/v1/devices/{deviceId}/maintenances")]
-    [ProducesResponseType(typeof(MaintenanceDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateMaintenance(Guid deviceId, [FromBody] CreateMaintenanceRequestDto request)
-    {
-        var userId = GetUserId();
-        var type = await _maintenanceService.CreateMaintenanceAsync(deviceId, request, userId);
-        return CreatedAtAction(nameof(GetDevice), new { deviceId }, type);
-    }
-
-    /// <summary>
-    /// Historique des entretiens d'un appareil
-    /// </summary>
-    [HttpGet("api/v1/devices/{deviceId}/interventions")]
-    [ProducesResponseType(typeof(InterventionsResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetDeviceInterventions(Guid deviceId)
-    {
-        var userId = GetUserId();
-        var history = await _maintenanceService.GetDeviceInterventionsAsync(deviceId, userId);
-        return Ok(history);
     }
 }
