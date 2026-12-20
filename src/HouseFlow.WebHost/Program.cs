@@ -55,12 +55,35 @@ app.Use(async (context, next) =>
     await next();
 });
 
-app.MapGet("/appsettings.json", (HttpRequest request) =>
-    Results.Json(new { ApiBaseUrl = ResolveApiBaseUrl(request), DemoMode = demoMode },
-        new JsonSerializerOptions { PropertyNamingPolicy = null }));
+// A terminal middleware rather than app.MapGet: in development MapStaticAssets maps the appsettings.json file of
+// HouseFlow.Web on the same route, and the file would win over the endpoint. Here nothing can.
+app.Use(async (context, next) =>
+{
+    if (HttpMethods.IsGet(context.Request.Method)
+        && context.Request.Path.Equals("/appsettings.json", StringComparison.OrdinalIgnoreCase))
+    {
+        await Results.Json(new { ApiBaseUrl = ResolveApiBaseUrl(context.Request), DemoMode = demoMode },
+            new JsonSerializerOptions { PropertyNamingPolicy = null }).ExecuteAsync(context);
+        return;
+    }
+    await next();
+});
 
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+if (app.Environment.IsDevelopment())
+{
+    // Static web assets manifest mode (dev-web.sh, E2E CI): the fingerprinted name of blazor.webassembly.js
+    // (the one index.html references) is only an endpoint of the manifest, not a file the file provider
+    // resolves, so UseStaticFiles answers 404. MapStaticAssets serves every manifest endpoint, fingerprinted
+    // or not. It replaces UseBlazorFrameworkFiles here: that one is a branch whose terminal delegate throws as
+    // soon as an endpoint is matched.
+    app.MapStaticAssets();
+}
+else
+{
+    // Published image: the WASM output sits physically in wwwroot.
+    app.UseBlazorFrameworkFiles();
+    app.UseStaticFiles();
+}
 app.MapFallbackToFile("index.html");
 
 app.Run();

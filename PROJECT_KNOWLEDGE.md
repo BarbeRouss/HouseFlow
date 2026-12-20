@@ -745,7 +745,9 @@ accounting retention (`docs/gdpr/README.md` § 7).
   lit le même fichier, hache l'`index.html` qu'il sert et résout `{API_ORIGIN}` **par requête** avec la même fonction que
   `/appsettings.json` (`ResolveApiBaseUrl`, cas devcontainer `HOST_WEB_PORT`/`HOST_API_PORT`). Middleware placé avant
   `UseStaticFiles` / `MapFallbackToFile` : les en-têtes sont aussi sur le repli `index.html` (`/fr/login`) ; `staticwebapp.config.json`
-  n'est pas servi (404).
+  n'est pas servi (404). En Development (`dev-web.sh`, job E2E), `Program.cs` sert les assets par `MapStaticAssets` (le nom
+  fingerprinté de `blazor.webassembly.js` n'est qu'un endpoint du manifeste : `UseStaticFiles` répondait 404) au lieu de
+  `UseBlazorFrameworkFiles` + `UseStaticFiles` ; `/appsettings.json` y est un middleware, pour que le fichier ne l'emporte pas.
 - **`index.html`** : plus d'inline que l'`importmap`. Thème, favicon et `lang` → `wwwroot/js/boot.js` (synchrone dans `<head>`,
   avant `app.js`) ; libellé du splash → `wwwroot/js/boot-splash.js` (juste après `#app`). Code repris tel quel.
 - **CI** : le job `e2e-tests` de `pr.yml` sert le front par WebHost (`scripts/dev-web.sh start|wait`), sans quoi aucun en-tête
