@@ -57,8 +57,7 @@ public class FixedDateScheduleTests
 
     private static async Task<MaintenanceWithStatusDto> GetTypeAsync(HttpClient client, Guid deviceId, Guid maintenanceId)
     {
-        var types = await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances",
-            JsonOptions);
+        var types = await client.GetMaintenancesAsync(deviceId);
         return types!.Single(t => t.Id == maintenanceId);
     }
 
@@ -180,7 +179,7 @@ public class FixedDateScheduleTests
             Body("Refusé", intervalMonths, mode, day, month, anchorYear: year));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, scenario);
-        var types = await client.GetFromJsonAsync<List<MaintenanceWithStatusDto>>($"/api/v1/devices/{deviceId}/maintenances", JsonOptions);
+        var types = await client.GetMaintenancesAsync(deviceId);
         types.Should().BeEmpty();
     }
 
@@ -241,7 +240,7 @@ public class FixedDateScheduleTests
 
         var fromList = await GetTypeAsync(client, deviceId, created!.Id);
         var detail = await client.GetFromJsonAsync<DeviceDetailDto>($"/api/v1/devices/{deviceId}", JsonOptions);
-        var devices = await client.GetFromJsonAsync<List<DeviceSummaryDto>>($"/api/v1/houses/{houseId}/devices", JsonOptions);
+        var devices = await client.GetDevicesAsync(houseId);
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
         var upcoming = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
 

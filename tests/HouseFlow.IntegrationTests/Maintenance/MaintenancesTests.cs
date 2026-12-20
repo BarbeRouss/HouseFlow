@@ -160,8 +160,8 @@ public class MaintenancesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
-        var response = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
-        var types = await response.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
+        var types = await response.Content.ReadMaintenancesAsync();
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -193,8 +193,8 @@ public class MaintenancesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
-        var response = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
-        var types = await response.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
+        var types = await response.Content.ReadMaintenancesAsync();
 
         // Assert
         var type = types!.First(t => t.Id == createdType.Id);
@@ -214,7 +214,7 @@ public class MaintenancesTests
         var (client2, _, _) = await CreateAuthenticatedClientWithDeviceAsync();
 
         // Act - User 2 tries to get maintenance types of User 1's device
-        var response = await client2.GetAsync($"/api/v1/devices/{deviceId1}/maintenances");
+        var response = await client2.GetAsync($"/api/v1/devices/{deviceId1}");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -236,12 +236,12 @@ public class MaintenancesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
-        var response = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
+        var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var types = await response.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var types = await response.Content.ReadMaintenancesAsync();
         types.Should().NotBeNull();
 
         var type = types!.FirstOrDefault(t => t.Id == createdType.Id);
@@ -267,12 +267,12 @@ public class MaintenancesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
-        var response = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
+        var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var types = await response.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var types = await response.Content.ReadMaintenancesAsync();
         var type = types!.FirstOrDefault(t => t.Id == createdType.Id);
         type.Should().NotBeNull();
         // Status should be up_to_date or pending depending on next due calculation
@@ -295,12 +295,12 @@ public class MaintenancesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Act
-        var response = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
+        var response = await client.GetAsync($"/api/v1/devices/{deviceId}");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var types = await response.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var types = await response.Content.ReadMaintenancesAsync();
         var type = types!.FirstOrDefault(t => t.Id == createdType.Id);
         type.Should().NotBeNull();
         type!.Status.Should().Be("overdue");
@@ -373,8 +373,8 @@ public class MaintenancesTests
         await client.PostAsJsonAsync($"/api/v1/maintenances/{createdType!.Id}/interventions", logRequest);
 
         // Get current next due date (should be ~1 year from now)
-        var beforeResponse = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
-        var beforeTypes = await beforeResponse.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var beforeResponse = await client.GetAsync($"/api/v1/devices/{deviceId}");
+        var beforeTypes = await beforeResponse.Content.ReadMaintenancesAsync();
         var beforeType = beforeTypes!.First(t => t.Id == createdType.Id);
         var beforeNextDue = beforeType.NextDueDate!.Value;
 
@@ -383,8 +383,8 @@ public class MaintenancesTests
         await client.PutAsJsonAsync($"/api/v1/maintenances/{createdType.Id}", updateRequest);
 
         // Act - Get updated next due date
-        var afterResponse = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
-        var afterTypes = await afterResponse.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var afterResponse = await client.GetAsync($"/api/v1/devices/{deviceId}");
+        var afterTypes = await afterResponse.Content.ReadMaintenancesAsync();
         var afterType = afterTypes!.First(t => t.Id == createdType.Id);
 
         // Assert - Next due should be recalculated (1 month, not 12)
@@ -435,8 +435,8 @@ public class MaintenancesTests
         deleteResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
 
         // Verify maintenance type no longer exists
-        var typesResponse = await client.GetAsync($"/api/v1/devices/{deviceId}/maintenances");
-        var types = await typesResponse.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var typesResponse = await client.GetAsync($"/api/v1/devices/{deviceId}");
+        var types = await typesResponse.Content.ReadMaintenancesAsync();
         types.Should().NotContain(t => t.Id == createdType.Id);
     }
 
@@ -458,8 +458,8 @@ public class MaintenancesTests
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         // Verify maintenance type still exists for User 1
-        var typesResponse = await client1.GetAsync($"/api/v1/devices/{deviceId1}/maintenances");
-        var types = await typesResponse.Content.ReadAsJsonAsync<IEnumerable<MaintenanceWithStatusDto>>();
+        var typesResponse = await client1.GetAsync($"/api/v1/devices/{deviceId1}");
+        var types = await typesResponse.Content.ReadMaintenancesAsync();
         types.Should().Contain(t => t.Id == createdType.Id);
     }
 

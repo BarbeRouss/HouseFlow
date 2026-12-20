@@ -23,7 +23,6 @@ public record DeviceSummaryDto(
     DateOnly? InstallDate,
     Guid HouseId,
     DateTime CreatedAt,
-    int Score,
     string Status, // overdue, pending, to_fill, up_to_date, no_period, none (aggregate, see MaintenanceStatuses)
     int PendingCount, // due within the 10 % window, overdue excluded
     int MaintenancesCount,
@@ -48,7 +47,6 @@ public record DeviceDetailDto(
     DateOnly? InstallDate,
     Guid HouseId,
     DateTime CreatedAt,
-    int Score,
     string Status,
     int PendingCount,
     int MaintenancesCount,

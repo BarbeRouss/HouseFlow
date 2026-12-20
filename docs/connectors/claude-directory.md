@@ -29,7 +29,7 @@ Limit: 2,000 characters. Measured: **1351**. It describes the 10 tools of the se
 ```text
 HouseFlow keeps the maintenance of your home on track: houses, devices (boiler, heat pump, roof…), the interventions carried out and the next due dates. This connector lets Claude work with your own HouseFlow data, in plain language.
 
-Read (6 tools): list your houses with their maintenance score, open a house with its devices, list the devices of a house, open a device with its maintenance types and next due dates, get the history of the interventions carried out on a device with the total spent, and list the upcoming maintenance tasks across all your houses, overdue ones first.
+Read (6 tools): list your houses with their maintenance status, open a house with its devices, list the devices of a house, open a device with its maintenance types and next due dates, get the history of the interventions carried out on a device with the total spent, and list the upcoming maintenance tasks across all your houses, overdue ones first.
 
 Write (4 tools): record an intervention that was carried out (date, cost, provider, notes), correct an intervention already recorded, add a device to a house, and change a device (name, type, brand, model, installation day).
 
@@ -130,8 +130,8 @@ Columns "MCP Inspector" (<https://modelcontextprotocol.io/docs/tools/inspector>,
 
 | Tool | Access | Sample request (Claude) and arguments | Expected result | MCP Inspector | Custom connector in Claude (prod) | Date and tester |
 |---|---|---|---|---|---|---|
-| `list_houses` | Read (`houses:read`) | “List my houses.” ``{}`` | The houses you can access, each with name, address and maintenance score; paging fields `total`, `offset`, `hasMore`. | [ ] | [ ] | |
-| `get_house` | Read (`houses:read`) | “Give me the details of my main house.” ``{ "houseId": "<id from list_houses>" }`` | Address, score and the devices of that house with their maintenance status. | [ ] | [ ] | |
+| `list_houses` | Read (`houses:read`) | “List my houses.” ``{}`` | The houses you can access, each with name, address and maintenance status; paging fields `total`, `offset`, `hasMore`. | [ ] | [ ] | |
+| `get_house` | Read (`houses:read`) | “Give me the details of my main house.” ``{ "houseId": "<id from list_houses>" }`` | Address, status and the devices of that house with their maintenance status. | [ ] | [ ] | |
 | `list_devices` | Read (`houses:read`) | “Which devices are in my main house?” ``{ "houseId": "<id>" }`` | The devices of the house with their maintenance status; paging fields. | [ ] | [ ] | |
 | `get_device` | Read (`houses:read`) | “Show me the boiler: what maintenance does it need?” ``{ "deviceId": "<id from list_devices>" }`` | The device with its maintenance types (ids) and their next due dates. | [ ] | [ ] | |
 | `list_interventions` | Read (`houses:read`) | “When was my boiler last serviced and how much did I spend on it?” ``{ "deviceId": "<id>" }`` | The interventions of the device (date, cost, provider, notes), newest first, with the total spent; paging fields. | [ ] | [ ] | |

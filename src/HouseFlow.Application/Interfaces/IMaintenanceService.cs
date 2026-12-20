@@ -4,7 +4,6 @@ namespace HouseFlow.Application.Interfaces;
 
 public interface IMaintenanceService
 {
-    Task<IEnumerable<MaintenanceWithStatusDto>> GetDeviceMaintenancesAsync(Guid deviceId, Guid userId);
     Task<MaintenanceDto> CreateMaintenanceAsync(Guid deviceId, CreateMaintenanceRequestDto request, Guid userId);
 
     /// <summary>

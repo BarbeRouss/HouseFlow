@@ -55,14 +55,13 @@ public sealed record MaintenanceSnapshot(
 /// else <c>none</c> (no maintenance at all).
 /// </summary>
 public sealed record MaintenanceStatusSummary(
-    // Types with a status (overdue + pending + up to date): the « x/y à jour » denominator and the score base.
+    // Types with a status (overdue + pending + up to date): the « x/y à jour » denominator.
     int Total,
     int UpToDate,
     int Pending,
     int Overdue,
     string Status,
-    int Score,
-    // « À renseigner » types (NeedsFirstIntervention): no status, so kept out of Total/Score; counted apart.
+    // « À renseigner » types (NeedsFirstIntervention): no status, so kept out of Total; counted apart.
     int ToFill = 0,
     // « Sans période » types: no due date, no status; counted apart.
     int NoPeriod = 0

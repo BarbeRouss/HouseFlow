@@ -21,7 +21,6 @@ public record HouseSummaryDto(
     string? City,
     DateTime CreatedAt,
     string ColorKey,
-    int Score,
     int DevicesCount,
     int PendingCount,
     int OverdueCount,
@@ -41,7 +40,6 @@ public record HouseSummaryDto(
 
 public record HousesListResponseDto(
     IEnumerable<HouseSummaryDto> Houses,
-    int GlobalScore,
     string NextColorKey // HouseColorKey the caller's next house gets without an explicit colorKey (P05 tile)
 );
 
@@ -53,7 +51,6 @@ public record HouseDetailDto(
     string? City,
     DateTime CreatedAt,
     string ColorKey,
-    int Score,
     int DevicesCount,
     int PendingCount,
     int OverdueCount,

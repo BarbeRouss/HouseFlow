@@ -447,10 +447,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     await expect(r).toHaveAttribute('data-status', 'none');
     await expect(r).toContainText('À renseigner');
     await expect(r.getByTestId('maintenance-row-subtitle')).toHaveText('Tous les ans');
-    const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
+    const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}`, {
       headers: { Authorization: `Bearer ${s.token}` },
     });
-    const type = (await res.json()).find((t: { name: string }) => t.name === 'Détartrage');
+    const type = (await res.json()).maintenances.find((t: { name: string }) => t.name === 'Détartrage');
     expect(type.nextDueDate ?? null).toBeNull();
     expect(type.status).toBe('to_fill');
     await expect(page.getByTestId('history-row')).toHaveCount(0);
@@ -549,10 +549,10 @@ test.describe('Maintenance on the device page (P10)', () => {
     const first = (offset: number) => new Date(Date.UTC(y, m - 1 + offset, 1));
     const iso = (date: Date) => date.toISOString().slice(0, 10);
     const dueFromApi = async () => {
-      const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, {
+      const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}`, {
         headers: { Authorization: `Bearer ${s.token}` },
       });
-      const type = (await res.json()).find((t: { name: string }) => t.name === 'Relevé compteur');
+      const type = (await res.json()).maintenances.find((t: { name: string }) => t.name === 'Relevé compteur');
       return type.nextDueDate as string;
     };
 

@@ -189,7 +189,7 @@ public class DevicesTests
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "a fixed date needs an anchor day");
-        var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}/devices")).Content.ReadAsJsonAsync<DeviceSummaryDto[]>();
+        var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadDevicesAsync();
         devices.Should().BeEmpty("device and maintenance type are created together or not at all");
     }
 
@@ -263,7 +263,7 @@ public class DevicesTests
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}/devices")).Content.ReadAsJsonAsync<DeviceSummaryDto[]>();
+        var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadDevicesAsync();
         devices.Should().BeEmpty();
     }
 
@@ -281,7 +281,7 @@ public class DevicesTests
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}/devices")).Content.ReadAsJsonAsync<DeviceSummaryDto[]>();
+        var devices = await (await client.GetAsync($"/api/v1/houses/{houseId}")).Content.ReadDevicesAsync();
         devices.Should().BeEmpty("device and maintenance type are created together or not at all");
     }
 
@@ -316,12 +316,36 @@ public class DevicesTests
         var (client, _, _) = await CreateAuthenticatedClientWithHouseAsync();
         var unknownHouse = Guid.NewGuid();
 
-        var list = await client.GetAsync($"/api/v1/houses/{unknownHouse}/devices");
+        var list = await client.GetAsync($"/api/v1/houses/{unknownHouse}");
         list.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await list.ReadErrorCodeAsync()).Should().Be("not_found");
 
         var create = await client.PostAsJsonAsync($"/api/v1/houses/{unknownHouse}/devices", CreateValidDeviceRequest());
         create.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    #endregion
+
+    #region Removed list routes (#524)
+
+    [Fact]
+    public async Task RemovedListRoutes_AreNotServedAnymore_AndTheDetailsCarryTheLists()
+    {
+        // Arrange
+        var (client, _, houseId) = await CreateAuthenticatedClientWithHouseAsync();
+        var created = await (await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", CreateValidDeviceRequest("Chaudière")))
+            .Content.ReadAsJsonAsync<DeviceDto>();
+        await client.PostAsJsonAsync($"/api/v1/devices/{created!.Id}/maintenances", new CreateMaintenanceRequestDto("Entretien annuel", 12));
+
+        // Act: the paths still exist for POST, so a GET is refused (405) rather than unknown (404)
+        var devices = await client.GetAsync($"/api/v1/houses/{houseId}/devices");
+        var maintenances = await client.GetAsync($"/api/v1/devices/{created.Id}/maintenances");
+
+        // Assert
+        devices.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        maintenances.StatusCode.Should().BeOneOf(HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed);
+        (await client.GetDevicesAsync(houseId)).Should().ContainSingle().Which.Id.Should().Be(created.Id);
+        (await client.GetMaintenancesAsync(created.Id)).Should().ContainSingle().Which.Name.Should().Be("Entretien annuel");
     }
 
     #endregion
@@ -349,7 +373,6 @@ public class DevicesTests
         deviceDetail!.Id.Should().Be(createdDevice.Id);
         deviceDetail.Name.Should().Be("Mon Appareil Detail");
         deviceDetail.Maintenances.Should().NotBeNull();
-        deviceDetail.Score.Should().Be(100); // No maintenance types = 100%
     }
 
     [Fact]
@@ -381,12 +404,12 @@ public class DevicesTests
         await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/devices", CreateValidDeviceRequest("Device 2"));
 
         // Act
-        var response = await client.GetAsync($"/api/v1/houses/{houseId}/devices");
+        var response = await client.GetAsync($"/api/v1/houses/{houseId}");
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var devices = await response.Content.ReadAsJsonAsync<IEnumerable<DeviceSummaryDto>>();
+        var devices = await response.Content.ReadDevicesAsync();
         devices.Should().NotBeNull();
         devices.Should().HaveCount(2);
         devices.Should().Contain(d => d.Name == "Device 1");

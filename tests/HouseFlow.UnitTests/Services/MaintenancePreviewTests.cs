@@ -35,6 +35,11 @@ public class MaintenancePreviewTests
     private MaintenanceService Service() =>
         new(_context, new MaintenanceCalculatorService(_business), new HouseMemberService(_context));
 
+    /// <summary>The device's maintenances as the API lists them: <c>GET /devices/{id}</c> (#524).</summary>
+    private async Task<IEnumerable<MaintenanceWithStatusDto>> ListMaintenancesAsync() =>
+        (await new DeviceService(_context, new MaintenanceCalculatorService(_business), new HouseMemberService(_context))
+            .GetDeviceDetailAsync(_deviceId, _ownerId))!.Maintenances;
+
     private static DateOnly Date(int y, int m, int d) => new(y, m, d);
 
     private static MaintenancePreviewItemDto Item(
@@ -250,7 +255,7 @@ public class MaintenancePreviewTests
                 c.ScheduleMode is { } mode ? Enum.Parse<Core.Entities.ScheduleMode>(mode.ToString()) : null,
                 c.AnchorDay, c.AnchorMonth, c.AnchorYear), _ownerId);
 
-            var read = (await Service().GetDeviceMaintenancesAsync(_deviceId, _ownerId)).Single(t => t.Id == created.Id);
+            var read = (await ListMaintenancesAsync()).Single(t => t.Id == created.Id);
 
             read.NextDueDate.Should().Be(previews[i].NextDueDate, $"case {i}");
             read.Status.Should().Be(previews[i].Status, $"case {i}");

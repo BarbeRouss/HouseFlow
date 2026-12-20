@@ -53,7 +53,7 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
         foreach (var snapshot in maintenances)
         {
-            // « À renseigner » and « Sans période »: no status, counted in neither the total nor the score.
+            // « À renseigner » and « Sans période »: no status, counted in no total.
             switch (Classify(snapshot).Status)
             {
                 case MaintenanceStatuses.ToFill: toFill++; continue;
@@ -71,9 +71,8 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
             : toFill > 0 ? MaintenanceStatuses.ToFill
             : noPeriod > 0 ? MaintenanceStatuses.NoPeriod
             : MaintenanceStatuses.None;
-        var score = total == 0 ? 100 : (int)Math.Round((double)upToDate / total * 100);
 
-        return new MaintenanceStatusSummary(total, upToDate, pending, overdue, status, score, toFill, noPeriod);
+        return new MaintenanceStatusSummary(total, upToDate, pending, overdue, status, toFill, noPeriod);
     }
 
     public MaintenanceWithStatusDto CalculateMaintenanceWithStatus(MaintenanceSnapshot snapshot)

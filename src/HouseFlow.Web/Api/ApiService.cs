@@ -44,7 +44,6 @@ public sealed class ApiService
     public Task DeleteHouseAsync(string id) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/houses/{id}");
 
     // ---------- Devices ----------
-    public Task<List<DeviceSummary>> GetDevicesAsync(string houseId) => GetAsync<List<DeviceSummary>>(Today($"/api/v1/houses/{houseId}/devices"));
     public Task<DeviceDetail> GetDeviceAsync(string id) => GetAsync<DeviceDetail>(Today($"/api/v1/devices/{id}"));
     public Task<DeviceDto> CreateDeviceAsync(string houseId, CreateDeviceRequest req) => PostAsync<DeviceDto>(Today($"/api/v1/houses/{houseId}/devices"), req);
     public Task UpdateDeviceAsync(string id, CreateDeviceRequest req) => SendVoidAsync(HttpMethod.Put, $"/api/v1/devices/{id}", req);
@@ -67,9 +66,6 @@ public sealed class ApiService
         PostAsync<Intervention>(Today($"/api/v1/maintenances/{maintenanceId}/interventions"), req);
     /// <summary>P07: every task to handle (no limit) + R3 counters + next up-to-date task.</summary>
     public Task<Dashboard> GetDashboardAsync() => GetAsync<Dashboard>(Today("/api/v1/dashboard"));
-
-    public Task<List<MaintenanceWithStatus>> GetMaintenancesAsync(string deviceId) =>
-        GetAsync<List<MaintenanceWithStatus>>(Today($"/api/v1/devices/{deviceId}/maintenances"));
 
     /// <summary>M4 edit (partial). Changing the interval recalculates the next due date.</summary>
     public Task<MaintenanceDto> UpdateMaintenanceAsync(string maintenanceId, UpdateMaintenanceRequest req) =>

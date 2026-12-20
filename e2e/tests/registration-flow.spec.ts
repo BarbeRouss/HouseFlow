@@ -135,9 +135,9 @@ test.describe('Registration and setup', () => {
     await expect(page).toHaveURL(/\/fr\/dashboard$/, { timeout: 15000 });
 
     const headers = { Authorization: `Bearer ${user.token}` };
-    const devices = await (await request.get(`${API_URL}/api/v1/houses/${houseId}/devices`, { headers })).json();
+    const devices = (await (await request.get(`${API_URL}/api/v1/houses/${houseId}`, { headers })).json()).devices;
     expect(devices).toHaveLength(1);
-    const types = await (await request.get(`${API_URL}/api/v1/devices/${devices[0].id}/maintenances`, { headers })).json();
+    const types = (await (await request.get(`${API_URL}/api/v1/devices/${devices[0].id}`, { headers })).json()).maintenances;
     expect(types).toHaveLength(1);
     expect(types[0].name).toBe('Révision du brûleur');
     expect(types[0].intervalMonths).toBe(6);

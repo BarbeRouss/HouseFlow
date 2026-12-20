@@ -26,6 +26,11 @@ public class MaintenanceNotesTests
     private MaintenanceService CreateService() =>
         new(_context, new MaintenanceCalculatorService(new FixedBusinessDate(DateOnly.FromDateTime(DateTime.UtcNow))), new HouseMemberService(_context));
 
+    /// <summary>The device's maintenances as the API lists them: <c>GET /devices/{id}</c> (#524).</summary>
+    private async Task<IEnumerable<MaintenanceWithStatusDto>> ListMaintenancesAsync() =>
+        (await new DeviceService(_context, new MaintenanceCalculatorService(new FixedBusinessDate(DateOnly.FromDateTime(DateTime.UtcNow))), new HouseMemberService(_context))
+            .GetDeviceDetailAsync(_deviceId, _ownerId))!.Maintenances;
+
     private async Task SeedDeviceAsync()
     {
         _context.Users.Add(new User { Id = _ownerId, Email = "owner@example.com", FirstName = "A", LastName = "B", PasswordHash = "x", CreatedAt = DateTime.UtcNow });
@@ -129,7 +134,7 @@ public class MaintenanceNotesTests
     {
         var type = await CreateAsync("Mémo listé");
 
-        var listed = (await CreateService().GetDeviceMaintenancesAsync(_deviceId, _ownerId)).Single(t => t.Id == type.Id);
+        var listed = (await ListMaintenancesAsync()).Single(t => t.Id == type.Id);
 
         listed.Notes.Should().Be("Mémo listé");
     }

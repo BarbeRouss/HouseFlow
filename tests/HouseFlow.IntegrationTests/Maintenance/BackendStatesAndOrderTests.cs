@@ -85,7 +85,8 @@ public class BackendStatesAndOrderTests
         await AddAsync(client, deviceId, "En retard", 12, OverdueLast);
         await AddAsync(client, deviceId, "À faire", 12, PendingLast);
 
-        var list = await GetAsync<List<MaintenanceWithStatusDto>>(client, $"/api/v1/devices/{deviceId}/maintenances");
+        var detail = await GetAsync<DeviceDetailDto>(client, $"/api/v1/devices/{deviceId}");
+        var list = detail.Maintenances.ToList();
 
         list.Select(t => t.Name).Should().Equal(
             "En retard", "À faire", "À jour",
@@ -96,9 +97,7 @@ public class BackendStatesAndOrderTests
         list.Select(t => t.DaysUntilDue).Should().Equal(
             DaysLeft(OverdueLast, 12), DaysLeft(PendingLast, 12), DaysLeft(UpToDateLast, 12), null, null, null, null, null);
 
-        // The device detail carries the same list, the same counters and the aggregate state.
-        var detail = await GetAsync<DeviceDetailDto>(client, $"/api/v1/devices/{deviceId}");
-        detail.Maintenances.Select(t => t.Name).Should().Equal(list.Select(t => t.Name));
+        // The same detail carries the counters and the aggregate state.
         detail.Status.Should().Be("overdue");
         (detail.OverdueCount, detail.PendingCount, detail.UpToDateCount, detail.ToFillCount, detail.NoPeriodCount, detail.MaintenancesCount)
             .Should().Be((1, 1, 1, 2, 3, 8));
@@ -123,15 +122,13 @@ public class BackendStatesAndOrderTests
         await AddAsync(client, overdueDevice, "Révision", 12, Today.AddYears(-3));
         await AddAsync(client, overdueDeviceBis, "Révision", 12, Today.AddYears(-3));
 
-        var devices = await GetAsync<List<DeviceSummaryDto>>(client, $"/api/v1/houses/{houseId}/devices");
+        var detail = await GetAsync<HouseDetailDto>(client, $"/api/v1/houses/{houseId}");
+        var devices = detail.Devices.ToList();
 
         devices.Select(d => d.Name).Should().Equal(
             "alpha en retard", "En retard", "À faire", "À renseigner", "À jour", "Sans période", "z vide");
         devices.Select(d => d.Status).Should().Equal("overdue", "overdue", "pending", "to_fill", "up_to_date", "no_period", "none");
 
-        // The house detail lists its devices in the same order.
-        var detail = await GetAsync<HouseDetailDto>(client, $"/api/v1/houses/{houseId}");
-        detail.Devices.Select(d => d.Name).Should().Equal(devices.Select(d => d.Name));
         detail.Status.Should().Be("overdue");
         (detail.OverdueCount, detail.PendingCount, detail.UpToDateCount, detail.ToFillCount, detail.NoPeriodCount, detail.MaintenancesCount)
             .Should().Be((2, 1, 1, 1, 1, 6));

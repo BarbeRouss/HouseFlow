@@ -90,9 +90,9 @@ export async function listMaintenances(
   s: Session,
   deviceId: string,
 ): Promise<Array<{ id: string; name: string; nextDueDate: string | null; daysUntilDue: number | null; status: string; lastInterventionDate: string | null }>> {
-  const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}/maintenances`, { headers: auth(s.token) });
-  expect(res.ok(), `list maintenance types: HTTP ${res.status()}`).toBeTruthy();
-  return res.json();
+  const res = await request.get(`${API_URL}/api/v1/devices/${deviceId}`, { headers: auth(s.token) });
+  expect(res.ok(), `device detail: HTTP ${res.status()}`).toBeTruthy();
+  return (await res.json()).maintenances;
 }
 
 export async function logRecord(
