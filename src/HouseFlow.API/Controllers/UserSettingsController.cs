@@ -18,16 +18,6 @@ public class UserSettingsController : ControllerBase
         _userSettingsService = userSettingsService;
     }
 
-    [HttpGet]
-    [ProducesResponseType(typeof(UserSettingsDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetSettings()
-    {
-        var userId = GetUserId();
-        var settings = await _userSettingsService.GetSettingsAsync(userId);
-        return Ok(settings);
-    }
-
     [HttpPut]
     [ProducesResponseType(typeof(UserSettingsDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

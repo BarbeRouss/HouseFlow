@@ -14,16 +14,6 @@ public class UserSettingsService : IUserSettingsService
         _context = context;
     }
 
-    public async Task<UserSettingsDto> GetSettingsAsync(Guid userId)
-    {
-        var user = await _context.Users
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == userId)
-            ?? throw AuthenticationFailedException.AccountNotFound();
-
-        return new UserSettingsDto(user.Theme, user.Language);
-    }
-
     public async Task<UserSettingsDto> UpdateSettingsAsync(Guid userId, UpdateUserSettingsDto settings)
     {
         var user = await _context.Users

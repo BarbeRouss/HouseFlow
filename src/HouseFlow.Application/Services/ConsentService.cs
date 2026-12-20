@@ -18,14 +18,6 @@ public class ConsentService : IConsentService
         _logger = logger;
     }
 
-    public async Task<ConsentStatusDto> GetConsentStatusAsync(Guid userId)
-    {
-        var user = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId)
-            ?? throw AuthenticationFailedException.AccountNotFound();
-
-        return ToStatus(user.ConsentGivenAt, user.ConsentPolicyVersion);
-    }
-
     public async Task<ConsentStatusDto> RecordConsentAsync(Guid userId, bool accepted, string policyVersion, string? ipAddress = null)
     {
         if (!accepted)
