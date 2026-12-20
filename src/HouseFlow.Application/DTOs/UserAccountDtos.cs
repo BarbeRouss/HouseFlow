@@ -152,7 +152,8 @@ public record ExportApiKeyDto(
     string Scope,
     DateTime CreatedAt,
     DateTime? LastUsedAt,
-    DateTime? RevokedAt
+    DateTime? RevokedAt,
+    DateTime? ExpiresAt
 );
 
 /// <summary>Session (refresh token) — jamais la valeur du token ni son remplaçant.</summary>

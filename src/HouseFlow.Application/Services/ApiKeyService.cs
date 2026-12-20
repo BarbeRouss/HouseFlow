@@ -19,11 +19,16 @@ public class ApiKeyService : IApiKeyService
 
     private readonly IApplicationDbContext _context;
     private readonly ILogger<ApiKeyService> _logger;
+    private readonly TimeProvider _time;
 
-    public ApiKeyService(IApplicationDbContext context, ILogger<ApiKeyService> logger)
+    /// <summary>Lifetimes offered at creation (#540); anything else is refused.</summary>
+    private static readonly int[] AllowedExpiresInDays = [30, 90, 365];
+
+    public ApiKeyService(IApplicationDbContext context, ILogger<ApiKeyService> logger, TimeProvider? timeProvider = null)
     {
         _context = context;
         _logger = logger;
+        _time = timeProvider ?? TimeProvider.System;
     }
 
     public async Task<CreateApiKeyResponseDto> CreateAsync(Guid userId, CreateApiKeyRequestDto request, string? ipAddress = null)
@@ -34,9 +39,16 @@ public class ApiKeyService : IApiKeyService
             throw new InvalidOperationException("Invalid scope. Must be 'ReadOnly' or 'ReadWrite'.");
         }
 
-        // Check limit
+        if (request.ExpiresInDays is { } days && !AllowedExpiresInDays.Contains(days))
+        {
+            throw new InvalidOperationException("Invalid expiresInDays. Must be 30, 90 or 365, or omitted for a key that never expires.");
+        }
+
+        var now = _time.GetUtcNow().UtcDateTime;
+
+        // Check limit: an expired key no longer counts.
         var activeCount = await _context.ApiKeys
-            .CountAsync(k => k.UserId == userId && k.RevokedAt == null);
+            .CountAsync(k => k.UserId == userId && k.RevokedAt == null && (k.ExpiresAt == null || k.ExpiresAt > now));
 
         if (activeCount >= MaxKeysPerUser)
         {
@@ -57,8 +69,9 @@ public class ApiKeyService : IApiKeyService
             Prefix = prefix,
             KeyHash = keyHash,
             Scope = scope,
-            CreatedAt = DateTime.UtcNow,
-            CreatedByIp = ipAddress
+            CreatedAt = now,
+            CreatedByIp = ipAddress,
+            ExpiresAt = request.ExpiresInDays is { } lifetime ? now.AddDays(lifetime) : null
         };
 
         _context.ApiKeys.Add(apiKey);
@@ -72,7 +85,8 @@ public class ApiKeyService : IApiKeyService
             fullKey,
             prefix,
             scope.ToString(),
-            apiKey.CreatedAt
+            apiKey.CreatedAt,
+            apiKey.ExpiresAt
         );
     }
 
@@ -87,7 +101,8 @@ public class ApiKeyService : IApiKeyService
                 k.Prefix,
                 k.Scope.ToString(),
                 k.CreatedAt,
-                k.LastUsedAt
+                k.LastUsedAt,
+                k.ExpiresAt
             ))
             .ToListAsync();
     }
@@ -107,7 +122,7 @@ public class ApiKeyService : IApiKeyService
             throw new InvalidOperationException("API key is already revoked.");
         }
 
-        apiKey.RevokedAt = DateTime.UtcNow;
+        apiKey.RevokedAt = _time.GetUtcNow().UtcDateTime;
         await _context.SaveChangesAsync();
 
         _logger.LogInformation("API key revoked: {Prefix} for user {UserId}", apiKey.Prefix, userId);
@@ -122,10 +137,14 @@ public class ApiKeyService : IApiKeyService
 
         var prefix = rawKey[..11];
         var keyHash = ComputeSha256Hash(rawKey);
+        var now = _time.GetUtcNow().UtcDateTime;
 
+        // An expired key (ExpiresAt reached) is filtered here, like a revoked or unknown one: same null,
+        // same 401, and LastUsedAt is never touched (#540).
         var apiKey = await _context.ApiKeys
             .Include(k => k.User)
-            .FirstOrDefaultAsync(k => k.Prefix == prefix && k.KeyHash == keyHash && k.RevokedAt == null);
+            .FirstOrDefaultAsync(k => k.Prefix == prefix && k.KeyHash == keyHash && k.RevokedAt == null
+                && (k.ExpiresAt == null || k.ExpiresAt > now));
 
         if (apiKey == null)
         {
@@ -141,7 +160,7 @@ public class ApiKeyService : IApiKeyService
         }
 
         // Update last used timestamp
-        apiKey.LastUsedAt = DateTime.UtcNow;
+        apiKey.LastUsedAt = now;
         await _context.SaveChangesAsync();
 
         return (apiKey.UserId, apiKey.Scope);

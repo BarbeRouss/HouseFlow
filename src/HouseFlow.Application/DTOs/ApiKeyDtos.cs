@@ -7,7 +7,10 @@ public record CreateApiKeyRequestDto(
     [StringLength(100, MinimumLength = 1, ErrorMessage = "Name must be between 1 and 100 characters")]
     string Name,
 
-    string Scope = "ReadWrite"
+    string Scope = "ReadWrite",
+
+    /// <summary>30, 90 or 365; <c>null</c> = never expires (#540).</summary>
+    int? ExpiresInDays = null
 );
 
 public record CreateApiKeyResponseDto(
@@ -16,7 +19,8 @@ public record CreateApiKeyResponseDto(
     string Key,
     string Prefix,
     string Scope,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    DateTime? ExpiresAt
 );
 
 public record ApiKeyDto(
@@ -25,5 +29,6 @@ public record ApiKeyDto(
     string Prefix,
     string Scope,
     DateTime CreatedAt,
-    DateTime? LastUsedAt
+    DateTime? LastUsedAt,
+    DateTime? ExpiresAt
 );

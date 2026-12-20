@@ -6,8 +6,8 @@
 |---|---|
 | **Responsable de traitement** | **Rouss Consulting SRL** (service HouseFlow) |
 | **Contact vie privée** | `privacy@houseflow.cloud` |
-| **Date** | 2026-12-12 |
-| **Version** | 1.3 |
+| **Date** | 2026-12-20 |
+| **Version** | 1.4 |
 | **Revue** | annuelle, et à chaque évolution du [registre des traitements](./processing-register.md) |
 
 > **Principe directeur.** L'article 5(1)(e) impose que les données soient conservées « sous une forme permettant l'identification des personnes concernées pendant une durée n'excédant pas celle nécessaire au regard des finalités ». Lors d'un contrôle, l'autorité vérifie en premier lieu **la durée réellement appliquée en base** — typiquement par un export des enregistrements les plus anciens — et non celle qui est annoncée. Une durée écrite sans mécanisme de purge est systématiquement requalifiée en manquement. Chaque ligne du présent document est donc associée à un **mécanisme technique effectif**.
@@ -56,7 +56,7 @@ L'anonymisation n'est retenue que lorsqu'elle est **réelle** au sens de l'avis 
 | 1 | **Compte et données de maisons, appareils, entretiens** | Durée de vie du compte ; **suppression immédiate et définitive à la demande** (pas de période de grâce) | Base contractuelle (Art. 6(1)(b)) : les données sont nécessaires tant que le contrat produit ses effets. La suppression immédiate met en œuvre l'Art. 17(1)(a) sans délai supplémentaire. | `DELETE /api/v1/users/me` — suppression synchrone, propagée en cascade PostgreSQL aux `Devices`, `Maintenances`, `Interventions`, `HouseMembers` et `Invitations`. Voir [§ 4](#4-suppression-de-compte). |
 | 2 | **Comptes inactifs** | **3 ans** sans connexion → suppression après préavis | Au-delà de 3 ans sans connexion, les données ne sont plus nécessaires à la finalité poursuivie (Art. 5(1)(e)). La CNIL a jugé proportionnée une suppression après 2 ans d'inactivité, sous réserve d'un avertissement préalable ; la durée de 3 ans, plus favorable à l'utilisateur, reste dans la fourchette admise. | **Procédure manuelle documentée** tant que l'envoi d'emails n'est pas implémenté. Voir [§ 5](#5-comptes-inactifs). |
 | 3 | **Refresh tokens révoqués ou expirés** | Purgés **30 jours** après révocation ou expiration | Un jeton révoqué n'a plus d'usage fonctionnel. Les 30 jours couvrent l'investigation d'un incident signalé tardivement et la détection d'une tentative de réutilisation d'un jeton révoqué. | `DataRetentionJob` — `RevokedRefreshTokenRetentionDays` |
-| 4 | **Clés API révoquées** | Purgées **30 jours** après révocation | Même raisonnement que pour les refresh tokens. Seul le hachage SHA-256 est stocké : la clé en clair n'existe nulle part. | `DataRetentionJob` — `RevokedApiKeyRetentionDays` |
+| 4 | **Clés API révoquées ou expirées** | Purgées **30 jours** après révocation, ou **30 jours** après leur date d'expiration (`ExpiresAt`, #540) ; une clé sans expiration n'est jamais purgée tant qu'elle n'est pas révoquée | Même raisonnement que pour les refresh tokens. Une clé expirée reste visible 30 jours dans la liste de l'utilisateur (il comprend pourquoi son intégration échoue et peut la révoquer), puis disparaît. Seul le hachage SHA-256 est stocké : la clé en clair n'existe nulle part. | `DataRetentionJob` — `RevokedApiKeyRetentionDays` |
 | 5 | **Adresses IP** (journaux d'audit, refresh tokens, clés API) | **Complètes 30 jours**, puis **tronquées** (anonymisation partielle) | L'IP est une donnée personnelle (CJUE, *Breyer*, C-582/14). Elle n'est nécessaire sous forme complète que pour l'investigation « à chaud ». Au-delà, la troncature suffit à conserver une information de contexte tout en supprimant la précision permettant une géolocalisation fine. | `DataRetentionJob` — `IpAnonymizeAfterDays`, via `IpAddressAnonymizer.Anonymize()` (IPv4 : dernier octet à 0 ; IPv6 : 80 derniers bits à 0) |
 | 6 | **Journaux d'audit** | **1 an** sous forme identifiante, puis **anonymisés** ; **purge définitive à 3 ans** | 1 an : durée retenue dans la fourchette de 6 mois à 1 an de la recommandation CNIL relative aux mesures de journalisation, au titre de l'intérêt légitime de sécurité — voir l'[arbitrage sur le décret 2021-1362](#61--décret-n-2021-1362--non-retenu). 3 ans : limite haute admise par la CNIL pour des dispositifs de contrôle interne justifiés, appliquée ici à des données déjà anonymisées. | `DataRetentionJob` — `AuditLogAnonymizeAfterDays` puis `AuditLogDeleteAfterDays`. Couvre aussi les lignes d'appel d'outil MCP (`EntityType=McpTool`, `Action=McpCall`, depuis #305) : les règles ne filtrent pas sur `EntityType` — fait vérifier par un test d'intégration (#307). |
 | 7 | **Invitations non acceptées, expirées, refusées ou révoquées** — y compris l'**adresse e-mail de la personne invitée** (collectée depuis le 2026-09-27) | **30 jours** après expiration (expiration = 7 jours après la création ou le dernier « Renvoyer ») | Une invitation expirée ne peut plus être acceptée. Les 30 jours permettent de tracer un partage contesté. L'e-mail d'un tiers n'est pas conservé au-delà : pas de copie dans le journal d'audit, pas de copie dans l'export de l'invitant. | `DataRetentionJob` — `ExpiredInvitationRetentionDays` : marque `Expired` les invitations `Pending` échues, puis supprime les invitations non `Pending` dont `ExpiresAt` remonte à plus de 30 jours (reprend l'ancien `CleanupExpiredInvitationsJob`, fusionné). |
@@ -78,7 +78,7 @@ Les durées automatisées sont portées par la section `DataRetention` de `src/H
   "DataRetention": {
     "IpAnonymizeAfterDays": 30,              // ligne 5 — troncature des IP (audit, refresh tokens, clés API)
     "RevokedRefreshTokenRetentionDays": 30,  // ligne 3 — purge des jetons révoqués/expirés
-    "RevokedApiKeyRetentionDays": 30,        // ligne 4 — purge des clés API révoquées
+    "RevokedApiKeyRetentionDays": 30,        // ligne 4 — purge des clés API révoquées ou expirées
     "UnusedOAuthClientRetentionDays": 30,    // ligne 11 — clients OAuth jamais autorisés (les jetons OAuth suivent RevokedRefreshTokenRetentionDays, ligne 10)
     "AuditLogAnonymizeAfterDays": 365,       // ligne 6 — anonymisation des journaux d'audit
     "AuditLogDeleteAfterDays": 1095,         // ligne 6 — purge définitive des journaux d'audit
@@ -111,7 +111,7 @@ Les durées automatisées sont portées par la section `DataRetention` de `src/H
 2. **Anonymisation** des entrées d'audit de plus d'un an : `UserId` → `null`, `Username` → `null`, `IpAddress` → `null`, `UserAgent` → `null`, `OldValues` / `NewValues` / `ChangedProperties` / `AdditionalData` → `null`. `EntityType`, `EntityId`, `Action` et `Timestamp` sont conservés à des fins statistiques.
 3. **Suppression définitive** des entrées d'audit de plus de trois ans.
 4. **Suppression** des refresh tokens révoqués ou expirés depuis plus de 30 jours.
-5. **Suppression** des clés API révoquées depuis plus de 30 jours.
+5. **Suppression** des clés API révoquées ou expirées depuis plus de 30 jours.
 6. **Purge** des entités soft-deleted (`ISoftDeletable`) depuis plus de 30 jours.
 7. **Invitations** : marquage `Expired` des invitations `Pending` échues, puis suppression des invitations non `Pending` (acceptées, refusées — `Declined` — et révoquées comprises) expirées depuis plus de 30 jours, avec l'adresse e-mail invitée qu'elles portent.
 8. **Suppression** des jetons OAuth révoqués, consommés ou expirés depuis plus de 30 jours.
@@ -348,11 +348,11 @@ FROM "OpenIddictTokens"
 WHERE "ExpirationDate" < (NOW() AT TIME ZONE 'UTC') - INTERVAL '30 days';
 -- Attendu : 0
 
--- 4. Aucune clé API révoquée de plus de 30 jours ne doit subsister
+-- 4. Aucune clé API révoquée ou expirée depuis plus de 30 jours ne doit subsister
 SELECT count(*) AS stale_api_keys
 FROM "ApiKeys"
-WHERE "RevokedAt" IS NOT NULL
-  AND "RevokedAt" < (NOW() AT TIME ZONE 'UTC') - INTERVAL '30 days';
+WHERE ("RevokedAt" IS NOT NULL AND "RevokedAt" < (NOW() AT TIME ZONE 'UTC') - INTERVAL '30 days')
+   OR ("ExpiresAt" IS NOT NULL AND "ExpiresAt" < (NOW() AT TIME ZONE 'UTC') - INTERVAL '30 days');
 -- Attendu : 0
 
 -- 5. Aucune IP complète de plus de 30 jours ne doit subsister dans les journaux d'audit

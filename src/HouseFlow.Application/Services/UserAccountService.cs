@@ -428,7 +428,7 @@ public class UserAccountService : IUserAccountService
                 i.Role.ToString(),
                 i.AcceptedAt)).ToList(),
             ApiKeys: apiKeys.Select(k => new ExportApiKeyDto(
-                k.Name, k.Prefix, k.Scope.ToString(), k.CreatedAt, k.LastUsedAt, k.RevokedAt)).ToList(),
+                k.Name, k.Prefix, k.Scope.ToString(), k.CreatedAt, k.LastUsedAt, k.RevokedAt, k.ExpiresAt)).ToList(),
             Sessions: sessions.Select(t => new ExportSessionDto(
                 t.CreatedAt, t.ExpiresAt, t.CreatedByIp, t.RevokedAt, t.RevokedByIp, t.ReasonRevoked)).ToList(),
             ConnectedApplications: connectedApplications,

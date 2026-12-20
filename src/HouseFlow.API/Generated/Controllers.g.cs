@@ -563,7 +563,8 @@ namespace HouseFlow.API.Generated
         /// <remarks>
         /// Génère une nouvelle clé API pour l'utilisateur.
         /// <br/>La clé complète n'est retournée qu'une seule fois dans la réponse.
-        /// <br/>Maximum 5 clés actives par utilisateur.
+        /// <br/>Maximum 5 clés actives par utilisateur (une clé expirée ne compte plus).
+        /// <br/>`expiresInDays` (30, 90 ou 365) fixe une expiration ; sans lui, la clé n'expire jamais.
         /// <br/>Session utilisateur requise (JWT) : une clé API, ReadOnly ou ReadWrite, est refusée (401).
         /// </remarks>
         /// <returns>Clé API créée</returns>
@@ -574,7 +575,8 @@ namespace HouseFlow.API.Generated
         /// Lister les clés API
         /// </summary>
         /// <remarks>
-        /// Retourne la liste des clés API actives de l'utilisateur (sans la clé complète).
+        /// Retourne la liste des clés API non révoquées de l'utilisateur (sans la clé complète),
+        /// <br/>y compris les clés expirées (`expiresAt` passé), que l'utilisateur peut encore révoquer.
         /// <br/>Session utilisateur requise (JWT) : une clé API est refusée (401).
         /// </remarks>
         /// <returns>Liste des clés API</returns>
