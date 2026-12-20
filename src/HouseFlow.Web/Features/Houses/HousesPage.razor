@@ -3,6 +3,7 @@
 @inherits AppComponentBase
 @inject ApiService Api
 @inject NavigationManager Nav
+@inject SkeletonCountCache SkeletonCounts
 
 @* P08 · Maisons (specs/ux P08) — H1 + « Voir les collaborateurs » (P14, owners only) + « Ajouter une maison » (the only place to add a house: M1 in
    create mode → P09 of the new house), then the C4 house cards (1 / 2 / 3 columns) sorted by status
@@ -28,7 +29,7 @@
     <AsyncSection TItem="HousesListResponse" Load="Api.GetHousesAsync" HandleNotFound="false"
                   IsEmpty="r => r.Houses.Count == 0" OnLoaded="OnLoaded">
         <Loading>
-            <SkeletonHouseCards />
+            <SkeletonHouseCards Count="SkeletonCounts.Get(SkeletonCountCache.Keys.Houses)" />
         </Loading>
         <Empty>
             <div class="hf-card flex flex-col items-center gap-2 px-6 py-10 text-center" data-testid="houses-empty">
@@ -56,8 +57,11 @@
     private bool _creating;
     private bool _ownsHouse;
 
-    private void OnLoaded(HousesListResponse list) =>
+    private void OnLoaded(HousesListResponse list)
+    {
         _ownsHouse = list.Houses.Any(h => h.UserRole == HouseRoles.Owner);
+        SkeletonCounts.Set(SkeletonCountCache.Keys.Houses, list.Houses.Count);
+    }
 
     private void OnCreated(string houseId)
     {

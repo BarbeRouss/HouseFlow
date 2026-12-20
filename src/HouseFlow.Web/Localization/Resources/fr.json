@@ -592,6 +592,7 @@
   },
   "async": {
     "loading": "Chargement…",
+    "loaded": "Contenu chargé",
     "loadError": "Impossible de charger cette page.",
     "reloadError": "Impossible de mettre à jour cette page. Les informations affichées peuvent être anciennes.",
     "retry": "Réessayer"

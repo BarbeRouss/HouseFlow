@@ -592,6 +592,7 @@
   },
   "async": {
     "loading": "Loading…",
+    "loaded": "Content loaded",
     "loadError": "This page could not be loaded.",
     "reloadError": "This page could not be updated. The information shown may be out of date.",
     "retry": "Retry"

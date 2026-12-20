@@ -5,6 +5,7 @@
 @inject NavigationManager Nav
 @inject NavCounterService NavCounter
 @inject ToastService Toasts
+@inject SkeletonCountCache SkeletonCounts
 @using HouseFlow.Web.Features.Shared
 
 @* P10 · Appareil (specs/ux P10). Breadcrumb « Maisons › {maison} › {appareil} » (< 640: « ‹ {maison} »);
@@ -17,7 +18,7 @@
    capabilities: forbidden actions are hidden. 404/403 → P13. *@
 <div class="hf-gutter mx-auto flex w-full max-w-app flex-col gap-[26px] pb-11 pt-7" data-testid="device-page">
     <MaintenanceActions @ref="_actions" OnChanged="ReloadAsync" Providers="_providers">
-        <AsyncSection @ref="_section" TItem="PageData" Load="LoadAsync" Key="DeviceId">
+        <AsyncSection @ref="_section" TItem="PageData" Load="LoadAsync" Key="DeviceId" OnLoaded="OnLoaded">
             <Loading>
                 <div class="flex flex-col gap-[26px]" aria-hidden="true">
                     <Skeleton Width="220px" Height="14px" />
@@ -30,7 +31,7 @@
                     </div>
                     <div class="flex flex-col gap-3.5">
                         <Skeleton Width="140px" Height="22px" />
-                        <SkeletonRows Count="2" ShowTrailing="true" />
+                        <SkeletonRows Count="SkeletonCounts.Get(SkeletonCountCache.Keys.DeviceTypes(DeviceId))" ShowTrailing="true" />
                     </div>
                 </div>
             </Loading>
@@ -224,6 +225,10 @@
         _providers = MaintenanceActions.DistinctProviders(records);
         return new PageData(device, history, types, records, records.Sum(r => r.Cost ?? 0));
     }
+
+    /// <summary>C6: the next skeleton of this device has as many maintenance rows as this answer.</summary>
+    private void OnLoaded(PageData data) =>
+        SkeletonCounts.Set(SkeletonCountCache.Keys.DeviceTypes(DeviceId), data.Types.Count);
 
     private async Task ReloadAsync()
     {

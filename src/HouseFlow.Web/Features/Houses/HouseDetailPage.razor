@@ -6,6 +6,7 @@
 @inject NavigationManager Nav
 @inject ToastService Toasts
 @inject NavCounterService NavCounter
+@inject SkeletonCountCache SkeletonCounts
 
 @*
   P09 · Maison (specs/ux P09). Breadcrumb « Maisons › {maison} » (< 640: « ‹ Maisons »); 130 px banner
@@ -25,7 +26,7 @@
                     <div class="hf-skeleton h-[130px] rounded-[18px]"></div>
                 </div>
                 <SkeletonHeader RingSize="56" />
-                <SkeletonRows ShowTile="true" />
+                <SkeletonRows Count="SkeletonCounts.Get(SkeletonCountCache.Keys.HouseDevices(HouseId))" ShowTile="true" ShowStatus="true" />
             </div>
         </Loading>
         <ChildContent Context="house">
@@ -80,7 +81,7 @@
                 </div>
 
                 @* ---- summary: ring + members ---- *@
-                @if (house.UpToDateCount + house.PendingCount + house.OverdueCount > 0 || _members is { Count: > 0 })
+                @if (house.UpToDateCount + house.PendingCount + house.OverdueCount > 0 || _members is { Count: > 0 } || _membersLoading)
                 {
                     <div class="flex flex-wrap items-center gap-x-6 gap-y-3.5" data-testid="house-summary">
                         @if (house.UpToDateCount + house.PendingCount + house.OverdueCount > 0)
@@ -90,7 +91,15 @@
                                 <span class="text-[15px] font-semibold text-foreground">@T("score.maintenancesUpToDate")</span>
                             </div>
                         }
-                        @if (_members is { Count: > 0 } members)
+                        @if (_membersLoading)
+                        {
+                            @* Members come in a second call: a skeleton of the avatars + names line until they arrive (C6), no jump. *@
+                            <div class="flex min-h-11 items-center gap-2.5" aria-hidden="true" data-testid="members-loading">
+                                <Skeleton Circle="true" Width="34px" Height="34px" />
+                                <Skeleton Width="7rem" Height="0.875rem" />
+                            </div>
+                        }
+                        else if (_members is { Count: > 0 } members)
                         {
                             <div class="flex items-center gap-2.5">
                                 @if (house.Capabilities.CanInviteTenants)
@@ -179,6 +188,7 @@
     private AsyncSection<HouseDetail>? _section;
     private List<MemberName>? _members;
     private string? _membersFor;
+    private bool _membersLoading;
 
     private bool _editOpen, _membersOpen, _deleteOpen, _addDeviceOpen;
     private string? _deleteError;
@@ -191,11 +201,13 @@
             _editOpen = _membersOpen = _deleteOpen = _addDeviceOpen = false;
             _members = null;
             _membersFor = null;
+            _membersLoading = false;
         }
     }
 
     private async Task OnHouseLoaded(HouseDetail house)
     {
+        SkeletonCounts.Set(SkeletonCountCache.Keys.HouseDevices(house.Id), house.Devices.Count);
         if (_membersFor != house.Id) await LoadMembersAsync();
     }
 
@@ -203,6 +215,8 @@
     {
         var houseId = HouseId;
         _membersFor = houseId;
+        // First call for this house: skeleton. A refresh after an invitation keeps the names on screen.
+        _membersLoading = _members is null;
         try
         {
             var members = await Api.GetMembersAsync(houseId);
@@ -214,6 +228,7 @@
             // Avatars are decorative: without them the header simply shows none.
             _members = null;
         }
+        _membersLoading = false;
         StateHasChanged();
     }
 
