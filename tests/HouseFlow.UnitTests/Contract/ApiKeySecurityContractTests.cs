@@ -210,7 +210,7 @@ public class ApiKeySecurityContractTests
 
         hidden.Should().OnlyContain(o => IsHiddenFromIntegrators(o.Definition), "x-houseflow-public only ever takes the value false");
         hidden.Should().OnlyContain(o => o.ListsApiKey, "hiding an operation that rejects keys anyway is noise");
-        hidden.Select(o => $"{o.Method} {o.Path}").Should().Contain(["POST /auth/logout", "POST /auth/revoke"]);
+        hidden.Select(o => $"{o.Method} {o.Path}").Should().Contain(["POST /auth/logout"]);
     }
 
     [Fact]

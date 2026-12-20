@@ -106,7 +106,6 @@ public sealed class ApiService
     public Task RemoveMemberAsync(string memberId) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/members/{memberId}");
 
     // ---------- Settings / API keys ----------
-    public Task<UserSettings> GetUserSettingsAsync() => GetAsync<UserSettings>("/api/v1/users/settings");
     public Task<UserSettings> UpdateUserSettingsAsync(UserSettings settings) => PutAsync<UserSettings>("/api/v1/users/settings", settings);
     public Task<List<ApiKey>> GetApiKeysAsync() => GetAsync<List<ApiKey>>("/api/v1/users/api-keys");
     public Task<CreateApiKeyResponse> CreateApiKeyAsync(CreateApiKeyRequest req) => PostAsync<CreateApiKeyResponse>("/api/v1/users/api-keys", req);
@@ -180,7 +179,6 @@ public sealed class ApiService
         SendVoidAsync(HttpMethod.Delete, $"/api/v1/oauth/authorizations/{Uri.EscapeDataString(id)}");
 
     // ---------- Consent / legal ----------
-    public Task<ConsentStatus> GetConsentStatusAsync() => GetAsync<ConsentStatus>("/api/v1/users/me/consent");
     public Task<ConsentStatus> RecordConsentAsync(ConsentRequest req) => PostAsync<ConsentStatus>("/api/v1/users/me/consent", req);
 
     // ---------- Admin ----------

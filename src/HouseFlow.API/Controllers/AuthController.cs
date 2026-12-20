@@ -148,39 +148,6 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("revoke")]
-    [Authorize]
-    [EnableRateLimiting(RateLimitPolicies.Session)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> RevokeToken()
-    {
-        try
-        {
-            // Get refresh token from cookie
-            var refreshToken = Request.Cookies[RefreshTokenCookie.Name];
-
-            if (string.IsNullOrEmpty(refreshToken))
-            {
-                return ApiProblem.Create(HttpContext, StatusCodes.Status400BadRequest,
-                    "Refresh token not found", ErrorCodes.InvalidRefreshToken);
-            }
-
-            var ipAddress = GetIpAddress();
-            await _authService.RevokeTokenAsync(refreshToken, ipAddress);
-
-            // Clear refresh token cookie (and the OAuth session, see ClearSessionCookies)
-            ClearSessionCookies();
-
-            return Ok(new { message = "Token revoked successfully" });
-        }
-        catch (InvalidOperationException ex)
-        {
-            return ApiProblem.Create(HttpContext, StatusCodes.Status400BadRequest,
-                ex.Message, ErrorCodes.InvalidRefreshToken);
-        }
-    }
-
     [HttpPost("logout")]
     [Authorize]
     [EnableRateLimiting(RateLimitPolicies.Session)]

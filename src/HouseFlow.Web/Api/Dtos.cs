@@ -745,7 +745,7 @@ public sealed class GrantOAuthAuthorizationRequest
 /// <summary>Acceptation des CGU en vigueur par un utilisateur existant (bannière de ré-acceptation).</summary>
 public sealed record ConsentRequest(bool Accepted, string PolicyVersion);
 
-/// <summary>Statut d'acceptation des CGU / de la politique renvoyé par /users/me/consent.</summary>
+/// <summary>Statut d'acceptation des CGU / de la politique renvoyé par POST /users/me/consent.</summary>
 public sealed class ConsentStatus
 {
     public string? ConsentGivenAt { get; set; }

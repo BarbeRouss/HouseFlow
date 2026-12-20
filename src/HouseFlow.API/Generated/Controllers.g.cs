@@ -74,7 +74,7 @@ namespace HouseFlow.API.Generated
         /// Rafraîchir le token
         /// </summary>
         /// <remarks>
-        /// Échange le refresh token (cookie HttpOnly `refreshToken`) contre un nouveau access token. Le refresh token est tourné à chaque appel ; présenter un token déjà tourné (hors fenêtre de grâce de 30 s) révoque toute la famille de tokens issue du même login (détection de vol). Deux présentations simultanées d'un même token actif n'en tournent qu'une : l'autre reçoit le jeton frère de la fenêtre de grâce. Limite propre à la session (60 requêtes par minute et par client, partagée avec logout et revoke), distincte de celle de login / register : un 429 est transitoire (réessayer après `Retry-After`), il ne signifie pas que la session est perdue — seul un 401 le signifie.
+        /// Échange le refresh token (cookie HttpOnly `refreshToken`) contre un nouveau access token. Le refresh token est tourné à chaque appel ; présenter un token déjà tourné (hors fenêtre de grâce de 30 s) révoque toute la famille de tokens issue du même login (détection de vol). Deux présentations simultanées d'un même token actif n'en tournent qu'une : l'autre reçoit le jeton frère de la fenêtre de grâce. Limite propre à la session (60 requêtes par minute et par client, partagée avec logout), distincte de celle de login / register : un 429 est transitoire (réessayer après `Retry-After`), il ne signifie pas que la session est perdue — seul un 401 le signifie.
         /// </remarks>
         /// <returns>Token rafraîchi</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("auth/refresh", Name = "refreshToken")]
@@ -92,19 +92,6 @@ namespace HouseFlow.API.Generated
         /// <br/>`refreshToken` et `oauthSession` (session OAuth, voir `POST /oauth/session`) sont effacés.</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("auth/logout", Name = "logout")]
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MessageResponse>> Logout(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
-
-        /// <summary>
-        /// Révoquer le refresh token courant
-        /// </summary>
-        /// <remarks>
-        /// Révoque la session du cookie `refreshToken` (toute sa famille de tokens, comme
-        /// <br/>`/auth/logout`) et efface le cookie, ainsi que le cookie de session OAuth `oauthSession`.
-        /// <br/>Contrairement à `/auth/logout`, échoue si le cookie est absent, le token inconnu ou sa
-        /// <br/>session déjà entièrement révoquée.
-        /// </remarks>
-        /// <returns>Token révoqué</returns>
-        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("auth/revoke", Name = "revokeRefreshToken")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<MessageResponse>> RevokeRefreshToken(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 
@@ -786,17 +773,6 @@ namespace HouseFlow.API.Generated
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<UserDataExport>> ExportMyData([Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, [Microsoft.AspNetCore.Mvc.FromQuery] string? format = "json", System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
-        /// Statut d'acceptation des CGU / de la politique de confidentialité
-        /// </summary>
-        /// <remarks>
-        /// Renvoie la date et la version acceptées par l'utilisateur courant, la version
-        /// <br/>en vigueur, et si une (ré)acceptation est nécessaire (bannière frontend).
-        /// </remarks>
-        /// <returns>Statut d'acceptation</returns>
-        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("users/me/consent", Name = "getConsentStatus")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<ConsentStatus>> GetConsentStatus(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
-
-        /// <summary>
         /// Enregistrer l'acceptation des CGU et la prise de connaissance de la politique
         /// </summary>
         /// <remarks>
@@ -811,13 +787,6 @@ namespace HouseFlow.API.Generated
         /// <returns>Acceptation enregistrée</returns>
         [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("users/me/consent", Name = "recordConsent")]
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<ConsentStatus>> RecordConsent([Microsoft.AspNetCore.Mvc.FromBody] [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] ConsentRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
-
-        /// <summary>
-        /// Préférences d'affichage (thème, langue)
-        /// </summary>
-        /// <returns>Préférences</returns>
-        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("users/settings", Name = "getUserSettings")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<UserSettings>> GetUserSettings(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier ses préférences d'affichage (/settings, section Préférences)
