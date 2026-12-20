@@ -56,7 +56,7 @@
 
             <div>
                 <label for="email" class="hf-label">@T("auth.email")</label>
-                <input id="email" type="email" autocomplete="username" @bind="_email" @bind:event="oninput" required
+                <input id="email" type="email" autocomplete="username" @bind="_email" @bind:event="oninput" required maxlength="255"
                        placeholder="@T("auth.emailPlaceholder")" class="hf-input" />
             </div>
 
