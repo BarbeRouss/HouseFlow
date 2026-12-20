@@ -23,6 +23,12 @@ COPY pseudonymize.sql verify.sql clear.sql /usr/local/share/dbtools/
 COPY dbtools /usr/local/bin/dbtools
 RUN chmod 0755 /usr/local/bin/dbtools
 
+# Utilisateur non privilégié de l'image postgres (UID 70, #541) : dbtools n'écrit que dans `mktemp -d` (/tmp),
+# les tokens viennent de l'endpoint d'identité en HTTP, aucun besoin de root dans le Container Apps Job.
+# Exception : le service `restore` de la preview homelab lit un fichier 0600 de l'hôte et le supprime ; il
+# surcharge l'utilisateur (`user: "0:0"` dans deploy/preview/compose.yaml), pas cette image.
+USER postgres
+
 # La sous-commande est passée en `args` par la définition du job Terraform (["dump"],
 # ["restore"]) ; pas de CMD par défaut, pour qu'un job mal défini échoue sur l'usage
 # plutôt que d'agir au hasard.
