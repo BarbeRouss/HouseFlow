@@ -105,10 +105,15 @@
 
         <div>
             <label for="password" class="hf-label">@T("auth.password")</label>
-            <input id="password" type="password" autocomplete="new-password" @bind="_password" @bind:event="oninput"
-                   required minlength="8" pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$"
+            <input id="password" @ref="_passwordInput" type="password" autocomplete="new-password" @bind="_password" @bind:event="oninput"
+                   required minlength="8" maxlength="@PasswordRules.MaxLength" pattern="^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$"
                    title="@T("auth.passwordRequirement")" placeholder="••••••••••••" class="hf-input"
-                   aria-describedby="password-hint" />
+                   aria-invalid="@(_passwordError is not null ? "true" : null)"
+                   aria-describedby="@(_passwordError is not null ? "password-error" : "password-hint")" />
+            @if (_passwordError is not null)
+            {
+                <p id="password-error" class="hf-field-error" role="alert" data-testid="register-password-error">@_passwordError</p>
+            }
             <p id="password-hint" class="hf-help">@T("auth.passwordHint")</p>
         </div>
 
@@ -169,6 +174,9 @@
     private bool _busy;
     private string? _error;
     private string? _emailError;
+    private string? _passwordError;
+    private bool _focusPassword;
+    private ElementReference _passwordInput;
     private string? _errorCode;
 
     private string? _loadedToken;
@@ -231,6 +239,15 @@
         }
     }
 
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusPassword)
+        {
+            _focusPassword = false;
+            await _passwordInput.FocusAsync();
+        }
+    }
+
     private async Task Submit()
     {
         if (_busy) return;
@@ -238,6 +255,16 @@
         if (!_acceptTerms)
         {
             _error = T("auth.termsRequired");
+            return;
+        }
+
+        // BCrypt reads 72 bytes: a longer password (pasted, accented letters, emoji) is refused before any call,
+        // kept as typed (issue #538).
+        _passwordError = null;
+        if (!PasswordRules.FitsLimits(_password))
+        {
+            _passwordError = T("auth.passwordTooLong");
+            _focusPassword = true;
             return;
         }
 

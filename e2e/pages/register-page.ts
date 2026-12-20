@@ -60,6 +60,17 @@ export class RegisterPage {
     await expect(this.acceptTermsCheckbox).toBeChecked();
   }
 
+  /** Like {@link fill}, but sets the values at once (a paste): typing 70+ characters one by one is slow. */
+  async fillByPaste(firstName: string, lastName: string, email: string, password: string) {
+    await this.firstNameInput.fill(firstName);
+    await this.lastNameInput.fill(lastName);
+    await this.emailInput.fill(email);
+    await this.passwordInput.fill(password);
+    await expect(this.passwordInput).toHaveValue(password);
+    await this.acceptTermsCheckbox.check();
+    await expect(this.acceptTermsCheckbox).toBeChecked();
+  }
+
   async register(firstName: string, lastName: string, email: string | null, password: string) {
     await this.fill(firstName, lastName, email, password);
     await this.registerButton.click();

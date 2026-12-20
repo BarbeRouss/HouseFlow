@@ -16,8 +16,10 @@ listed under [Known limitations](#known-limitations), never above.
 ### 1. Authentication and sessions
 
 - **Passwords**: 8 characters minimum with a lowercase letter, an uppercase letter, a digit and a special
-  character (`specs/openapi.yaml`, `RegisterRequest.password`); hashed with BCrypt, never logged and never copied
-  into the audit trail.
+  character (`specs/openapi.yaml`, `RegisterRequest.password`), and at most 72 characters and 72 UTF-8 bytes
+  (BCrypt reads 72 bytes only, so a longer password is refused rather than silently truncated); a password to
+  verify (sign-in, account deletion) is bounded at 1024 characters. Hashed with BCrypt, never logged and never
+  copied into the audit trail.
 - **Access token**: a signed JWT (HS256) valid 15 minutes; issuer, audience, lifetime and signature are validated
   without clock tolerance. The signing key comes from the environment (`JWT__KEY`) and the API refuses to start
   with a key shorter than 32 characters. The admin role travels in the JWT only, never in an API key.
@@ -58,6 +60,8 @@ listed under [Known limitations](#known-limitations), never above.
 
 - Contract constraints (`specs/openapi.yaml`) are generated into DataAnnotations and enforced on every request
   (HTTP 400 `validation_failed`).
+- Request bodies are limited to 1 MB (HTTP 413; `/connect/register` keeps a stricter 16 KB); e-mail addresses to 255
+  characters.
 - No raw SQL: all queries go through Entity Framework. The CSV export neutralises spreadsheet formulas.
 - Rate limiting per client IP (IPv6: per /64), active in Production and Staging, HTTP 429 with `Retry-After`:
   authentication (login, registration) 5/min; session (refresh, sign-out, revocation) 60/min; OAuth token 30/min;
@@ -111,8 +115,6 @@ These points were identified by the audit and are tracked for correction; they a
 in place.
 
 - The front end does not set a full Content Security Policy nor the usual hardening headers yet.
-- There is no global limit on request body size, and no maximum length on passwords and e-mail addresses
-  in the API contract.
 - Sign-in attempts are limited per IP address, not per account.
 - API keys do not expire; they stay valid until revoked.
 - The API container does not run under a dedicated non-root user yet.

@@ -143,7 +143,7 @@ public static class HttpEdge
     /// <summary>
     /// Middleware order matters: forwarded headers first (everything below needs the real client
     /// IP and scheme), status code pages before anything that can end a request with a bare
-    /// status, and CORS <b>before</b> the rate limiter — a 429 without
+    /// status, and CORS <b>before</b> the body limit and the rate limiter — a 429 without
     /// <c>Access-Control-Allow-Origin</c> is an opaque network error to the browser, which the
     /// frontend could not tell from an outage.
     /// </summary>
@@ -154,6 +154,7 @@ public static class HttpEdge
         app.UseHttpsRedirection();
         app.UseMiddleware<SecurityHeadersMiddleware>();
         app.UseCors();
+        app.UseMiddleware<RequestBodyLimitMiddleware>();
         if (rateLimiting)
             app.UseRateLimiter();
         return app;
