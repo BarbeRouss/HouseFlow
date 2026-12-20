@@ -15,7 +15,7 @@ using Microsoft.AspNetCore.Mvc.Routing;
 namespace HouseFlow.UnitTests.Contract;
 
 /// <summary>
-/// The controllers of the house perimeter inherit the abstract bases NSwag generates from <c>specs/openapi.yaml</c> (#552):
+/// The controllers of the house (#552) and account (#551) perimeters inherit the abstract bases NSwag generates from <c>specs/openapi.yaml</c> (#552):
 /// an operation missing from the contract, or a signature that diverges, does not compile; these tests keep the
 /// rest of the rule (the route lives in the contract only) from eroding.
 /// </summary>
@@ -29,6 +29,11 @@ public class GeneratedControllerBaseTests
         { typeof(InterventionsController), typeof(InterventionsControllerBase) },
         { typeof(MembersController), typeof(MembersControllerBase) },
         { typeof(InvitationsController), typeof(InvitationsControllerBase) },
+        { typeof(AuthController), typeof(AuthControllerBase) },
+        { typeof(UsersController), typeof(UsersControllerBase) },
+        { typeof(AdminController), typeof(AdminControllerBase) },
+        { typeof(ApiKeysController), typeof(ApiKeysControllerBase) },
+        { typeof(OAuthController), typeof(OAuthControllerBase) },
     };
 
     [Theory]

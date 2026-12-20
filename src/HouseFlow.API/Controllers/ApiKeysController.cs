@@ -1,17 +1,20 @@
 using System.Security.Claims;
+using HouseFlow.API.Generated;
+using HouseFlow.API.Mapping;
 using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Interfaces;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using C = HouseFlow.Contracts;
 
 namespace HouseFlow.API.Controllers;
 
+// Verbs and routes come from the generated base (specs/openapi.yaml): never repeated here.
 [ApiController]
-[Route("api/v1/users/api-keys")]
 // Key management is an account operation: user session (JWT) only, never an API key (#406).
 [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-public class ApiKeysController : ControllerBase
+public class ApiKeysController : ApiKeysControllerBase
 {
     private readonly IApiKeyService _apiKeyService;
 
@@ -20,33 +23,31 @@ public class ApiKeysController : ControllerBase
         _apiKeyService = apiKeyService;
     }
 
-    [HttpPost]
-    [ProducesResponseType(typeof(CreateApiKeyResponseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(C.CreateApiKeyResponse), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Create([FromBody] CreateApiKeyRequestDto request)
+    public override async Task<ActionResult<C.CreateApiKeyResponse>> CreateApiKey(
+        [FromBody] C.CreateApiKeyRequest body, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString();
-        var result = await _apiKeyService.CreateAsync(userId, request, ipAddress);
-        return StatusCode(StatusCodes.Status201Created, result);
+        var result = await _apiKeyService.CreateAsync(userId, body.ToApplication(), ipAddress);
+        return StatusCode(StatusCodes.Status201Created, result.ToContract());
     }
 
-    [HttpGet]
-    [ProducesResponseType(typeof(List<ApiKeyDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(List<C.ApiKeyDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> List()
+    public override async Task<ActionResult<IEnumerable<C.ApiKeyDto>>> ListApiKeys(CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var keys = await _apiKeyService.ListAsync(userId);
-        return Ok(keys);
+        return Ok(keys.Select(key => key.ToContract()).ToList());
     }
 
-    [HttpDelete("{id:guid}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> Revoke(Guid id)
+    public override async Task<IActionResult> RevokeApiKey(Guid id, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         await _apiKeyService.RevokeAsync(userId, id);

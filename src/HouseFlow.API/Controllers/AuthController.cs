@@ -2,6 +2,8 @@ using HouseFlow.API.Authentication;
 using HouseFlow.API.Configuration;
 using HouseFlow.API.Extensions;
 using HouseFlow.API.Filters;
+using HouseFlow.API.Generated;
+using HouseFlow.API.Mapping;
 using HouseFlow.API.OAuth;
 using HouseFlow.Application.Common;
 using HouseFlow.Application.DTOs;
@@ -9,15 +11,16 @@ using HouseFlow.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using C = HouseFlow.Contracts;
 
 namespace HouseFlow.API.Controllers;
 
+// Verbs and routes come from the generated base (specs/openapi.yaml): never repeated here.
 [ApiController]
-[Route("api/v1/auth")]
 // Credential checks (login, register): 5/min per client. The session endpoints below override it
 // with RateLimitPolicies.Session — see there.
 [EnableRateLimiting(RateLimitPolicies.Credentials)]
-public class AuthController : ControllerBase
+public class AuthController : AuthControllerBase
 {
     private readonly IAuthService _authService;
     private readonly SameSiteMode _cookieSameSite;
@@ -30,24 +33,24 @@ public class AuthController : ControllerBase
         _cookieSameSite = RefreshTokenCookie.ResolveSameSite(configuration);
     }
 
-    [HttpPost("register")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Register([FromBody] RegisterRequestDto request, [FromQuery] string? invitationToken = null)
+    public override async Task<ActionResult<C.AuthResponse>> Register(
+        [FromBody] RegisterRequestDto body, [FromQuery] string? invitationToken = null,
+        CancellationToken cancellationToken = default)
     {
         try
         {
             var ipAddress = GetIpAddress();
-            var response = await _authService.RegisterAsync(request, ipAddress, invitationToken);
+            var response = await _authService.RegisterAsync(body, ipAddress, invitationToken);
 
             // Set refresh token in HttpOnly cookie (and forget the OAuth session, see StartSession)
             StartSession(response);
 
-            // Don't return refresh token in response body (security)
-            var sanitizedResponse = response with { RefreshToken = null, RefreshCookieExpiresAt = null };
-            return Ok(sanitizedResponse);
+            // The refresh token never goes in the response body (security): ToContract leaves it out, it travels in the cookie.
+            return Ok(response.ToContract());
         }
         catch (ConflictException ex)
         {
@@ -59,23 +62,22 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("login")]
     [AllowAnonymous]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> Login([FromBody] LoginRequestDto request)
+    public override async Task<ActionResult<C.AuthResponse>> Login(
+        [FromBody] LoginRequestDto body, CancellationToken cancellationToken = default)
     {
         try
         {
             var ipAddress = GetIpAddress();
-            var response = await _authService.LoginAsync(request, ipAddress);
+            var response = await _authService.LoginAsync(body, ipAddress);
 
             // Set refresh token in HttpOnly cookie (and forget the OAuth session, see StartSession)
             StartSession(response);
 
-            // Don't return refresh token in response body (security)
-            var sanitizedResponse = response with { RefreshToken = null, RefreshCookieExpiresAt = null };
-            return Ok(sanitizedResponse);
+            // The refresh token never goes in the response body (security): ToContract leaves it out, it travels in the cookie.
+            return Ok(response.ToContract());
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -83,12 +85,11 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("refresh")]
     [AllowAnonymous]
     [EnableRateLimiting(RateLimitPolicies.Session)]
-    [ProducesResponseType(typeof(AuthResponseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.AuthResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> RefreshToken()
+    public override async Task<ActionResult<C.AuthResponse>> RefreshToken(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -141,9 +142,8 @@ public class AuthController : ControllerBase
             // Set new refresh token in HttpOnly cookie
             SetRefreshTokenCookie(response.RefreshToken!, response.RefreshCookieExpiresAt);
 
-            // Don't return refresh token in response body (security)
-            var sanitizedResponse = response with { RefreshToken = null, RefreshCookieExpiresAt = null };
-            return Ok(sanitizedResponse);
+            // The refresh token never goes in the response body (security): ToContract leaves it out, it travels in the cookie.
+            return Ok(response.ToContract());
         }
         catch (UnauthorizedAccessException ex)
         {
@@ -151,11 +151,10 @@ public class AuthController : ControllerBase
         }
     }
 
-    [HttpPost("logout")]
     [Authorize]
     [EnableRateLimiting(RateLimitPolicies.Session)]
-    [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<IActionResult> Logout()
+    [ProducesResponseType(typeof(C.MessageResponse), StatusCodes.Status200OK)]
+    public override async Task<ActionResult<C.MessageResponse>> Logout(CancellationToken cancellationToken = default)
     {
         try
         {
@@ -171,13 +170,13 @@ public class AuthController : ControllerBase
             // Clear refresh token cookie (and the OAuth session, see ClearSessionCookies)
             ClearSessionCookies();
 
-            return Ok(new { message = "Logged out successfully" });
+            return Ok(new C.MessageResponse("Logged out successfully"));
         }
         catch
         {
             // Even if revoke fails, clear the cookies
             ClearSessionCookies();
-            return Ok(new { message = "Logged out successfully" });
+            return Ok(new C.MessageResponse("Logged out successfully"));
         }
     }
 
