@@ -21,8 +21,10 @@ public class BackendStatesAndOrderTests
         _fixture = fixture;
     }
 
-    // The caller's day, sent as `today` so every date below is deterministic.
-    private static readonly DateOnly Today = new(2026, 6, 15);
+    // The caller's day, sent as `today`. The API refuses a `today` more than 2 days from its UTC date, so it is the real UTC day;
+    // the dates below are built from it and the expected days left are derived from the same rule (last intervention + interval).
+    private static readonly DateOnly Today = DateOnly.FromDateTime(DateTime.UtcNow);
+    private static int DaysLeft(DateOnly last, int intervalMonths) => last.AddMonths(intervalMonths).DayNumber - Today.DayNumber;
     private static string Q => $"?today={Today:yyyy-MM-dd}";
 
     private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new(System.Text.Json.JsonSerializerDefaults.Web)
@@ -60,6 +62,12 @@ public class BackendStatesAndOrderTests
             .StatusCode.Should().Be(HttpStatusCode.Created);
     }
 
+    // Last interventions of a 12-month maintenance: due ~1 year ago (overdue), in ~5 days (pending: the window is
+    // ~37 days for a yearly period), in ~11 months (up to date).
+    private static DateOnly OverdueLast => Today.AddYears(-2);
+    private static DateOnly PendingLast => Today.AddYears(-1).AddDays(5);
+    private static DateOnly UpToDateLast => Today.AddMonths(-1);
+
     private static Task<T> GetAsync<T>(HttpClient client, string url) => client.GetFromJsonAsync<T>(url + Q, JsonOptions)!;
 
     [Fact]
@@ -73,9 +81,9 @@ public class BackendStatesAndOrderTests
         await AddAsync(client, deviceId, "yy sans période, récent", null, Today.AddDays(-3));
         await AddAsync(client, deviceId, "B à renseigner", 12);
         await AddAsync(client, deviceId, "a à renseigner", 12);
-        await AddAsync(client, deviceId, "À jour", 12, Today.AddMonths(-1));        // due 2027-05-15 → 334 days
-        await AddAsync(client, deviceId, "En retard", 12, Today.AddYears(-2));      // due 2025-06-15 → -365 days
-        await AddAsync(client, deviceId, "À faire", 1, Today.AddMonths(-1).AddDays(3)); // due 2026-06-18 → 3 days
+        await AddAsync(client, deviceId, "À jour", 12, UpToDateLast);
+        await AddAsync(client, deviceId, "En retard", 12, OverdueLast);
+        await AddAsync(client, deviceId, "À faire", 12, PendingLast);
 
         var list = await GetAsync<List<MaintenanceWithStatusDto>>(client, $"/api/v1/devices/{deviceId}/maintenances");
 
@@ -85,7 +93,8 @@ public class BackendStatesAndOrderTests
             "yy sans période, récent", "zz sans période, ancien", "aa sans période, jamais");
         list.Select(t => t.Status).Should().Equal(
             "overdue", "pending", "up_to_date", "to_fill", "to_fill", "no_period", "no_period", "no_period");
-        list.Select(t => t.DaysUntilDue).Should().Equal(-365, 3, 334, null, null, null, null, null);
+        list.Select(t => t.DaysUntilDue).Should().Equal(
+            DaysLeft(OverdueLast, 12), DaysLeft(PendingLast, 12), DaysLeft(UpToDateLast, 12), null, null, null, null, null);
 
         // The device detail carries the same list, the same counters and the aggregate state.
         var detail = await GetAsync<DeviceDetailDto>(client, $"/api/v1/devices/{deviceId}");
@@ -108,9 +117,9 @@ public class BackendStatesAndOrderTests
         var overdueDevice = await CreateDeviceAsync(client, houseId, "En retard");
         var overdueDeviceBis = await CreateDeviceAsync(client, houseId, "alpha en retard");
         await AddAsync(client, noPeriodDevice, "Piles", null);
-        await AddAsync(client, upToDateDevice, "Révision", 12, Today.AddMonths(-1));
+        await AddAsync(client, upToDateDevice, "Révision", 12, UpToDateLast);
         await AddAsync(client, toFillDevice, "Révision", 12);
-        await AddAsync(client, pendingDevice, "Révision", 1, Today.AddMonths(-1).AddDays(3));
+        await AddAsync(client, pendingDevice, "Révision", 12, PendingLast);
         await AddAsync(client, overdueDevice, "Révision", 12, Today.AddYears(-3));
         await AddAsync(client, overdueDeviceBis, "Révision", 12, Today.AddYears(-3));
 
@@ -129,7 +138,7 @@ public class BackendStatesAndOrderTests
 
         // Houses: the worst aggregate state first, then the name.
         var calm = await client.CreateHouseAsync("Maison A calme");
-        await AddAsync(client, await CreateDeviceAsync(client, calm, "Pompe"), "Révision", 12, Today.AddMonths(-1));
+        await AddAsync(client, await CreateDeviceAsync(client, calm, "Pompe"), "Révision", 12, UpToDateLast);
         await client.CreateHouseAsync("Maison C vide");
         var houses = await GetAsync<HousesListResponseDto>(client, "/api/v1/houses");
 
@@ -143,9 +152,11 @@ public class BackendStatesAndOrderTests
         var client = await CreateClientAsync();
         var houseId = await client.CreateHouseAsync();
         var deviceId = await CreateDeviceAsync(client, houseId, "Chaudière");
-        await AddAsync(client, deviceId, "En retard", 12, Today.AddYears(-1).AddDays(-4)); // due 2026-06-11 → -4 days
-        await AddAsync(client, deviceId, "À faire", 1, Today.AddMonths(-1));                 // due 2026-06-15 → 0 days
-        await AddAsync(client, deviceId, "À jour", 12, Today.AddMonths(-1));
+        var overdueLast = Today.AddYears(-1).AddDays(-4);
+        var pendingLast = Today.AddYears(-1).AddDays(1);
+        await AddAsync(client, deviceId, "En retard", 12, overdueLast);
+        await AddAsync(client, deviceId, "À faire", 12, pendingLast);
+        await AddAsync(client, deviceId, "À jour", 12, UpToDateLast);
         await AddAsync(client, deviceId, "À renseigner", 12);
         await AddAsync(client, deviceId, "Sans période", null);
 
@@ -154,7 +165,7 @@ public class BackendStatesAndOrderTests
         dashboard.Status.Should().Be("overdue");
         (dashboard.OverdueCount, dashboard.PendingCount, dashboard.UpToDateCount, dashboard.ToFillCount, dashboard.NoPeriodCount, dashboard.TotalCount)
             .Should().Be((1, 1, 1, 1, 1, 5));
-        dashboard.Tasks.Select(t => (t.MaintenanceName, t.DaysUntilDue)).Should().Equal(("En retard", -4), ("À faire", 0));
+        dashboard.Tasks.Select(t => (t.MaintenanceName, t.DaysUntilDue)).Should().Equal(("En retard", DaysLeft(overdueLast, 12)), ("À faire", DaysLeft(pendingLast, 12)));
         dashboard.ToFill.Should().ContainSingle().Which.Status.Should().Be("to_fill");
         dashboard.ToFill.Single().DaysUntilDue.Should().BeNull();
     }

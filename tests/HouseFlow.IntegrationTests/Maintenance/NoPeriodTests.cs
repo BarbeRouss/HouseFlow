@@ -427,7 +427,7 @@ public class NoPeriodTests
         var columns = line.TrimEnd('\r').Split(',');
         // maintenanceId, deviceId, deviceName, houseId, name, intervalMonths, scheduleMode, anchorDay, anchorMonth, anchorYear, status, notes
         columns[5].Should().BeEmpty();
-        columns.Should().Contain("none").And.Contain("AfterLastTime");
+        columns.Should().Contain("no_period").And.Contain("AfterLastTime");
     }
 
     #endregion
