@@ -454,22 +454,22 @@ namespace HouseFlow.Contracts
     public enum HouseColorKey
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"indigo")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("indigo")]
         Indigo = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"orange")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("orange")]
         Orange = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"green")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("green")]
         Green = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"sky")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("sky")]
         Sky = 3,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"yellow")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("yellow")]
         Yellow = 4,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"pink")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("pink")]
         Pink = 5,
 
     }
@@ -546,22 +546,22 @@ namespace HouseFlow.Contracts
     public enum MaintenanceStatus
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("overdue")]
         Overdue = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"pending")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("pending")]
         Pending = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"to_fill")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("to_fill")]
         To_fill = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("up_to_date")]
         Up_to_date = 3,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"no_period")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("no_period")]
         No_period = 4,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"none")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("none")]
         None = 5,
 
     }
@@ -570,16 +570,16 @@ namespace HouseFlow.Contracts
     public enum HouseRole
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Owner")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Owner")]
         Owner = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"CollaboratorRW")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("CollaboratorRW")]
         CollaboratorRW = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"CollaboratorRO")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("CollaboratorRO")]
         CollaboratorRO = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Tenant")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Tenant")]
         Tenant = 3,
 
     }
@@ -1305,10 +1305,10 @@ namespace HouseFlow.Contracts
     public enum ScheduleMode
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"AfterLastTime")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("AfterLastTime")]
         AfterLastTime = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"FixedDate")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("FixedDate")]
         FixedDate = 1,
 
     }
@@ -2632,10 +2632,10 @@ namespace HouseFlow.Contracts
     public enum OAuthScope
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"houses:read")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("houses:read")]
         HousesRead = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"houses:write")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("houses:write")]
         HousesWrite = 1,
 
     }
@@ -3369,10 +3369,10 @@ namespace HouseFlow.Contracts
     public enum UserLanguage
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"fr")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("fr")]
         Fr = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"en")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("en")]
         En = 1,
 
     }
@@ -3381,13 +3381,13 @@ namespace HouseFlow.Contracts
     public enum UserTheme
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"light")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("light")]
         Light = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"dark")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("dark")]
         Dark = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"system")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("system")]
         System = 2,
 
     }
@@ -3396,10 +3396,10 @@ namespace HouseFlow.Contracts
     public enum MaintenanceScheduleMode
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"AfterLastTime")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("AfterLastTime")]
         AfterLastTime = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"FixedDate")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("FixedDate")]
         FixedDate = 1,
 
     }
@@ -3408,16 +3408,16 @@ namespace HouseFlow.Contracts
     public enum MaintenancePreviewResultStatus
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("up_to_date")]
         Up_to_date = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"pending")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("pending")]
         Pending = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("overdue")]
         Overdue = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"to_fill")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("to_fill")]
         To_fill = 3,
 
     }
@@ -3426,19 +3426,19 @@ namespace HouseFlow.Contracts
     public enum MaintenanceWithStatusStatus
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("overdue")]
         Overdue = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"pending")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("pending")]
         Pending = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("up_to_date")]
         Up_to_date = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"to_fill")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("to_fill")]
         To_fill = 3,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"no_period")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("no_period")]
         No_period = 4,
 
     }
@@ -3447,10 +3447,10 @@ namespace HouseFlow.Contracts
     public enum DueDateScheduleMode
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"AfterLastTime")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("AfterLastTime")]
         AfterLastTime = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"FixedDate")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("FixedDate")]
         FixedDate = 1,
 
     }
@@ -3459,16 +3459,16 @@ namespace HouseFlow.Contracts
     public enum DueDateStatus
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"pending")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("pending")]
         Pending = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("overdue")]
         Overdue = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("up_to_date")]
         Up_to_date = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"to_fill")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("to_fill")]
         To_fill = 3,
 
     }
@@ -3477,19 +3477,19 @@ namespace HouseFlow.Contracts
     public enum InvitationStatus
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Pending")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Pending")]
         Pending = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Accepted")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Accepted")]
         Accepted = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Expired")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Expired")]
         Expired = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Revoked")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Revoked")]
         Revoked = 3,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Declined")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Declined")]
         Declined = 4,
 
     }
@@ -3498,19 +3498,19 @@ namespace HouseFlow.Contracts
     public enum InvitationInfoStatus
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Pending")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Pending")]
         Pending = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Accepted")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Accepted")]
         Accepted = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Expired")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Expired")]
         Expired = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Revoked")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Revoked")]
         Revoked = 3,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"Declined")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("Declined")]
         Declined = 4,
 
     }
@@ -3531,10 +3531,10 @@ namespace HouseFlow.Contracts
     public enum CreateApiKeyRequestScope
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"ReadOnly")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("ReadOnly")]
         ReadOnly = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"ReadWrite")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("ReadWrite")]
         ReadWrite = 1,
 
     }
@@ -3543,10 +3543,10 @@ namespace HouseFlow.Contracts
     public enum CreateApiKeyResponseScope
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"ReadOnly")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("ReadOnly")]
         ReadOnly = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"ReadWrite")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("ReadWrite")]
         ReadWrite = 1,
 
     }
@@ -3555,10 +3555,10 @@ namespace HouseFlow.Contracts
     public enum ApiKeyDtoScope
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"ReadOnly")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("ReadOnly")]
         ReadOnly = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"ReadWrite")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("ReadWrite")]
         ReadWrite = 1,
 
     }
@@ -3567,10 +3567,10 @@ namespace HouseFlow.Contracts
     public enum UserProfileLanguage
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"fr")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("fr")]
         Fr = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"en")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("en")]
         En = 1,
 
     }
@@ -3579,13 +3579,13 @@ namespace HouseFlow.Contracts
     public enum UserProfileTheme
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"light")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("light")]
         Light = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"dark")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("dark")]
         Dark = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"system")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("system")]
         System = 2,
 
     }
@@ -3594,10 +3594,10 @@ namespace HouseFlow.Contracts
     public enum UserSettingsLanguage
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"fr")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("fr")]
         Fr = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"en")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("en")]
         En = 1,
 
     }
@@ -3606,13 +3606,13 @@ namespace HouseFlow.Contracts
     public enum UserSettingsTheme
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"light")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("light")]
         Light = 0,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"dark")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("dark")]
         Dark = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"system")]
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("system")]
         System = 2,
 
     }
