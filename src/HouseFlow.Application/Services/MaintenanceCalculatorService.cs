@@ -40,12 +40,17 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
     public MaintenanceStatusSummary Summarize(IEnumerable<MaintenanceSnapshot> maintenances)
     {
         var today = Today;
-        int total = 0, upToDate = 0, pending = 0, overdue = 0;
+        int total = 0, upToDate = 0, pending = 0, overdue = 0, toFill = 0;
 
         foreach (var snapshot in maintenances)
         {
-            // « Sans période » and « À renseigner »: no status, counted nowhere (neither in the total nor in the score).
-            if (CalculateNextDueDate(snapshot) is not { } due) continue;
+            // « Sans période » and « À renseigner »: no status, counted in neither the total nor the score;
+            // « À renseigner » is only tallied apart.
+            if (CalculateNextDueDate(snapshot) is not { } due)
+            {
+                if (snapshot.NeedsFirstIntervention) toFill++;
+                continue;
+            }
             total++;
             switch (CalculateStatus(due, today, snapshot.Schedule))
             {
@@ -61,7 +66,7 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
             : MaintenanceStatuses.UpToDate;
         var score = total == 0 ? 100 : (int)Math.Round((double)upToDate / total * 100);
 
-        return new MaintenanceStatusSummary(total, upToDate, pending, overdue, status, score);
+        return new MaintenanceStatusSummary(total, upToDate, pending, overdue, status, score, toFill);
     }
 
     public MaintenanceWithStatusDto CalculateMaintenanceWithStatus(MaintenanceSnapshot snapshot)

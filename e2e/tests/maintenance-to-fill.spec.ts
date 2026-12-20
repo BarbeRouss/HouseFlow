@@ -72,6 +72,19 @@ test.describe('« À renseigner » — no guessed due date (#478)', () => {
     await expect(device).toHaveCount(1);
     await expect(device).not.toContainText(/à jour|en retard|à faire/i);
     await expect(page.getByText(/\d+\/\d+ à jour/)).toHaveCount(0);
+    // #510: not « Sans période » — the device (P09) and the house (P08) both say « À renseigner », desktop and mobile.
+    await expect(device.getByTestId('device-row-no-status').filter({ visible: true })).toHaveText('À renseigner');
+    await expect(device).not.toContainText(/Sans période|Aucun entretien/);
+    await page.setViewportSize({ width: 360, height: 740 });
+    await expect(device.getByTestId('device-row-no-status').filter({ visible: true })).toHaveText('À renseigner');
+    await expect(device).not.toContainText(/Sans période|Aucun entretien/);
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await openAs(page, s, '/fr/houses');
+    const card = page.getByTestId('house-card');
+    await expect(card).toHaveCount(1);
+    await expect(card.getByTestId('house-card-no-status')).toHaveText('À renseigner');
+    await expect(card).not.toContainText('Aucun entretien');
 
     await openAs(page, s, '/fr/dashboard');
     await expect(page.getByTestId('dashboard-greeting')).toHaveText('Bonjour Maint');

@@ -133,6 +133,8 @@ public sealed class HouseSummary
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
     public int MaintenancesCount { get; set; }
+    /// <summary>« À renseigner » types (a period, no intervention yet): no status, outside <see cref="MaintenancesCount"/>.</summary>
+    public int ToFillCount { get; set; }
     /// <summary><see cref="MaintenanceStatus"/>: overdue | pending | up_to_date | none.</summary>
     public string Status { get; set; } = MaintenanceStatus.None;
     public string? UserRole { get; set; }
@@ -171,6 +173,8 @@ public sealed class HouseDetail
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
     public int MaintenancesCount { get; set; }
+    /// <summary>« À renseigner » types (a period, no intervention yet): no status, outside <see cref="MaintenancesCount"/>.</summary>
+    public int ToFillCount { get; set; }
     public string Status { get; set; } = MaintenanceStatus.None;
     public string? UserRole { get; set; }
     /// <summary>
@@ -233,6 +237,8 @@ public sealed class DeviceSummary
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
     public int MaintenancesCount { get; set; }
+    /// <summary>« À renseigner » types (a period, no intervention yet): no status, included in <see cref="MaintenancesCount"/>.</summary>
+    public int ToFillCount { get; set; }
     /// <summary>Next due date of the most urgent maintenance (C4 row); null without maintenance type.</summary>
     public string? NextDueDate { get; set; }
     /// <summary>Name of the most urgent maintenance (C4 subtitle when overdue / due).</summary>
@@ -278,6 +284,8 @@ public sealed class DeviceDetail
     public int OverdueCount { get; set; }
     public int UpToDateCount { get; set; }
     public int MaintenancesCount { get; set; }
+    /// <summary>« À renseigner » types (a period, no intervention yet): no status, included in <see cref="MaintenancesCount"/>.</summary>
+    public int ToFillCount { get; set; }
     public string? UserRole { get; set; }
     public Capabilities Capabilities { get; set; } = new();
     public List<MaintenanceWithStatus> Maintenances { get; set; } = new();

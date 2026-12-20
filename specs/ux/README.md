@@ -174,12 +174,17 @@ Palette en rotation : `#6366f1`, `#ea580c`, `#16a34a`, `#0284c7`, `#ca8a04`, `#d
 - **Entretien « À renseigner »** (#478 : une période en « Après la dernière fois », aucune intervention, donc aucune échéance) : la fréquence reste affichée et la
   colonne d'échéance affiche le badge neutre « À renseigner » (EN « To fill in ») en 15/600 `muted-foreground`, point `input` ; ni statut, ni « dans n j », ni « en retard ».
   Il passe après les entretiens avec échéance dans la liste d'un appareil.
-- Sur la ligne d'un appareil (P09) qui n'a que des entretiens sans période : « Sans période » en `muted-foreground` à la place de
-  la pastille de statut et de la fraction.
+- Sur la ligne d'un appareil (P09) sans aucun statut (ni en retard, ni à faire, ni à jour), en `muted-foreground` à la place de
+  la pastille de statut et de la fraction (sur mobile, à la place de « {statut} · x/y à jour ») : « À renseigner » (EN « To fill in »)
+  dès qu'un entretien est « À renseigner » (même texte que les listes d'entretiens, sans nombre ni complément), sinon « Sans période »
+  quand il n'a que des entretiens sans période, sinon « Aucun entretien ». Avec au moins un statut, rien ne change : pire statut et
+  « x/y à jour », les entretiens « À renseigner » n'entrent pas dans la fraction. Les données viennent de `toFillCount`.
 
 **C4 Carte de maison.**
 - Bandeau de 104 px à la couleur de la maison, avec les icônes de ses appareils (pastilles de 32 px) et le badge « Partagée » (`users`) si la maison est partagée.
 - Dessous : nom 17/600, « ville · n appareils », pastille de statut (point de 7 px + libellé 13/600 sur fond `*-soft`) et fraction « x/y à jour ».
+- Maison sans aucun statut : pastille neutre « À renseigner » (EN « To fill in ») si au moins un de ses entretiens est « À renseigner »
+  (`toFillCount` > 0), sinon « Aucun entretien » (y compris quand elle n'a que des entretiens « Sans période »). Sans nombre ni complément.
 
 **C4 Ligne d'appareil (P09).** Tuile 46 px, nom, méta, pastille de statut, fraction, chevron.
 

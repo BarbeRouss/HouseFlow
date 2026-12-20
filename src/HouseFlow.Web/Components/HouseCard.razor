@@ -51,7 +51,7 @@
             }
             else
             {
-                <span class="hf-pill" data-status="none"><span class="hf-dot"></span>@T("houses.noMaintenance")</span>
+                <span class="hf-pill" data-status="none" data-testid="house-card-no-status"><span class="hf-dot"></span>@T(House.ToFillCount > 0 ? "maintenance.toFill" : "houses.noMaintenance")</span>
             }
         </div>
     </div>

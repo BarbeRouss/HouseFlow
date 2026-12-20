@@ -24,7 +24,7 @@
         }
         else
         {
-            <span class="mt-0.5 text-[13px] font-semibold text-muted-foreground sm:hidden">@T("devices.noMaintenance")</span>
+            <span class="mt-0.5 text-[13px] font-semibold text-muted-foreground sm:hidden" data-testid="device-row-no-status">@NoStatusLabel</span>
         }
     </div>
     @if (Status is { } status)
@@ -34,8 +34,8 @@
     }
     else
     {
-        @* No status: no maintenance at all, or only « Sans période » ones (nothing due, nothing overdue). *@
-        <span class="whitespace-nowrap text-[13px] text-muted-foreground max-sm:hidden">@T(Device.MaintenancesCount > 0 ? "devices.noPeriod" : "devices.noMaintenance")</span>
+        @* No status: no maintenance at all, only « Sans période » ones, or some « À renseigner » ones (nothing due, nothing overdue). *@
+        <span class="whitespace-nowrap text-[13px] text-muted-foreground max-sm:hidden" data-testid="device-row-no-status">@NoStatusLabel</span>
     }
     @if (ShowChevron)
     {
@@ -52,6 +52,12 @@
     [Parameter] public bool ShowChevron { get; set; } = true;
 
     private DueStatus? Status => StatusRules.FromApi(Device.Status);
+
+    // Without status: « À renseigner » as soon as one type waits for its first record (same text as the maintenance lists),
+    // else « Sans période » when there are types (all without period), else « Aucun entretien ».
+    private string NoStatusLabel => T(Device.ToFillCount > 0 ? "maintenance.toFill"
+        : Device.MaintenancesCount > 0 ? "devices.noPeriod"
+        : "devices.noMaintenance");
 
     // « Sans période » types have no status: they are in neither count, so the total is the sum of the three statuses.
     private string Fraction => T("score.fraction", new { upToDate = Device.UpToDateCount, total = Device.UpToDateCount + Device.PendingCount + Device.OverdueCount });
