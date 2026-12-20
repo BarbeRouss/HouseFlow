@@ -32,6 +32,16 @@ public sealed class HttpEdgeOptions
     /// </summary>
     public int ForwardLimit { get; set; } = HttpEdge.DefaultForwardLimit;
 
+    /// <summary>
+    /// Host names the API answers to (issue #542): the <c>Host</c> header of any other request is
+    /// refused with 400, except on the health probes (<c>/alive</c>, <c>/health</c>). Case-insensitive,
+    /// port ignored, <c>*.example.com</c> accepted. Each element may list several, comma-separated.
+    /// <b>Empty or absent: no filtering</b> (the behaviour before #542), so an environment that does
+    /// not configure it keeps working. Production, preprod and the previews set it
+    /// (<c>HttpEdge__AllowedHosts__0=api.houseflow.cloud</c>); the Development file lists localhost.
+    /// </summary>
+    public string[] AllowedHosts { get; set; } = [];
+
     /// <summary>Reads the section; fails fast (at the first request pipeline build) on an invalid value.</summary>
     public static HttpEdgeOptions From(IConfiguration configuration)
     {
@@ -40,6 +50,7 @@ public sealed class HttpEdgeOptions
             throw new InvalidOperationException("HttpEdge:ForwardLimit must be at least 1.");
         // Validates the networks now rather than on the first forwarded request.
         _ = options.ResolveTrustedProxyNetworks();
+        _ = options.ResolveAllowedHosts();
         return options;
     }
 
@@ -50,6 +61,21 @@ public sealed class HttpEdgeOptions
             .SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .ToList();
         return entries.Count == 0 ? HttpEdge.DefaultTrustedProxyNetworks : entries.Select(ParseNetwork).ToList();
+    }
+
+    /// <summary>The configured host names, trimmed; empty when filtering is off. Fails on an entry that is not a bare host name.</summary>
+    public string[] ResolveAllowedHosts()
+    {
+        var hosts = AllowedHosts
+            .SelectMany(value => value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .ToArray();
+        foreach (var host in hosts)
+        {
+            if (host.Contains("://") || host.Contains('/') || host.Contains(':') || host.Contains(' '))
+                throw new InvalidOperationException(
+                    $"HttpEdge:AllowedHosts: '{host}' is not a bare host name (no scheme, port or path).");
+        }
+        return hosts;
     }
 
     /// <summary>A CIDR range (<c>172.20.0.0/16</c>) or a single address (<c>192.168.150.1</c>, a /32 or /128).</summary>
