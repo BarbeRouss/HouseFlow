@@ -143,7 +143,7 @@ public static class McpAuthorizationMatrix
     ];
 
     /// <summary>An operation of the published documentation (<c>McpDocsServerTests</c> reads it too).</summary>
-    public const string DocsOperationId = "createApiKey";
+    public const string DocsOperationId = "getHouses";
 
     public static McpRow RowOf(string tool) => Rows.Single(r => r.Tool == tool);
 }
