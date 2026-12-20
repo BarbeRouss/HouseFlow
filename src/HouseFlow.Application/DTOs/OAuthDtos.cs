@@ -1,5 +1,3 @@
-using System.ComponentModel.DataAnnotations;
-
 namespace HouseFlow.Application.DTOs;
 
 /// <summary>
@@ -30,17 +28,4 @@ public record OAuthAuthorizationDto(
     IReadOnlyList<string> Scopes,
     DateTime CreatedAt);
 
-/// <summary>
-/// Consent given on the consent screen: the scopes the user left checked, for the redirect URI of
-/// the authorization request on screen — the consent covers its host only.
-/// </summary>
-public record GrantOAuthAuthorizationRequestDto(
-    [Required(ErrorMessage = "clientId is required")]
-    string ClientId,
-
-    [Required(ErrorMessage = "scopes is required")]
-    IReadOnlyList<string> Scopes,
-
-    [Required(ErrorMessage = "redirectUri is required")]
-    string RedirectUri
-);
+// GrantOAuthAuthorizationRequestDto → HouseFlow.Contracts.GrantOAuthAuthorizationRequest (the controller reads the contract type, #551)

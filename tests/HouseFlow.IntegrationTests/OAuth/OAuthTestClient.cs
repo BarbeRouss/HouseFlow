@@ -159,7 +159,7 @@ public sealed class OAuthTestClient
     {
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/oauth/authorizations")
         {
-            Content = JsonContent.Create(new GrantOAuthAuthorizationRequestDto(clientId, scopes, redirectUri!))
+            Content = JsonContent.Create(new { clientId, scopes, redirectUri })
         };
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", user.AccessToken);
         return await Http.SendAsync(request);

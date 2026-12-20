@@ -11,7 +11,7 @@ namespace HouseFlow.API.Mapping;
 /// the controller answers with the contract type, so the HTTP shape is the one the contract declares and the compiler
 /// notices a divergence. Enums are parsed from the strings of the services (« up_to_date » ↔ <c>Up_to_date</c>).
 /// </summary>
-public static class ContractMapping
+public static partial class ContractMapping
 {
     private static TEnum? Parse<TEnum>(string? value) where TEnum : struct, Enum =>
         string.IsNullOrEmpty(value) ? null : System.Enum.Parse<TEnum>(value, ignoreCase: true);

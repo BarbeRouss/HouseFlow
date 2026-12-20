@@ -74,3 +74,36 @@ public partial class CreateInvitationRequest : IValidatableObject
             yield return new ValidationResult("Invalid email format", new[] { nameof(Email) });
     }
 }
+
+// Account perimeter (#551). The global JsonStringEnumConverter also accepts integers: values outside the contract are refused (400).
+public partial class UserSettings : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (!Enum.IsDefined(Theme))
+            yield return new ValidationResult("Theme must be 'light', 'dark', or 'system'", new[] { nameof(Theme) });
+        if (!Enum.IsDefined(Language))
+            yield return new ValidationResult("Language must be 'fr' or 'en'", new[] { nameof(Language) });
+    }
+}
+
+public partial class CreateApiKeyRequest : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        // The contract only caps the length (maxLength); an empty name has always been refused.
+        if (string.IsNullOrEmpty(Name))
+            yield return new ValidationResult("Name must be between 1 and 100 characters", new[] { nameof(Name) });
+        if (Scope is { } scope && !Enum.IsDefined(scope))
+            yield return new ValidationResult("Invalid scope. Must be 'ReadOnly' or 'ReadWrite'.", new[] { nameof(Scope) });
+    }
+}
+
+public partial class GrantOAuthAuthorizationRequest : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Scopes is not null && Scopes.Any(scope => !Enum.IsDefined(scope)))
+            yield return new ValidationResult("Unknown scope", new[] { nameof(Scopes) });
+    }
+}

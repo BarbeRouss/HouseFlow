@@ -4,6 +4,8 @@ using System.Text.Json;
 using HouseFlow.API.Authentication;
 using HouseFlow.API.Extensions;
 using HouseFlow.API.Filters;
+using HouseFlow.API.Generated;
+using HouseFlow.API.Mapping;
 using HouseFlow.API.OAuth;
 using HouseFlow.Application.Common;
 using HouseFlow.Application.DTOs;
@@ -11,6 +13,7 @@ using HouseFlow.Application.Interfaces;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using C = HouseFlow.Contracts;
 
 namespace HouseFlow.API.Controllers;
 
@@ -24,9 +27,11 @@ namespace HouseFlow.API.Controllers;
 /// Le nommage « consent » est historique (issues #135/#134). La base légale du compte est l'exécution du contrat
 /// (Art. 6(1)(b)), pas le consentement de l'Art. 6(1)(a) : cet endpoint enregistre une acceptation contractuelle et
 /// une preuve d'information (Art. 5(2), 13).
+/// Verbs and routes come from the generated base (specs/openapi.yaml): never repeated here. The <c>today</c> parameter of the
+/// contract is read by <see cref="IBusinessDate"/> (an unreadable value is a 400 at binding, as on the house operations).
 /// </remarks>
 [ApiController]
-public class UsersController : ControllerBase
+public class UsersController : UsersControllerBase
 {
     private const string JsonFormat = "json";
     private const string CsvFormat = "csv";
@@ -61,42 +66,41 @@ public class UsersController : ControllerBase
     // de connexion) et l'acceptation des CGU (acte personnel) ne doivent pas être à portée d'une clé d'API confiée à
     // une intégration tierce. Comme le rôle d'administrateur, ces actions ne voyagent que dans un JWT.
     /// <summary>RGPD Art. 15 — profil de l'utilisateur connecté.</summary>
-    [HttpGet("api/v1/users/me")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.UserProfile), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> GetMyProfile(CancellationToken cancellationToken)
+    public override async Task<ActionResult<C.UserProfile>> GetMyProfile(CancellationToken cancellationToken = default)
     {
         var profile = await _userAccountService.GetProfileAsync(GetUserId(), cancellationToken);
-        return Ok(profile);
+        return Ok(profile.ToContract());
     }
 
     /// <summary>RGPD Art. 16 — rectification du prénom, du nom et de l'email.</summary>
-    [HttpPut("api/v1/users/me")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-    [ProducesResponseType(typeof(UserProfileDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.UserProfile), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> UpdateMyProfile([FromBody] UpdateProfileRequestDto request, CancellationToken cancellationToken)
+    public override async Task<ActionResult<C.UserProfile>> UpdateMyProfile(
+        [FromBody] UpdateProfileRequestDto body, CancellationToken cancellationToken = default)
     {
         // 409 email_taken is mapped by DomainExceptionFilter (ConflictException).
-        var profile = await _userAccountService.UpdateProfileAsync(GetUserId(), request, cancellationToken);
-        return Ok(profile);
+        var profile = await _userAccountService.UpdateProfileAsync(GetUserId(), body, cancellationToken);
+        return Ok(profile.ToContract());
     }
 
     /// <summary>
     /// RGPD Art. 17 — suppression immédiate et définitive du compte, confirmée par
     /// ressaisie du mot de passe. Les cookies refreshToken et oauthSession sont effacés.
     /// </summary>
-    [HttpDelete("api/v1/users/me")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> DeleteMyAccount([FromBody] DeleteAccountRequestDto request, CancellationToken cancellationToken)
+    public override async Task<IActionResult> DeleteMyAccount(
+        [FromBody] DeleteAccountRequestDto body, CancellationToken cancellationToken = default)
     {
-        await _userAccountService.DeleteAccountAsync(GetUserId(), request.Password, HttpContext.GetClientIp(), cancellationToken);
+        await _userAccountService.DeleteAccountAsync(GetUserId(), body.Password, HttpContext.GetClientIp(), cancellationToken);
 
         RefreshTokenCookie.Clear(Response, _cookieSameSite);
         // The OAuth session too: it would otherwise still name the deleted account for 10 minutes.
@@ -108,13 +112,13 @@ public class UsersController : ControllerBase
     /// RGPD Art. 15 + 20 — copie complète des données personnelles, en JSON (défaut)
     /// ou en archive ZIP de CSV. Limité à un export par heure (429).
     /// </summary>
-    [HttpGet("api/v1/users/me/export")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-    [ProducesResponseType(typeof(UserDataExportDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.UserDataExport), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status429TooManyRequests)]
-    public async Task<IActionResult> ExportMyData([FromQuery] string? format, CancellationToken cancellationToken)
+    public override async Task<ActionResult<C.UserDataExport>> ExportMyData(
+        [FromQuery] DateOnly? today = null, [FromQuery] string? format = "json", CancellationToken cancellationToken = default)
     {
         var requestedFormat = string.IsNullOrWhiteSpace(format) ? JsonFormat : format.Trim().ToLowerInvariant();
 
@@ -142,18 +146,18 @@ public class UsersController : ControllerBase
     }
 
     /// <summary>Enregistre l'acceptation des CGU / la prise de connaissance de la politique de confidentialité (ré-acceptation).</summary>
-    [HttpPost("api/v1/users/me/consent")]
     [Authorize(AuthenticationSchemes = JwtBearerDefaults.AuthenticationScheme)]
-    [ProducesResponseType(typeof(ConsentStatusDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.ConsentStatus), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> RecordConsent([FromBody] ConsentRequestDto request)
+    public override async Task<ActionResult<C.ConsentStatus>> RecordConsent(
+        [FromBody] ConsentRequestDto body, CancellationToken cancellationToken = default)
     {
         try
         {
             var status = await _consentService.RecordConsentAsync(
-                GetUserId(), request.Accepted, request.PolicyVersion, HttpContext.GetClientIp());
-            return Ok(status);
+                GetUserId(), body.Accepted, body.PolicyVersion, HttpContext.GetClientIp());
+            return Ok(status.ToContract());
         }
         catch (InvalidOperationException ex)
         {
@@ -162,16 +166,16 @@ public class UsersController : ControllerBase
     }
 
     /// <summary>Préférences d'affichage (thème, langue) : accepte aussi une clé d'API.</summary>
-    [HttpPut("api/v1/users/settings")]
     [Authorize]
-    [ProducesResponseType(typeof(UserSettingsDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.UserSettings), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    public async Task<IActionResult> UpdateSettings([FromBody] UpdateUserSettingsDto request)
+    public override async Task<ActionResult<C.UserSettings>> UpdateUserSettings(
+        [FromBody] C.UserSettings body, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var settings = await _userSettingsService.UpdateSettingsAsync(userId, request);
-        return Ok(settings);
+        var settings = await _userSettingsService.UpdateSettingsAsync(userId, body.ToApplication());
+        return Ok(settings.ToContract());
     }
 
     private Guid GetUserId()
