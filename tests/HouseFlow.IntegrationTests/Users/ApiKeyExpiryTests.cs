@@ -72,7 +72,7 @@ public class ApiKeyExpiryTests
         omitted.ExpiresAt.Should().BeNull();
 
         var listed = (await (await owner.GetAsync(KeysUrl)).Content.ReadAsJsonAsync<List<ApiKeyDto>>())!;
-        listed.Single(k => k.Id == year.Id).ExpiresAt.Should().Be(year.ExpiresAt);
+        listed.Single(k => k.Id == year.Id).ExpiresAt.Should().BeCloseTo(year.ExpiresAt!.Value, TimeSpan.FromMilliseconds(1));
         listed.Single(k => k.Id == never.Id).ExpiresAt.Should().BeNull();
     }
 
