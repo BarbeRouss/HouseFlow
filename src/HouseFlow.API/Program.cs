@@ -57,6 +57,7 @@ builder.Services.AddControllers(options =>
     {
         options.Filters.Add<DomainExceptionFilter>();
         options.Filters.Add<ApiKeyScopeEnforcementFilter>();
+        options.Conventions.Add(new HouseFlow.API.Configuration.GuidRouteConstraintConvention());
     })
     .AddJsonOptions(options =>
     {

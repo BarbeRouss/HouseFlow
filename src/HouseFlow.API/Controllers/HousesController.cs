@@ -1,15 +1,20 @@
 using System.Security.Claims;
+using HouseFlow.API.Generated;
+using HouseFlow.API.Mapping;
 using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using C = HouseFlow.Contracts;
 
 namespace HouseFlow.API.Controllers;
 
+// Verbs and routes come from the generated base (specs/openapi.yaml): never repeated here.
+// The `today` parameter of the contract is read once per request by IBusinessDate (RequestBusinessDate): the
+// overrides accept it (the base declares it, so an unreadable value is a 400 at binding) and leave it to that service.
 [ApiController]
-[Route("api/v1/houses")]
 [Authorize]
-public class HousesController : ControllerBase
+public class HousesController : HousesControllerBase
 {
     private readonly IHouseService _houseService;
 
@@ -27,35 +32,35 @@ public class HousesController : ControllerBase
     /// <summary>
     /// Liste des maisons de l'utilisateur avec scores
     /// </summary>
-    [HttpGet]
-    [ProducesResponseType(typeof(HousesListResponseDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetHouses()
+    [ProducesResponseType(typeof(C.HousesListResponse), StatusCodes.Status200OK)]
+    public override async Task<ActionResult<C.HousesListResponse>> GetHouses(
+        [FromQuery] DateOnly? today = null, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var result = await _houseService.GetUserHousesAsync(userId);
-        return Ok(result);
+        return Ok(result.ToContract());
     }
 
     /// <summary>
     /// Créer une nouvelle maison
     /// </summary>
-    [HttpPost]
-    [ProducesResponseType(typeof(HouseDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(C.House), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateHouse([FromBody] CreateHouseRequestDto request)
+    public override async Task<ActionResult<C.House>> CreateHouse(
+        [FromBody] CreateHouseRequestDto body, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var house = await _houseService.CreateHouseAsync(request, userId);
-        return CreatedAtAction(nameof(GetHouse), new { houseId = house.Id }, house);
+        var house = await _houseService.CreateHouseAsync(body, userId);
+        return CreatedAtAction(nameof(GetHouse), new { houseId = house.Id }, house.ToContract());
     }
 
     /// <summary>
     /// Détail d'une maison avec ses appareils
     /// </summary>
-    [HttpGet("{houseId}")]
-    [ProducesResponseType(typeof(HouseDetailDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.HouseDetail), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetHouse(Guid houseId)
+    public override async Task<ActionResult<C.HouseDetail>> GetHouse(
+        Guid houseId, [FromQuery] DateOnly? today = null, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var house = await _houseService.GetHouseDetailAsync(houseId, userId);
@@ -65,37 +70,36 @@ public class HousesController : ControllerBase
             return NotFound();
         }
 
-        return Ok(house);
+        return Ok(house.ToContract());
     }
 
     /// <summary>
     /// Modifier une maison
     /// </summary>
-    [HttpPut("{houseId}")]
-    [ProducesResponseType(typeof(HouseDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.House), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateHouse(Guid houseId, [FromBody] UpdateHouseRequestDto request)
+    public override async Task<ActionResult<C.House>> UpdateHouse(
+        [FromBody] UpdateHouseRequestDto body, Guid houseId, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var house = await _houseService.UpdateHouseAsync(houseId, request, userId);
+        var house = await _houseService.UpdateHouseAsync(houseId, body, userId);
 
         if (house == null)
         {
             return NotFound();
         }
 
-        return Ok(house);
+        return Ok(house.ToContract());
     }
 
     /// <summary>
     /// Supprimer une maison
     /// </summary>
-    [HttpDelete("{houseId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteHouse(Guid houseId)
+    public override async Task<IActionResult> DeleteHouse(Guid houseId, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var deleted = await _houseService.DeleteHouseAsync(houseId, userId);

@@ -55,3 +55,22 @@ public partial class UpdateHouseRequest : IValidatableObject
             yield return new ValidationResult("Invalid house colour", new[] { nameof(ColorKey) });
     }
 }
+
+// The global JsonStringEnumConverter also accepts integers: reject a schedule mode outside the contract (e.g. 7).
+public partial class CreateMaintenanceRequest : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (ScheduleMode is { } mode && !Enum.IsDefined(mode))
+            yield return new ValidationResult("Invalid schedule mode", new[] { nameof(ScheduleMode) });
+    }
+}
+
+public partial class CreateInvitationRequest : IValidatableObject
+{
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (!string.IsNullOrEmpty(Email) && !new EmailAddressAttribute().IsValid(Email))
+            yield return new ValidationResult("Invalid email format", new[] { nameof(Email) });
+    }
+}

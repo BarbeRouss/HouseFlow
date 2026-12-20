@@ -1,14 +1,19 @@
 using System.Security.Claims;
+using HouseFlow.API.Generated;
+using HouseFlow.API.Mapping;
 using HouseFlow.Application.DTOs;
 using HouseFlow.Application.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using C = HouseFlow.Contracts;
 
 namespace HouseFlow.API.Controllers;
 
+// Verbs and routes come from the generated base (specs/openapi.yaml): never repeated here.
+// `today`: see HousesController.
 [ApiController]
 [Authorize]
-public class MaintenancesController : ControllerBase
+public class MaintenancesController : MaintenancesControllerBase
 {
     private readonly IMaintenanceService _maintenanceService;
 
@@ -26,50 +31,54 @@ public class MaintenancesController : ControllerBase
     /// <summary>
     /// Créer un type d'entretien
     /// </summary>
-    [HttpPost("api/v1/devices/{deviceId}/maintenances")]
-    [ProducesResponseType(typeof(MaintenanceDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(C.Maintenance), StatusCodes.Status201Created)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> CreateMaintenance(Guid deviceId, [FromBody] CreateMaintenanceRequestDto request)
+    public override async Task<ActionResult<C.Maintenance>> CreateMaintenance(
+        [FromBody] C.CreateMaintenanceRequest body, Guid deviceId, [FromQuery] DateOnly? today = null,
+        CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var type = await _maintenanceService.CreateMaintenanceAsync(deviceId, request, userId);
-        return CreatedAtAction(nameof(DevicesController.GetDevice), "Devices", new { deviceId }, type);
+        var type = await _maintenanceService.CreateMaintenanceAsync(deviceId, body.ToApplication(), userId);
+        return CreatedAtAction(nameof(DevicesController.GetDevice), "Devices", new { deviceId }, type.ToContract());
     }
 
     /// <summary>
     /// Aperçu de l'échéance d'entretiens, sans écriture (M4, P06)
     /// </summary>
-    [HttpPost("api/v1/maintenances/preview")]
-    [ProducesResponseType(typeof(MaintenancePreviewResponseDto), StatusCodes.Status200OK)]
-    public IActionResult PreviewMaintenances([FromBody] MaintenancePreviewRequestDto request) =>
-        Ok(_maintenanceService.PreviewMaintenances(request));
+    [ProducesResponseType(typeof(C.MaintenancePreviewResponse), StatusCodes.Status200OK)]
+    public override Task<ActionResult<C.MaintenancePreviewResponse>> PreviewMaintenances(
+        [FromBody] MaintenancePreviewRequestDto body, [FromQuery] DateOnly? today = null,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<ActionResult<C.MaintenancePreviewResponse>>(
+            Ok(_maintenanceService.PreviewMaintenances(body).ToContract()));
 
     /// <summary>
     /// Modifier un type d'entretien
     /// </summary>
-    [HttpPut("api/v1/maintenances/{maintenanceId}")]
-    [ProducesResponseType(typeof(MaintenanceDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(C.Maintenance), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateMaintenance(Guid maintenanceId, [FromBody] UpdateMaintenanceRequestDto request)
+    public override async Task<ActionResult<C.Maintenance>> UpdateMaintenance(
+        [FromBody] C.UpdateMaintenanceRequest body, Guid maintenanceId, [FromQuery] DateOnly? today = null,
+        CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var type = await _maintenanceService.UpdateMaintenanceAsync(maintenanceId, request, userId);
+        var type = await _maintenanceService.UpdateMaintenanceAsync(maintenanceId, body.ToApplication(), userId);
 
         if (type == null)
         {
             return NotFound();
         }
 
-        return Ok(type);
+        return Ok(type.ToContract());
     }
 
     /// <summary>
     /// Supprimer un type d'entretien
     /// </summary>
-    [HttpDelete("api/v1/maintenances/{maintenanceId}")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> DeleteMaintenance(Guid maintenanceId)
+    public override async Task<IActionResult> DeleteMaintenance(
+        Guid maintenanceId, CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
         var deleted = await _maintenanceService.DeleteMaintenanceAsync(maintenanceId, userId);
@@ -83,12 +92,11 @@ public class MaintenancesController : ControllerBase
     }
 
     /// <summary>Home page (P07): every task to handle + counters, across all houses the user can see.</summary>
-    [HttpGet("api/v1/dashboard")]
-    [ProducesResponseType(typeof(DashboardDto), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetDashboard()
+    [ProducesResponseType(typeof(C.Dashboard), StatusCodes.Status200OK)]
+    public override async Task<ActionResult<C.Dashboard>> GetDashboard(
+        [FromQuery] DateOnly? today = null, CancellationToken cancellationToken = default)
     {
-        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        var userId = Guid.Parse(userIdClaim ?? throw new UnauthorizedAccessException());
-        return Ok(await _maintenanceService.GetDashboardAsync(userId));
+        var userId = GetUserId();
+        return Ok((await _maintenanceService.GetDashboardAsync(userId)).ToContract());
     }
 }

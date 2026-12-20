@@ -60,7 +60,7 @@ public class InvitationTests
     {
         var (client, houseId) = await CreateAuthenticatedClientWithHouseAsync();
 
-        var request = new CreateInvitationRequestDto("CollaboratorRW", NewInviteeEmail());
+        var request = new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRW");
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", request);
 
         response.StatusCode.Should().Be(HttpStatusCode.Created);
@@ -75,7 +75,7 @@ public class InvitationTests
     public async Task CreateInvitation_Unauthenticated_Returns401()
     {
         var client = CreateClient();
-        var request = new CreateInvitationRequestDto("CollaboratorRW", NewInviteeEmail());
+        var request = new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRW");
 
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{Guid.NewGuid()}/invitations", request);
 
@@ -89,7 +89,7 @@ public class InvitationTests
 
         foreach (var role in new[] { "CollaboratorRW", "CollaboratorRO", "Tenant" })
         {
-            var request = new CreateInvitationRequestDto(role, NewInviteeEmail());
+            var request = new CreateInvitationRequestDto(email: NewInviteeEmail(), role: role);
             var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", request);
             response.StatusCode.Should().Be(HttpStatusCode.Created);
         }
@@ -105,7 +105,7 @@ public class InvitationTests
         var (client, houseId) = await CreateAuthenticatedClientWithHouseAsync();
 
         // Create invitation
-        var createRequest = new CreateInvitationRequestDto("CollaboratorRW", NewInviteeEmail());
+        var createRequest = new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRW");
         var createResponse = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", createRequest);
         var invitation = await createResponse.Content.ReadAsJsonAsync<InvitationDto>();
 
@@ -141,7 +141,7 @@ public class InvitationTests
 
         // Owner creates invitation
         var inviteeEmail = NewInviteeEmail();
-        var createRequest = new CreateInvitationRequestDto("CollaboratorRW", inviteeEmail);
+        var createRequest = new CreateInvitationRequestDto(email: inviteeEmail, role: "CollaboratorRW");
         var createResponse = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", createRequest);
         var invitation = await createResponse.Content.ReadAsJsonAsync<InvitationDto>();
 
@@ -205,7 +205,7 @@ public class InvitationTests
         {
             var (ownerClient, houseId) = await CreateAuthenticatedClientWithHouseAsync();
             var inviteeEmail = NewInviteeEmail();
-            var createRequest = new CreateInvitationRequestDto("CollaboratorRW", inviteeEmail);
+            var createRequest = new CreateInvitationRequestDto(email: inviteeEmail, role: "CollaboratorRW");
             var createResponse = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", createRequest);
             createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
             var invitation = await createResponse.Content.ReadAsJsonAsync<InvitationDto>();
@@ -225,7 +225,7 @@ public class InvitationTests
     public async Task AcceptInvitation_TwoUsersRaceForSameInvitation_OnlyOneJoins()
     {
         var (ownerClient, houseId) = await CreateAuthenticatedClientWithHouseAsync();
-        var createResponse = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", new CreateInvitationRequestDto("CollaboratorRW", NewInviteeEmail()));
+        var createResponse = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRW"));
         createResponse.StatusCode.Should().Be(HttpStatusCode.Created);
         var invitation = await createResponse.Content.ReadAsJsonAsync<InvitationDto>();
         // Two accounts cannot share the invitation email: the race is only possible on a legacy
@@ -253,7 +253,7 @@ public class InvitationTests
     {
         var (ownerClient, houseId) = await CreateAuthenticatedClientWithHouseAsync();
         var inviteeEmail = NewInviteeEmail();
-        var createResponse = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", new CreateInvitationRequestDto("Tenant", inviteeEmail));
+        var createResponse = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", new CreateInvitationRequestDto(email: inviteeEmail, role: "Tenant"));
         var invitation = await createResponse.Content.ReadAsJsonAsync<InvitationDto>();
         var user = await CreateAuthenticatedClientAsync(inviteeEmail);
 
@@ -279,7 +279,7 @@ public class InvitationTests
         var (client, houseId) = await CreateAuthenticatedClientWithHouseAsync();
 
         // Create invitation
-        var createRequest = new CreateInvitationRequestDto("CollaboratorRW", NewInviteeEmail());
+        var createRequest = new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRW");
         var createResponse = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", createRequest);
         var invitation = await createResponse.Content.ReadAsJsonAsync<InvitationDto>();
 
@@ -305,8 +305,8 @@ public class InvitationTests
         var (client, houseId) = await CreateAuthenticatedClientWithHouseAsync();
 
         // Create 2 invitations
-        await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", new CreateInvitationRequestDto("CollaboratorRW", NewInviteeEmail()));
-        await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", new CreateInvitationRequestDto("Tenant", NewInviteeEmail()));
+        await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "CollaboratorRW"));
+        await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations", new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "Tenant"));
 
         var response = await client.GetAsync($"/api/v1/houses/{houseId}/invitations");
         response.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -323,7 +323,7 @@ public class InvitationTests
     private async Task<InvitationDto> InviteAsync(HttpClient ownerClient, Guid houseId, string role = "CollaboratorRW", string? email = null)
     {
         var response = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto(role, email ?? NewInviteeEmail()));
+            new CreateInvitationRequestDto(email: email ?? NewInviteeEmail(), role: role));
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         return (await response.Content.ReadAsJsonAsync<InvitationDto>())!;
     }
@@ -382,7 +382,7 @@ public class InvitationTests
         await InviteAsync(client, houseId, "Tenant", email);
 
         var response = await client.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto("Tenant", email.ToUpperInvariant()));
+            new CreateInvitationRequestDto(email: email.ToUpperInvariant(), role: "Tenant"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadErrorCodeAsync()).Should().Be("invitation_already_pending");
@@ -610,7 +610,7 @@ public class InvitationTests
         (await (await CreateAuthenticatedClientAsync(email)).PostAsync($"/api/v1/invitations/{invitation.Token}/accept", null)).EnsureSuccessStatusCode();
 
         var response = await ownerClient.PostAsJsonAsync($"/api/v1/houses/{houseId}/invitations",
-            new CreateInvitationRequestDto("CollaboratorRO", email.ToUpperInvariant()));
+            new CreateInvitationRequestDto(email: email.ToUpperInvariant(), role: "CollaboratorRO"));
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await response.ReadErrorCodeAsync()).Should().Be("already_member");
@@ -745,7 +745,7 @@ public class InvitationTests
         var client = await CreateAuthenticatedClientAsync();
         var unknownHouse = Guid.NewGuid();
 
-        var create = await client.PostAsJsonAsync($"/api/v1/houses/{unknownHouse}/invitations", new CreateInvitationRequestDto("Tenant", NewInviteeEmail()));
+        var create = await client.PostAsJsonAsync($"/api/v1/houses/{unknownHouse}/invitations", new CreateInvitationRequestDto(email: NewInviteeEmail(), role: "Tenant"));
         create.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await create.ReadErrorCodeAsync()).Should().Be("not_found");
 

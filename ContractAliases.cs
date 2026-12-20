@@ -18,5 +18,8 @@ global using SetUserAdminRequestDto = HouseFlow.Contracts.SetUserAdminRequest;
 global using DeviceMaintenanceRequestDto = HouseFlow.Contracts.CreateMaintenanceRequest;
 global using MaintenancePreviewRequestDto = HouseFlow.Contracts.MaintenancePreviewRequest;
 global using MaintenancePreviewItemDto = HouseFlow.Contracts.MaintenancePreviewItem;
-// MaintenancePreviewResponse / MaintenancePreviewResult stay hand-written (DTOs/MaintenanceDtos.cs): the generated status enum
-// would serialise as « Up_to_date », not the contract's « up_to_date » (same as MaintenanceWithStatusDto.Status, a string).
+global using UpdateMemberRoleRequestDto = HouseFlow.Contracts.UpdateMemberRoleRequest;
+global using UpdateMemberPermissionsRequestDto = HouseFlow.Contracts.UpdateMemberPermissionsRequest;
+global using CreateInvitationRequestDto = HouseFlow.Contracts.CreateInvitationRequest;
+// The service responses (MaintenancePreviewResponseDto, MaintenanceWithStatusDto…) stay Application DTOs with string statuses:
+// the controllers map them to the contract types (API/Mapping/ContractMapping.cs, #552).

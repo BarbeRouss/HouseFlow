@@ -111,7 +111,9 @@ puis réécrit les `[EnumMember(Value = "x")]` de NSwag en `[JsonStringEnumMembe
 ignore `EnumMember` et écrirait `Up_to_date` au lieu de `up_to_date`). Les fichiers générés sont **commités** :
 l'image Docker de l'API n'embarque pas l'outil nswag et publie avec `SkipNswagGeneration=true`. Le job
 `api-codegen-drift` de la CI régénère tout et échoue sur la moindre différence : le contrat et le code généré ne
-peuvent pas diverger. Un contrôleur concret par base générée (`XxxController` pour `XxxControllerBase`).
+peuvent pas diverger. Un contrôleur concret par base générée (`XxxController` pour `XxxControllerBase`) ; le contrôleur
+hérite de la base, implémente chaque opération par `override` sans redéclarer verbe ni route, et répond avec les
+types du contrat (mapping depuis les DTO des services dans `API/Mapping`).
 
 **Front Blazor** (#553) : la chaîne `specs/openapi.yaml` → client et DTO du front est la même, avec sa propre
 configuration (`nswag-web-client.json`) et sa sortie commitée `src/HouseFlow.Web/Api/Generated/ApiClient.g.cs`
