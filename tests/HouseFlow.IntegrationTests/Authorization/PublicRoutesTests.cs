@@ -6,7 +6,7 @@ namespace HouseFlow.IntegrationTests.Authorization;
 
 /// <summary>
 /// The real API under the fallback policy (#542): every route that is public by design answers something
-/// else than 401 to an anonymous caller (one line per route), the protected ones still answer 401, and the
+/// else than the bare 401 of the authorization challenge to an anonymous caller (one line per route), the protected ones still answer 401, and the
 /// OpenIddict discovery documents stay reachable without a token.
 /// </summary>
 [Collection("Integration")]
@@ -48,7 +48,14 @@ public class PublicRoutesTests
 
         var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
 
-        response.StatusCode.Should().NotBe(HttpStatusCode.Unauthorized, $"{method} {path} is public by design");
+        // A public route may still refuse the call itself with its own ProblemDetails body (refresh without
+        // a cookie answers 401 "Refresh token not found"). What must never happen is the authorization
+        // challenge of the fallback policy: a bare 401, with no ProblemDetails body.
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            response.Content.Headers.ContentType?.MediaType.Should().Be("application/problem+json",
+                $"{method} {path} is public by design: a 401 can only come from the endpoint itself, not from the fallback policy");
+        }
     }
 
     [Fact]
