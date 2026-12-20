@@ -658,12 +658,16 @@ public sealed class ApiKey
     public string Scope { get; set; } = "";
     public string? CreatedAt { get; set; }
     public string? LastUsedAt { get; set; }
+    /// <summary>UTC date-time; null = never expires (#540). A past value = expired key.</summary>
+    public string? ExpiresAt { get; set; }
 }
 
 public sealed class CreateApiKeyRequest
 {
     public string Name { get; set; } = "";
     public string Scope { get; set; } = "ReadWrite";
+    /// <summary>30, 90 or 365; null = never expires (#540). The server computes the date.</summary>
+    public int? ExpiresInDays { get; set; }
 }
 
 public sealed class CreateApiKeyResponse
@@ -673,6 +677,7 @@ public sealed class CreateApiKeyResponse
     public string Key { get; set; } = "";
     public string Prefix { get; set; } = "";
     public string Scope { get; set; } = "";
+    public string? ExpiresAt { get; set; }
 }
 
 // ---------- OAuth (#304): consent screen, P11 « Applications connectées » ----------

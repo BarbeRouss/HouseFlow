@@ -16,7 +16,7 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219154603_AddDataProtectionKeys";
+    public override string LastMigrationId => "20261220190656_AddApiKeyExpiresAt";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -38,6 +38,9 @@ partial class HouseFlowDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<string>("CreatedByIp")
                     .HasColumnType("text");
+
+                b.Property<DateTime?>("ExpiresAt")
+                    .HasColumnType("timestamp with time zone");
 
                 b.Property<string>("KeyHash")
                     .IsRequired()

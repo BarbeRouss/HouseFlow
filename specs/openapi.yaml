@@ -57,7 +57,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.11.0
+  version: 0.12.0
   contact:
     name: HouseFlow Team
 
@@ -1286,7 +1286,8 @@ paths:
       description: |
         Génère une nouvelle clé API pour l'utilisateur.
         La clé complète n'est retournée qu'une seule fois dans la réponse.
-        Maximum 5 clés actives par utilisateur.
+        Maximum 5 clés actives par utilisateur (une clé expirée ne compte plus).
+        `expiresInDays` (30, 90 ou 365) fixe une expiration ; sans lui, la clé n'expire jamais.
         Session utilisateur requise (JWT) : une clé API, ReadOnly ou ReadWrite, est refusée (401).
       tags: [ApiKeys]
       security:
@@ -1314,7 +1315,8 @@ paths:
       summary: Lister les clés API
       x-summary-en: List API keys
       description: |
-        Retourne la liste des clés API actives de l'utilisateur (sans la clé complète).
+        Retourne la liste des clés API non révoquées de l'utilisateur (sans la clé complète),
+        y compris les clés expirées (`expiresAt` passé), que l'utilisateur peut encore révoquer.
         Session utilisateur requise (JWT) : une clé API est refusée (401).
       tags: [ApiKeys]
       security:
@@ -1900,8 +1902,8 @@ components:
         - `ReadWrite`: reads and writes.
 
         A key never grants the admin role, and the operations that are not listed with `ApiKeyAuth`
-        (`/users/me*`, `/users/api-keys*`, `/oauth/*`, `/admin/*`) only accept a JWT. A revoked or unknown key
-        answers 401.
+        (`/users/me*`, `/users/api-keys*`, `/oauth/*`, `/admin/*`) only accept a JWT. A revoked, expired or
+        unknown key answers 401 (the same response: nothing tells that the key ever existed).
 
   parameters:
     today:
@@ -3315,6 +3317,14 @@ components:
           enum: [ReadOnly, ReadWrite]
           default: ReadWrite
           description: Niveau d'accès de la clé
+        expiresInDays:
+          type: integer
+          nullable: true
+          enum: [30, 90, 365]
+          description: |
+            Durée de validité de la clé, en jours. Absent ou `null` = la clé n'expire jamais.
+            Toute autre valeur répond 400. La date d'expiration est calculée par le serveur
+            (date de création + durée) ; elle ne peut ni être fournie ni être prolongée.
 
     CreateApiKeyResponse:
       type: object
@@ -3336,6 +3346,11 @@ components:
         createdAt:
           type: string
           format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fin de validité de la clé (UTC) ; `null` si elle n'expire jamais
 
     ApiKeyDto:
       type: object
@@ -3357,6 +3372,11 @@ components:
           type: string
           format: date-time
           nullable: true
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Fin de validité de la clé (UTC) ; `null` si elle n'expire jamais. Une date passée = clé expirée.
 
     # ==========================================================================
     # OAUTH

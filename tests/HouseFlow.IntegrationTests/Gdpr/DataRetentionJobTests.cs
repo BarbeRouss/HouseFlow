@@ -221,6 +221,28 @@ public class DataRetentionJobTests
         (await verify.ApiKeys.AnyAsync(k => k.Id == active.Id)).Should().BeTrue();
     }
 
+    [Fact]
+    public async Task ExecuteAsync_ShouldDeleteApiKeysExpiredForMoreThanTheRetention_AndKeepTheOthers()
+    {
+        await using var context = await _fixture.CreateDbContextAsync();
+        var user = await SeedUserAsync(context);
+
+        var expiredLongAgo = NewApiKey(user.Id, revokedAt: null, expiresAt: DateTime.UtcNow.AddDays(-Defaults.RevokedApiKeyRetentionDays - 1));
+        var expiredRecently = NewApiKey(user.Id, revokedAt: null, expiresAt: DateTime.UtcNow.AddDays(-1));
+        var notYetExpired = NewApiKey(user.Id, revokedAt: null, expiresAt: DateTime.UtcNow.AddDays(30));
+        var neverExpires = NewApiKey(user.Id, revokedAt: null);
+        context.ApiKeys.AddRange(expiredLongAgo, expiredRecently, notYetExpired, neverExpires);
+        await context.SaveChangesAsync();
+
+        await CreateJob(context).ExecuteAsync();
+
+        await using var verify = await _fixture.CreateDbContextAsync();
+        (await verify.ApiKeys.AnyAsync(k => k.Id == expiredLongAgo.Id)).Should().BeFalse("expired for more than the retention");
+        (await verify.ApiKeys.AnyAsync(k => k.Id == expiredRecently.Id)).Should().BeTrue("expired for less than the retention: still listed for the user");
+        (await verify.ApiKeys.AnyAsync(k => k.Id == notYetExpired.Id)).Should().BeTrue();
+        (await verify.ApiKeys.AnyAsync(k => k.Id == neverExpires.Id)).Should().BeTrue("a key without expiration is never purged");
+    }
+
     // ----------------------------------------------------------------- Invitations
 
     [Fact]
@@ -421,7 +443,7 @@ public class DataRetentionJobTests
         RevokedAt = revokedAt
     };
 
-    private static ApiKey NewApiKey(Guid userId, DateTime? revokedAt) => new()
+    private static ApiKey NewApiKey(Guid userId, DateTime? revokedAt, DateTime? expiresAt = null) => new()
     {
         Id = Guid.NewGuid(),
         UserId = userId,
@@ -429,7 +451,8 @@ public class DataRetentionJobTests
         Prefix = $"hf_{Guid.NewGuid():N}"[..12],
         KeyHash = Guid.NewGuid().ToString(),
         CreatedAt = DateTime.UtcNow,
-        RevokedAt = revokedAt
+        RevokedAt = revokedAt,
+        ExpiresAt = expiresAt
     };
 
     private static Invitation NewInvitation(Guid houseId, Guid userId, InvitationStatus status, DateTime expiresAt) => new()

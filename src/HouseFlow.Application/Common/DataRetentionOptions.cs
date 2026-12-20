@@ -46,7 +46,7 @@ public class DataRetentionOptions
     [Range(1, 36500)]
     public int UnusedOAuthClientRetentionDays { get; set; } = 30;
 
-    /// <summary>Suppression définitive des clés API révoquées depuis plus de N jours.</summary>
+    /// <summary>Suppression définitive des clés API révoquées ou expirées depuis plus de N jours (#540).</summary>
     [Range(1, 36500)]
     public int RevokedApiKeyRetentionDays { get; set; } = 30;
 

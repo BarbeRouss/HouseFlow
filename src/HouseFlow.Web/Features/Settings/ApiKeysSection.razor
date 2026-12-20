@@ -1,3 +1,4 @@
+@using System.Globalization
 @inherits AppComponentBase
 @inject ApiService Api
 @inject IJSRuntime JS
@@ -5,7 +6,10 @@
 @* P11 #api — behaviour unchanged (create with a scope, key shown once, revoke, 5 keys max).
    Look (specs/ux P11): H2 + « Nouvelle clé » (outline) on one line; one bordered item per key —
    key-round · name + « prefix… · scope · last use » (mono) · « Révoquer » (late text). Revoke → M6
-   (« Révoquer {nom} ? »). *@
+   (« Révoquer {nom} ? »).
+   #540: optional expiry (30 d / 90 d / 1 y / never, 1 y preselected). The row's second line says « Expire le … » /
+   « N'expire jamais »; an expired key stays listed with an « Expirée » badge (late), still revocable, and no longer
+   counts in the 5-key limit. The server is the authority: the client only displays. *@
 <div class="flex flex-col gap-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
         <h2 id="@TitleId" class="hf-h2 text-foreground">@T("apiKeys.title")</h2>
@@ -33,6 +37,7 @@
                     <LucideIcon Name="@(_copied ? "check" : "copy")" Size="16" /> @(_copied ? T("apiKeys.copied") : T("apiKeys.copy"))
                 </button>
             </div>
+            <p class="mt-2 text-sm text-ok" data-testid="api-key-created-expiry">@ExpiryLabel(_createdExpiresAt)</p>
             <div class="mt-1 flex justify-end">
                 <button type="button" class="hf-btn hf-btn-ghost hf-btn-sm" @onclick="() => _createdKey = null">@T("common.close")</button>
             </div>
@@ -58,6 +63,19 @@
                         <input type="radio" name="api-key-scope" class="size-[18px] accent-primary" checked="@(_scope == "ReadOnly")" @onchange='() => _scope = "ReadOnly"' />
                         @T("apiKeys.scopeReadOnly")
                     </label>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend class="hf-label">@T("apiKeys.expiration")</legend>
+                <div class="flex flex-wrap gap-x-5 gap-y-1" data-testid="api-key-expiration">
+                    @foreach (var (days, labelKey) in ExpirationChoices)
+                    {
+                        <label class="flex min-h-11 cursor-pointer items-center gap-2.5 text-[15px] text-foreground">
+                            <input type="radio" name="api-key-expiration" class="size-[18px] accent-primary" checked="@(_expiresInDays == days)"
+                                   data-testid="@($"api-key-expiration-{(days?.ToString() ?? "never")}")" @onchange="() => _expiresInDays = days" />
+                            @T(labelKey)
+                        </label>
+                    }
                 </div>
             </fieldset>
             @if (_createError)
@@ -99,7 +117,19 @@
                             <p class="truncate font-mono text-[13px] text-muted-foreground">
                                 @key.Prefix… · @ScopeLabel(key.Scope) ·
                                 @T("apiKeys.lastUsed", new { date = string.IsNullOrEmpty(key.LastUsedAt) ? T("apiKeys.never") : FormatDate(key.LastUsedAt) })
+                                @if (!IsExpired(key))
+                                {
+                                    <span data-testid="api-key-expiry"> · @ExpiryLabel(key.ExpiresAt)</span>
+                                }
                             </p>
+                            @if (IsExpired(key))
+                            {
+                                <p class="mt-1">
+                                    <span class="inline-flex rounded-full bg-late-soft px-2.5 py-0.5 text-[13px] font-semibold text-late" data-testid="api-key-expired">
+                                        @T("apiKeys.expired", new { date = FormatLocalDate(key.ExpiresAt) })
+                                    </span>
+                                </p>
+                            }
                         </div>
                         <button type="button" class="hf-btn hf-btn-danger-ghost shrink-0 px-2 text-sm"
                                 aria-label="@T("apiKeys.revoke") @key.Name"
@@ -124,6 +154,16 @@
 
 @code {
     private const int MaxKeys = 5;
+    private const int DefaultExpiresInDays = 365;
+
+    /// <summary>Lifetimes offered at creation (#540); the server accepts exactly these (or none).</summary>
+    private static readonly (int? Days, string LabelKey)[] ExpirationChoices =
+    [
+        (30, "apiKeys.expiration30"),
+        (90, "apiKeys.expiration90"),
+        (365, "apiKeys.expiration365"),
+        (null, "apiKeys.expirationNever"),
+    ];
 
     /// <summary>Id of the section title (the card's aria-labelledby).</summary>
     [Parameter] public string TitleId { get; set; } = "api-title";
@@ -137,12 +177,30 @@
     private bool _copied;
     private string _name = "";
     private string _scope = "ReadWrite";
+    private int? _expiresInDays = DefaultExpiresInDays;
     private string? _createdKey;
+    private string? _createdExpiresAt;
 
     private ApiKey? _revoke;
     private string? _revokeError;
 
-    private bool LimitReached => _keys is not null && _keys.Count >= MaxKeys;
+    // An expired key no longer counts in the limit (display only: the server enforces it).
+    private bool LimitReached => _keys is not null && _keys.Count(k => !IsExpired(k)) >= MaxKeys;
+
+    private static bool IsExpired(ApiKey key) =>
+        DateTimeOffset.TryParse(key.ExpiresAt, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
+        && at <= DateTimeOffset.UtcNow;
+
+    /// <summary>Date of an instant (UTC from the API) in the browser's time zone, formatted for the current locale.</summary>
+    private string FormatLocalDate(string? iso) =>
+        DateTimeOffset.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var at)
+            ? FormatDate(DateOnly.FromDateTime(at.ToLocalTime().DateTime))
+            : FormatDate(iso);
+
+    private string ExpiryLabel(string? expiresAt) =>
+        string.IsNullOrEmpty(expiresAt)
+            ? T("apiKeys.neverExpires")
+            : T("apiKeys.expiresOn", new { date = FormatLocalDate(expiresAt) });
 
     private string ScopeLabel(string scope) =>
         T(scope == "ReadOnly" ? "apiKeys.scopeReadOnly" : "apiKeys.scopeReadWrite");
@@ -159,6 +217,7 @@
         _createError = false;
         _name = "";
         _scope = "ReadWrite";
+        _expiresInDays = DefaultExpiresInDays;
     }
 
     private async Task CreateAsync()
@@ -168,8 +227,9 @@
         _createError = false;
         try
         {
-            var res = await Api.CreateApiKeyAsync(new CreateApiKeyRequest { Name = _name.Trim(), Scope = _scope });
+            var res = await Api.CreateApiKeyAsync(new CreateApiKeyRequest { Name = _name.Trim(), Scope = _scope, ExpiresInDays = _expiresInDays });
             _createdKey = res.Key;
+            _createdExpiresAt = res.ExpiresAt;
             _copied = false;
             CancelCreate();
             if (_section is not null) await _section.ReloadAsync();

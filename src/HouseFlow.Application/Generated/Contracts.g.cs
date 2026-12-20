@@ -2472,10 +2472,11 @@ namespace HouseFlow.Contracts
     public partial class CreateApiKeyRequest
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateApiKeyRequest(string @name, CreateApiKeyRequestScope? @scope)
+        public CreateApiKeyRequest(CreateApiKeyRequestExpiresInDays? @expiresInDays, string @name, CreateApiKeyRequestScope? @scope)
         {
             this.Name = @name;
             this.Scope = @scope;
+            this.ExpiresInDays = @expiresInDays;
         }
 
         /// <summary>
@@ -2493,6 +2494,15 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<CreateApiKeyRequestScope>))]
         public CreateApiKeyRequestScope? Scope { get; }
 
+        /// <summary>
+        /// Durée de validité de la clé, en jours. Absent ou `null` = la clé n'expire jamais.
+        /// <br/>Toute autre valeur répond 400. La date d'expiration est calculée par le serveur
+        /// <br/>(date de création + durée) ; elle ne peut ni être fournie ni être prolongée.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("expiresInDays")]
+        public CreateApiKeyRequestExpiresInDays? ExpiresInDays { get; }
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -2508,7 +2518,7 @@ namespace HouseFlow.Contracts
     public partial class CreateApiKeyResponse
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public CreateApiKeyResponse(System.DateTime? @createdAt, System.Guid? @id, string? @key, string? @name, string? @prefix, CreateApiKeyResponseScope? @scope)
+        public CreateApiKeyResponse(System.DateTime? @createdAt, System.DateTime? @expiresAt, System.Guid? @id, string? @key, string? @name, string? @prefix, CreateApiKeyResponseScope? @scope)
         {
             this.Id = @id;
             this.Name = @name;
@@ -2516,6 +2526,7 @@ namespace HouseFlow.Contracts
             this.Prefix = @prefix;
             this.Scope = @scope;
             this.CreatedAt = @createdAt;
+            this.ExpiresAt = @expiresAt;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("id")]
@@ -2543,6 +2554,12 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
         public System.DateTime? CreatedAt { get; }
 
+        /// <summary>
+        /// Fin de validité de la clé (UTC) ; `null` si elle n'expire jamais
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("expiresAt")]
+        public System.DateTime? ExpiresAt { get; }
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -2558,7 +2575,7 @@ namespace HouseFlow.Contracts
     public partial class ApiKeyDto
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public ApiKeyDto(System.DateTime? @createdAt, System.Guid? @id, System.DateTime? @lastUsedAt, string? @name, string? @prefix, ApiKeyDtoScope? @scope)
+        public ApiKeyDto(System.DateTime? @createdAt, System.DateTime? @expiresAt, System.Guid? @id, System.DateTime? @lastUsedAt, string? @name, string? @prefix, ApiKeyDtoScope? @scope)
         {
             this.Id = @id;
             this.Name = @name;
@@ -2566,6 +2583,7 @@ namespace HouseFlow.Contracts
             this.Scope = @scope;
             this.CreatedAt = @createdAt;
             this.LastUsedAt = @lastUsedAt;
+            this.ExpiresAt = @expiresAt;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("id")]
@@ -2586,6 +2604,12 @@ namespace HouseFlow.Contracts
 
         [System.Text.Json.Serialization.JsonPropertyName("lastUsedAt")]
         public System.DateTime? LastUsedAt { get; }
+
+        /// <summary>
+        /// Fin de validité de la clé (UTC) ; `null` si elle n'expire jamais. Une date passée = clé expirée.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("expiresAt")]
+        public System.DateTime? ExpiresAt { get; }
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -3488,6 +3512,18 @@ namespace HouseFlow.Contracts
 
         [System.Runtime.Serialization.EnumMember(Value = @"Declined")]
         Declined = 4,
+
+    }
+
+    [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
+    public enum CreateApiKeyRequestExpiresInDays
+    {
+
+        _30 = 30,
+
+        _90 = 90,
+
+        _365 = 365,
 
     }
 

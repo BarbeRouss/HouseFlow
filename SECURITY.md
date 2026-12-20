@@ -32,7 +32,9 @@ listed under [Known limitations](#known-limitations), never above.
   `/api/v1/auth`. The token is never returned in a response body.
 - **Kill switch**: `dotnet HouseFlow.API.dll --revoke-all-sessions` revokes every refresh token and API key
   (incident procedure: [`docs/security/breach-notification-procedure.md`](docs/security/breach-notification-procedure.md)).
-- **API keys**: 32 random bytes, only the SHA-256 hash is stored, shown once, at most 5 active keys per user.
+- **API keys**: 32 random bytes, only the SHA-256 hash is stored, shown once, at most 5 active keys per user. A key
+  can be given a lifetime at creation (30 days, 90 days, 1 year or none); an expired key answers 401 like an unknown
+  one, no longer counts in the limit of 5 and is purged 30 days after its expiry.
   A `ReadOnly` key cannot write (enforced by a global filter). Keys cannot manage keys, the profile, OAuth
   grants or administration (JWT only) and are refused by the MCP server.
 - **OAuth 2.1 for AI clients** (`/connect/*`, OpenIddict): authorization-code flow only, PKCE S256 required,
@@ -116,7 +118,6 @@ in place.
 
 - The front end does not set a full Content Security Policy nor the usual hardening headers yet.
 - Sign-in attempts are limited per IP address, not per account.
-- API keys do not expire; they stay valid until revoked.
 - The API container does not run under a dedicated non-root user yet.
 - Authorization is explicit per endpoint but has no deny-by-default fallback policy, and the accepted `Host`
   values are not restricted.
