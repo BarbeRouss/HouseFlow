@@ -116,6 +116,58 @@ test.describe('API keys', () => {
     await expect(page.getByTestId('confirm-dialog')).toBeHidden({ timeout: 10000 });
     await expect(keyList.getByText('Clé Test E2E')).toBeHidden({ timeout: 10000 });
   });
+
+  // #540: optional expiry — « 1 an » is preselected, « Jamais » stays an explicit choice.
+  test('Create a key with the default expiry (1 year): date in the created block and in the list', async ({ authenticatedPage: page }) => {
+    await page.goto(`${FRONTEND_URL}/fr/settings`);
+
+    await page.getByRole('button', { name: /nouvelle clé|new key/i }).click();
+    await page.getByPlaceholder(/home assistant/i).fill('Clé expirante E2E');
+    await expect(page.getByTestId('api-key-expiration-365')).toBeChecked();
+
+    await Promise.all([
+      page.waitForResponse(r => r.url().includes('/api-keys') && r.request().method() === 'POST'),
+      page.getByRole('button', { name: /créer une clé api|create api key/i }).click(),
+    ]);
+
+    await expect(page.getByTestId('api-key-created')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId('api-key-created-expiry')).toContainText(/expire le|expires on/i);
+    const row = page.getByTestId('api-keys').getByRole('listitem').filter({ hasText: 'Clé expirante E2E' });
+    await expect(row.getByTestId('api-key-expiry')).toContainText(/expire le|expires on/i);
+    await expect(row.getByTestId('api-key-expired')).toHaveCount(0);
+
+    // Clean up: the 5-key limit is shared by the other tests of this user.
+    await row.getByRole('button', { name: /révoquer|revoke/i }).click();
+    await Promise.all([
+      page.waitForResponse(r => r.url().includes('/api-keys') && r.request().method() === 'DELETE'),
+      page.getByTestId('confirm-dialog').getByTestId('confirm-action').click(),
+    ]);
+    await expect(row).toBeHidden({ timeout: 10000 });
+  });
+
+  test('Create a key with « Jamais »: « N\'expire jamais » in the created block and in the list', async ({ authenticatedPage: page }) => {
+    await page.goto(`${FRONTEND_URL}/fr/settings`);
+
+    await page.getByRole('button', { name: /nouvelle clé|new key/i }).click();
+    await page.getByPlaceholder(/home assistant/i).fill('Clé sans expiration E2E');
+    await page.getByTestId('api-key-expiration-never').check();
+
+    await Promise.all([
+      page.waitForResponse(r => r.url().includes('/api-keys') && r.request().method() === 'POST'),
+      page.getByRole('button', { name: /créer une clé api|create api key/i }).click(),
+    ]);
+
+    await expect(page.getByTestId('api-key-created-expiry')).toContainText(/n'expire jamais|never expires/i, { timeout: 10000 });
+    const row = page.getByTestId('api-keys').getByRole('listitem').filter({ hasText: 'Clé sans expiration E2E' });
+    await expect(row.getByTestId('api-key-expiry')).toContainText(/n'expire jamais|never expires/i);
+
+    await row.getByRole('button', { name: /révoquer|revoke/i }).click();
+    await Promise.all([
+      page.waitForResponse(r => r.url().includes('/api-keys') && r.request().method() === 'DELETE'),
+      page.getByTestId('confirm-dialog').getByTestId('confirm-action').click(),
+    ]);
+    await expect(row).toBeHidden({ timeout: 10000 });
+  });
 });
 
 // ---------------------------------------------------------------------------

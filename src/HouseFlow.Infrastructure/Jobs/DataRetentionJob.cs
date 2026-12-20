@@ -127,7 +127,7 @@ public class DataRetentionJob
         yield return ("delete revoked or expired refresh tokens", ct => DeleteRefreshTokensAsync(now, ct));
 
         // 5. Clés API révoquées.
-        yield return ("delete revoked API keys", ct => DeleteApiKeysAsync(now, ct));
+        yield return ("delete revoked and expired API keys", ct => DeleteApiKeysAsync(now, ct));
 
         // 6. Entités soft-deleted (un soft delete éternel n'est qu'une pseudonymisation).
         yield return ("purge soft-deleted entities", ct => PurgeSoftDeletedAsync(now, ct));
@@ -272,7 +272,7 @@ public class DataRetentionJob
     {
         var cutoff = now.AddDays(-_options.RevokedApiKeyRetentionDays);
         return DeleteInBatchesAsync(
-            _context.ApiKeys.Where(k => k.RevokedAt != null && k.RevokedAt < cutoff), k => k.Id, ct);
+            _context.ApiKeys.Where(k => (k.RevokedAt != null && k.RevokedAt < cutoff) || (k.ExpiresAt != null && k.ExpiresAt < cutoff)), k => k.Id, ct);
     }
 
     // ------------------------------------------------------------------ Soft deletes

@@ -15,7 +15,11 @@ public class ApiKey
     public DateTime? LastUsedAt { get; set; }
     public DateTime? RevokedAt { get; set; }
 
-    public bool IsActive => RevokedAt == null;
+    /// <summary>UTC. <c>null</c> = never expires (#540); computed by the server at creation.</summary>
+    public DateTime? ExpiresAt { get; set; }
+
+    /// <summary>Not revoked, and not expired at <paramref name="now"/> (UTC). A key is expired at <c>ExpiresAt</c> exactly.</summary>
+    public bool IsUsableAt(DateTime now) => RevokedAt == null && (ExpiresAt == null || ExpiresAt > now);
 
     // Navigation property
     public User? User { get; set; }

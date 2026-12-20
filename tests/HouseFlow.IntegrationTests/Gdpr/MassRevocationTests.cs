@@ -128,7 +128,7 @@ public class MassRevocationTests
 
         var storedKey = await verify.ApiKeys.AsNoTracking().SingleAsync(k => k.Id == activeKey.Id);
         storedKey.RevokedAt.Should().NotBeNull();
-        storedKey.IsActive.Should().BeFalse();
+        storedKey.IsUsableAt(DateTime.UtcNow).Should().BeFalse();
 
         (await verify.RefreshTokens.AnyAsync(t => t.UserId == user.Id && t.RevokedAt == null)).Should().BeFalse();
         (await verify.ApiKeys.AnyAsync(k => k.UserId == user.Id && k.RevokedAt == null)).Should().BeFalse();
