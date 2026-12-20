@@ -65,7 +65,8 @@ public class MaintenanceToFillTests
         var row = dashboard.ToFill.Should().ContainSingle().Which;
         row.MaintenanceName.Should().Be("Sans intervention");
         row.NextDueDate.Should().BeNull();
-        row.Status.Should().Be(MaintenanceStatuses.None);
+        row.Status.Should().Be(MaintenanceStatuses.ToFill);
+        row.DaysUntilDue.Should().BeNull();
         row.IntervalMonths.Should().Be(12);
         row.CanLogInterventions.Should().BeTrue();
     }
@@ -89,7 +90,11 @@ public class MaintenanceToFillTests
         after.OverdueCount.Should().Be(before.OverdueCount);
         after.PendingCount.Should().Be(before.PendingCount);
         after.UpToDateCount.Should().Be(before.UpToDateCount);
-        after.TotalCount.Should().Be(before.TotalCount).And.Be(2);
+        before.TotalCount.Should().Be(2);
+        after.TotalCount.Should().Be(4, "the total counts every maintenance, « À renseigner » included");
+        after.ToFillCount.Should().Be(2);
+        after.NoPeriodCount.Should().Be(0);
+        after.Status.Should().Be(MaintenanceStatuses.Overdue);
         after.NextTask!.MaintenanceName.Should().Be("À jour");
     }
 

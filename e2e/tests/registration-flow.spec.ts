@@ -141,9 +141,9 @@ test.describe('Registration and setup', () => {
     expect(types).toHaveLength(1);
     expect(types[0].name).toBe('Révision du brûleur');
     expect(types[0].intervalMonths).toBe(6);
-    // Created without intervention: no due date, no status.
+    // Created without intervention: no due date, « to_fill » state.
     expect(types[0].nextDueDate ?? null).toBeNull();
-    expect(types[0].status).toBe('none');
+    expect(types[0].status).toBe('to_fill');
   });
 
   test('"Passer" on P05 goes to the dashboard without creating a house', async ({ page }) => {

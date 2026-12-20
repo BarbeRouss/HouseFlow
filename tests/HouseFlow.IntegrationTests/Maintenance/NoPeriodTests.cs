@@ -86,7 +86,7 @@ public class NoPeriodTests
         var maintenanceId = await CreateNoPeriodAsync(client, deviceId);
 
         var before = (await ListTypesAsync(client, deviceId)).Single();
-        before.Status.Should().Be("none");
+        before.Status.Should().Be("no_period");
         before.NextDueDate.Should().BeNull();
         before.LastInterventionDate.Should().BeNull();
 
@@ -94,7 +94,7 @@ public class NoPeriodTests
             .StatusCode.Should().Be(HttpStatusCode.Created);
 
         var after = (await ListTypesAsync(client, deviceId)).Single();
-        after.Status.Should().Be("none", "a type without period is never overdue, however old its last record");
+        after.Status.Should().Be("no_period", "a type without period is never overdue, however old its last record");
         after.NextDueDate.Should().BeNull();
         after.LastInterventionDate.Should().Be(new DateOnly(2025, 1, 10));
     }
@@ -147,7 +147,7 @@ public class NoPeriodTests
         response.StatusCode.Should().Be(HttpStatusCode.Created);
         var type = (await ListTypesAsync(client, deviceId)).Single();
         type.LastInterventionDate.Should().BeNull();
-        type.Status.Should().Be("none");
+        type.Status.Should().Be("no_period");
     }
 
     #endregion
@@ -170,7 +170,7 @@ public class NoPeriodTests
         read.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         read.AnchorDay.Should().BeNull();
         read.AnchorMonth.Should().BeNull();
-        read.Status.Should().Be("none");
+        read.Status.Should().Be("no_period");
         read.NextDueDate.Should().BeNull();
         read.LastInterventionDate.Should().Be(new DateOnly(2026, 5, 1));
         var history = await client.GetFromJsonAsync<InterventionsResponseDto>($"/api/v1/devices/{deviceId}/interventions", JsonOptions);
@@ -212,7 +212,7 @@ public class NoPeriodTests
         var read = (await ListTypesAsync(client, deviceId)).Single();
         read.Name.Should().Be("Piles renommées");
         read.IntervalMonths.Should().BeNull("an absent intervalMonths leaves it unchanged");
-        read.Status.Should().Be("none");
+        read.Status.Should().Be("no_period");
     }
 
     [Fact]
@@ -227,7 +227,7 @@ public class NoPeriodTests
         read.IntervalMonths.Should().Be(12);
         read.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         read.NextDueDate.Should().BeNull("no record and no guessed date: « À renseigner »");
-        read.Status.Should().Be("none");
+        read.Status.Should().Be("to_fill");
         var history = await client.GetFromJsonAsync<InterventionsResponseDto>($"/api/v1/devices/{deviceId}/interventions", JsonOptions);
         history!.Interventions.Should().BeEmpty();
     }
@@ -310,27 +310,27 @@ public class NoPeriodTests
         await CreateNoPeriodAsync(client, deviceId, "Ampoule");
 
         var house = await client.GetFromJsonAsync<HouseDetailDto>($"/api/v1/houses/{houseId}", JsonOptions);
-        house!.Status.Should().Be("none");
+        house!.Status.Should().Be("no_period");
         house.UpToDateCount.Should().Be(0);
         house.OverdueCount.Should().Be(0);
         house.PendingCount.Should().Be(0);
-        house.MaintenancesCount.Should().Be(0);
-        house.Devices.Single().Status.Should().Be("none");
+        house.MaintenancesCount.Should().Be(2, "every maintenance is counted, « Sans période » included");
+        house.Devices.Single().Status.Should().Be("no_period");
         house.Devices.Single().NextDueDate.Should().BeNull();
         house.ToFillCount.Should().Be(0); // only « Sans période »: nothing « À renseigner » (#510)
         house.Devices.Single().ToFillCount.Should().Be(0);
 
         var list = await client.GetFromJsonAsync<HousesListResponseDto>("/api/v1/houses", JsonOptions);
-        list!.Houses.Single().Status.Should().Be("none");
+        list!.Houses.Single().Status.Should().Be("no_period");
         list.Houses.Single().ToFillCount.Should().Be(0);
 
         var device = await client.GetFromJsonAsync<DeviceDetailDto>($"/api/v1/devices/{deviceId}", JsonOptions);
-        device!.Status.Should().Be("none");
+        device!.Status.Should().Be("no_period");
         device.UpToDateCount.Should().Be(0);
         device.Maintenances.Should().HaveCount(2);
 
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
-        dashboard!.TotalCount.Should().Be(0);
+        dashboard!.TotalCount.Should().Be(2);
         dashboard.Tasks.Should().BeEmpty();
         dashboard.NextTask.Should().BeNull();
 
@@ -346,8 +346,8 @@ public class NoPeriodTests
         (await CreateTypeAsync(client, deviceId, new { name = "À renseigner", intervalMonths = 12 })).StatusCode.Should().Be(HttpStatusCode.Created);
 
         var house = await client.GetFromJsonAsync<HouseDetailDto>($"/api/v1/houses/{houseId}", JsonOptions);
-        house!.Status.Should().Be("none");
-        house.MaintenancesCount.Should().Be(0);
+        house!.Status.Should().Be("to_fill");
+        house.MaintenancesCount.Should().Be(2, "« Sans période » and « À renseigner » are counted");
         house.PendingCount.Should().Be(0);
         house.OverdueCount.Should().Be(0);
         house.UpToDateCount.Should().Be(0);
@@ -360,13 +360,13 @@ public class NoPeriodTests
         house.Devices.Single().MaintenancesCount.Should().Be(2);
         var list = await client.GetFromJsonAsync<HousesListResponseDto>("/api/v1/houses", JsonOptions);
         list!.Houses.Single().ToFillCount.Should().Be(1);
-        list.Houses.Single().Status.Should().Be("none");
+        list.Houses.Single().Status.Should().Be("to_fill");
         var devices = await client.GetFromJsonAsync<List<DeviceSummaryDto>>($"/api/v1/houses/{houseId}/devices", JsonOptions);
         devices!.Single().ToFillCount.Should().Be(1);
-        devices.Single().Status.Should().Be("none");
+        devices.Single().Status.Should().Be("to_fill");
 
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
-        dashboard!.TotalCount.Should().Be(0);
+        dashboard!.TotalCount.Should().Be(2);
         dashboard.Tasks.Should().BeEmpty();
         dashboard.NextTask.Should().BeNull();
         (await client.GetFromJsonAsync<DueDatesResponseDto>("/api/v1/due-dates", JsonOptions))!.DueDates.Should().BeEmpty();
@@ -388,9 +388,9 @@ public class NoPeriodTests
         house!.Status.Should().Be("overdue");
         house.OverdueCount.Should().Be(1);
         house.UpToDateCount.Should().Be(0);
-        house.MaintenancesCount.Should().Be(1);
+        house.MaintenancesCount.Should().Be(2, "« Sans période » is counted in the total, not in the fraction");
         var dashboard = await client.GetFromJsonAsync<DashboardDto>("/api/v1/dashboard", JsonOptions);
-        dashboard!.TotalCount.Should().Be(1);
+        dashboard!.TotalCount.Should().Be(2);
         dashboard.ToHandleCount.Should().Be(1);
     }
 
@@ -408,7 +408,7 @@ public class NoPeriodTests
 
         var type = json!.Houses.SelectMany(h => h.Devices).SelectMany(d => d.Maintenances).Single(t => t.Name == "Piles exportées");
         type.IntervalMonths.Should().BeNull();
-        type.Status.Should().Be("none");
+        type.Status.Should().Be("no_period");
     }
 
     // One export per hour and per user: the CSV has its own user.
@@ -427,7 +427,7 @@ public class NoPeriodTests
         var columns = line.TrimEnd('\r').Split(',');
         // maintenanceId, deviceId, deviceName, houseId, name, intervalMonths, scheduleMode, anchorDay, anchorMonth, anchorYear, status, notes
         columns[5].Should().BeEmpty();
-        columns.Should().Contain("none").And.Contain("AfterLastTime");
+        columns.Should().Contain("no_period").And.Contain("AfterLastTime");
     }
 
     #endregion

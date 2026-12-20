@@ -34,12 +34,12 @@
         }
     </div>
     @* No « 0/0 » ring when the houses have no maintenance at all (same rule as P09). *@
-    @if (Summary.TotalCount > 0)
+    @if (Summary.StatusTotal > 0)
     {
         @if (ScoreCard)
         {
             <div class="flex items-center gap-3.5 rounded-2xl border border-border bg-card py-2.5 pl-2.5 pr-[18px]" data-testid="dashboard-score">
-                <ProgressRing UpToDate="Summary.UpToDateCount" Total="Summary.TotalCount" ShowLabel="false" Size="RingSize" />
+                <ProgressRing UpToDate="Summary.UpToDateCount" Total="Summary.StatusTotal" ShowLabel="false" Size="RingSize" />
                 <div>
                     <p class="text-[15px] font-semibold leading-snug text-foreground">@T("score.maintenancesUpToDate")</p>
                     @if (HousesCount is { } houses)
@@ -51,7 +51,7 @@
         }
         else
         {
-            <ProgressRing UpToDate="Summary.UpToDateCount" Total="Summary.TotalCount" ShowLabel="false" Size="RingSize" />
+            <ProgressRing UpToDate="Summary.UpToDateCount" Total="Summary.StatusTotal" ShowLabel="false" Size="RingSize" />
         }
     }
 </div>

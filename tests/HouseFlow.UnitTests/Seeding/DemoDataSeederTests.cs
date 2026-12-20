@@ -129,7 +129,7 @@ public class DemoDataSeederTests
 
         var all = await SnapshotsAsync(context);
         var summary = calculator.Summarize(all);
-        summary.Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43, 1)); // « À renseigner » is in no status counter, only in ToFill
+        summary.Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43, 1, 1)); // « À renseigner » and « Sans période » are in no status counter, only in ToFill / NoPeriod
 
         var namur = await context.Houses.SingleAsync(h => h.Name == "Maison de Namur");
         var spa = await context.Houses.SingleAsync(h => h.Name == "Chalet de Spa");
@@ -149,14 +149,14 @@ public class DemoDataSeederTests
             ["Contrôle du circuit"] = MaintenanceStatuses.UpToDate,
             ["Ramonage"] = MaintenanceStatuses.Overdue,
             ["Groupe de sécurité"] = MaintenanceStatuses.Overdue,
-            ["Nettoyage des filtres"] = MaintenanceStatuses.None, // no record: « À renseigner », no due date
+            ["Nettoyage des filtres"] = MaintenanceStatuses.ToFill, // no record: « À renseigner », no due date
             ["Contrôle de pression"] = MaintenanceStatuses.UpToDate,
         });
 
         // « Sans période »: no status, counted nowhere, but its record exists.
         var noPeriod = all.Single(t => !t.HasPeriod);
         noPeriod.Name.Should().Be("Remplacement de la batterie");
-        calculator.Summarize([noPeriod]).Status.Should().Be(MaintenanceStatuses.None);
+        calculator.Summarize([noPeriod]).Status.Should().Be(MaintenanceStatuses.NoPeriod);
         noPeriod.LastInterventionDate.Should().NotBeNull();
     }
 
@@ -180,7 +180,7 @@ public class DemoDataSeederTests
         Due("Contrôle du circuit").Should().Be(today.AddMonths(19));
         Due("Contrôle de pression").Should().Be(today.AddMonths(5));
 
-        calculator.Summarize(all).Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43, 1));
+        calculator.Summarize(all).Should().Be(new MaintenanceStatusSummary(7, 3, 2, 2, MaintenanceStatuses.Overdue, 43, 1, 1));
     }
 
     public static TheoryData<DateTimeOffset> SeedDays => new()

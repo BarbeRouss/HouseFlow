@@ -26,15 +26,17 @@ public record HouseSummaryDto(
     int PendingCount,
     int OverdueCount,
     string? UserRole = null,
-    string Status = "none", // overdue, pending, up_to_date, none
+    string Status = "none", // overdue, pending, to_fill, up_to_date, no_period, none (aggregate, see MaintenanceStatuses)
     int UpToDateCount = 0,
     int MaintenancesCount = 0,
     // One Device.Type per device, in device creation order (C4 card chips).
     IReadOnlyList<string>? DeviceTypes = null,
     // Owner + accepted members (pending invitations excluded) — "Partagée" badge when > 1.
     int MembersCount = 1,
-    // « À renseigner » types (a period, no intervention yet): no status, outside MaintenancesCount.
-    int ToFillCount = 0
+    // « À renseigner » types (a period, no intervention yet): no status, counted in MaintenancesCount.
+    int ToFillCount = 0,
+    // « Sans période » types: no status, counted in MaintenancesCount.
+    int NoPeriodCount = 0
 );
 
 public record HousesListResponseDto(
@@ -63,7 +65,8 @@ public record HouseDetailDto(
     CapabilitiesDto Capabilities,
     IReadOnlyList<string> DeviceTypes,
     int MembersCount,
-    int ToFillCount = 0
+    int ToFillCount = 0,
+    int NoPeriodCount = 0
 );
 
 /// <summary>

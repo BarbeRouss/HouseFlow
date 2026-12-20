@@ -521,17 +521,22 @@ namespace HouseFlow.Contracts
     }
 
     /// <summary>
-    /// Statut R1 (dates évaluées à la date `today` de l'appelant, voir Conventions) :
+    /// État d'un entretien, d'un appareil, d'une maison ou de l'accueil (dates évaluées à la date `today` de l'appelant,
+    /// <br/>voir Conventions). Le serveur décide de l'état ; le client ne fait que le traduire et le mettre en forme.
+    /// <br/>
+    /// <br/>**Un entretien** a exactement une de ces cinq valeurs (jamais `none`) :
     /// <br/>- overdue : En retard (`nextDueDate &lt; aujourd'hui`)
     /// <br/>- pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
     /// <br/>- up_to_date : À jour (`nextDueDate &gt; aujourd'hui + fenêtre`)
+    /// <br/>- to_fill : « À renseigner » (avec période, « Après la dernière fois », aucune intervention) : pas d'échéance
+    /// <br/>- no_period : « Sans période » (`intervalMonths` nul) : pas d'échéance
     /// <br/>La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
-    /// <br/>3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois.
-    /// <br/>- none : aucun type d'entretien avec échéance (maison / appareil), ou entretien sans échéance : « Sans période »
-    /// <br/>  (`intervalMonths` nul) ou « À renseigner » (avec période, `AfterLastTime`, sans aucune intervention) ; ces
-    /// <br/>  entretiens n'ont ni échéance ni statut
-    /// <br/>Le statut d'un appareil ou d'une maison est celui de son entretien le plus urgent ; les entretiens sans
-    /// <br/>échéance sont ignorés (ni dans les compteurs, ni dans le score).
+    /// <br/>3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois. Un entretien « À date fixe »
+    /// <br/>sans intervention garde son échéance (la grille) : il a un des trois premiers états.
+    /// <br/>
+    /// <br/>**Un appareil, une maison, l'accueil** : le pire de `overdue` &gt; `pending` &gt; `up_to_date` parmi les entretiens qui
+    /// <br/>en ont un ; sinon `to_fill` s'il y a au moins un entretien « À renseigner », sinon `no_period` s'il y a au
+    /// <br/>moins un entretien « Sans période », sinon `none` (aucun entretien).
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -544,11 +549,17 @@ namespace HouseFlow.Contracts
         [System.Runtime.Serialization.EnumMember(Value = @"pending")]
         Pending = 1,
 
+        [System.Runtime.Serialization.EnumMember(Value = @"to_fill")]
+        To_fill = 2,
+
         [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
-        Up_to_date = 2,
+        Up_to_date = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"no_period")]
+        No_period = 4,
 
         [System.Runtime.Serialization.EnumMember(Value = @"none")]
-        None = 3,
+        None = 5,
 
     }
 
@@ -649,7 +660,7 @@ namespace HouseFlow.Contracts
     public partial class HouseSummary : House
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseSummary(string? @address, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
+        public HouseSummary(string? @address, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
             : base(address, city, colorKey, createdAt, id, name, zipCode)
         {
             this.Score = @score;
@@ -659,6 +670,7 @@ namespace HouseFlow.Contracts
             this.UpToDateCount = @upToDateCount;
             this.MaintenancesCount = @maintenancesCount;
             this.ToFillCount = @toFillCount;
+            this.NoPeriodCount = @noPeriodCount;
             this.Status = @status;
             this.UserRole = @userRole;
             this.DeviceTypes = @deviceTypes;
@@ -697,20 +709,26 @@ namespace HouseFlow.Contracts
         public int? UpToDateCount { get; }
 
         /// <summary>
-        /// Nombre total de types d'entretien avec échéance de la maison (les entretiens « Sans période » et « À renseigner » n'y sont pas comptés)
+        /// Nombre total d'entretiens de la maison, quel que soit leur état (y compris `to_fill` et `no_period`).
+        /// <br/>Le total de « {upToDateCount}/… à jour » est `upToDateCount` + `pendingCount` + `overdueCount`.
+        /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenancesCount")]
         public int? MaintenancesCount { get; }
 
         /// <summary>
-        /// Nombre d'entretiens « À renseigner » (une période, « Après la dernière fois », aucune intervention) de la
-        /// <br/>maison. Sans statut, hors de `maintenancesCount`. Quand la maison n'a aucun statut (`status` = `none`) et
-        /// <br/>que ce nombre est &gt; 0, l'écran affiche « À renseigner ». Absent = 0.
-        /// <br/>
+        /// Nombre d'entretiens `to_fill` (« À renseigner ») de la maison, compris dans `maintenancesCount`.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("toFillCount")]
         [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
         public int? ToFillCount { get; }
+
+        /// <summary>
+        /// Nombre d'entretiens `no_period` (« Sans période ») de la maison, compris dans `maintenancesCount`.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("noPeriodCount")]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int? NoPeriodCount { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceStatus>))]
@@ -787,13 +805,16 @@ namespace HouseFlow.Contracts
     public partial class HouseDetail : HouseSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
-            : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenancesCount, membersCount, name, overdueCount, pendingCount, score, status, toFillCount, upToDateCount, userRole, zipCode)
+        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
+            : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenancesCount, membersCount, name, noPeriodCount, overdueCount, pendingCount, score, status, toFillCount, upToDateCount, userRole, zipCode)
         {
             this.Devices = @devices;
             this.Capabilities = @capabilities;
         }
 
+        /// <summary>
+        /// Appareils de la maison, dans l'ordre de `GET /houses/{houseId}/devices` (état agrégé, puis nom)
+        /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("devices")]
         public System.Collections.Generic.IEnumerable<DeviceSummary>? Devices { get; }
 
@@ -973,7 +994,7 @@ namespace HouseFlow.Contracts
     public partial class DeviceSummary : Device
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, string? @type, int? @upToDateCount)
+        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, string? @type, int? @upToDateCount)
             : base(brand, createdAt, houseId, id, installDate, model, name, type)
         {
             this.Score = @score;
@@ -983,6 +1004,7 @@ namespace HouseFlow.Contracts
             this.UpToDateCount = @upToDateCount;
             this.MaintenancesCount = @maintenancesCount;
             this.ToFillCount = @toFillCount;
+            this.NoPeriodCount = @noPeriodCount;
             this.NextDueDate = @nextDueDate;
             this.NextMaintenanceName = @nextMaintenanceName;
         }
@@ -1017,24 +1039,26 @@ namespace HouseFlow.Contracts
         public int? UpToDateCount { get; }
 
         /// <summary>
-        /// Nombre de types d'entretien définis, y compris « Sans période » et « À renseigner ». Ces derniers n'ont pas de statut :
-        /// <br/>ils ne sont dans aucun des compteurs `upToDateCount` / `pendingCount` / `overdueCount` (le total de
-        /// <br/>« {upToDateCount}/… à jour » est donc leur somme).
+        /// Nombre total d'entretiens de l'appareil, quel que soit leur état (y compris `to_fill` et `no_period`).
+        /// <br/>Le total de « {upToDateCount}/… à jour » est `upToDateCount` + `pendingCount` + `overdueCount`.
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenancesCount")]
         public int? MaintenancesCount { get; }
 
         /// <summary>
-        /// Nombre d'entretiens « À renseigner » (une période, « Après la dernière fois », aucune intervention) de
-        /// <br/>l'appareil. Sans statut, mais compris dans `maintenancesCount`. Quand l'appareil n'a aucun statut
-        /// <br/>(`status` = `none`) et que ce nombre est &gt; 0, l'écran affiche « À renseigner » ; sinon, avec
-        /// <br/>`maintenancesCount` &gt; 0, « Sans période ». Absent = 0.
-        /// <br/>
+        /// Nombre d'entretiens `to_fill` (« À renseigner ») de l'appareil, compris dans `maintenancesCount`.
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("toFillCount")]
         [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
         public int? ToFillCount { get; }
+
+        /// <summary>
+        /// Nombre d'entretiens `no_period` (« Sans période ») de l'appareil, compris dans `maintenancesCount`.
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("noPeriodCount")]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int? NoPeriodCount { get; }
 
         /// <summary>
         /// Jour calendaire `yyyy-MM-dd`. Échéance de l'entretien le plus urgent (ligne C4 de P09, R4) ; null sans type d'entretien
@@ -1057,8 +1081,8 @@ namespace HouseFlow.Contracts
     public partial class DeviceDetail : DeviceSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
-            : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, overdueCount, pendingCount, score, status, toFillCount, type, upToDateCount)
+        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, int? @score, MaintenanceStatus? @status, int? @toFillCount, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
+            : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, noPeriodCount, overdueCount, pendingCount, score, status, toFillCount, type, upToDateCount)
         {
             this.HouseName = @houseName;
             this.UserRole = @userRole;
@@ -1081,6 +1105,9 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("capabilities")]
         public Capabilities? Capabilities { get; }
 
+        /// <summary>
+        /// Entretiens de l'appareil, dans l'ordre de `GET /devices/{deviceId}/maintenances`
+        /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("maintenances")]
         public System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? Maintenances { get; }
 
@@ -1500,9 +1527,10 @@ namespace HouseFlow.Contracts
     public partial class MaintenancePreviewResult
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenancePreviewResult(System.DateOnly? @nextDueDate, MaintenancePreviewResultStatus @status)
+        public MaintenancePreviewResult(int? @daysUntilDue, System.DateOnly? @nextDueDate, MaintenancePreviewResultStatus @status)
         {
             this.NextDueDate = @nextDueDate;
+            this.DaysUntilDue = @daysUntilDue;
             this.Status = @status;
         }
 
@@ -1515,8 +1543,16 @@ namespace HouseFlow.Contracts
         public System.DateOnly? NextDueDate { get; }
 
         /// <summary>
+        /// Nombre de jours entre la date `today` de l'appelant et `nextDueDate` : négatif en retard, 0 le jour même.
+        /// <br/>`null` quand `nextDueDate` est nul.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("daysUntilDue")]
+        public int? DaysUntilDue { get; }
+
+        /// <summary>
         /// Statut R1 de cette échéance à la date `today` de l'appelant (voir `MaintenanceStatus`) ;
-        /// <br/>`none` quand `nextDueDate` est nul (« À renseigner »).
+        /// <br/>`to_fill` quand `nextDueDate` est nul (« À renseigner »). Jamais `no_period` (une période est toujours fournie).
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
@@ -1542,20 +1578,31 @@ namespace HouseFlow.Contracts
     public partial class MaintenanceWithStatus : Maintenance
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public MaintenanceWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, System.Guid? @deviceId, System.Guid? @id, int? @intervalMonths, System.DateOnly? @lastInterventionDate, string? @name, System.DateOnly? @nextDueDate, string? @notes, MaintenanceScheduleMode? @scheduleMode, MaintenanceWithStatusStatus? @status)
+        public MaintenanceWithStatus(int? @anchorDay, int? @anchorMonth, int? @anchorYear, System.DateTime? @createdAt, int? @daysUntilDue, System.Guid? @deviceId, System.Guid? @id, int? @intervalMonths, System.DateOnly? @lastInterventionDate, string? @name, System.DateOnly? @nextDueDate, string? @notes, MaintenanceScheduleMode? @scheduleMode, MaintenanceWithStatusStatus? @status)
             : base(anchorDay, anchorMonth, anchorYear, createdAt, deviceId, id, intervalMonths, name, notes, scheduleMode)
         {
             this.Status = @status;
+            this.DaysUntilDue = @daysUntilDue;
             this.LastInterventionDate = @lastInterventionDate;
             this.NextDueDate = @nextDueDate;
         }
 
         /// <summary>
-        /// `none` pour un type `Sans période` (`intervalMonths` nul) ou « À renseigner » (sans intervention, `AfterLastTime`) : ni échéance ni statut
+        /// État de l'entretien (voir `MaintenanceStatus`) : `to_fill` pour « À renseigner » (sans intervention,
+        /// <br/>`AfterLastTime`), `no_period` pour « Sans période » (`intervalMonths` nul) ; ni l'un ni l'autre n'a d'échéance.
+        /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceWithStatusStatus>))]
         public MaintenanceWithStatusStatus? Status { get; }
+
+        /// <summary>
+        /// Nombre de jours entre la date `today` de l'appelant et `nextDueDate` : négatif en retard, 0 le jour même.
+        /// <br/>`null` sans échéance (`to_fill`, `no_period`).
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("daysUntilDue")]
+        public int? DaysUntilDue { get; }
 
         /// <summary>
         /// Date de la dernière intervention (null sans historique). Jour calendaire `yyyy-MM-dd` (voir Conventions)
@@ -1801,7 +1848,7 @@ namespace HouseFlow.Contracts
     public partial class DueDate
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DueDate(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogInterventions, Capabilities? @capabilities, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, int? @intervalMonths, System.DateOnly? @lastInterventionDate, System.Guid? @maintenanceId, string? @maintenanceName, System.DateOnly? @nextDueDate, string? @notes, DueDateScheduleMode? @scheduleMode, DueDateStatus? @status)
+        public DueDate(int? @anchorDay, int? @anchorMonth, int? @anchorYear, bool? @canLogInterventions, Capabilities? @capabilities, int? @daysUntilDue, System.Guid? @deviceId, string? @deviceName, string? @deviceType, System.Guid? @houseId, string? @houseName, int? @intervalMonths, System.DateOnly? @lastInterventionDate, System.Guid? @maintenanceId, string? @maintenanceName, System.DateOnly? @nextDueDate, string? @notes, DueDateScheduleMode? @scheduleMode, DueDateStatus? @status)
         {
             this.MaintenanceId = @maintenanceId;
             this.MaintenanceName = @maintenanceName;
@@ -1811,6 +1858,7 @@ namespace HouseFlow.Contracts
             this.HouseId = @houseId;
             this.HouseName = @houseName;
             this.Status = @status;
+            this.DaysUntilDue = @daysUntilDue;
             this.NextDueDate = @nextDueDate;
             this.LastInterventionDate = @lastInterventionDate;
             this.IntervalMonths = @intervalMonths;
@@ -1845,11 +1893,19 @@ namespace HouseFlow.Contracts
         public string? HouseName { get; }
 
         /// <summary>
-        /// up_to_date seulement pour `Dashboard.nextTask` ; none seulement dans `Dashboard.toFill`
+        /// up_to_date seulement pour `Dashboard.nextTask` ; to_fill seulement dans `Dashboard.toFill`
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<DueDateStatus>))]
         public DueDateStatus? Status { get; }
+
+        /// <summary>
+        /// Nombre de jours entre la date `today` de l'appelant et `nextDueDate` : négatif en retard, 0 le jour même.
+        /// <br/>`null` seulement dans `Dashboard.toFill`.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("daysUntilDue")]
+        public int? DaysUntilDue { get; }
 
         /// <summary>
         /// Nulle seulement dans `Dashboard.toFill` (« À renseigner »), jamais ailleurs. Jour calendaire `yyyy-MM-dd` (voir Conventions)
@@ -1965,7 +2021,7 @@ namespace HouseFlow.Contracts
     public partial class Dashboard
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public Dashboard(DueDate? @nextTask, int? @overdueCount, int? @pendingCount, System.Collections.Generic.IEnumerable<DueDate>? @tasks, System.Collections.Generic.IEnumerable<DueDate>? @toFill, int? @toHandleCount, int? @totalCount, int? @upToDateCount)
+        public Dashboard(DueDate? @nextTask, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, System.Collections.Generic.IEnumerable<DueDate>? @tasks, System.Collections.Generic.IEnumerable<DueDate>? @toFill, int? @toFillCount, int? @toHandleCount, int? @totalCount, int? @upToDateCount)
         {
             this.Tasks = @tasks;
             this.ToHandleCount = @toHandleCount;
@@ -1973,6 +2029,9 @@ namespace HouseFlow.Contracts
             this.PendingCount = @pendingCount;
             this.UpToDateCount = @upToDateCount;
             this.TotalCount = @totalCount;
+            this.ToFillCount = @toFillCount;
+            this.NoPeriodCount = @noPeriodCount;
+            this.Status = @status;
             this.NextTask = @nextTask;
             this.ToFill = @toFill;
         }
@@ -1999,10 +2058,30 @@ namespace HouseFlow.Contracts
         public int? UpToDateCount { get; }
 
         /// <summary>
-        /// Nombre total de types d'entretien visibles
+        /// Nombre total d'entretiens visibles, quel que soit leur état (y compris `to_fill` et `no_period`). Le total de
+        /// <br/>« {upToDateCount}/… à jour » est `upToDateCount` + `pendingCount` + `overdueCount`.
+        /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("totalCount")]
         public int? TotalCount { get; }
+
+        /// <summary>
+        /// Nombre d'entretiens `to_fill` (« À renseigner ») visibles, compris dans `totalCount`
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("toFillCount")]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int? ToFillCount { get; }
+
+        /// <summary>
+        /// Nombre d'entretiens `no_period` (« Sans période ») visibles, compris dans `totalCount`
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("noPeriodCount")]
+        [System.ComponentModel.DataAnnotations.Range(0, int.MaxValue)]
+        public int? NoPeriodCount { get; }
+
+        [System.Text.Json.Serialization.JsonPropertyName("status")]
+        [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<MaintenanceStatus>))]
+        public MaintenanceStatus? Status { get; }
 
         /// <summary>
         /// Prochain entretien à jour (celui dont l'échéance est la plus proche), null s'il n'y en a pas
@@ -2011,7 +2090,7 @@ namespace HouseFlow.Contracts
         public DueDate? NextTask { get; }
 
         /// <summary>
-        /// Entretiens « À renseigner » (période, `AfterLastTime`, aucune intervention) : sans échéance (`nextDueDate` nulle, `status` `none`), hors de tous les compteurs ; tri maison, appareil, nom
+        /// Entretiens « À renseigner » (période, `AfterLastTime`, aucune intervention) : sans échéance (`nextDueDate` et `daysUntilDue` nuls, `status` `to_fill`), hors des compteurs de statut ; tri maison, appareil, nom
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("toFill")]
         public System.Collections.Generic.IEnumerable<DueDate>? ToFill { get; }
@@ -3371,8 +3450,8 @@ namespace HouseFlow.Contracts
         [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
         Overdue = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"none")]
-        None = 3,
+        [System.Runtime.Serialization.EnumMember(Value = @"to_fill")]
+        To_fill = 3,
 
     }
 
@@ -3380,17 +3459,20 @@ namespace HouseFlow.Contracts
     public enum MaintenanceWithStatusStatus
     {
 
-        [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
-        Up_to_date = 0,
+        [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
+        Overdue = 0,
 
         [System.Runtime.Serialization.EnumMember(Value = @"pending")]
         Pending = 1,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"overdue")]
-        Overdue = 2,
+        [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
+        Up_to_date = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"none")]
-        None = 3,
+        [System.Runtime.Serialization.EnumMember(Value = @"to_fill")]
+        To_fill = 3,
+
+        [System.Runtime.Serialization.EnumMember(Value = @"no_period")]
+        No_period = 4,
 
     }
 
@@ -3419,8 +3501,8 @@ namespace HouseFlow.Contracts
         [System.Runtime.Serialization.EnumMember(Value = @"up_to_date")]
         Up_to_date = 2,
 
-        [System.Runtime.Serialization.EnumMember(Value = @"none")]
-        None = 3,
+        [System.Runtime.Serialization.EnumMember(Value = @"to_fill")]
+        To_fill = 3,
 
     }
 

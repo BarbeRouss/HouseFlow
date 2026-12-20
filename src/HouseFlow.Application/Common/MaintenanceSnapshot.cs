@@ -50,19 +50,32 @@ public sealed record MaintenanceSnapshot(
 
 /// <summary>
 /// Status counts of a set of maintenance types (a device, a house, or everything a user can see) — R1/R3.
-/// <see cref="Status"/> is the most urgent status, or <c>none</c> when there is no type with a due date.
+/// <see cref="Status"/> is the aggregate status: the worst of overdue &gt; pending &gt; up_to_date among the types that have
+/// one, else <c>to_fill</c> when there is one « À renseigner », else <c>no_period</c> when there is one « Sans période »,
+/// else <c>none</c> (no maintenance at all).
 /// </summary>
 public sealed record MaintenanceStatusSummary(
+    // Types with a status (overdue + pending + up to date): the « x/y à jour » denominator and the score base.
     int Total,
     int UpToDate,
     int Pending,
     int Overdue,
     string Status,
     int Score,
-    // « À renseigner » types (NeedsFirstIntervention): no status, so kept out of Total/Score/Status; counted apart so the
-    // device and house summaries can tell « À renseigner » from « Sans période » when they have no status at all.
-    int ToFill = 0
-);
+    // « À renseigner » types (NeedsFirstIntervention): no status, so kept out of Total/Score; counted apart.
+    int ToFill = 0,
+    // « Sans période » types: no due date, no status; counted apart.
+    int NoPeriod = 0
+)
+{
+    /// <summary>Every maintenance type of the set, whatever its status: <see cref="Total"/> + to fill + no period.</summary>
+    public int All => Total + ToFill + NoPeriod;
+}
+
+/// <summary>
+/// What the calculator decides about one maintenance type: its status, its due date and the number of days left.
+/// </summary>
+public sealed record MaintenanceClassification(string Status, DateOnly? NextDueDate, int? DaysUntilDue);
 
 /// <summary>R1 status values shared by maintenance types, devices and houses.</summary>
 public static class MaintenanceStatuses
@@ -71,9 +84,12 @@ public static class MaintenanceStatuses
     public const string Pending = "pending";
     public const string UpToDate = "up_to_date";
 
-    /// <summary>
-    /// Device/house with no maintenance type with a due date; also the status of a type without due date itself
-    /// (« Sans période » or « À renseigner »: neither overdue nor up to date).
-    /// </summary>
+    /// <summary>« À renseigner »: a period, « Après la dernière fois », no intervention yet — no due date.</summary>
+    public const string ToFill = "to_fill";
+
+    /// <summary>« Sans période »: no interval, hence no due date.</summary>
+    public const string NoPeriod = "no_period";
+
+    /// <summary>Aggregate only (device, house, dashboard): no maintenance at all. Never the status of a maintenance type.</summary>
     public const string None = "none";
 }

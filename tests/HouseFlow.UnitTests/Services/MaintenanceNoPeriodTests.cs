@@ -81,7 +81,7 @@ public class MaintenanceNoPeriodTests
     {
         var result = _sut.CalculateMaintenanceWithStatus(Snapshot(null, last: Date(2024, 1, 10)));
 
-        result.Status.Should().Be(MaintenanceStatuses.None);
+        result.Status.Should().Be(MaintenanceStatuses.NoPeriod);
         result.NextDueDate.Should().BeNull();
         result.LastInterventionDate.Should().Be(Date(2024, 1, 10)); // however old: never « En retard »
     }
@@ -91,7 +91,7 @@ public class MaintenanceNoPeriodTests
     {
         var result = _sut.CalculateMaintenanceWithStatus(Snapshot(null));
 
-        result.Status.Should().Be(MaintenanceStatuses.None);
+        result.Status.Should().Be(MaintenanceStatuses.NoPeriod);
         result.NextDueDate.Should().BeNull();
         result.LastInterventionDate.Should().BeNull();
     }
@@ -129,7 +129,7 @@ public class MaintenanceNoPeriodTests
         summary.Total.Should().Be(0);
         summary.UpToDate.Should().Be(0);
         summary.Overdue.Should().Be(0);
-        summary.Status.Should().Be(MaintenanceStatuses.None);
+        summary.Status.Should().Be(MaintenanceStatuses.NoPeriod);
     }
 
     [Fact]
@@ -214,7 +214,7 @@ public class MaintenanceNoPeriodTests
         (await _context.Interventions.CountAsync()).Should().Be(0);
 
         var read = await ReadAsync(created.Id);
-        read.Status.Should().Be(MaintenanceStatuses.None);
+        read.Status.Should().Be(MaintenanceStatuses.NoPeriod);
         read.NextDueDate.Should().BeNull();
         read.LastInterventionDate.Should().BeNull();
     }
@@ -237,7 +237,7 @@ public class MaintenanceNoPeriodTests
 
         var read = await ReadAsync(created.Id);
         read.LastInterventionDate.Should().Be(Date(2026, 6, 1));
-        read.Status.Should().Be(MaintenanceStatuses.None);
+        read.Status.Should().Be(MaintenanceStatuses.NoPeriod);
         read.NextDueDate.Should().BeNull();
     }
 
@@ -257,7 +257,7 @@ public class MaintenanceNoPeriodTests
         stored.IntervalMonths.Should().BeNull();
         (await _context.Interventions.CountAsync(i => i.MaintenanceId == created.Id)).Should().Be(1);
         var read = await ReadAsync(created.Id);
-        read.Status.Should().Be(MaintenanceStatuses.None);
+        read.Status.Should().Be(MaintenanceStatuses.NoPeriod);
         read.NextDueDate.Should().BeNull();
         read.LastInterventionDate.Should().Be(Date(2026, 5, 1));
     }
@@ -310,7 +310,7 @@ public class MaintenanceNoPeriodTests
         stored.ScheduleMode.Should().Be(ScheduleMode.AfterLastTime);
         var read = await ReadAsync(created.Id);
         read.NextDueDate.Should().BeNull(); // « À renseigner »: neither creation + 30 days nor a date of the switch
-        read.Status.Should().Be(MaintenanceStatuses.None);
+        read.Status.Should().Be(MaintenanceStatuses.ToFill);
     }
 
     [Fact]
@@ -405,7 +405,7 @@ public class MaintenanceNoPeriodTests
         (await _context.Interventions.CountAsync()).Should().Be(0);
         var read = await ReadAsync(created.Id);
         read.NextDueDate.Should().BeNull();
-        read.Status.Should().Be(MaintenanceStatuses.None);
+        read.Status.Should().Be(MaintenanceStatuses.ToFill);
     }
 
     [Fact]
@@ -444,8 +444,11 @@ public class MaintenanceNoPeriodTests
         dashboard = await service.GetDashboardAsync(_ownerId);
 
         upcoming.DueDates.Select(t => t.MaintenanceId).Should().Equal(annual.Id);
-        dashboard.TotalCount.Should().Be(1);
+        dashboard.TotalCount.Should().Be(3, "the total counts every maintenance: overdue, « Sans période », « À renseigner »");
+        dashboard.NoPeriodCount.Should().Be(1);
+        dashboard.ToFillCount.Should().Be(1);
         dashboard.ToHandleCount.Should().Be(1);
+        dashboard.Status.Should().Be(MaintenanceStatuses.Overdue);
     }
 
     [Fact]
@@ -458,15 +461,18 @@ public class MaintenanceNoPeriodTests
         var device = await new DeviceService(_context, _real, memberService).GetDeviceDetailAsync(_deviceId, _ownerId);
         var house = await new HouseService(_context, _real, memberService).GetHouseDetailAsync(_houseId, _ownerId);
 
-        device!.Status.Should().Be(MaintenanceStatuses.None);
+        device!.Status.Should().Be(MaintenanceStatuses.NoPeriod);
         device.UpToDateCount.Should().Be(0);
         device.OverdueCount.Should().Be(0);
-        device.Maintenances.Should().HaveCount(2).And.OnlyContain(t => t.Status == MaintenanceStatuses.None && t.NextDueDate == null);
-        house!.Status.Should().Be(MaintenanceStatuses.None);
+        device.Maintenances.Should().HaveCount(2).And.OnlyContain(t => t.Status == MaintenanceStatuses.NoPeriod && t.NextDueDate == null);
+        house!.Status.Should().Be(MaintenanceStatuses.NoPeriod);
         house.UpToDateCount.Should().Be(0);
-        house.MaintenancesCount.Should().Be(0);
+        house.MaintenancesCount.Should().Be(2, "every maintenance is counted, « Sans période » included");
+        house.NoPeriodCount.Should().Be(2);
+        device.NoPeriodCount.Should().Be(2);
+        device.MaintenancesCount.Should().Be(2);
         house.Devices.Single().NextDueDate.Should().BeNull();
-        house.Devices.Single().Status.Should().Be(MaintenanceStatuses.None);
+        house.Devices.Single().Status.Should().Be(MaintenanceStatuses.NoPeriod);
     }
 
     [Fact]

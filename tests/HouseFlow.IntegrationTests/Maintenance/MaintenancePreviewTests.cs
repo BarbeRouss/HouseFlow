@@ -120,7 +120,7 @@ public class MaintenancePreviewTests
             new { intervalMonths = 12 },
             new { intervalMonths = 12, lastInterventionDate = (string?)null }));
 
-        results.Should().OnlyContain(r => r.NextDueDate == null && r.Status == "none", "the application never guesses a date");
+        results.Should().OnlyContain(r => r.NextDueDate == null && r.Status == "to_fill", "the application never guesses a date");
     }
 
     [Fact]
@@ -161,7 +161,7 @@ public class MaintenancePreviewTests
             new { intervalMonths = 12, lastIntervention = new { kind = "Date", date = Day(Today.AddMonths(-2)) } }))).Single();
 
         result.NextDueDate.Should().BeNull("the old property has no effect: no record, hence « À renseigner »");
-        result.Status.Should().Be("none");
+        result.Status.Should().Be("to_fill");
     }
 
     [Fact]

@@ -80,13 +80,13 @@
                 </div>
 
                 @* ---- summary: ring + members ---- *@
-                @if (house.MaintenancesCount > 0 || _members is { Count: > 0 })
+                @if (house.UpToDateCount + house.PendingCount + house.OverdueCount > 0 || _members is { Count: > 0 })
                 {
                     <div class="flex flex-wrap items-center gap-x-6 gap-y-3.5" data-testid="house-summary">
-                        @if (house.MaintenancesCount > 0)
+                        @if (house.UpToDateCount + house.PendingCount + house.OverdueCount > 0)
                         {
                             <div class="flex items-center gap-3">
-                                <ProgressRing UpToDate="house.UpToDateCount" Total="house.MaintenancesCount" ShowLabel="false" Size="56" />
+                                <ProgressRing UpToDate="house.UpToDateCount" Total="house.UpToDateCount + house.PendingCount + house.OverdueCount" ShowLabel="false" Size="56" />
                                 <span class="text-[15px] font-semibold text-foreground">@T("score.maintenancesUpToDate")</span>
                             </div>
                         }

@@ -88,11 +88,13 @@ public record MaintenanceWithStatusDto(
     int? AnchorYear,
     Guid DeviceId,
     DateTime CreatedAt,
-    string Status, // up_to_date, pending, overdue (R1); none for a « Sans période » or « À renseigner » type
+    string Status, // up_to_date, pending, overdue (R1); to_fill (« À renseigner »), no_period (« Sans période »)
     DateOnly? LastInterventionDate,
     DateOnly? NextDueDate, // R2 — null for a « Sans période » or « À renseigner » type
     // Memo for the next occurrence, not the intervention notes.
-    string? Notes = null
+    string? Notes = null,
+    // Days from the caller's today to NextDueDate: negative when late, 0 on the day; null without due date.
+    int? DaysUntilDue = null
 );
 
 // CreateInterventionRequestDto → generated as HouseFlow.Contracts.CreateInterventionRequest (see ContractAliases.cs)
@@ -108,8 +110,11 @@ public record InterventionDto(
     DateTime CreatedAt
 );
 
-/// <summary>Due date and R1 status (<c>overdue</c> | <c>pending</c> | <c>up_to_date</c>) a previewed maintenance would have.</summary>
-public record MaintenancePreviewResultDto(DateOnly? NextDueDate, string Status);
+/// <summary>
+/// Due date, days left and R1 status (<c>overdue</c> | <c>pending</c> | <c>up_to_date</c>, or <c>to_fill</c> without due
+/// date) a previewed maintenance would have.
+/// </summary>
+public record MaintenancePreviewResultDto(DateOnly? NextDueDate, string Status, int? DaysUntilDue = null);
 
 /// <summary>Answer of <c>POST /maintenances/preview</c>: one result per item, in the order of the request.</summary>
 public record MaintenancePreviewResponseDto(IEnumerable<MaintenancePreviewResultDto> Items);
@@ -156,7 +161,7 @@ public record DueDateDto(
     string DeviceType,
     Guid HouseId,
     string HouseName,
-    string Status, // pending, overdue (up_to_date only for DashboardDto.NextTask, none only in DashboardDto.ToFill)
+    string Status, // pending, overdue (up_to_date only for DashboardDto.NextTask, to_fill only in DashboardDto.ToFill)
     DateOnly? NextDueDate, // null only in DashboardDto.ToFill (« À renseigner »)
     DateOnly? LastInterventionDate,
     int? IntervalMonths,
@@ -168,7 +173,9 @@ public record DueDateDto(
     // The caller's R5 rights on the task's house (e.g. CanViewCosts for M3 opened from P07).
     CapabilitiesDto? Capabilities = null,
     // Memo of the maintenance type for the next occurrence, not the intervention notes.
-    string? Notes = null
+    string? Notes = null,
+    // Days from the caller's today to NextDueDate: negative when late, 0 on the day; null in DashboardDto.ToFill.
+    int? DaysUntilDue = null
 );
 
 public record DueDatesResponseDto(
@@ -184,8 +191,13 @@ public record DashboardDto(
     int OverdueCount,
     int PendingCount,
     int UpToDateCount,
+    // Every visible maintenance, whatever its status (including to fill and without period).
     int TotalCount,
     DueDateDto? NextTask,
-    // « À renseigner »: a period, no intervention. No due date, outside every counter; house, device, name order.
-    IEnumerable<DueDateDto> ToFill
+    // « À renseigner »: a period, no intervention. No due date, outside the status counters; house, device, name order.
+    IEnumerable<DueDateDto> ToFill,
+    // Aggregate status of every visible maintenance: overdue, pending, up_to_date, to_fill, no_period or none.
+    string Status = MaintenanceStatuses.None,
+    int ToFillCount = 0,
+    int NoPeriodCount = 0
 );
