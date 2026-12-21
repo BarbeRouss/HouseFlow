@@ -1,9 +1,9 @@
-# hf-dispatch: issue and PR lifecycle (target)
+# hf-dispatch: issue and PR lifecycle
 
-**Target** behaviour of the agent workflow driven by `hf-dispatch` (AI-free service on `houseflow-dev`, driven by
-GitHub webhooks), defined by BarbeRouss (Julien) on this branch. Once agreed, it is the specification of
-`hf-state` and of the `hf-dispatch` tests. The current behaviour is in the git history of this file (commit
-`3df54bc` and earlier) and, for now, in [`hf-dispatch-flow.bpmn`](hf-dispatch-flow.bpmn).
+Behaviour of the agent workflow driven by `hf-dispatch` (AI-free service on `houseflow-dev`, driven by GitHub
+webhooks), defined by BarbeRouss (Julien). It is the specification of `hf-state` and of `hf-dispatch`, implemented
+in `hf-dispatch` v3 (see *Implementation status*). The code of `hf-state` and `hf-dispatch` is not in this
+repository. [`hf-dispatch-flow.bpmn`](hf-dispatch-flow.bpmn) still shows the old flow.
 
 Notation: the diagrams read from left to right, in areas (who holds the item). Arrows carry no text, everything
 is in a box. Solid arrows go forward, dashed arrows are the trips back.
@@ -600,4 +600,4 @@ Already in the code and kept:
 - **Before each turn** hf-dispatch re-reads GitHub and cancels the task if the item moved meanwhile.
 - **Issue linked to a PR**: `Closes #n` in the PR body, else the number in the branch name (`feature/<n>-...`).
 - **Caps**: a number of turns per agent and per day, and 45 minutes per turn (configuration of hf-dispatch).
-- Not done: the BPMN (still the old flow), automatic tests of hf-dispatch.
+- Not done: the BPMN (still the old flow).

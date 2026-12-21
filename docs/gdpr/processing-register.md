@@ -4,7 +4,7 @@
 
 > Format inspiré du [modèle de registre simplifié de la CNIL](https://www.cnil.fr/fr/RGPD-le-registre-des-activites-de-traitement).
 > Ce document est la **source de vérité** des finalités, bases légales et durées de conservation.
-> La politique de confidentialité publiée sur `/privacy` en est dérivée : toute divergence est un défaut à corriger dans la politique, pas dans le registre.
+> La politique de confidentialité publiée sur `/{fr,en}/privacy` en est dérivée : toute divergence est un défaut à corriger dans la politique, pas dans le registre.
 
 ---
 
@@ -157,7 +157,7 @@ Le registre est par conséquent **obligatoire**, tenu sous forme écrite y compr
 | **Sous-traitants** | Microsoft Azure (opérations réalisées en ligne). Le journal des demandes est tenu hors du dépôt Git, dans l'espace documentaire du responsable (le dépôt est public). |
 | **Transferts hors UE** (e) | Aucun. |
 | **Durée de conservation** (f) | **Journal des demandes : 3 ans** à compter de la réponse (durée de preuve de conformité). Les exports générés ne sont **pas conservés** côté serveur : ils sont produits à la volée et transmis dans la réponse HTTP authentifiée. |
-| **Mécanisme technique** | `GET /api/v1/users/me/export?format=json\|csv` (1 export maximum par heure et par utilisateur) ; `PUT /api/v1/users/me` (rectification) ; `DELETE /api/v1/users/me` (effacement immédiat) ; pages `/privacy` et `/terms` du frontend. Le journal des demandes est mis à jour manuellement. |
+| **Mécanisme technique** | `GET /api/v1/users/me/export?format=json\|csv` (1 export maximum par heure et par utilisateur) ; `PUT /api/v1/users/me` (rectification) ; `DELETE /api/v1/users/me` (effacement immédiat) ; pages `/{fr,en}/privacy` et `/{fr,en}/terms` du frontend. Le journal des demandes est mis à jour manuellement. |
 | **Garanties sur l'export** | Aucun secret n'est exporté (ni `PasswordHash`, ni `Token`, ni `KeyHash`). Aucune donnée identifiant un tiers n'est exportée : pour une maison partagée, seuls le nom de la maison et le rôle de la personne apparaissent, jamais les nom, prénom ou email des autres membres (Art. 15(4) et 20(4)). |
 | **Mesures de sécurité** (g) | Authentification obligatoire ; 1 export maximum par heure et par utilisateur (429 `export_rate_limited`, quota lu dans la piste d'audit) ; limitation de débit globale par IP en plus (200 requêtes/minute en production) ; réponse transmise sur canal TLS ; traçabilité de chaque export dans la piste d'audit. |
 | **Référence code** | `src/HouseFlow.API/Controllers/UsersController.cs`, services d'export et de suppression de compte dans `src/HouseFlow.Application/Services/`, `specs/openapi.yaml` (section *USER ACCOUNT & RGPD*). |
@@ -456,7 +456,7 @@ Une fonctionnalité manipulant des données à caractère personnel n'est **pas 
 - [ ] La fiche de traitement concernée de `docs/gdpr/processing-register.md` est créée ou mise à jour (finalité, base légale, catégories de données, durée, destinataires, mesures).
 - [ ] La **date de dernière mise à jour** et la **version** de l'en-tête du registre sont incrémentées.
 - [ ] La [politique de rétention](./data-retention-policy.md) est alignée, et la purge correspondante est **implémentée et testée** (pas seulement écrite).
-- [ ] La **politique de confidentialité** publiée (`/privacy`) est mise à jour et sa version incrémentée si l'information des personnes en est affectée.
+- [ ] La **politique de confidentialité** publiée (`/{fr,en}/privacy`) est mise à jour et sa version incrémentée si l'information des personnes en est affectée.
 - [ ] Si la base retenue est l'**intérêt légitime**, une section est ajoutée au [LIA](./legitimate-interest-assessment.md) ; si un **sous-traitant** est ajouté, la fiche correspondante est créée dans [subprocessors.md](./subprocessors.md) et son DPA archivé.
 
 ### Revue périodique

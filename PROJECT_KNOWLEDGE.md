@@ -17,7 +17,7 @@ Vocabulary (#465): **Maintenance** (a recurring upkeep of a device), **Intervent
 ## Technology Stack
 
 ### Backend
-- **.NET 11** (`net11.0`), ASP.NET Core Web API, Entity Framework Core 11 + PostgreSQL 16 (Npgsql), **OpenIddict** (OAuth 2.1
+- **.NET 11** (`net11.0`), ASP.NET Core Web API, Entity Framework Core 11 + PostgreSQL 16 (Npgsql; Azure, previews and dbtools run 16, the devcontainer and CI 17), **OpenIddict** (OAuth 2.1
   server), **Hangfire** (PostgreSQL storage, `hangfire` schema, enabled by `Hangfire:Enabled`), **Aspire** (AppHost, local
   orchestration only), **NSwag** (code generation from the contract), JWT, BCrypt.Net, Serilog.
 - **Onion Architecture**, see *Architecture*.
@@ -195,7 +195,7 @@ tests/  HouseFlow.UnitTests, HouseFlow.IntegrationTests (real PostgreSQL)
   owner), no photo.
 - Invite by **e-mail + role** (Owner / CollaboratorRW / CollaboratorRO / Tenant). No e-mail is sent: the owner copies the
   link. Invitations can be re-sent (new token, expiry reset to 7 days) or cancelled; the invitee accepts or declines on P04
-  `/invitations/{token}` (works signed out). Registration with `?invitationToken=` accepts the invitation in the same
+  `/invitations/{token}` (works signed out). Registration with `?invitation=` accepts the invitation in the same
   Serializable transaction as `POST /invitations/{token}/accept`: an invitation cannot be consumed twice.
 
 ### Devices and maintenances
@@ -284,8 +284,8 @@ in `@theme inline`. There is no `tailwind.config.js` and no `globals.css`.
 - **Rules** (enforced in review): tokens only in `Features/`, `Layout/`, `Components/` (no raw hex, no `blue-*`/`gray-*`); no
   gradients or translucent surfaces; text contrast ≥ 4.5:1 in both themes; touch targets ≥ 44 px; inputs ≥ 16 px under
   640 px.
-- **Tailwind v4 pitfalls**: classes composed in C# are scanned (`@source` covers `Components/`, `Features/`,
-  `Localization/**/*.cs`); `text-xs`…`text-4xl` line-heights are pinned to the v3 values; `hidden` sorts before
+- **Tailwind v4 pitfalls**: classes composed in C# are scanned (`@source` covers every `.razor`/`.razor.cs`, `Api/`,
+  `Components/`, `Features/` and `Localization/**/*.cs`); `text-xs`…`text-4xl` line-heights are pinned to the v3 values; `hidden` sorts before
   `inline-flex`, so on a component that already sets a display hide with `max-sm:hidden`, not `hidden sm:inline-flex`.
 
 ## Internationalization (i18n)
@@ -406,7 +406,7 @@ Nothing in `Rules/` computes a status or a due date (ADR-004); it only formats a
 ## Running the Application
 
 ### Prerequisites
-.NET 11 SDK, Node.js 20+, PostgreSQL 16 (Aspire can start it). Dev work is meant to run in the devcontainer
+.NET 11 SDK, Node.js 20+, PostgreSQL (16 in deployed environments, 17 in the devcontainer and CI; Aspire can start it). Dev work is meant to run in the devcontainer
 (`.devcontainer/README.md`, `scripts/feature-env.sh up|url|exec <name>`).
 
 ### Development
@@ -497,7 +497,7 @@ both policy-version constants), the retention policy/job and the subprocessors l
   `POST /users/me/consent` (re-acceptance of the current version), `POST /auth/register` (`consentAccepted` must be `true`).
 - **Retention** (`DataRetentionJob`, Hangfire daily 03:00 UTC, section `DataRetention` of `appsettings.json`, batched,
   idempotent): IP truncation after 30 days on audit logs, refresh tokens and API keys (`IpAddressAnonymizer`); revoked or
-  expired refresh tokens and revoked API keys purged after 30 days; audit logs anonymised after 1 year, deleted after 3
+  expired refresh tokens and revoked or expired API keys purged after 30 days; audit logs anonymised after 1 year, deleted after 3
   years; soft-deleted entities, expired invitations and unused OAuth clients after 30 days; idle `LoginThrottle` rows after
   24 h. Inactive accounts (3 years): manual procedure.
 - **Security (Art. 32)**: password 8 characters with lower, upper, digit and special (see `SECURITY.md`); refresh tokens

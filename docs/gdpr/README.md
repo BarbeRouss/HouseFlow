@@ -51,7 +51,7 @@
 |---|---|
 | [`SECURITY.md`](../../SECURITY.md) | Mesures de sécurité applicatives et procédure de signalement de vulnérabilité |
 | [`specs/openapi.yaml`](../../specs/openapi.yaml) | Contrat d'API, section *USER ACCOUNT & RGPD* — endpoints d'export, de rectification et de suppression |
-| Pages `/privacy` et `/terms` | Politique de confidentialité (Art. 13) et conditions générales d'utilisation, publiées dans l'application |
+| Pages `/{fr,en}/privacy` et `/{fr,en}/terms` | Politique de confidentialité (Art. 13) et conditions générales d'utilisation, publiées dans l'application |
 | `infrastructure/terraform/environment/` | Configuration d'infrastructure : région, réseau privé, sauvegardes, rétention des journaux |
 | `dbtools/pseudonymize.sql` + `dbtools/verify.sql` | Pseudonymisation obligatoire, et sa vérification bloquante, avant toute copie de production vers un environnement non productif |
 
@@ -105,7 +105,7 @@ Le guichet unique (Art. 56) désigne l'autorité de l'**établissement principal
 
 **Le canal de notification en cas de violation est donc celui de l'APD.**
 
-→ [Motivation complète](./data-retention-policy.md#62--autorité-de-contrôle-chef-de-file--à-confirmer)
+→ [Motivation complète](./data-retention-policy.md#62--autorité-de-contrôle-chef-de-file--apd-belgique)
 
 ### 5.3 — Pas de période de grâce : suppression immédiate
 
@@ -133,13 +133,9 @@ Une maison partagée constitue aussi l'historique des autres membres : la détru
 
 > **Le registre des traitements doit être mis à jour à chaque nouveau traitement, à chaque nouvelle catégorie de données et à chaque nouveau sous-traitant — *avant* la mise en production.**
 
-Une fonctionnalité manipulant des données personnelles n'est **pas terminée** tant que les cinq points suivants ne sont pas satisfaits. Ce bloc constitue la **definition of done** de ces fonctionnalités.
-
-- [ ] La fiche concernée du [registre des traitements](./processing-register.md) est créée ou mise à jour.
-- [ ] La **date de dernière mise à jour** et la **version** de l'en-tête du registre sont incrémentées.
-- [ ] La [politique de conservation](./data-retention-policy.md) est alignée, et la purge correspondante est **implémentée et testée**.
-- [ ] La **politique de confidentialité** publiée (`/privacy`) est mise à jour et sa version incrémentée si l'information des personnes est affectée.
-- [ ] Si la base retenue est l'**intérêt légitime**, une section est ajoutée au [LIA](./legitimate-interest-assessment.md) ; si un **sous-traitant** est ajouté, sa fiche est créée dans [subprocessors.md](./subprocessors.md) et son DPA archivé.
+Une fonctionnalité manipulant des données personnelles n'est **pas terminée** tant que la
+[definition of done du registre](./processing-register.md#definition-of-done-dune-fonctionnalité-touchant-des-données-personnelles)
+(cinq points, seule version tenue à jour) n'est pas satisfaite.
 
 ### 6.2 Événements déclencheurs
 

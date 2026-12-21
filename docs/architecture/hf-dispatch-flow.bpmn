@@ -184,7 +184,7 @@
     <bpmn:sequenceFlow id="Flow_03" sourceRef="T_Triage" targetRef="G_Spec" />
     <bpmn:sequenceFlow id="Flow_04" name="needs architecture" sourceRef="G_Spec" targetRef="T_Analyse" />
     <bpmn:sequenceFlow id="Flow_05" name="simple" sourceRef="G_Spec" targetRef="T_Ready" />
-    <bpmn:sequenceFlow id="Flow_06" name="needs:julien" sourceRef="G_Spec" targetRef="T_JulienIssue" />
+    <bpmn:sequenceFlow id="Flow_06" name="status:waiting-decision" sourceRef="G_Spec" targetRef="T_JulienIssue" />
     <bpmn:sequenceFlow id="Flow_07" name="answer" sourceRef="T_JulienIssue" targetRef="T_Triage" />
     <bpmn:sequenceFlow id="Flow_08" name="wh issues.labeled" sourceRef="T_Analyse" targetRef="T_MaybePick" />
     <bpmn:sequenceFlow id="Flow_09" sourceRef="T_Ready" targetRef="T_MaybePick" />
@@ -205,7 +205,7 @@
     <bpmn:sequenceFlow id="Flow_24" sourceRef="T_Review" targetRef="G_Verdict" />
     <bpmn:sequenceFlow id="Flow_25" sourceRef="T_Functional" targetRef="G_Verdict" />
     <bpmn:sequenceFlow id="Flow_26" name="changes requested" sourceRef="G_Verdict" targetRef="T_FixReview" />
-    <bpmn:sequenceFlow id="Flow_27" name="needs:julien" sourceRef="G_Verdict" targetRef="T_JulienPR" />
+    <bpmn:sequenceFlow id="Flow_27" name="status:waiting-decision" sourceRef="G_Verdict" targetRef="T_JulienPR" />
     <bpmn:sequenceFlow id="Flow_28" name="2 approvals" sourceRef="G_Verdict" targetRef="T_Merge" />
     <bpmn:sequenceFlow id="Flow_29" name="push" sourceRef="T_FixReview" targetRef="T_CI" />
     <bpmn:sequenceFlow id="Flow_30" name="comment or review" sourceRef="T_JulienPR" targetRef="T_Asker" />

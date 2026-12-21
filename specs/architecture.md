@@ -130,25 +130,26 @@ aucun DTO d'API n'est écrit à la main dans le front, les pages utilisent les t
 
 Quatre rôles par maison. Chaque endpoint vérifie le rôle du membre avant d'autoriser
 l'action ; un utilisateur non-membre reçoit 403. Les réponses API masquent les champs
-coûts et prestataire pour les locataires.
+coûts et prestataire à un locataire qui n'a pas le droit `canViewCosts`.
 
 | Action | Owner | Collaborator RW | Collaborator RO | Tenant |
 |--------|:---:|:---:|:---:|:---:|
-| Voir maison / appareils | ✅ | ✅ | ✅ | ✅ |
-| Voir coûts / prestataires | ✅ | ✅ | ✅ | ❌ |
-| Logger un entretien | ✅ | ✅ | ❌ | ⚙️ `canLogInterventions` |
-| Créer type d'entretien | ✅ | ✅ | ❌ | ❌ |
-| CRUD appareil | ✅ | ✅ | ❌ | ❌ |
-| Modifier / supprimer maison | ✅ | ❌ | ❌ | ❌ |
-| Inviter collaborateur | ✅ | ❌ | ❌ | ❌ |
-| Inviter locataire | ✅ | ✅ | ❌ | ❌ |
-| Gérer permissions membres | ✅ | ❌ | ❌ | ❌ |
-| Retirer un membre | ✅ | ❌ | ❌ | ❌ |
+| Voir maison / appareils | Oui | Oui | Oui | Oui |
+| Voir coûts / prestataires | Oui | Oui | Oui | Selon `canViewCosts` |
+| Enregistrer une intervention | Oui | Oui | Non | Selon `canLogInterventions` |
+| Créer un entretien | Oui | Oui | Non | Non |
+| CRUD appareil | Oui | Oui | Non | Non |
+| Modifier / supprimer maison | Oui | Non | Non | Non |
+| Inviter collaborateur | Oui | Non | Non | Non |
+| Inviter locataire | Oui | Oui | Non | Non |
+| Gérer permissions membres | Oui | Non | Non | Non |
+| Retirer un membre | Oui | Non | Non | Non |
 
-`canLogInterventions` est un drapeau par locataire, activé par défaut, modifiable par le
-seul propriétaire.
+`canLogInterventions` et `canViewCosts` sont des drapeaux par locataire, modifiables par le seul
+propriétaire : le premier est activé par défaut, le second désactivé (un locataire ne voit pas les coûts
+tant que le propriétaire ne l'a pas décidé).
 
-Implémentation : `HouseMemberService.RequireRoleAsync` (`src/HouseFlow.Application/Services/`),
+Implémentation : `HousePermissions` (`src/HouseFlow.Application/Common/`, règles et droits exposés dans `capabilities`) appliqué par `HouseMemberService.EnsureAccessAsync` (`src/HouseFlow.Application/Services/`),
 masquage des coûts dans `MaintenanceService`, couverture dans
 `tests/HouseFlow.IntegrationTests/Collaboration/RbacPermissionTests.cs`.
 
@@ -279,9 +280,9 @@ ce dont il dépend — son resource group, son VNet, son serveur PostgreSQL, son
 Environment, son identité :
 
 ```
-rg-houseflow-prod      vnet · psql-houseflow-prod · cae · ca-api-prod · swa-prod · id-prod
+rg-houseflow-prod      vnet-houseflow-prod · psql-houseflow-prod · cae-houseflow-prod · ca-api-prod · swa-prod · id-houseflow-prod
 rg-houseflow-preprod    la même chose (région et SKU de la prod), tag ttl + owner-run, sans bastion (#350)
-rg-houseflow-shared-*  kv-houseflow · id-houseflow-cert-* · id-houseflow-dumps-writer · states · conteneur db-dumps
+rg-houseflow-shared-*  kv-houseflow · id-houseflow-cert-* · id-houseflow-dumps-writer/-reader · states · conteneur db-dumps
                         (-prod / -ephemeral selon la souscription)
 ```
 
@@ -296,10 +297,8 @@ previews du homelab (`preview.sh up`, lecture OIDC), puis l'API applique les mig
 ces données. Détail : `specs/infrastructure.md`, `dbtools/README.md`.
 
 La production n'est pas un cas particulier du code : c'est l'instance dont l'échéance est vide, ce
-dont découlent le verrou du resource group et le réplica d'API maintenu. Ces deux-là ne sont pas
-des réglages mais des conséquences : en faire des variables rendrait représentable l'environnement à
-la fois à échéance et verrouillé, c'est-à-dire un resource group promis à une destruction qu'il ne peut
-pas subir. Un état qu'on ne peut pas écrire est un état qu'on ne peut pas atteindre par erreur.
+dont découlent le verrou de la base et le réplica d'API maintenu (conséquences, pas réglages :
+voir [`specs/infrastructure.md`](infrastructure.md)).
 
 C'est aussi ce qui rendra un changement d'infrastructure éprouvable avant la production (la preprod, #350) :
 une montée de version majeure de PostgreSQL, un changement de SKU ou de subnet s'appliquera d'abord sur un
@@ -341,7 +340,8 @@ merge, et seulement si la preprod est demandée : décisions de BarbeRouss du 20
 
 **Protections :** rôle Azure custom `HouseFlow Deployer` plutôt que Contributor et sans droit
 d'attribution de rôle, Azure Policy (allowlist de types + SKU PostgreSQL restreints), lock
-`CanNotDelete` sur le resource group et la base de production, garde-fou `tf-plan-guard.sh`
+`CanNotDelete` sur la base de production (pas sur le resource group : un lock de groupe empêche Azure d'écrire dans le
+subnet délégué, voir `protection.tf`), garde-fou `tf-plan-guard.sh`
 contre la destruction des ressources critiques (CAE, PostgreSQL, Key Vault, VNet, identités).
 
 Détail complet (souscriptions, RBAC, instances, flux de déploiement, bootstrap) :
@@ -390,81 +390,70 @@ horaire            ─▶ preview-reaper.yml : TTL glissant 7 jours, PR fermées
 
 ### DNS
 
-**Domaine :** `houseflow.cloud`, chez OVH, piloté par Terraform (provider `ovh/ovh`). Chaque
-environnement pose ses propres enregistrements, via le module `modules/ovh-dns-zone` : il n'y a
-pas de stack DNS centrale qui devrait connaître à l'avance tous les hôtes. Les enregistrements
-sont calculés par `environment`, écrits par la racine `dns`, puis liés côté Azure par la racine
-`custom-domains` — trois states par environnement, pour que le verrou de la zone ne couvre que
-les écritures OVH.
+**Domaine :** `houseflow.cloud`, zone chez OVH. Les enregistrements des environnements Azure sont écrits par
+Terraform (provider `ovh/ovh`, module `modules/ovh-dns-zone`) depuis **la seule racine `dns/`**, sous le groupe de
+concurrence `ovh-dns-zone`. Chaque environnement pose ses propres enregistrements : il n'y a pas de stack DNS
+centrale qui devrait connaître à l'avance tous les hôtes. Ils sont calculés par `environment`, écrits par `dns`, puis
+liés côté Azure par `custom-domains` — trois states par instance (`environment-<nom>`, `dns-<nom>`,
+`custom-domains-<nom>`), pour que le verrou de la zone ne couvre que les écritures OVH. Deux écrivains hors de cette
+racine, volontairement : `lego` (job `certificate` de `pipeline.yml`) pose puis retire un TXT `_acme-challenge`
+éphémère pour la validation DNS-01 du certificat (voir ci-dessous), et `scripts/ci/destroy-environment.sh`
+(`preprod-destroy`, `reaper.yml`) supprime les enregistrements d'une preprod détruite. `environment/dns.tf` ne porte
+plus que le calcul des enregistrements (les providers OVH ont été retirés de cette racine par #568).
 
 | Enregistrement | Cible |
 |---|---|
-| `www`, `api` | prod |
-| `<n>.pr.houseflow.cloud`, `api-<n>.pr.houseflow.cloud` | la preview homelab de la PR `<n>` (hors Terraform et hors de ce wildcard) |
-| preprod | `preprod`, `api-preprod` (#350, détruits avec l'environnement) |
-| staging | `staging`, `api-staging` (#411, deux CNAME vers `traefik.internal.` posés à la main, hors Terraform ; certificat Let's Encrypt à deux noms sur le Traefik du homelab, pas le wildcard de prod) : le homelab, `staging` ≠ `preprod` (Azure) |
+| `www`, `api` | prod (Azure) |
+| apex `houseflow.cloud` | prod : `A` vers la Container App de l'API, redirigé vers `www` (voir ci-dessous) |
+| `<n>.pr.houseflow.cloud`, `api-<n>.pr.houseflow.cloud` | la preview homelab de la PR `<n>` : DNS `*.pr` posé à la main côté homelab, hors Terraform |
+| `preprod`, `api-preprod` | preprod Azure (#350), détruits avec l'environnement |
+| `staging`, `api-staging` | staging du homelab (#411) : deux CNAME vers `traefik.internal.` posés à la main, hors Terraform ; certificat Let's Encrypt à deux noms sur le Traefik du homelab, pas le wildcard de prod |
 
 Un seul label sous `houseflow.cloud` (`api-preprod`, pas `api.preprod`) : le certificat wildcard
 `*.houseflow.cloud` ne couvre qu'un niveau. La zone est le seul point de contention entre
-environnements — seule la racine `dns` y écrit, sous le groupe de concurrence `ovh-dns-zone`, qui
-sérialise ces écritures. Les credentials OVH ne sortent jamais de la CI. Le module ne gère
-l'enregistrement racine (`""`) que pour un `A`, celui de l'apex (voir ci-dessous).
+environnements : `apply-prod-dns`, `preprod-dns` et `preprod-destroy` partagent le groupe `ovh-dns-zone` (`queue: max`),
+qui sérialise leurs écritures ; `reaper.yml` reste hors du groupe (filet de sécurité qui ne doit jamais attendre ; un conflit
+d'écriture est journalisé et repris au passage suivant). Les credentials OVH ne sortent jamais de la CI. Le module ne gère
+l'enregistrement racine (`""`) que pour un `A`, celui de l'apex.
 
 **Redirection apex → www (#217) :** `https://houseflow.cloud/…` aboutit sur `https://www.houseflow.cloud/…`
-(`www` est l'hôte canonique). Le frontend est une Static Web App : un CNAME est impossible à l'apex
-(RFC 1034), et son SKU Free n'offre l'apex qu'avec un A vers une IP régionale que `azurerm` n'expose
-pas, sans réglage « hôte par défaut » pour rediriger plutôt que servir l'appli en double. L'apex est
-donc un **second hostname de la Container App de l'API**, qui a déjà l'ingress, l'IP statique du CAE et
-le certificat wildcard (son SAN couvre `houseflow.cloud`) — aucune ressource nouvelle, 0 $ :
+(`www` est l'hôte canonique). Un CNAME est impossible à l'apex (RFC 1034) : l'apex est un **second hostname de la
+Container App de l'API**, qui a déjà l'ingress, l'IP statique du CAE et le certificat wildcard (son SAN couvre
+`houseflow.cloud`) — aucune ressource nouvelle, 0 $ :
 
-- `environment` (variable `apex_redirect`, vraie en prod seulement) calcule deux enregistrements :
-  `A @` vers `static_ip_address` du CAE et `TXT asuid` (validation du hostname), ajoutés à
-  `dns_records`, et la sortie `apex_custom_domain` ; il pose aussi `ApexRedirect__Host` /
-  `ApexRedirect__Target` sur la Container App. `dns` les écrit (le module accepte `subdomain = ""`
-  pour un A seulement) et `custom-domains` lie l'apex avec le wildcard.
-- L'API (`ApexRedirectMiddleware`, enregistré en tout premier, avant le rate limiter et CORS, et
-  seulement si `ApexRedirect:Host` est configuré) répond **308** avec `Location` = `Target` + chemin +
-  query à toute requête dont le `Host` est l'apex, méthode quelconque. La cible vient de la
-  configuration, jamais de la requête. L'ingress du CAE a déjà redirigé `http` vers `https` sur le
-  même hôte : deux sauts, jamais de repli en HTTP.
-- Hors prod (`apex_redirect = false`, PR, tests), rien n'est enregistré : l'apex ne se valide pas sur un
-  environnement de PR, seulement en prod par `curl`.
+- `environment` (variable `apex_redirect`, vraie en prod seulement dans `instances/prod.tfvars`) calcule deux
+  enregistrements : `A @` vers `static_ip_address` du CAE et `TXT asuid` (validation du hostname), ajoutés à
+  `dns_records`, et la sortie `apex_custom_domain` ; il pose aussi `ApexRedirect__Host` / `ApexRedirect__Target` sur la
+  Container App. `dns` les écrit (le module accepte `subdomain = ""` pour un `A` seulement) et `custom-domains` lie
+  l'apex avec le wildcard.
+- L'API (`ApexRedirectMiddleware`, enregistré avant `UseHouseFlowHttpEdge`, donc avant le rate limiter et CORS, et
+  seulement si `ApexRedirect:Host` est configuré) répond **308** avec `Location` = `Target` + chemin + query à toute
+  requête dont le `Host` est l'apex, méthode quelconque. La cible vient de la configuration, jamais de la requête.
+  L'ingress du CAE redirige déjà `http` vers `https` sur le même hôte : deux sauts, jamais de repli en HTTP.
+- Hors prod (`apex_redirect = false`, preprod, tests), rien n'est enregistré à l'apex.
+- La redirection web **OVH** de l'apex (endpoint `/domain/zone/{zone}/redirection`, distinct de la zone DNS) pose elle-même
+  un `A` vers un hébergement OVH : elle ne peut pas coexister avec celui de Terraform et ne doit pas être recréée. Le
+  provider `ovh/ovh` ne l'expose pas et le token de la CI n'y a pas accès. Supprimer l'`A @` (`apex_redirect = false`)
+  supprime des enregistrements DNS et demande le marqueur `[dns-allow-destroy]` (`scripts/ci/tf-plan-guard.sh dns`).
 
-**Bascule, dans cet ordre** (la redirection web OVH est une fonctionnalité distincte de la zone DNS —
-endpoint `/domain/zone/{zone}/redirection`, que le provider `ovh/ovh` n'expose pas et que le token OVH
-de la CI ne doit jamais toucher) :
-
-1. Fusion de la PR de #217 : le middleware part en prod, inactif ; `apex_redirect` reste `false`.
-2. Une PR d'une ligne passe `apex_redirect = true` dans `instances/prod.tfvars`. Après le merge, relire
-   le `plan-prod` de `main` : il ne doit montrer que des ajouts (`A @`, `TXT asuid`, hostname apex,
-   `ApexRedirect__*`), aucune modification des enregistrements existants de l'apex (`MX`, SPF, `NS`).
-3. **Julien, à la main, juste avant `approve-prod`** dans l'espace client OVH (Domaines → houseflow.cloud →
-   Redirection) : supprimer la redirection web de l'apex, qui pose elle-même un A vers `213.186.33.5` et
-   ne peut pas coexister avec celui de Terraform. L'apex est coupé entre cette suppression et la fin de
-   l'apply : d'où le dernier moment. Si elle est oubliée, la création du `A @` échoue côté OVH (job `dns`
-   en échec, rien de détruit) : supprimer la redirection puis relancer le job.
-4. `approve-prod` : le pipeline écrit les enregistrements puis lie le hostname. Un retour arrière
-   (`apex_redirect = false`) supprime des enregistrements DNS et demande `[dns-allow-destroy]`.
-
-**Création/rotation des credentials API OVH :**
-1. Générer un token sur https://api.ovh.com/createToken/ (token restreint, ANO-101), avec exactement ces règles d'accès :
+**Credentials API OVH (création et rotation) :**
+1. Générer un token sur https://api.ovh.com/createToken/ (token restreint), avec exactement ces règles d'accès :
    - `GET /domain/zone/houseflow.cloud/record` et `GET /domain/zone/houseflow.cloud/record/*`
    - `POST /domain/zone/houseflow.cloud/record`
    - `PUT /domain/zone/houseflow.cloud/record/*`
    - `DELETE /domain/zone/houseflow.cloud/record/*`
    - `POST /domain/zone/houseflow.cloud/refresh`
 
-   Ce token n'a pas accès à `/redirection` : la redirection web de l'apex se supprime à la main (étape 3 ci-dessus).
+   Ce token n'a pas accès à `/redirection`.
 2. Valider le Consumer Key via l'URL de confirmation renvoyée (connexion + 2FA)
-3. Stocker `OVH_APPLICATION_SECRET` et `OVH_CONSUMER_KEY` en secrets GitHub du repo, `OVH_APPLICATION_KEY` en variable de repo
+3. Stocker `OVH_APPLICATION_SECRET` et `OVH_CONSUMER_KEY` en secrets GitHub, `OVH_APPLICATION_KEY` en variable (lus par
+   `pipeline.yml` et `reaper.yml`)
 4. Pour une rotation : générer un nouveau token avec les mêmes règles, mettre à jour les 3 valeurs, révoquer l'ancien token dans l'espace client OVH
-
-**Ancien domaine décommissionné :** la prod servait auparavant depuis `houseflow.rouss.be` / `api.houseflow.rouss.be` (sous-domaine de `rouss.be`, hors zone gérée par Terraform). Ces enregistrements DNS restent temporairement en place chez OVH, gérés manuellement, le temps de vérifier `houseflow.cloud` en conditions réelles — à supprimer manuellement une fois cette vérification faite.
 
 ### Certificat TLS
 
 Certificat wildcard `*.houseflow.cloud` (+ SAN `houseflow.cloud`), Let's Encrypt, validation
-DNS-01 contre la zone OVH (`lego`, compte ACME persisté dans Key Vault). Émis par le job
+DNS-01 contre la zone OVH (`lego`, TXT `_acme-challenge` éphémère, compte ACME persisté dans Key Vault). Émis par le job
 `certificate` de `pipeline.yml` (après l'infra partagée, sur cron mensuel, ou à la demande via
 `force_certificate`) et stocké dans `kv-houseflow` (`wildcard-houseflow-cloud`).
 

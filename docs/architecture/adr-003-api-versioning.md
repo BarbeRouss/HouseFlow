@@ -1,6 +1,6 @@
 # ADR-003 — API versioning and breaking-change policy
 
-- **Status**: accepted (decisions validated by BarbeRouss on 2026-12-14; architect plan, issue #424).
+- **Status**: accepted (decisions validated by BarbeRouss on 2026-12-14; architect plan, issue #424); amended by #465 for the pre-launch phase (section 2 bis).
 - **Context owner**: architect. Written by dev.
 - **Follow-ups**: #425 (CI contract check, version header), #426 (Home Assistant integration).
 
