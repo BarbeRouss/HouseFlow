@@ -15,30 +15,30 @@
    tools/HouseFlow.ApiDocs (no API call, no spinner: the reference simply appears when the file has arrived). *@
 
 <LegalPage Title="@T("apiDocs.title")" ShowVersion="false">
-    <div data-testid="api-docs">
+    <div class="hf-smooth-anchors" data-testid="api-docs">
         <p>@T("apiDocs.intro")</p>
 
         <nav aria-label="@T("apiDocs.toc.title")" data-testid="api-docs-toc">
             <h2 class="!mt-6">@T("apiDocs.toc.title")</h2>
             <ul class="mb-4 list-disc space-y-1 pl-6">
-                <li><a href="#create-key">@T("apiDocs.key.title")</a></li>
-                <li><a href="#authentication">@T("apiDocs.auth.title")</a></li>
-                <li><a href="#base-url">@T("apiDocs.baseUrl.title")</a></li>
-                <li><a href="#scopes">@T("apiDocs.scopes.title")</a></li>
-                <li><a href="#errors">@T("apiDocs.errors.title")</a></li>
-                <li><a href="#limits">@T("apiDocs.limits.title")</a></li>
+                <li><a href="@Anchor("create-key")">@T("apiDocs.key.title")</a></li>
+                <li><a href="@Anchor("authentication")">@T("apiDocs.auth.title")</a></li>
+                <li><a href="@Anchor("base-url")">@T("apiDocs.baseUrl.title")</a></li>
+                <li><a href="@Anchor("scopes")">@T("apiDocs.scopes.title")</a></li>
+                <li><a href="@Anchor("errors")">@T("apiDocs.errors.title")</a></li>
+                <li><a href="@Anchor("limits")">@T("apiDocs.limits.title")</a></li>
                 @if (McpUrl.Length > 0)
                 {
-                    <li><a href="#mcp-server">@T("apiDocs.mcp.title")</a></li>
+                    <li><a href="@Anchor("mcp-server")">@T("apiDocs.mcp.title")</a></li>
                 }
                 <li>
-                    <a href="#reference">@T("apiDocs.reference.title")</a>
+                    <a href="@Anchor("reference")">@T("apiDocs.reference.title")</a>
                     @if (_reference is not null)
                     {
                         <ul class="list-[circle] space-y-1 pl-6" data-testid="api-docs-toc-tags">
                             @foreach (var tag in _reference.Tags)
                             {
-                                <li><a href="#@tag.Anchor">@tag.Name</a></li>
+                                <li><a href="@Anchor(tag.Anchor)">@tag.Name</a></li>
                             }
                         </ul>
                     }
@@ -46,11 +46,11 @@
             </ul>
         </nav>
 
-        <h2 id="create-key">@T("apiDocs.key.title")</h2>
+        <h2 id="create-key" class="scroll-mt-20">@T("apiDocs.key.title")</h2>
         <p>@T("apiDocs.key.text")</p>
         <p><a href="/@Locale/settings#api" data-testid="api-docs-settings-link">@T("apiDocs.key.settingsLink")</a></p>
 
-        <h2 id="authentication">@T("apiDocs.auth.title")</h2>
+        <h2 id="authentication" class="scroll-mt-20">@T("apiDocs.auth.title")</h2>
         <p>@T("apiDocs.auth.intro")</p>
         <h3>@T("apiDocs.auth.headerKey")</h3>
         <pre class="mb-4 overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
@@ -61,12 +61,12 @@
         <p>@T("apiDocs.auth.bearerNote")</p>
         <p>@T("apiDocs.auth.secret")</p>
 
-        <h2 id="base-url">@T("apiDocs.baseUrl.title")</h2>
+        <h2 id="base-url" class="scroll-mt-20">@T("apiDocs.baseUrl.title")</h2>
         <p>@T("apiDocs.baseUrl.text")</p>
         <pre class="mb-4 overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
              aria-label="@T("apiDocs.baseUrl.title")" data-testid="api-docs-base-url"><code class="!bg-transparent !p-0">@BaseUrl</code></pre>
 
-        <h2 id="scopes">@T("apiDocs.scopes.title")</h2>
+        <h2 id="scopes" class="scroll-mt-20">@T("apiDocs.scopes.title")</h2>
         <p>@T("apiDocs.scopes.intro")</p>
         <ul>
             <li><code>ReadOnly</code> — @T("apiDocs.scopes.readOnly")</li>
@@ -74,13 +74,13 @@
         </ul>
         <p>@T("apiDocs.scopes.admin")</p>
 
-        <h2 id="errors">@T("apiDocs.errors.title")</h2>
+        <h2 id="errors" class="scroll-mt-20">@T("apiDocs.errors.title")</h2>
         <p>@T("apiDocs.errors.text")</p>
         <pre class="mb-4 overflow-x-auto rounded-[10px] border border-border bg-card px-3.5 py-3 font-mono text-sm text-foreground" tabindex="0"
              aria-label="@T("apiDocs.errors.exampleLabel")" data-testid="api-docs-error-example"><code class="!bg-transparent !p-0">@ErrorExample</code></pre>
         <p class="text-sm text-muted-foreground">@T("apiDocs.errors.codes")</p>
 
-        <h2 id="limits">@T("apiDocs.limits.title")</h2>
+        <h2 id="limits" class="scroll-mt-20">@T("apiDocs.limits.title")</h2>
         <ul>
             <li>@T("apiDocs.limits.keys")</li>
             <li>@T("apiDocs.limits.rate")</li>
@@ -89,7 +89,7 @@
         @if (McpUrl.Length > 0)
         {
             @* #396: the MCP server of this documentation (public, no user data), not to be mistaken for the « my houses » one. *@
-            <h2 id="mcp-server" data-testid="api-docs-mcp">@T("apiDocs.mcp.title")</h2>
+            <h2 id="mcp-server" class="scroll-mt-20" data-testid="api-docs-mcp">@T("apiDocs.mcp.title")</h2>
             <p>@T("apiDocs.mcp.intro")</p>
             <CopyableBlock Text="@McpUrl" Label="@T("apiDocs.mcp.urlLabel")" TestId="api-docs-mcp-url" />
             <CopyableBlock Text="@McpClientConfig" Label="@T("apiDocs.mcp.configLabel")" TestId="api-docs-mcp-config" />
@@ -100,7 +100,7 @@
             </p>
         }
 
-        <h2 id="reference">@T("apiDocs.reference.title")</h2>
+        <h2 id="reference" class="scroll-mt-20">@T("apiDocs.reference.title")</h2>
         <p>@T("apiDocs.reference.intro")</p>
         @if (Locale == "en")
         {
@@ -143,6 +143,14 @@
     private bool _failed;
     private bool _scrollToHash;
 
+    /// <summary>The permanent path of this page (#399); the single source for every in-page link.</summary>
+    public static string PathFor(string locale) => $"/{locale}/developers/api";
+
+    // #556: index.html declares <base href="/">, so a link written with only a fragment resolves to "/#limits" (the site root) and the
+    // router leaves the page. An anchor link carries the page path instead: Blazor sees a same-page fragment
+    // navigation, pushes a history entry and scrolls to the target without navigating.
+    private string Anchor(string id) => $"{PathFor(Locale)}#{id}";
+
     // The documentation MCP server of the API this front talks to (#396): production, preview or local.
     private string McpUrl => McpServerUrl.DocsFrom(Config.ApiBaseUrl);
 
@@ -174,6 +182,9 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
+        // Blazor scrolls to the fragment of a same-page link but leaves the focus where it was (and raises no
+        // LocationChanged for it): the click is watched on the browser side and moves the focus to the section.
+        if (firstRender) await JS.InvokeVoidAsync("hf.docs.watchAnchorFocus");
         // Opened on /developers/api#op-get-houses: the browser looked for the anchor before the reference was
         // there, so scroll once it has rendered.
         if (!_scrollToHash) return;

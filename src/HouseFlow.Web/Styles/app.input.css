@@ -590,6 +590,12 @@
   *, ::before, ::after { transition-duration: 0s !important; }
 }
 
+/* #556 smooth scrolling to an anchor, on the API documentation only: on `html` globally, Blazor's scroll to the
+   top at each page change would become animated. The class disappears with the page, so that scroll stays instant. */
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.hf-smooth-anchors) { scroll-behavior: smooth; }
+}
+
 /* C5 toast while a modal is open (Components/ToastHost.razor): on mobile the modal is a bottom
    sheet, so the toast moves to the top instead of covering the sheet's buttons. Unlayered on
    purpose: it must beat the bottom-* utilities of the toast region. */
