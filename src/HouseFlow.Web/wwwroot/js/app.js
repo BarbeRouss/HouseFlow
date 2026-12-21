@@ -424,12 +424,11 @@
         hash: function () {
             return decodeURIComponent((location.hash || '').slice(1));
         },
-        scrollTo: function (id, updateHash) {
+        scrollTo: function (id) {
             const el = id && document.getElementById(id);
             if (!el) return false;
             const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-            if (updateHash) history.replaceState(history.state, '', '#' + id);
             return true;
         }
     };

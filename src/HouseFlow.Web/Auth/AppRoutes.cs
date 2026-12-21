@@ -13,16 +13,13 @@ public enum NavSection { None, Home, Houses, Account }
 public static class AppRoutes
 {
     /// <summary>
-    /// A house / device id as the API issues them (GUID). A malformed id (<c>/houses/not-a-guid</c>)
-    /// can match nothing: the detail pages answer P13 404 without asking the API, which would
-    /// reject it with a 400 (shown otherwise as the generic « Impossible de charger » error).
-    /// </summary>
-    public static bool IsResourceId(string? id) => Guid.TryParse(id, out _);
-
-    /// <summary>The GUID of a route or query id; throws <see cref="NotFound"/> (P13) for an id that cannot exist.</summary>
+    /// The GUID of a route or query id (a house / device id as the API issues them). A malformed id
+    /// (<c>/houses/not-a-guid</c>) can match nothing: the detail pages answer P13 404 without asking the API,
+    /// which would reject it with a 400 (shown otherwise as the generic « Impossible de charger » error).
+    /// Throws <see cref="NotFound"/> (P13) for an id that cannot exist.</summary>
     public static Guid ParseResourceId(string? id) => Guid.TryParse(id, out var guid) ? guid : throw NotFound();
 
-    /// <summary>What a detail GET throws for an id that cannot exist (see <see cref="IsResourceId"/>): P13 404.</summary>
+    /// <summary>What a detail GET throws for an id that cannot exist (see <see cref="ParseResourceId"/>): P13 404.</summary>
     public static Api.ApiException NotFound() => new(404, "Not found", Api.ApiErrorCodes.NotFound);
 
     /// <summary>Locale from the first path segment ("fr" when missing or unsupported).</summary>

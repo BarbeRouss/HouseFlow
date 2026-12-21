@@ -513,23 +513,6 @@ public class HouseMemberService : IHouseMemberService
         return role.Value;
     }
 
-    public async Task<bool> ShouldHideCostsAsync(Guid houseId, Guid userId)
-    {
-        var role = await GetUserRoleAsync(houseId, userId);
-        if (role == null) return true;
-
-        // Owner and collaborators always see costs
-        if (role.Value is HouseRole.Owner or HouseRole.CollaboratorRW or HouseRole.CollaboratorRO)
-            return false;
-
-        // Tenant: check canViewCosts permission
-        var member = await _context.HouseMembers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(m => m.HouseId == houseId && m.UserId == userId);
-
-        return member == null || !member.CanViewCosts;
-    }
-
     public async Task<HouseAccessInfo> GetAccessInfoAsync(Guid houseId, Guid userId)
     {
         var row = await _context.Houses
@@ -558,22 +541,6 @@ public class HouseMemberService : IHouseMemberService
     }
 
     public bool ShouldHideCosts(HouseAccessInfo access) => !HousePermissions.CanViewCosts(access);
-
-    public IQueryable<HouseWithRoleRow> ProjectHousesWithRole(IQueryable<House> houses, Guid userId)
-    {
-        return houses.Select(h => new HouseWithRoleRow(
-            h.Id,
-            h.Name,
-            h.Address,
-            h.ZipCode,
-            h.City,
-            h.CreatedAt,
-            h.Devices.Count,
-            h.UserId == userId
-                ? HouseRole.Owner
-                : h.Members.Where(m => m.UserId == userId).Select(m => (HouseRole?)m.Role).FirstOrDefault()
-        ));
-    }
 
     // --- Helpers ---
 
