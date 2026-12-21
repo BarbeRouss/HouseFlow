@@ -513,20 +513,6 @@ public class HouseMemberService : IHouseMemberService
         return role.Value;
     }
 
-    public async Task<bool> CanLogInterventionsAsync(Guid houseId, Guid userId)
-    {
-        var role = await GetUserRoleAsync(houseId, userId);
-        if (role == null) return false;
-
-        return role.Value switch
-        {
-            HouseRole.Owner or HouseRole.CollaboratorRW => true,
-            HouseRole.Tenant => await _context.HouseMembers
-                .AnyAsync(m => m.HouseId == houseId && m.UserId == userId && m.CanLogInterventions),
-            _ => false
-        };
-    }
-
     public async Task<bool> ShouldHideCostsAsync(Guid houseId, Guid userId)
     {
         var role = await GetUserRoleAsync(houseId, userId);
