@@ -49,8 +49,8 @@ info:
       (de l'annonce à l'arrêt). Un préfixe `/api/v2` n'est ouvert que si une rupture est
       inévitable ; `/api/v1` reste alors servi en parallèle pendant le support.
     - **Version annoncée** : toutes les réponses sous `/api/v1`, erreurs comprises (401, 403, 404,
-      429, 5xx), portent l'en-tête `HouseFlow-Api-Version: <info.version>` (valeur de ce champ,
-      `0.7.0` aujourd'hui). Elle n'est pas répétée sur chaque réponse du contrat. Les routes hors
+      429, 5xx), portent l'en-tête `HouseFlow-Api-Version: <info.version>` (valeur de ce champ).
+      Elle n'est pas répétée sur chaque réponse du contrat. Les routes hors
       contrat (`/connect/*`, `/.well-known/*`, `/mcp`, `/health`) ne la portent pas forcément.
     - **Routes internes** : une opération marquée `x-internal: true` n'est pas accessible avec
       `ApiKeyAuth` (session du navigateur, ou anonyme réservé à l'interface). Elle est hors
@@ -2026,8 +2026,9 @@ components:
         Limite de débit atteinte (`rate_limited`), header `Retry-After` (secondes, exposé en CORS)
         repris dans le corps (`retryAfter`). Transitoire : réessayer après ce délai. Limites par client (adresse IP, /64 en IPv6) : login + register
         5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,
-        `/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure
-        (production, previews) uniquement.
+        `/connect/register` 5/min, tout endpoint 200/min. Actives en production et dans les
+        environnements de type `Staging` (preprod Azure, previews et staging du homelab) uniquement :
+        pas en développement local, en test ni en CI.
       headers:
         Retry-After:
           description: Délai en secondes avant de réessayer

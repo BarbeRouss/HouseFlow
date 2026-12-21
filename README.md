@@ -7,12 +7,7 @@ Application de suivi de maintenance pour la maison. Backend .NET 11 + Frontend B
 ```bash
 # Prérequis: .NET 11 SDK, Node.js 20+ (Node uniquement pour la CSS Tailwind + Playwright)
 
-# 1. Installation
-dotnet restore
-npm --prefix src/HouseFlow.Web install   # outillage Tailwind
-npm --prefix src/HouseFlow.Web run build:css
-
-# 2. Lancement (PostgreSQL + API + Frontend)
+# Lancement (PostgreSQL + API + Frontend) ; le build compile aussi la CSS Tailwind
 dotnet run --project src/HouseFlow.AppHost
 ```
 
@@ -30,23 +25,10 @@ dotnet run --project src/HouseFlow.AppHost
 
 **Alternative : Dev Container** — pour développer sans installer .NET/Node localement et éviter les conflits de ports entre sessions parallèles, voir [`.devcontainer/README.md`](.devcontainer/README.md).
 
-## Commandes essentielles
+## Tests et commandes
 
-```bash
-# Tests backend (unitaires + intégration, ~950 tests)
-dotnet test
-
-# Tests E2E (Playwright, ~130 scénarios) — (re)démarre l'API + le frontend Blazor
-bash scripts/verify-e2e.sh
-# Plusieurs worktrees en parallèle hors devcontainer : un jeu de ports + une base chacun
-POSTGRES_HOST=localhost API_PORT=5301 WEB_PORT=3301 DB_NAME=houseflow_a bash scripts/verify-e2e.sh
-
-# Recompiler la CSS Tailwind du frontend
-cd src/HouseFlow.Web && npm run build:css
-
-# Créer une migration
-dotnet ef migrations add <Name> --project src/HouseFlow.Infrastructure --startup-project src/HouseFlow.API
-```
+`dotnet test` lance les tests unitaires et d'intégration, `bash scripts/verify-e2e.sh` les tests E2E Playwright.
+Checklist avant push : [`CLAUDE.md`](CLAUDE.md). Ports des worktrees en parallèle, pièges du devcontainer : section *Testing* de [`PROJECT_KNOWLEDGE.md`](PROJECT_KNOWLEDGE.md#testing).
 
 ## RGPD / Protection des données
 
@@ -66,40 +48,19 @@ taskkill /PID <PID> /F
 lsof -ti:22222 | xargs kill -9
 ```
 
-### Erreur de migration
-```bash
-dotnet ef migrations add FixMigration --project src/HouseFlow.Infrastructure --startup-project src/HouseFlow.API
-```
-
 ### Build frontend échoue
 ```bash
 cd src/HouseFlow.Web
 rm -rf node_modules bin obj
-npm install && npm run build:css
 dotnet build
 ```
 
 ## Documentation
 
-Pour la documentation complète (architecture, API-First workflow, database schema, guidelines):
-
-**[PROJECT_KNOWLEDGE.md](./PROJECT_KNOWLEDGE.md)**
-
-## Structure
-
-```
-src/
-├── HouseFlow.Core/           # Entités domaine
-├── HouseFlow.Application/    # DTOs, interfaces
-├── HouseFlow.Infrastructure/ # EF Core, services
-├── HouseFlow.API/            # Controllers REST
-├── HouseFlow.AppHost/        # Orchestration Aspire
-├── HouseFlow.Web/            # Frontend Blazor WebAssembly (Blazor Blueprint + Tailwind)
-└── HouseFlow.WebHost/        # Hôte ASP.NET Core servant le WASM compilé (via Aspire)
-
-tests/
-├── HouseFlow.UnitTests/
-└── HouseFlow.IntegrationTests/
-
-e2e/                          # Tests Playwright (framework-agnostique, cible :3000)
-```
+| Sujet | Document |
+|-------|----------|
+| Architecture, structure du code, workflow API-first, base de données, lancement et tests en détail | [`PROJECT_KNOWLEDGE.md`](PROJECT_KNOWLEDGE.md) |
+| Règles de travail, checklist avant push, RGPD, gestion des issues | [`CLAUDE.md`](CLAUDE.md) |
+| Circuit des agents (`status:*`, `hf-state`) | [`docs/architecture/hf-dispatch-states.md`](docs/architecture/hf-dispatch-states.md) |
+| Produit, contrat d'API (`specs/openapi.yaml`), maquettes | [`specs/`](specs/) |
+| Dev Container | [`.devcontainer/README.md`](.devcontainer/README.md) |
