@@ -1,5 +1,5 @@
 import { test, expect, Page } from '@playwright/test';
-import { createDevice, createHouse, createType, monthsAgo, openAs, registerUser, Session } from '../fixtures/maintenance-seed';
+import { createDevice, createHouse, createType, monthsAgo, openAs, registerUser } from '../fixtures/maintenance-seed';
 
 /**
  * #416 · Mémo d'un entretien: added in the M4 modal, shown on the device page (P10) and on the home page (P07),

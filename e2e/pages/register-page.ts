@@ -9,7 +9,6 @@ export class RegisterPage {
   readonly passwordInput: Locator;
   readonly acceptTermsCheckbox: Locator;
   readonly registerButton: Locator;
-  readonly loginLink: Locator;
   readonly errorMessage: Locator;
   readonly emailError: Locator;
   readonly stepper: Locator;
@@ -23,7 +22,6 @@ export class RegisterPage {
     this.acceptTermsCheckbox = page.locator('#acceptTerms');
     // "Continuer" (standard) or "Créer mon compte et rejoindre" (invitation).
     this.registerButton = page.getByTestId('register-submit');
-    this.loginLink = page.getByRole('link', { name: /sign in|se connecter/i });
     // Form-level error, or the message under the email field (email taken, invitation mismatch).
     this.errorMessage = page.locator('[data-testid="register-error"], [data-testid="register-email-error"]');
     this.emailError = page.getByTestId('register-email-error');

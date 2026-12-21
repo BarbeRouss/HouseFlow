@@ -25,10 +25,6 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
     /// <summary>Absolute date of an instant sent by the API (UTC date-time): its UTC calendar day, as the ISO text gave it.</summary>
     protected string FormatDate(DateTime instant) => FormatDate(DateOnly.FromDateTime(instant));
 
-    /// <summary>Month + year "mars 2027" / "March 2027".</summary>
-    protected string FormatMonthYear(DateOnly? date) =>
-        date is { } d ? DateFormatter.MonthYear(d, Loc.Locale) : "";
-
     /// <summary>
     /// R4 relative label from the API's <c>daysUntilDue</c>: "en retard de 24 j", "aujourd'hui", "dans 12 j", and "mars 2027" beyond
     /// 60 days (from <paramref name="nextDueDate"/>). The front end subtracts no date; without days (nothing from the API) the

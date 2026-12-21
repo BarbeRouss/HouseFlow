@@ -119,8 +119,6 @@
   --color-destructive-hover: var(--destructive-hover);
   --color-destructive-border: var(--destructive-border);
 
-  --color-chip: var(--chip);
-
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
   --color-warning-soft: var(--warning-soft);
@@ -150,7 +148,6 @@
   --shadow-toast: 0 18px 40px -12px rgba(0, 0, 0, .45);
   --shadow-popover: 0 12px 24px -12px rgba(0, 0, 0, .25);
   --shadow-hero: 0 8px 18px -8px rgba(99, 102, 241, .7);
-  --shadow-panel: 0 20px 40px -20px rgba(10, 8, 40, .6);
   --shadow-bar: 0 -10px 24px -16px rgba(0, 0, 0, .3);
   --shadow-preview: var(--preview-shadow);
 

@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 import {
-  API_URL, createDevice, createHouse, createType, isoDaysAgo, isoDaysAhead, localToday, logRecord, monthsAgo, openAs, registerUser, Session,
+  API_URL, createDevice, createHouse, createType, isoDaysAgo, localToday, logRecord, monthsAgo, openAs, registerUser, Session,
 } from '../fixtures/maintenance-seed';
 
 /**

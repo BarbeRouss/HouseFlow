@@ -32,10 +32,9 @@ public class HouseService : IHouseService
         // DefaultIfEmpty. Only what the calculator needs is read — never the full entity graph — so this
         // is a single SQL statement (see issue #218).
         //
-        // Role is resolved inline against `h` rather than by composing IHouseMemberService.ProjectHousesWithRole
-        // into this query: EF Core cannot translate a further subquery (the devices/types flattening below)
-        // correlated through a member of an already-`.Select()`-projected shape, even a plain scalar one — it
-        // fails to push the correlation past that projection boundary. Composing it here would silently fall
+        // Role is resolved inline against `h`: EF Core cannot translate a further subquery (the devices/types
+        // flattening below) correlated through a member of an already-`.Select()`-projected shape, even a plain
+        // scalar one — it fails to push the correlation past that projection boundary, and would silently fall
         // back to the N+1 this rewrite exists to remove. The rule itself (ownership first, then membership)
         // mirrors HouseMemberService.GetUserRoleAsync exactly.
         var rows = await (

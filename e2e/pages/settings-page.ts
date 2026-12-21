@@ -12,11 +12,9 @@ export class SettingsPage {
   readonly emailInput: Locator;
   readonly saveProfileButton: Locator;
   readonly profileSuccess: Locator;
-  readonly profileError: Locator;
 
   // My data (Art. 15 + 20)
   readonly exportJsonButton: Locator;
-  readonly exportCsvButton: Locator;
   readonly exportSuccess: Locator;
   readonly exportError: Locator;
 
@@ -35,10 +33,8 @@ export class SettingsPage {
     this.emailInput = page.getByTestId('profile-email');
     this.saveProfileButton = page.getByTestId('save-profile');
     this.profileSuccess = page.getByTestId('profile-success');
-    this.profileError = page.getByTestId('profile-error');
 
     this.exportJsonButton = page.getByTestId('export-json');
-    this.exportCsvButton = page.getByTestId('export-csv');
     this.exportSuccess = page.getByTestId('export-success');
     this.exportError = page.getByTestId('export-error');
 
@@ -71,12 +67,5 @@ export class SettingsPage {
   /** P11 Préférences — language option. */
   languageOption(code: 'fr' | 'en'): Locator {
     return this.page.getByTestId(`language-${code}`);
-  }
-
-  async deleteAccount(password: string) {
-    await this.openDeleteButton.click();
-    await this.acknowledgeCheckbox.check();
-    await this.passwordInput.fill(password);
-    await this.confirmDeleteButton.click();
   }
 }
