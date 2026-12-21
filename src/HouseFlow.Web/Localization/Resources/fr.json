@@ -482,22 +482,11 @@
     },
     "reference": {
       "title": "Référence des opérations",
-      "intro": "Les opérations accessibles avec une clé API, regroupées par ressource. Chaque opération a un lien permanent (son titre).",
-      "frenchNote": "Les descriptions des opérations et des champs sont rédigées en français.",
+      "intro": "Les opérations accessibles avec une clé API, regroupées par ressource : choisissez-en une dans le menu, ou cherchez-la. Chaque opération a un lien permanent (son adresse dans la page).",
+      "frenchNote": "La référence ci-dessous est en français : les descriptions des opérations et des champs ne sont rédigées qu'en français.",
       "download": "Télécharger le contrat OpenAPI",
-      "loadError": "La référence des opérations n'a pas pu être chargée. Rechargez la page, ou téléchargez le contrat OpenAPI ci-dessus.",
-      "parameters": "Paramètres",
-      "requestBody": "Corps de la requête",
-      "responses": "Réponses",
-      "required": "obligatoire",
-      "optional": "facultatif",
-      "values": "Valeurs :",
-      "in": {
-        "path": "chemin",
-        "query": "requête",
-        "header": "en-tête",
-        "cookie": "cookie"
-      }
+      "loading": "Chargement de la référence…",
+      "loadError": "La référence des opérations n'a pas pu être chargée. Rechargez la page, ou téléchargez le contrat OpenAPI ci-dessus."
     }
   },
   "legal": {

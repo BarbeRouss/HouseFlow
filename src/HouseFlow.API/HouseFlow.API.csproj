@@ -40,7 +40,7 @@
 
   <!--
     Public API documentation, read by the MCP documentation server (#396): tools/HouseFlow.ApiDocs turns
-    specs/openapi.yaml into api-reference.json (the same file the /developers/api page renders, see HouseFlow.Web.csproj),
+    specs/openapi.yaml into api-reference.json (the digest of the public contract; the /developers/api page, #557, shows the contract itself, see HouseFlow.Web.csproj),
     written under obj/ and embedded in the assembly (ApiDocsCatalog): no hand-written copy, no file read at runtime.
     Incremental on the spec and the tool sources. The ProjectReference only restores the tool (no assembly reference);
     the target builds it through the MSBuild task. In the Docker image (Dockerfile) the spec and the tool sit at the

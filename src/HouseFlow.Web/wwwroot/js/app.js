@@ -359,13 +359,8 @@
     };
 
     // --- public API documentation (Features/Developers/ApiDocsPage.razor, #399) ---
-    // The operation reference is rendered after a same-origin fetch: the browser looked for #op-… before it existed.
+    // The operation reference itself is drawn by Scalar (#557, js/api-reference.js); only the narrative anchors live here.
     window.hf.docs = {
-        scrollToHash: function () {
-            const hash = decodeURIComponent((location.hash || '').slice(1));
-            const target = hash && document.getElementById(hash);
-            if (target) target.scrollIntoView();
-        },
         // #556: Blazor scrolls to a same-page fragment but does not move the focus. A section is not focusable
         // by default: give it tabindex=-1, then focus it without scrolling (the scroll is already under way).
         focusHash: function () {

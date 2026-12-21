@@ -48,6 +48,9 @@
     </p>
 </div>
 
+@* #557: a block that needs the whole width (the API reference), below the reading column. *@
+@WideContent
+
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
 
@@ -55,6 +58,9 @@
     [Parameter] public bool ShowVersion { get; set; } = true;
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Content rendered full width below the reading column (#557: the API reference viewer).</summary>
+    [Parameter] public RenderFragment? WideContent { get; set; }
 
     private ElementReference _article;
     private string? _anchoredLocale;

@@ -23,7 +23,7 @@ not localhost).
 
 ## `api-reference.json`
 
-Pre-digested model rendered by the reference page, and read by the MCP documentation server (#396). Keep this
+Pre-digested model read by the MCP documentation server (#396; it was also the model of the `/developers/api` page until #557, which now shows `houseflow-api.openapi.json` with Scalar). Keep this
 format stable: consumers deserialize it.
 
 ```jsonc
@@ -68,4 +68,5 @@ no value are omitted.
 
 `op-{method}-{path}`, lower case, `{` and `}` removed, every run of characters other than `[a-z0-9]` becomes one
 `-`: `GET /houses/{houseId}/devices` → `op-get-houses-houseid-devices`. They are deep links: do not change the rule
-(`AnchorTests` pins it).
+(`AnchorTests` pins it). Since #557 the `/developers/api` page no longer uses them: Scalar has its own native anchors
+(`#tag/houses/GET/houses`), and the `op-…` links are not served by any page any more (the generator keeps them, its tests unchanged).

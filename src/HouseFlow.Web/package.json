@@ -4,9 +4,11 @@
   "description": "Tailwind CSS build tooling for the HouseFlow Blazor WebAssembly frontend.",
   "scripts": {
     "build:css": "tailwindcss -i ./Styles/app.input.css -o ./wwwroot/css/app.css --minify",
-    "watch:css": "tailwindcss -i ./Styles/app.input.css -o ./wwwroot/css/app.css --watch"
+    "watch:css": "tailwindcss -i ./Styles/app.input.css -o ./wwwroot/css/app.css --watch",
+    "build:scalar": "node ./scripts/copy-scalar.mjs"
   },
   "devDependencies": {
+    "@scalar/api-reference": "1.89.0",
     "@tailwindcss/cli": "^4.3.5",
     "tailwindcss": "^4.3.3",
     "tailwindcss-animate": "^1.0.7"

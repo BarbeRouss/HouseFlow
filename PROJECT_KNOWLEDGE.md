@@ -175,6 +175,10 @@ tests/  HouseFlow.UnitTests, HouseFlow.IntegrationTests (real PostgreSQL)
   PKCE) in `OAuthConnectController`; consent screens `Features/OAuth/`; scopes `houses:read` / `houses:write` (+
   `offline_access`) registered in code; settings in the `OAuth` section of `appsettings.json`. Public documentation pages:
   `/{locale}/developers/api` (generated from the contract by `tools/HouseFlow.ApiDocs`) and `/{locale}/developers/claude`;
+  the operation reference of the API page is drawn by
+  self-hosted Scalar API Reference (#557, `@scalar/api-reference`, exact version in `package.json`, bundle copied to
+  `wwwroot/lib/scalar` by `scripts/copy-scalar.mjs` / MSBuild `CopyScalarBundle`, interop `wwwroot/js/api-reference.js`,
+  no CDN, no outgoing call); narrative sections stay; `api-reference.json` is kept for the doc MCP server (`ApiDocsCatalog`);
   submission kit: `docs/connectors/claude-directory.md`.
 - **Data Protection keys** are stored in the database (`DataProtectionKeys`, ADR-005,
   `docs/architecture/adr-005-data-protection-keys.md`).

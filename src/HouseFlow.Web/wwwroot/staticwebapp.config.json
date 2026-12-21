@@ -12,6 +12,7 @@
     "exclude": [
       "/css/*",
       "/js/*",
+      "/lib/*",
       "/fonts/*",
       "/icons/*",
       "/developers/*",

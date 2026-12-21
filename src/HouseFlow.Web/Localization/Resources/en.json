@@ -482,22 +482,11 @@
     },
     "reference": {
       "title": "Operation reference",
-      "intro": "The operations a key can call, grouped by resource. Each operation has a permanent link (its title).",
-      "frenchNote": "Operation titles are in English; the descriptions of operations and fields are written in French.",
+      "intro": "The operations a key can call, grouped by resource: pick one in the menu, or search for it. Each operation has a permanent link (its address in the page).",
+      "frenchNote": "The reference below is in French: the descriptions of operations and fields are only written in French.",
       "download": "Download the OpenAPI contract",
-      "loadError": "The operation reference could not be loaded. Reload the page, or download the OpenAPI contract above.",
-      "parameters": "Parameters",
-      "requestBody": "Request body",
-      "responses": "Responses",
-      "required": "required",
-      "optional": "optional",
-      "values": "Values:",
-      "in": {
-        "path": "path",
-        "query": "query",
-        "header": "header",
-        "cookie": "cookie"
-      }
+      "loading": "Loading the reference…",
+      "loadError": "The operation reference could not be loaded. Reload the page, or download the OpenAPI contract above."
     }
   },
   "legal": {

@@ -73,9 +73,24 @@
   </Target>
 
   <!--
+    Scalar API Reference (#557), the viewer of /developers/api: the bundle is an npm package pinned to an exact version in
+    package.json (integrity checked by `npm ci`), copied to wwwroot/lib/scalar (gitignored) so the site serves it itself,
+    never from a CDN. Incremental on the lockfile. Same switch as Tailwind: -p:SkipTailwindCss=true leaves it to the
+    Docker image, where the node `css` stage copies it (src/HouseFlow.WebHost/Dockerfile).
+  -->
+  <Target Name="CopyScalarBundle" BeforeTargets="BeforeBuild" Condition="'$(SkipTailwindCss)' != 'true'"
+          Inputs="package-lock.json;scripts/copy-scalar.mjs" Outputs="wwwroot/lib/scalar/standalone.js">
+    <Message Importance="high" Text="Copying the Scalar API Reference bundle (node_modules -&gt; wwwroot/lib/scalar)..." />
+    <Exec Condition="!Exists('$(MSBuildProjectDirectory)/node_modules/@scalar/api-reference')"
+          Command="npm ci" WorkingDirectory="$(MSBuildProjectDirectory)" />
+    <Exec Command="npm run build:scalar" WorkingDirectory="$(MSBuildProjectDirectory)" />
+  </Target>
+
+  <!--
     Public API documentation (#399): tools/HouseFlow.ApiDocs turns specs/openapi.yaml into two static files,
-    wwwroot/developers/houseflow-api.openapi.json (the downloadable contract) and wwwroot/developers/api-reference.json
-    (the model of the /developers/api page), both gitignored. Incremental: it re-runs only when the spec or the tool
+    wwwroot/developers/houseflow-api.openapi.json (the downloadable contract, rendered by Scalar on the /developers/api page)
+    and wwwroot/developers/api-reference.json (read by the documentation MCP server, which embeds it from the API project;
+    the page no longer reads it), both gitignored. Incremental: it re-runs only when the spec or the tool
     sources changed. The build fails when no operation is documented or one lacks `x-summary-en`.
     The ProjectReference only restores the tool (nothing of it flows into the WASM app: no assembly reference);
     the target builds it through the MSBuild task, so a solution build and this target share one build of the tool.
