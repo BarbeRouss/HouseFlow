@@ -20,11 +20,8 @@
     /// <summary>Current step, 1-based.</summary>
     [Parameter] public int Current { get; set; } = 1;
 
-    /// <summary>Labels; default "Compte" · "Maison" · "Équipements".</summary>
-    [Parameter] public IReadOnlyList<string>? Steps { get; set; }
-
     [Parameter] public string? Class { get; set; }
 
     // Computed at render time so a language switch re-labels the steps.
-    private IReadOnlyList<string> _labels => Steps ?? new[] { T("stepper.account"), T("stepper.house"), T("stepper.devices") };
+    private IReadOnlyList<string> _labels => new[] { T("stepper.account"), T("stepper.house"), T("stepper.devices") };
 }
