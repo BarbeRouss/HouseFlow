@@ -107,6 +107,44 @@ base("si le contrat ne se charge pas, un message le dit et le reste de la page r
   await expect(operation(page, 'GET', 'houses', 'houses')).toHaveCount(0);
 });
 
+// #556 — <base href="/"> made every href="#x" resolve to "/#x": a click left the page. In-page links carry the page path.
+for (const locale of ['fr', 'en'] as const) {
+  base(`/${locale}/developers/api : un lien d'ancrage reste sur la page, défile jusqu'à la section et Précédent revient`, async ({ page }) => {
+    await page.goto(`/${locale}/developers/api`);
+    const toc = page.getByTestId('api-docs-toc');
+    await expect(toc).toBeVisible({ timeout: 30_000 });
+    await expect(tagSection(page, 'houses').first()).toBeAttached({ timeout: 30_000 }); // reference mounted
+    // The narrative part of the page: Scalar's own hash links (#tag/...) live in the reference, outside this block.
+    expect(await doc(page).locator('a[href^="#"]').count(), 'no bare fragment link').toBe(0);
+
+    await toc.locator('a[href$="#limits"]').click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/developers/api#limits$`));
+    await expect(page.getByTestId('api-docs')).toBeVisible();
+    await expect(page.locator('#limits')).toBeInViewport();
+    await expect(page.locator('#limits')).toBeFocused(); // keyboard continues from the section
+
+    // The reference entry of the table of contents, outside the reading column.
+    await toc.locator('a[href$="#reference"]').click();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/developers/api#reference$`));
+    await expect(page.getByTestId('api-docs')).toBeVisible();
+    await expect(page.locator('#reference')).toBeInViewport();
+
+    await page.goBack();
+    await expect(page).toHaveURL(new RegExp(`/${locale}/developers/api#limits$`));
+    await expect(page.getByTestId('api-docs')).toBeVisible();
+  });
+}
+
+base('/fr/developers/api : le lien de la table des matières fonctionne à 320 px', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/fr/developers/api');
+  const link = page.getByTestId('api-docs-toc').locator('a[href$="#errors"]');
+  await expect(link).toBeVisible({ timeout: 30_000 });
+  await link.click();
+  await expect(page).toHaveURL(/\/fr\/developers\/api#errors$/);
+  await expect(page.locator('#errors')).toBeInViewport();
+});
+
 base('le contrat OpenAPI téléchargeable est un document OpenAPI 3 limité aux opérations accessibles par clé', async ({ request }) => {
   const res = await request.get('/developers/houseflow-api.openapi.json');
   expect(res.status()).toBe(200);
