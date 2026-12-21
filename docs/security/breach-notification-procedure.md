@@ -256,7 +256,7 @@ az postgres flexible-server ad-admin list \
 
 # 3. Retirer un administrateur illégitime
 az postgres flexible-server ad-admin delete \
-  --resource-group rg-houseflow-prod --server-name psql-houseflow-prod-prod --object-id <objectId>
+  --resource-group rg-houseflow-prod --server-name psql-houseflow-prod --object-id <objectId>
 
 # 4. Auditer les opérations récentes du plan de contrôle
 az monitor activity-log list --resource-group rg-houseflow-prod --offset 7d --output table
