@@ -16,7 +16,7 @@ dotnet run --project src/HouseFlow.AppHost
 |---------|-----|
 | Frontend | http://localhost:3000 |
 | API | http://localhost:5203 |
-| Swagger | http://localhost:5203/swagger |
+| Doc API | http://localhost:3000/developers/api (contrat : `specs/openapi.yaml`) |
 | Aspire Dashboard | http://localhost:15000 |
 
 **Utilisateur par défaut** (dev uniquement):

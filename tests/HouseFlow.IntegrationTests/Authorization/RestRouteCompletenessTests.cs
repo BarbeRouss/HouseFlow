@@ -39,7 +39,6 @@ public class RestRouteCompletenessTests
     [
         new("/health", "liveness probe, no data", null, "MapHealthChecks(\"/health\""),
         new("/alive", "liveness probe, no data", null, "MapHealthChecks(\"/alive\""),
-        new("OpenAPI", "generated description of the API, development only", null, "UseOpenApi(", "UseSwaggerUi("),
         new("/mcp", "MCP tools: covered by the MCP matrix (#530)", null, "MapHouseFlowMcp(", "MapMcp(OAuthResources.McpPath", "MapMcp(DocsPath"),
         new("/.well-known/oauth-protected-resource", "MCP metadata route: covered by #530", null, "MapGet(ProtectedResourceMetadataPath"),
         new("/.well-known/oauth-authorization-server + openid-configuration", "OpenIddict metadata: tested in OAuth/", null, "SetConfigurationEndpointUris(\".well-known/"),
@@ -47,7 +46,7 @@ public class RestRouteCompletenessTests
     ];
 
     private static readonly Regex NonControllerRegistration =
-        new(@"\.(Map[A-Za-z]*|UseOpenApi|UseSwaggerUi)\(", RegexOptions.Compiled);
+        new(@"\.(Map[A-Za-z]*)\(", RegexOptions.Compiled);
 
     private sealed record RouteInfo(string Method, string Path, string Source)
     {

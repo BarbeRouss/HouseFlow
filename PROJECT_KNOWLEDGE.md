@@ -1,6 +1,6 @@
 # HouseFlow - Project Knowledge Base
 
-**Last Updated**: 2026-12-21 (#575)
+**Last Updated**: 2026-12-21 (#590)
 
 This file describes the current state of the project only. History lives in Git and in the PRs; work in progress lives in
 the issues. Rules (workflow, RGPD, lessons) are in `CLAUDE.md` and `tasks/lessons.md`.
@@ -137,6 +137,10 @@ tests/  HouseFlow.UnitTests, HouseFlow.IntegrationTests (real PostgreSQL)
   `[EnumMember(Value = ...)]`, which System.Text.Json ignores; the output is rewritten to `[JsonStringEnumMemberName(...)]`
   (`PostProcessGeneratedEnums` in `src/Directory.Build.targets`, `sed -E` in the script; identical bytes,
   `GeneratedEnumSerializationTests`).
+- **No runtime OpenAPI document, no interactive API explorer** (#590): the API no longer references `NSwag.AspNetCore`; the only description
+  of the API is `specs/openapi.yaml`. To explore it locally, use the public reference `/{locale}/developers/api` of the web
+  app or the file itself. The start-up probe of the API (E2E job, `scripts/dev-api.sh wait`) is `/health`. The unit tests
+  read the contract with `NSwag.Core.Yaml` (`ApiKeySecurityContractTests`).
 - `Application/Contracts/` holds hand-written helpers next to the generated types (`ContractValidation.cs`,
   `UpdateMaintenanceRequest.Partial.cs`: the update body distinguishes an absent `intervalMonths` from `null`).
 - **Controllers** inherit the generated bases (one concrete controller per base, named without `Base`) and declare no verb or

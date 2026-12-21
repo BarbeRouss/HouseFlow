@@ -441,8 +441,8 @@ jobs:
 
       - name: Wait for services
         run: |
-          for i in $(seq 1 60); do curl -sf http://localhost:5203/swagger/index.html >/dev/null 2>&1 && break; sleep 3; done
-          if ! curl -sf http://localhost:5203/swagger/index.html >/dev/null 2>&1; then
+          for i in $(seq 1 60); do curl -sf http://localhost:5203/health >/dev/null 2>&1 && break; sleep 3; done
+          if ! curl -sf http://localhost:5203/health >/dev/null 2>&1; then
             echo "::error::API failed to start"; tail -150 /tmp/api.log; exit 1
           fi
           if ! bash scripts/dev-web.sh wait; then
