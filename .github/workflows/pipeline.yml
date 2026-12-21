@@ -564,12 +564,6 @@ jobs:
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_USE_OIDC: "true"
-      # OVH credentials read by the provider from the environment — never as a
-      # Terraform variable, which would leak them into the plan and the state.
-      OVH_ENDPOINT: ovh-eu
-      OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
-      OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
-      OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -745,13 +739,6 @@ jobs:
       # Sliding four hours: the deadline is pushed back on every deployment; a forgotten preprod
       # (cancelled run, approval never given) shuts down four hours after its last deployment.
       TTL_HOURS: "4"
-      # `environment` no longer writes to the OVH zone, but keeps the provider while the pre-#238
-      # states destroy their records (see `environment/main.tf`): it still needs
-      # its credentials.
-      OVH_ENDPOINT: ovh-eu
-      OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
-      OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
-      OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
     defaults:
       run:
         working-directory: ${{ env.TF_ROOT }}
@@ -1395,13 +1382,6 @@ jobs:
       ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
       ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       ARM_USE_OIDC: "true"
-      # `environment` no longer writes to the OVH zone, but keeps the provider
-      # while its pre-#238 state destroys its records (see
-      # `environment/main.tf`): it still needs its credentials.
-      OVH_ENDPOINT: ovh-eu
-      OVH_APPLICATION_KEY: ${{ vars.OVH_APPLICATION_KEY }}
-      OVH_APPLICATION_SECRET: ${{ secrets.OVH_APPLICATION_SECRET }}
-      OVH_CONSUMER_KEY: ${{ secrets.OVH_CONSUMER_KEY }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
