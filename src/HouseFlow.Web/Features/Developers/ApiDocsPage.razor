@@ -4,7 +4,6 @@
 @inject IHttpClientFactory HttpFactory
 @inject IJSRuntime JS
 @inject AppConfig Config
-@inject NavigationManager Nav
 @using HouseFlow.Web.Features.Legal
 @using HouseFlow.Web.Features.Settings
 
@@ -143,8 +142,6 @@
     private ApiReference? _reference;
     private bool _failed;
     private bool _scrollToHash;
-    private bool _focusHash;
-    private bool _listening;
 
     /// <summary>The permanent path of this page (#399); the single source for every in-page link.</summary>
     public static string PathFor(string locale) => $"/{locale}/developers/api";
@@ -169,8 +166,6 @@
 
     protected override async Task OnInitializedAsync()
     {
-        Nav.LocationChanged += OnLocationChanged;
-        _listening = true;
         // The first render (narrative sections) happens at the first await below: nothing waits for the file.
         try
         {
@@ -185,31 +180,11 @@
         }
     }
 
-    // Blazor scrolls to the fragment of a same-page link but leaves the focus where it was: move it to the section
-    // so that the keyboard continues from there.
-    private void OnLocationChanged(object? sender, LocationChangedEventArgs e)
-    {
-        var uri = new Uri(e.Location);
-        if (uri.Fragment.Length > 1 && string.Equals(uri.AbsolutePath, PathFor(Locale), StringComparison.Ordinal))
-        {
-            _focusHash = true;
-            InvokeAsync(StateHasChanged);
-        }
-    }
-
-    public override void Dispose()
-    {
-        if (_listening) Nav.LocationChanged -= OnLocationChanged;
-        base.Dispose();
-    }
-
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_focusHash)
-        {
-            _focusHash = false;
-            await JS.InvokeVoidAsync("hf.docs.focusHash");
-        }
+        // Blazor scrolls to the fragment of a same-page link but leaves the focus where it was (and raises no
+        // LocationChanged for it): the click is watched on the browser side and moves the focus to the section.
+        if (firstRender) await JS.InvokeVoidAsync("hf.docs.watchAnchorFocus");
         // Opened on /developers/api#op-get-houses: the browser looked for the anchor before the reference was
         // there, so scroll once it has rendered.
         if (!_scrollToHash) return;

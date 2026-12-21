@@ -736,7 +736,7 @@ accounting retention (`docs/gdpr/README.md` § 7).
 ## Recent Changes (2026-12-21) — Liens d'ancrage de la documentation de l'API (#556)
 
 - Cause : `index.html` déclare `<base href="/">`, donc `href="#limits"` se résolvait en `/#limits` (racine du site) et le routeur quittait la page. Les liens d'ancrage portent désormais le chemin de la page (`ApiDocsPage.PathFor(locale)` + `#id`), Blazor traite alors un changement de fragment sur la même page (entrée d'historique, défilement, Précédent cohérent).
-- `ApiDocsPage` : table des matières, tags ; `ApiOperationView` : titre d'opération ; `scroll-mt-20` sur les `h2` à ancre ; focus déplacé sur la section (`hf.docs.focusHash`, `LocationChanged`) ; défilement fluide limité à la page (`html:has(.hf-smooth-anchors)`, désactivé avec `prefers-reduced-motion`).
+- `ApiDocsPage` : table des matières, tags ; `ApiOperationView` : titre d'opération ; `scroll-mt-20` sur les `h2` à ancre ; focus déplacé sur la section (`hf.docs.focusHash`, déclenché par un écouteur de clic `hf.docs.watchAnchorFocus` : Blazor ne lève pas `LocationChanged` pour un fragment de la même page) ; défilement fluide limité à la page (`html:has(.hf-smooth-anchors)`, désactivé avec `prefers-reduced-motion`).
 - Garde-fou : test unitaire `PageAnchorLinksTests` (aucun `href="#…"` dans les `.razor`) et E2E `api-docs-page.spec.ts` (clic, URL, viewport, focus, Précédent, 320 px). Frontend seul, contrat OpenAPI inchangé.
 
 ## Recent Changes (2026-12-21) — Périmètre maison du front sur le client généré, `Dtos.cs` supprimé (#554, 5/5 de #549)

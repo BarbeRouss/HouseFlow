@@ -384,6 +384,24 @@
             if (!target) return;
             if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
             target.focus({ preventScroll: true });
+        },
+        // Blazor raises no LocationChanged for a same-page fragment: watch the click itself. Blazor pushes the
+        // history entry during the click, so wait (briefly) for the location to carry the link's fragment.
+        watchAnchorFocus: function () {
+            if (window.hf.docs._watching) return;
+            window.hf.docs._watching = true;
+            document.addEventListener('click', function (e) {
+                const link = e.target instanceof Element ? e.target.closest('[data-testid="api-docs"] a[href*="#"]') : null;
+                if (!link) return;
+                const url = new URL(link.href, document.baseURI);
+                if (!url.hash || url.pathname !== location.pathname) return;
+                let tries = 0;
+                const wait = function () {
+                    if (location.hash === url.hash) { window.hf.docs.focusHash(); return; }
+                    if (++tries < 20) setTimeout(wait, 25);
+                };
+                setTimeout(wait, 0);
+            });
         }
     };
 
