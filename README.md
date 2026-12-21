@@ -1,6 +1,6 @@
 # HouseFlow
 
-Application de suivi de maintenance pour la maison. Backend .NET 11 + Frontend Blazor WebAssembly (Blazor Blueprint), orchestré par Aspire.
+Application de suivi de maintenance pour la maison. Backend .NET 11 + Frontend Blazor WebAssembly (UI Tailwind sur mesure, icônes Lucide de Blazor Blueprint), orchestré par Aspire.
 
 ## Quick Start
 

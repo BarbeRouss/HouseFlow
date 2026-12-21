@@ -133,13 +133,9 @@ Une maison partagée constitue aussi l'historique des autres membres : la détru
 
 > **Le registre des traitements doit être mis à jour à chaque nouveau traitement, à chaque nouvelle catégorie de données et à chaque nouveau sous-traitant — *avant* la mise en production.**
 
-Une fonctionnalité manipulant des données personnelles n'est **pas terminée** tant que les cinq points suivants ne sont pas satisfaits. Ce bloc constitue la **definition of done** de ces fonctionnalités.
-
-- [ ] La fiche concernée du [registre des traitements](./processing-register.md) est créée ou mise à jour.
-- [ ] La **date de dernière mise à jour** et la **version** de l'en-tête du registre sont incrémentées.
-- [ ] La [politique de conservation](./data-retention-policy.md) est alignée, et la purge correspondante est **implémentée et testée**.
-- [ ] La **politique de confidentialité** publiée (`/{fr,en}/privacy`) est mise à jour et sa version incrémentée si l'information des personnes est affectée.
-- [ ] Si la base retenue est l'**intérêt légitime**, une section est ajoutée au [LIA](./legitimate-interest-assessment.md) ; si un **sous-traitant** est ajouté, sa fiche est créée dans [subprocessors.md](./subprocessors.md) et son DPA archivé.
+Une fonctionnalité manipulant des données personnelles n'est **pas terminée** tant que la
+[definition of done du registre](./processing-register.md#definition-of-done-dune-fonctionnalité-touchant-des-données-personnelles)
+(cinq points, seule version tenue à jour) n'est pas satisfaite.
 
 ### 6.2 Événements déclencheurs
 
