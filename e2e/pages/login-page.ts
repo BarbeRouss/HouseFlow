@@ -5,7 +5,6 @@ export class LoginPage {
   readonly emailInput: Locator;
   readonly passwordInput: Locator;
   readonly loginButton: Locator;
-  readonly registerLink: Locator;
   readonly errorMessage: Locator;
 
   constructor(page: Page) {
@@ -13,7 +12,6 @@ export class LoginPage {
     this.emailInput = page.getByPlaceholder('you@example.com');
     this.passwordInput = page.getByPlaceholder('••••••••');
     this.loginButton = page.getByRole('button', { name: /sign in|se connecter/i });
-    this.registerLink = page.getByRole('link', { name: /créer un compte|create an account/i });
     this.errorMessage = page.getByTestId('login-error');
   }
 
@@ -32,11 +30,6 @@ export class LoginPage {
     await expect(this.passwordInput).toHaveValue(password);
 
     await this.loginButton.click();
-  }
-
-  async expectLoginSuccess() {
-    // NEW FLOW: Users with one house are auto-redirected to house details, not dashboard
-    await expect(this.page).toHaveURL(/\/fr\/(dashboard|houses\/[a-f0-9-]+)$/);
   }
 
   async expectLoginError() {

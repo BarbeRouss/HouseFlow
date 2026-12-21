@@ -34,12 +34,6 @@ public sealed class ApiException : Exception
     public bool IsForbidden => StatusCode == 403;
     /// <summary>404 or 403 — the UI shows P13.</summary>
     public bool IsNotFoundOrForbidden => IsNotFound || IsForbidden;
-
-    /// <summary>
-    /// 429: a rate limit (<see cref="ApiErrorCodes.RateLimited"/>) or a quota such as the export's.
-    /// Transient — never a reason to drop the session.
-    /// </summary>
-    public bool IsTooManyRequests => StatusCode == 429;
 }
 
 /// <summary>Machine codes of <see cref="ApiException.Code"/> (mirror of the backend's ErrorCodes).</summary>

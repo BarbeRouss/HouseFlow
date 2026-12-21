@@ -104,6 +104,6 @@
         _scrollToHash = false;
         var hash = await JS.InvokeAsync<string>("hf.sections.hash");
         if (Array.IndexOf(SectionIds, hash) >= 0)
-            await JS.InvokeAsync<bool>("hf.sections.scrollTo", hash, false);
+            await JS.InvokeAsync<bool>("hf.sections.scrollTo", hash);
     }
 }

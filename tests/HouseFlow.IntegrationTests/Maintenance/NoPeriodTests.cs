@@ -59,8 +59,6 @@ public class NoPeriodTests
         return (await response.Content.ReadAsJsonAsync<MaintenanceDto>())!.Id;
     }
 
-    private static string TodayText => DateTime.UtcNow.ToString("yyyy-MM-dd");
-
     #region Create
 
     [Fact]

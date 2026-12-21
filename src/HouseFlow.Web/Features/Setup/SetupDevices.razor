@@ -298,7 +298,7 @@
         _preview?.Update(_rows.Select(RequestOf).OfType<MaintenancePreviewItem>().ToList());
         if (!_scrollToSchedule) return;
         _scrollToSchedule = false;
-        await JS.InvokeAsync<bool>("hf.sections.scrollTo", "setup-schedule", false);
+        await JS.InvokeAsync<bool>("hf.sections.scrollTo", "setup-schedule");
     }
 
     private async Task LoadAsync()
