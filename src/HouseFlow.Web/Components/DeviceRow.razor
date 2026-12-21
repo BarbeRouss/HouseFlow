@@ -37,10 +37,7 @@
         @* Neutral states the API sends: « À renseigner », « Sans période », « Aucun entretien » (nothing due, nothing overdue). *@
         <span class="whitespace-nowrap text-[13px] text-muted-foreground max-sm:hidden" data-testid="device-row-no-status">@T(StatusRules.LabelKey(neutral))</span>
     }
-    @if (ShowChevron)
-    {
-        <LucideIcon Name="chevron-right" Size="18" Class="shrink-0 text-muted-foreground" />
-    }
+    <LucideIcon Name="chevron-right" Size="18" Class="shrink-0 text-muted-foreground" />
 </div>
 
 @code {
@@ -48,8 +45,6 @@
 
     /// <summary>Default /{locale}/devices/{id} (P10).</summary>
     [Parameter] public string? Href { get; set; }
-
-    [Parameter] public bool ShowChevron { get; set; } = true;
 
     private DueStatus? Status => StatusRules.FromApi(Device.Status);
 

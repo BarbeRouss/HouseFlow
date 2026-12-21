@@ -5,14 +5,10 @@
         <Skeleton Width="60%" Height="32px" Class="rounded-lg" />
         <Skeleton Width="35%" Height="14px" />
     </div>
-    @if (ShowRing)
-    {
-        <Skeleton Circle="true" Width="@($"{RingSize}px")" Height="@($"{RingSize}px")" Class="shrink-0" />
-    }
+    <Skeleton Circle="true" Width="@($"{RingSize}px")" Height="@($"{RingSize}px")" Class="shrink-0" />
 </div>
 
 @code {
-    [Parameter] public bool ShowRing { get; set; } = true;
     [Parameter] public int RingSize { get; set; } = 64;
     [Parameter] public string? Class { get; set; }
 }

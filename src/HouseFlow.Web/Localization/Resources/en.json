@@ -139,10 +139,7 @@
     "house": "House",
     "types": {
       "chaudiereFioul": "Oil boiler",
-      "climatisation": "Air conditioning",
-      "toiture": "Roof",
-      "alarme": "Alarm",
-      "pompeHydrophore": "Water pressure pump"
+      "toiture": "Roof"
     },
     "add": "Add a device",
     "empty": "No devices",
@@ -180,9 +177,7 @@
     "fixedEvery": "Every {count} months, starting {month} {day}",
     "fixedEveryFrom": "{period}, starting {month} {day}, {year}"
   },
-  "header": {
-    "home": "Home"
-  },
+  "header": {},
   "settings": {
     "menuLabel": "Account sections",
     "preferencesTitle": "Preferences",
@@ -218,7 +213,6 @@
     "exportRateLimited": "An export was already produced less than an hour ago (one export per hour, whatever the format). Please try again later.",
     "privacyPolicyLink": "Read the privacy policy",
     "deleteTitle": "Delete my account",
-    "dangerZone": "Danger zone",
     "deleteDescription": "Deleting your account is immediate and irreversible (right to erasure, GDPR art. 17).",
     "deleteConsequence1": "Your profile, your preferences and your sessions are permanently deleted.",
     "deleteConsequence2": "Houses you own are deleted along with their devices and intervention history, unless a collaborator can take over ownership — in that case they are transferred to them.",
@@ -236,7 +230,6 @@
   },
   "apiKeys": {
     "title": "API keys",
-    "description": "Create API keys to integrate HouseFlow with external systems like Home Assistant.",
     "create": "Create API key",
     "name": "Key name",
     "namePlaceholder": "e.g., Home Assistant",
@@ -508,7 +501,6 @@
     "message": "We have updated our Terms of Service (version {version}). Please review and accept them; until you do, the version you accepted remains the one that applies to you:",
     "privacyInfo": "By continuing to use HouseFlow, you acknowledge that you have read the new version of our",
     "termsLink": "Terms of Service",
-    "and": "and",
     "privacyLink": "Privacy Policy",
     "accept": "I accept the Terms of Service",
     "error": "We could not record your acceptance. Please try again."
@@ -618,7 +610,6 @@
     "dateTooOld": "The date can't be before 1900"
   },
   "recordModal": {
-    "title": "{type} · {device}",
     "date": "Date",
     "provider": "Provider",
     "optional": "· optional",
@@ -766,7 +757,6 @@
     "linkHint": "No email is sent: share this link yourself. It expires in 7 days.",
     "inviteLabel": "Invite someone",
     "emailPlaceholder": "email@example.com",
-    "emailLabel": "Invitee's email",
     "roleLabel": "Role",
     "roleOf": "Role of {name}",
     "permissionsOf": "Rights of {name}",
@@ -776,7 +766,6 @@
     "invitationCreated": "Invitation created for {email}",
     "invitationRenewed": "New link created for {email}",
     "invitationCancelled": "Invitation cancelled",
-    "removeAria": "Remove {name}",
     "removeTitle": "Remove {name}?",
     "removeMessage": "{name} will no longer have access to this house.",
     "removeConfirm": "Remove",
