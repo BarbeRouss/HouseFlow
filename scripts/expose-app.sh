@@ -6,7 +6,7 @@
 #   bash scripts/expose-app.sh [worktree-name]   # default: blazormig
 #
 #   Web : http://localhost:3000
-#   API : http://localhost:5203  (Swagger: http://localhost:5203/swagger)
+#   API : http://localhost:5203  (contract: specs/openapi.yaml, public doc: /developers/api on the web app)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -33,4 +33,4 @@ echo "Building CSS and starting the API + frontend inside the container..."
 echo ""
 echo "Ready. From the Windows host, open:"
 echo "  Web    : http://localhost:3000"
-echo "  API    : http://localhost:5203/swagger"
+echo "  API    : http://localhost:5203  (health: /health; contract: specs/openapi.yaml; doc: http://localhost:3000/developers/api)"
