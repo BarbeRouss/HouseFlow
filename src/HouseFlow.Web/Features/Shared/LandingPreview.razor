@@ -110,7 +110,7 @@
     /// <summary>Locale shown in the fake address bar.</summary>
     [Parameter] public string Prefix { get; set; } = "fr";
 
-    private HouseFlow.Web.Api.Dashboard _demo = default!;
+    private HouseFlow.Web.Api.Generated.Dashboard _demo = default!;
     private List<MaintenanceRowItem> _rows = new();
 
     // Rebuilt on every render so a language switch re-labels the demo (names come from T()).

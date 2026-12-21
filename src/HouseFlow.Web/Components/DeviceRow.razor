@@ -9,7 +9,7 @@
   name, stretched over the row (::after overlay).
 *@
 <div class="hf-row relative min-h-12 transition-colors hover:bg-accent" data-testid="device-row" data-device-id="@Device.Id"
-     data-status="@Device.Status">
+     data-status="@Device.Status.Wire()">
     <DeviceTile Type="@Device.Type" Size="46" />
     <div class="flex min-w-0 flex-1 flex-col">
         <a href="@(Href ?? $"/{Locale}/devices/{Device.Id}")" data-testid="device-row-link"

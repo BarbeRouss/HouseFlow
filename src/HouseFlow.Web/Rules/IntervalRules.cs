@@ -1,3 +1,4 @@
+using HouseFlow.Web.Api.Generated;
 using HouseFlow.Web.Api;
 
 namespace HouseFlow.Web.Rules;
@@ -23,7 +24,7 @@ public static class IntervalRules
     /// </summary>
     public static bool AsksDayOnly(int? intervalMonths) => intervalMonths == 1;
 
-    public static bool IsFixedDate(string? scheduleMode) => scheduleMode == ScheduleModes.FixedDate;
+    public static bool IsFixedDate(ScheduleMode scheduleMode) => scheduleMode == ScheduleMode.FixedDate;
 
     /// <summary>Earliest reference date of the « À date fixe » picker: the API takes an anchor year from 2000.</summary>
     public static readonly DateOnly MinAnchorDate = new(2000, 1, 1);

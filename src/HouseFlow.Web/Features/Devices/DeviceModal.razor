@@ -61,13 +61,13 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>House of the new device (creation).</summary>
-    [Parameter] public string? HouseId { get; set; }
+    [Parameter] public Guid? HouseId { get; set; }
 
     /// <summary>Device to edit; null = creation.</summary>
     [Parameter] public DeviceDetail? Device { get; set; }
 
     /// <summary>After a successful create / update, with the device id.</summary>
-    [Parameter] public EventCallback<string> OnSaved { get; set; }
+    [Parameter] public EventCallback<Guid> OnSaved { get; set; }
 
     private bool IsEdit => Device is not null;
 
@@ -101,7 +101,7 @@
             _nameEdited = true;
             _brand = d.Brand ?? "";
             _model = d.Model ?? "";
-            _installDate = DateFormatter.ParseDate(d.InstallDate);
+            _installDate = d.InstallDate;
         }
         else
         {
@@ -150,24 +150,30 @@
         _error = null;
         try
         {
-            var request = new CreateDeviceRequest
-            {
-                Name = _name.Trim(),
-                Type = _type!,
-                Brand = NullIfBlank(_brand),
-                Model = NullIfBlank(_model),
-                InstallDate = _installDate?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
-            };
-            string id;
+            Guid id;
             if (Device is { } device)
             {
                 // PUT replaces brand / model / installation date: an emptied field is cleared.
-                await Api.UpdateDeviceAsync(device.Id, request);
+                await Api.UpdateDeviceAsync(device.Id, new UpdateDeviceRequest
+                {
+                    Name = _name.Trim(),
+                    Type = _type!,
+                    Brand = NullIfBlank(_brand),
+                    Model = NullIfBlank(_model),
+                    InstallDate = _installDate,
+                });
                 id = device.Id;
             }
             else
             {
-                var created = await Api.CreateDeviceAsync(HouseId!, request);
+                var created = await Api.CreateDeviceAsync(HouseId!.Value, new CreateDeviceRequest
+                {
+                    Name = _name.Trim(),
+                    Type = _type!,
+                    Brand = NullIfBlank(_brand),
+                    Model = NullIfBlank(_model),
+                    InstallDate = _installDate,
+                });
                 id = created.Id;
             }
             await OnSaved.InvokeAsync(id);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using HouseFlow.Web.Api;
+using HouseFlow.Web.Api.Generated;
 using HouseFlow.Web.Rules;
 
 namespace HouseFlow.Web.Components;

@@ -1,5 +1,6 @@
 using FluentAssertions;
 using HouseFlow.Web.Api;
+using HouseFlow.Web.Api.Generated;
 using HouseFlow.Web.Components;
 
 namespace HouseFlow.UnitTests.Web;
@@ -33,7 +34,7 @@ public class DuePreviewTests
 
     private static MaintenancePreviewItem Item(int months) => new() { IntervalMonths = months };
 
-    private static MaintenancePreviewResult Result(int months) => new() { NextDueDate = $"2027-{months:00}-01", Status = "up_to_date" };
+    private static MaintenancePreviewResult Result(int months) => new() { NextDueDate = new DateOnly(2027, months, 1), Status = MaintenancePreviewResultStatus.Up_to_date };
 
     private static async Task WaitAsync(Func<bool> condition)
     {
@@ -51,8 +52,8 @@ public class DuePreviewTests
 
         preview.Loading.Should().BeTrue();
         await WaitAsync(() => !preview.Loading);
-        preview.First!.NextDueDate.Should().Be("2027-06-01");
-        preview.Find(Item(12))!.NextDueDate.Should().Be("2027-12-01");
+        preview.First!.NextDueDate.Should().Be(new DateOnly(2027, 6, 1));
+        preview.Find(Item(12))!.NextDueDate.Should().Be(new DateOnly(2027, 12, 1));
         preview.Find(Item(3)).Should().BeNull();
         probe.Calls.Should().Be(1); // one call for the whole list
     }
@@ -87,7 +88,7 @@ public class DuePreviewTests
 
         probe.Calls.Should().Be(1);
         probe.Requests.Single().Single().IntervalMonths.Should().Be(6);
-        preview.First!.NextDueDate.Should().Be("2027-06-01");
+        preview.First!.NextDueDate.Should().Be(new DateOnly(2027, 6, 1));
     }
 
     [Fact]
@@ -108,10 +109,10 @@ public class DuePreviewTests
         await WaitAsync(() => probe.Calls == 2);
 
         preview.Loading.Should().BeTrue();
-        preview.First!.NextDueDate.Should().Be("2027-06-01"); // the previous value, not blank
+        preview.First!.NextDueDate.Should().Be(new DateOnly(2027, 6, 1)); // the previous value, not blank
         gate.SetResult();
         await WaitAsync(() => !preview.Loading);
-        preview.First!.NextDueDate.Should().Be("2027-12-01");
+        preview.First!.NextDueDate.Should().Be(new DateOnly(2027, 12, 1));
     }
 
     [Fact]
@@ -131,7 +132,7 @@ public class DuePreviewTests
         slow.SetResult(new List<MaintenancePreviewResult> { Result(6) }); // late answer of the superseded request
         await Task.Delay(Debounce * 3);
 
-        preview.First!.NextDueDate.Should().Be("2027-12-01");
+        preview.First!.NextDueDate.Should().Be(new DateOnly(2027, 12, 1));
     }
 
     [Theory]

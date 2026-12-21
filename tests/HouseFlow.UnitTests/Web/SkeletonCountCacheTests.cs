@@ -9,6 +9,9 @@ namespace HouseFlow.UnitTests.Web;
 /// </summary>
 public class SkeletonCountCacheTests
 {
+    private static readonly Guid A = new("00000000-0000-0000-0000-00000000000a");
+    private static readonly Guid B = new("00000000-0000-0000-0000-00000000000b");
+
     [Fact]
     public void Unknown_list_shows_the_default_three_rows()
         => new SkeletonCountCache().Get("house:1:devices").Should().Be(SkeletonCountCache.DefaultCount).And.Be(3);
@@ -38,13 +41,13 @@ public class SkeletonCountCacheTests
     public void The_last_load_wins_and_lists_are_independent()
     {
         var cache = new SkeletonCountCache();
-        cache.Set(SkeletonCountCache.Keys.HouseDevices("a"), 5);
-        cache.Set(SkeletonCountCache.Keys.HouseDevices("a"), 2);
-        cache.Set(SkeletonCountCache.Keys.HouseDevices("b"), 4);
+        cache.Set(SkeletonCountCache.Keys.HouseDevices(A), 5);
+        cache.Set(SkeletonCountCache.Keys.HouseDevices(A), 2);
+        cache.Set(SkeletonCountCache.Keys.HouseDevices(B), 4);
 
-        cache.Get(SkeletonCountCache.Keys.HouseDevices("a")).Should().Be(2);
-        cache.Get(SkeletonCountCache.Keys.HouseDevices("b")).Should().Be(4);
-        cache.Get(SkeletonCountCache.Keys.DeviceTypes("a")).Should().Be(3);
+        cache.Get(SkeletonCountCache.Keys.HouseDevices(A)).Should().Be(2);
+        cache.Get(SkeletonCountCache.Keys.HouseDevices(B)).Should().Be(4);
+        cache.Get(SkeletonCountCache.Keys.DeviceTypes(A)).Should().Be(3);
     }
 
     [Fact]
