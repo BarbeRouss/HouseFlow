@@ -1,6 +1,6 @@
 # HouseFlow - Project Knowledge Base
 
-**Last Updated**: 2026-12-21 (#575)
+**Last Updated**: 2026-12-21 (#557)
 
 This file describes the current state of the project only. History lives in Git and in the PRs; work in progress lives in
 the issues. Rules (workflow, RGPD, lessons) are in `CLAUDE.md` and `tasks/lessons.md`.
@@ -171,8 +171,8 @@ tests/  HouseFlow.UnitTests, HouseFlow.IntegrationTests (real PostgreSQL)
   PKCE) in `OAuthConnectController`; consent screens `Features/OAuth/`; scopes `houses:read` / `houses:write` (+
   `offline_access`) registered in code; settings in the `OAuth` section of `appsettings.json`. Public documentation pages:
   `/{locale}/developers/api` (generated from the contract by `tools/HouseFlow.ApiDocs`) and `/{locale}/developers/claude`;
-  **trial (#557, draft PR, do not merge without BarbeRouss's go)**: the operation reference of the API page is drawn by
-  self-hosted Scalar API Reference (`@scalar/api-reference`, exact version in `package.json`, bundle copied to
+  the operation reference of the API page is drawn by
+  self-hosted Scalar API Reference (#557, `@scalar/api-reference`, exact version in `package.json`, bundle copied to
   `wwwroot/lib/scalar` by `scripts/copy-scalar.mjs` / MSBuild `CopyScalarBundle`, interop `wwwroot/js/api-reference.js`,
   no CDN, no outgoing call); narrative sections stay; `api-reference.json` is kept for the doc MCP server (`ApiDocsCatalog`);
   submission kit: `docs/connectors/claude-directory.md`.
