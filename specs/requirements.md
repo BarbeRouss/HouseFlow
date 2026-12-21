@@ -22,7 +22,7 @@ i18n et les `data-testid` gardent leurs noms. Les pages légales suivent le mêm
 
 **House Flow** est une application web permettant de suivre l'entretien de ses maisons et équipements.
 
-**Domaine cible** : `flow.house`
+**Domaine** : `houseflow.cloud` (frontend `www.houseflow.cloud`, API `api.houseflow.cloud`)
 
 ---
 
@@ -47,8 +47,8 @@ i18n et les `data-testid` gardent leurs noms. Les pages légales suivent le mêm
 |--------|---------|
 | **Maison** | Créer, modifier, supprimer (illimitées) ; chaque maison a une couleur |
 | **Appareil** | Créer, modifier, supprimer par maison |
-| **Type d'entretien** | Définir les entretiens récurrents par appareil |
-| **Instance d'entretien** | Enregistrer les interventions réalisées |
+| **Entretien** | Définir les entretiens récurrents par appareil |
+| **Intervention** | Enregistrer les interventions réalisées d'un entretien |
 
 ### Modèle de données
 
@@ -98,7 +98,7 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
 - Les fréquences de l'interface (1 mois, 3 mois, 6 mois, 1 an, 2 ans, Autre, Aucune) ne sont qu'une **présentation** de ce nombre,
   calculée côté interface : 1, 3, 6, 12 et 24 ont leur libellé, tout autre nombre s'affiche « Autre : n mois » (ou « n ans » s'il est
   un multiple de 12).
-- Dans le formulaire d'un type d'entretien, la **Fréquence** est choisie d'abord, sur **une seule ligne** (contrôle
+- Dans le formulaire d'un entretien, la **Fréquence** est choisie d'abord, sur **une seule ligne** (contrôle
   segmenté de sept choix, libellés courts, sans retour à la ligne ni troncature dès 320 px) : 1 mois, 3 mois, 6 mois,
   1 an (défaut), 2 ans, Autre, Aucune (« Sans période »). Le **mode de planification** s'affiche dessous. À l'édition,
   une durée de 1, 3, 6, 12 ou 24 mois rouvre le préréglage correspondant ; toute autre durée rouvre « Autre » avec le
@@ -117,7 +117,7 @@ Chaque type a sa teinte et son icône, reprises partout où l'appareil apparaît
 
 ### Mode de planification (échéance)
 
-Deux modes, au choix pour chaque type d'entretien dont la fréquence est 1 mois, 3 mois, 6 mois, 1 an, 2 ans ou Autre
+Deux modes, au choix pour chaque entretien dont la fréquence est 1 mois, 3 mois, 6 mois, 1 an, 2 ans ou Autre
 (en mois ou en ans ; seule « Sans période » n'a pas de planification) :
 
 - **Après la dernière fois** (défaut) : échéance = date de la dernière intervention + période. Faire l'entretien
@@ -211,9 +211,11 @@ un statut neutre (« pas de statut connu »), jamais « À jour ». Ces entretie
 
 ### Sécurité
 
-- Mot de passe : 8+ caractères, majuscule, minuscule, chiffre, caractère spécial
-- Token JWT stocké en localStorage (persistance après refresh)
-- Refresh token en cookie HttpOnly
+- Mot de passe : 8 à 72 caractères (72 octets UTF-8 au plus), majuscule, minuscule, chiffre, caractère spécial
+- Token JWT d'accès conservé en mémoire seulement (aucun secret dans le stockage du navigateur ; seul un indicateur de session
+  `houseflow_session` est gardé en localStorage pour savoir s'il faut tenter un refresh au démarrage)
+- Refresh token en cookie HttpOnly : la session survit au rechargement ; avec « Se souvenir de moi » le cookie dure 365 jours, sinon
+  c'est un cookie de session
 
 ### UX
 
@@ -262,15 +264,15 @@ implémentation et de ses tests. Elle n'est pas recopiée ici.
 locataire — et seulement un locataire ; tout le reste de la gestion des membres (inviter un
 collaborateur, changer un rôle, retirer un membre) reste réservé au propriétaire.
 
-**Locataire configurable** : par défaut, un locataire peut logger un entretien. Le propriétaire
-peut l'en priver (`canLogInterventions`).
+**Locataire configurable** : par défaut, un locataire peut enregistrer une intervention (`canLogInterventions`, que le
+propriétaire peut retirer) et ne voit pas les coûts ni les prestataires (`canViewCosts`, que le propriétaire peut accorder).
 
 ### Modèle de données
 
 ```
 User
  └── House (propriétaire = User.Id)
-      ├── HouseMember (userId, houseId, role, canLogInterventions)
+      ├── HouseMember (userId, houseId, role, canLogInterventions, canViewCosts)
       │    role: Owner | CollaboratorRW | CollaboratorRO | Tenant
       └── Invitation (houseId, email, role, token, expiresAt, createdByUserId, status)
            status: Pending | Accepted | Expired | Revoked | Declined
@@ -278,7 +280,7 @@ User
 
 - `HouseMember` : table de jointure entre User et House, avec le rôle
 - Le propriétaire a toujours un enregistrement HouseMember avec role=Owner
-- `canLogInterventions` : booléen, uniquement pertinent pour les locataires (permet de restreindre)
+- `canLogInterventions`, `canViewCosts` : booléens, uniquement pertinents pour les locataires (le premier vaut vrai par défaut, le second faux)
 - `Invitation` : contient un token unique (UUID) utilisé dans le lien d'invitation
 
 ### Interface

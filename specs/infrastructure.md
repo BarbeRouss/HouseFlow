@@ -18,10 +18,9 @@ ci-dessous. Il n'existe pas d'environnement Azure par PR.
    peut s'appliquer d'abord sur la preprod (#350, à la demande), jamais sur celui qui porte la production faute
    d'autre cible.
 2. **La production n'est pas un cas particulier du code.** C'est l'instance de la racine
-   Terraform dont l'échéance (`expires_at`) est vide : le verrou du resource group et le réplica d'API
-   maintenu s'en déduisent. La racine sait encore décrire une instance à échéance (tag `ttl`, pas de verrou,
-   scale-to-zero, job `dbtools restore`) ; aucune instance, aucun workflow ne s'en sert aujourd'hui, et la
-   preprod (#350) le reprendra.
+   Terraform dont l'échéance (`expires_at`) est vide : le verrou de la base et le réplica d'API
+   maintenu s'en déduisent. Une instance à échéance (la preprod, #350) porte un tag `ttl`, pas de verrou,
+   scale-to-zero et un job `dbtools restore`.
 3. **Ce qui reste partagé n'est ni du compute ni de la donnée** : le certificat wildcard (Let's
    Encrypt plafonne les certificats identiques à 5 par semaine, donc un environnement ne
    peut pas émettre le sien), la zone DNS, le storage des states.
@@ -35,14 +34,14 @@ ci-dessous. Il n'existe pas d'environnement Azure par PR.
  PRODUCTION (permanente)              PREPROD (depuis main, #350)
  ──────────────────────────           ────────────────────────────────────────
  rg-houseflow-prod                    rg-houseflow-preprod : même forme, même région
-   vnet-prod                          et mêmes SKU (défauts de variables.tf), sans
+   vnet-houseflow-prod                et mêmes SKU (défauts de variables.tf), sans
    psql-houseflow-prod                 bastion, mode démo, tags ttl (4 h) et owner-run
-   cae-prod · log-prod
-   id-prod · ca-bastion-prod
+   cae-houseflow-prod · log-houseflow-prod
+   id-houseflow-prod · ca-bastion-prod
    ca-api-prod · swa-prod
    houseflow_prod
-   www · api
-   🔒 lock, aucun tag ttl
+   www · api · apex (308 vers www)
+   lock sur la base, aucun tag ttl
 
             ┌── PARTAGÉ — ni compute ni donnée ─────────────────┐
             │  kv-houseflow   certificat *.houseflow.cloud      │
@@ -61,15 +60,16 @@ Chaque environnement a son propre VNet et aucun peering n'existe entre eux : deu
 peuvent donc porter le même plan d'adressage (`10.0.0.0/16`, `snet-db` en `/28`, `snet-cae` en
 `/23`) sans se gêner, et il n'y a pas de registre de plages à tenir.
 
-Une seule instance est déployée aujourd'hui :
+Deux instances sont décrites :
 
-| instance | échéance | lock | bastion | charge API | hôtes DNS |
+| instance | échéance | lock (base) | bastion | charge API | hôtes DNS |
 |---|---|---|---|---|---|
-| `prod` | ∅ (permanente) | ✓ | ✓ | 1 réplica minimum | `www`, `api` |
+| `prod` | ∅ (permanente) | oui | oui | 1 réplica minimum | `www`, `api`, apex |
+| `preprod` (à la demande) | 4 h glissantes | non | non | scale-to-zero | `preprod`, `api-preprod` |
 
 Les colonnes « lock » et « charge API » ne sont pas des réglages : elles se déduisent de
-l'échéance (`main.tf`, locals). En faire des variables rendrait représentable l'environnement
-à échéance **et** verrouillé, c'est-à-dire un resource group promis à une destruction qu'il ne peut
+l'échéance (`environment/main.tf`, locals). En faire des variables rendrait représentable l'environnement
+à échéance **et** verrouillé, c'est-à-dire une base promise à une destruction qu'elle ne peut
 pas subir. Un état qu'on ne peut pas écrire est un état qu'on ne peut pas atteindre par erreur.
 
 De même, l'émetteur OAuth et la ressource MCP (`OAuth__Issuer`, `OAuth__Resources__0`, local `oauth_env` dans
@@ -77,14 +77,14 @@ De même, l'émetteur OAuth et la ressource MCP (`OAuth__Issuer`, `OAuth__Resour
 `https://<api_host>.<zone>/mcp` en prod, absents d'une instance non permanente.
 
 Les jeux de variables sont versionnés dans `infrastructure/terraform/environment/instances/`
-(aujourd'hui `prod.tfvars`) : ils décrivent des environnements, pas des secrets, et sans eux la
+(`prod.tfvars`, `preprod.tfvars`) : ils décrivent des environnements, pas des secrets, et sans eux la
 production ne serait pas reproductible.
 
 ## Souscriptions
 
-La production et les environnements non permanents (la preprod, #350 ; la souscription
-« jetable » existe et héberge déjà le storage de states et l'identité de lecture des dumps) vivent
-dans des souscriptions distinctes. C'est une frontière qu'aucun tag mal posé ni aucun bug de filtre
+La production et les environnements non permanents (la preprod, #350) vivent
+dans des souscriptions distinctes ; la souscription « jetable » héberge aussi son storage de states et
+l'identité de lecture des dumps. C'est une frontière qu'aucun tag mal posé ni aucun bug de filtre
 ne peut franchir : le service principal de la souscription jetable n'a aucun rôle dans la souscription
 de production.
 
@@ -146,22 +146,22 @@ caractères, minuscules, chiffres et tirets.
 
 Un environnement non permanent démarre avec une copie **pseudonymisée** de la prod de la nuit : c'est
 ce qui fait valider les migrations de la branche sur des données réalistes. La donnée personnelle ne
-quitte jamais la production en clair. Aujourd'hui, ce dump est consommé par les **previews du
-homelab** (`preview.yml`, lecture OIDC avec `id-houseflow-dumps-reader`) ; la preprod (#350) le
-restaure aussi à sa création (`job-dbtools-restore`).
+quitte jamais la production en clair. Ce dump est consommé par les **previews du
+homelab** et par le staging (`preview.yml`, `staging.yml`, lecture OIDC avec `id-houseflow-dumps-reader`) ; la preprod
+(#350) le restaure aussi à sa création (`job-dbtools-restore`).
 
 ```
 prod     job-dbtools-dump      cron 02:00 UTC
          pg_dump → base de travail → pseudonymisation → vérification → db-dumps/latest.dump
-homelab  preview.sh up         lit latest.dump (OIDC) → base de la preview → migrations de la branche
+homelab  preview.sh up         lit latest.dump (OIDC) → base de la preview ou du staging → migrations de la branche
+preprod  job-dbtools-restore   lit latest.dump à la création → migrations de main
 ```
 
 - **Pseudonymisation dans la production, avant publication.** Tous les comptes sont remplacés sauf
   une allow-list (`preserved_emails`, `instances/prod.tfvars`) ; un contrôle bloque la publication
   au moindre écart. Détail et procédures : `dbtools/README.md`.
-- **Un seul job par instance Azure, déduit de la permanence** : `dump` sur la prod ; la racine
-  Terraform sait aussi décrire un job `restore` pour une instance non permanente (la preprod, #350). Comme le
-  verrou, ce n'est pas une variable.
+- **Un seul job par instance Azure, déduit de la permanence** : `dump` sur la prod, `restore` sur une instance non
+  permanente (la preprod, #350). Comme le verrou, ce n'est pas une variable.
 - **Les droits viennent de la souscription**, pas du code : `id-houseflow-dumps-writer` ne peut écrire que
   côté production ; `id-houseflow-dumps-reader` ne peut que lire. Nul ne peut substituer le dump ni
   lire la base de prod.
@@ -196,21 +196,25 @@ certificat par environnement et impose le Key Vault partagé.
 
 Chaque environnement pose ses propres enregistrements : il n'y a pas de stack DNS centrale qui
 devrait connaître à l'avance tous les hôtes. (Les previews du homelab n'y écrivent pas : elles vivent
-sous `*.pr.houseflow.cloud`, zone et certificat propres au homelab.)
+sous `*.pr.houseflow.cloud`, DNS et certificat posés à la main côté homelab, hors Terraform ; `staging` et `api-staging`
+sont deux CNAME posés à la main vers le Traefik du homelab, `deploy/preview/README.md`.)
 
 Convention : **un seul label sous la zone** (le wildcard ne couvre qu'un niveau), donc
 `api-preprod` et non `api.preprod`. Pour chaque hôte d'API, un CNAME vers le FQDN par défaut de la
 Container App et un TXT `asuid.<hôte>` portant l'ID de vérification du CAE, qu'Azure exige avant
 d'accepter le hostname. Pour chaque frontend, un CNAME vers la Static Web App.
 
-L'enregistrement racine n'est jamais géré par Terraform : la redirection
-`houseflow.cloud → www.houseflow.cloud` est une configuration OVH statique.
+L'enregistrement racine (apex) n'est géré que pour la prod (`apex_redirect`) : un `A` vers l'IP statique du CAE et un
+TXT `asuid`, l'API répondant 308 vers `www` (`specs/architecture.md`, « Redirection apex → www »). Aucune
+redirection web OVH ne doit coexister avec lui.
 
 TTL de 3600 s sur un environnement permanent, 60 s sur un environnement à échéance — qui se recrée avec
 une nouvelle Static Web App, donc un nouvel hôte par défaut.
 
-La zone est le seul point de contention entre environnements : tout ce qui y écrit (`apply-prod-dns`,
-`preprod-dns` et `preprod-destroy`) partage le groupe de concurrence `ovh-dns-zone`, qui le sérialise. C'est pour que ce verrou ne couvre que les
+La zone est le seul point de contention entre environnements : tout ce qui y écrit par Terraform ou en CI
+(`apply-prod-dns`, `preprod-dns` et `preprod-destroy`) partage le groupe de concurrence `ovh-dns-zone`, qui le sérialise ;
+`reaper.yml` reste hors du groupe (il ne doit jamais attendre derrière une création de plusieurs minutes, et reprend au
+passage suivant en cas de conflit), et le job `certificate` de `pipeline.yml` n'y pose qu'un TXT `_acme-challenge` éphémère. C'est pour que ce verrou ne couvre que les
 écritures OVH, et pas le provisionnement Azure, que le déploiement d'un environnement est découpé en
 trois racines appliquées dans l'ordre :
 
@@ -236,10 +240,10 @@ reste raisonnable.
 infrastructure/terraform/
   environment/          un environnement complet et autonome (Azure)
     instances/          prod.tfvars, preprod.tfvars
-  dns/                  ses enregistrements dans la zone OVH
+  dns/                  ses enregistrements dans la zone OVH (seule racine avec le provider `ovh/ovh`)
   custom-domains/       ses domaines personnalisés côté Azure
   shared/               Key Vault, identités du certificat et des dumps, conteneur db-dumps
-  modules/ovh-dns-zone/
+  modules/ovh-dns-zone/ le module des enregistrements, appelé par `dns/`
 ```
 
 `environment`, `dns` et `custom-domains` sont instanciées par `name` (`prod`, `preprod`), chacune avec son state
@@ -264,6 +268,7 @@ exister avant le premier apply.
 
  PR ouverte/poussée ──► preview docker compose sur le homelab   preview.yml (pas d'Azure)
  PR fermée ─────────► down + purge GHCR · filet : TTL           preview.yml · preview-reaper.yml
+ push sur main ───────► staging docker compose sur le homelab   staging.yml (pas d'Azure)
 ```
 
 La preprod (#350) est un étage du même `pipeline.yml`, en parallèle du plan :
@@ -332,13 +337,15 @@ la preprod partirait sans approbation.
 5. `id-houseflow-cert-prod`/`id-houseflow-cert-ephemeral` dans chaque souscription, et pour celle
    des jetables, `Key Vault Secrets User` sur le secret du certificat dans le Key Vault de
    production (attribution inter-souscriptions, faite une fois).
-6. Environnements GitHub `prod`, `prod-approval` (required reviewers), `preview-homelab` (previews du
-   homelab, `deploy/preview/README.md`) et `preview` (souscription jetable : la preprod et le reaper,
-   #350). Secrets d'environnement `AZURE_CLIENT_ID`,
-   `AZURE_SUBSCRIPTION_ID`, `JWT_KEY`, `BASTION_SSH_PUBLIC_KEY`, `TFSTATE_STORAGE_ACCOUNT` ;
-   secrets de dépôt `AZURE_TENANT_ID`, `GHCR_PAT`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY`,
-   `ENTRA_ADMIN_OBJECT_ID`, `ENTRA_ADMIN_NAME` ; variables `OVH_APPLICATION_KEY`,
-   `LETSENCRYPT_EMAIL`, `KEY_VAULT_NAME`.
+6. Environnements GitHub `prod`, `prod-approval` (required reviewers), `preprod-approval` (required reviewer,
+   branche `main`), `preview-homelab` (previews et staging du homelab, `deploy/preview/README.md`), `staging` et
+   `preview` (souscription jetable : la preprod et le reaper, #350). Noms référencés par les workflows (jamais de
+   valeur dans le dépôt ; leur portée, dépôt ou environnement, se règle dans GitHub) : secrets `AZURE_CLIENT_ID`,
+   `AZURE_SUBSCRIPTION_ID`, `AZURE_TENANT_ID`, `JWT_KEY`, `BASTION_SSH_PUBLIC_KEY`, `GHCR_PAT`,
+   `ENTRA_ADMIN_OBJECT_ID`, `ENTRA_ADMIN_NAME`, `OVH_APPLICATION_SECRET`, `OVH_CONSUMER_KEY` ; variables
+   `OVH_APPLICATION_KEY`, `LETSENCRYPT_EMAIL`, `KEY_VAULT_NAME`, `POSTHOG_KEY`, et pour `preview-homelab`
+   `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `DUMPS_READER_CLIENT_ID` (`PREVIEW_TTL_HOURS`, facultative).
+   Les noms des storage accounts de states sont des constantes des workflows, pas des variables.
 7. Avant un premier apply après une suppression : `az keyvault purge --name kv-houseflow`
    (soft-delete de 7 jours) — ou mieux, `az keyvault recover`, qui rend le vault **et** son
    certificat sans consommer le quota Let's Encrypt.
