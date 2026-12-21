@@ -253,7 +253,7 @@
         _active = -1;
         if (Record is { } r)
         {
-            _date = DateFormatter.ParseDate(r.Date);
+            _date = r.Date;
             _provider = r.Provider ?? "";
             _cost = r.Cost is { } c ? c.ToString("0.##", DateFormatter.Culture(Locale)) : "";
             _note = r.Notes ?? "";
@@ -281,8 +281,6 @@
         return ok && v >= 0 ? v : null;
     }
 
-    internal static string ToApiDate(DateOnly d) => ClientDate.Format(d);
-
     private async Task SaveAsync()
     {
         if (!IsValid || _busy) return;
@@ -302,7 +300,7 @@
                 // for a caller who cannot see costs — the fields are hidden for them).
                 saved = await Api.UpdateInterventionAsync(r.Id, new UpdateInterventionRequest
                 {
-                    Date = ToApiDate(_date!.Value),
+                    Date = _date!.Value,
                     Cost = cost,
                     Provider = provider.Length == 0 ? null : provider,
                     Notes = note.Length == 0 ? null : note,
@@ -312,7 +310,7 @@
             {
                 saved = await Api.CreateInterventionAsync(Item!.TypeId, new CreateInterventionRequest
                 {
-                    Date = ToApiDate(_date!.Value),
+                    Date = _date!.Value,
                     Cost = cost,
                     Provider = provider.Length == 0 ? null : provider,
                     Notes = note.Length == 0 ? null : note,

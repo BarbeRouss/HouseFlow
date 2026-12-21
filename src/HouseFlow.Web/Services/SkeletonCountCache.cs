@@ -27,7 +27,7 @@ public sealed class SkeletonCountCache
         public const string DashboardTasks = "dashboard:tasks";
         public const string DashboardHouses = "dashboard:houses";
         public const string Houses = "houses:list";
-        public static string HouseDevices(string houseId) => $"house:{houseId}:devices";
-        public static string DeviceTypes(string deviceId) => $"device:{deviceId}:types";
+        public static string HouseDevices(Guid houseId) => $"house:{houseId}:devices";
+        public static string DeviceTypes(Guid deviceId) => $"device:{deviceId}:types";
     }
 }

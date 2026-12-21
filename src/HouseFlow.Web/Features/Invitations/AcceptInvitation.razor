@@ -59,7 +59,7 @@
             var info = _info!;
             var role = RoleKey(info.Role);
             <div class="hf-house-banner relative flex h-[150px] items-end justify-center gap-2 rounded-banner pb-[18px]"
-                 data-house-color="@info.HouseColorKey" data-testid="invitation-banner" aria-hidden="true">
+                 data-house-color="@info.HouseColorKey.Wire()" data-testid="invitation-banner" aria-hidden="true">
                 <LucideIcon Name="house" Size="84" Class="pointer-events-none absolute right-6 top-3.5 opacity-20" />
                 @foreach (var type in ShownTypes)
                 {
@@ -293,11 +293,11 @@
         _ => "eye",
     };
 
-    private static string RoleKey(string role) => role switch
+    private static string RoleKey(HouseRole role) => role switch
     {
-        "CollaboratorRW" => "collaboratorRW",
-        "CollaboratorRO" => "collaboratorRO",
-        "Tenant" => "tenant",
+        HouseRole.CollaboratorRW => "collaboratorRW",
+        HouseRole.CollaboratorRO => "collaboratorRO",
+        HouseRole.Tenant => "tenant",
         _ => "collaboratorRO",
     };
 }

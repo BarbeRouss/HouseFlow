@@ -87,7 +87,7 @@
     private AsyncSection<HomeData>? _section;
 
     /// <summary>GET /dashboard (tasks + R3 counters) and GET /houses (C4 cards), loaded together.</summary>
-    private sealed record HomeData(HouseFlow.Web.Api.Dashboard Dashboard, List<HouseSummary> Houses,
+    private sealed record HomeData(HouseFlow.Web.Api.Generated.Dashboard Dashboard, List<HouseSummary> Houses,
         List<MaintenanceRowItem> Overdue, List<MaintenanceRowItem> DueSoon, List<MaintenanceRowItem> ToFill);
 
     private async Task<HomeData> LoadAsync()

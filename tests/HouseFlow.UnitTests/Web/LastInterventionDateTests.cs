@@ -16,7 +16,6 @@ public class LastInterventionDateTests
     {
         LastInterventionDate.IsValid(null, Today).Should().BeTrue();
         LastInterventionDate.ErrorKey(null, Today).Should().BeNull();
-        LastInterventionDate.ToRequest(null).Should().BeNull();
     }
 
     [Fact]
@@ -36,14 +35,13 @@ public class LastInterventionDateTests
     }
 
     [Theory]
-    [InlineData(2026, 12, 15, "2026-12-15")] // today is accepted
-    [InlineData(2026, 3, 14, "2026-03-14")]
-    [InlineData(1900, 1, 1, "1900-01-01")]   // lower bound is accepted
-    public void A_date_in_range_is_valid_and_maps_to_the_exact_day(int y, int m, int d, string expected)
+    [InlineData(2026, 12, 15)] // today is accepted
+    [InlineData(2026, 3, 14)]
+    [InlineData(1900, 1, 1)]   // lower bound is accepted
+    public void A_date_in_range_is_valid(int y, int m, int d)
     {
         var date = new DateOnly(y, m, d);
 
         LastInterventionDate.IsValid(date, Today).Should().BeTrue();
-        LastInterventionDate.ToRequest(date).Should().Be(expected);
     }
 }
