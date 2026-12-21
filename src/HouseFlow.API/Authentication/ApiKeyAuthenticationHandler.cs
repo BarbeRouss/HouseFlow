@@ -11,7 +11,6 @@ namespace HouseFlow.API.Authentication;
 public class ApiKeyAuthenticationHandler : AuthenticationHandler<AuthenticationSchemeOptions>
 {
     private const string ApiKeyHeaderName = "X-API-Key";
-    private const string ApiKeyBearerPrefix = "Bearer hf_";
 
     private readonly IApiKeyService _apiKeyService;
     private readonly HouseFlowDbContext _context;

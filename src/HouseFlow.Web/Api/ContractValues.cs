@@ -49,21 +49,8 @@ public static class ContractValues
         _ => MaintenanceStatus.Up_to_date,
     };
 
-    /// <summary>The state of a maintenance from its wire value (unknown = <c>none</c>).</summary>
-    public static MaintenanceStatus ToMaintenanceStatus(string? wire) => wire switch
-    {
-        "overdue" => MaintenanceStatus.Overdue,
-        "pending" => MaintenanceStatus.Pending,
-        "to_fill" => MaintenanceStatus.To_fill,
-        "up_to_date" => MaintenanceStatus.Up_to_date,
-        "no_period" => MaintenanceStatus.No_period,
-        _ => MaintenanceStatus.None,
-    };
-
     // ---------- Schedule mode ----------
     public static string Wire(this ScheduleMode mode) => mode == ScheduleMode.FixedDate ? "FixedDate" : "AfterLastTime";
-
-    public static ScheduleMode ToScheduleMode(string? wire) => wire == "FixedDate" ? ScheduleMode.FixedDate : ScheduleMode.AfterLastTime;
 
     public static ScheduleMode ToMode(this MaintenanceScheduleMode mode) =>
         mode == MaintenanceScheduleMode.FixedDate ? ScheduleMode.FixedDate : ScheduleMode.AfterLastTime;

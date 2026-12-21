@@ -48,7 +48,6 @@ public interface IHouseMemberService
 
     /// <summary>Throws (404 unknown house / 403) unless the caller holds one of <paramref name="allowedRoles"/>; returns that role.</summary>
     Task<HouseRole> EnsureAccessAsync(Guid houseId, Guid userId, params HouseRole[] allowedRoles);
-    Task<bool> CanLogInterventionsAsync(Guid houseId, Guid userId);
     Task<bool> ShouldHideCostsAsync(Guid houseId, Guid userId);
 
     /// <summary>

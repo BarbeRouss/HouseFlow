@@ -11,7 +11,7 @@
                  Message="…" OnConfirm="DeleteAsync" OnClose="() => _confirm = false" Error="@_deleteError" />
 *@
 <Modal Open="Open" OnClose="OnClose" Title="@Title" Error="@Error"
-       PrimaryLabel="@(ConfirmLabel ?? T("common.delete"))" PrimaryTestId="@ConfirmTestId"
+       PrimaryLabel="@(ConfirmLabel ?? T("common.delete"))" PrimaryTestId="confirm-action"
        Destructive="Destructive" Busy="_busy" OnSubmit="ConfirmAsync"
        InitialFocus="[data-modal-cancel]" TestId="@TestId" CompactTitle="true"
        Icon="@(Icon ?? (Destructive ? "trash-2" : "shield-check"))" IconPrimary="!Destructive">
@@ -42,7 +42,6 @@
     /// <summary>Lucide icon of the tile; default trash-2 (destructive) / shield-check.</summary>
     [Parameter] public string? Icon { get; set; }
     [Parameter] public string TestId { get; set; } = "confirm-dialog";
-    [Parameter] public string? ConfirmTestId { get; set; } = "confirm-action";
 
     private bool _busy;
 

@@ -73,13 +73,6 @@
                 return false;
             }
         },
-        confirm: function (message) {
-            return window.confirm(message);
-        },
-        // Below the sm breakpoint (640 px): mobile variants decided in C# (e.g. C5 toast actions).
-        isMobile: function () {
-            return window.matchMedia('(max-width: 639px)').matches;
-        },
         // OAuth pages (#304) refuse to work inside a frame: an « Autoriser » button under a
         // transparent iframe would be clickjacking (RFC 9700 §4.16). Nothing renders without
         // scripts, so a sandboxed frame cannot bypass this check.
@@ -289,8 +282,8 @@
         },
 
         // The panel is `position: fixed` (never cropped by an overflow-hidden list or a scroll
-        // area): placed under the trigger (above it when there is no room below, or first when
-        // data-open-up), aligned on its end or start edge, kept 8 px inside the viewport, and
+        // area): placed under the trigger (above it when there is no room below),
+        // aligned on its end or start edge, kept 8 px inside the viewport, and
         // re-placed on scroll / resize until the panel leaves the DOM.
         float: function (menu, trigger) {
             if (!menu || !trigger) return;
@@ -316,7 +309,7 @@
                 let left = menu.dataset.align === 'end' ? t.right - w : t.left;
                 left = Math.max(pad, Math.min(left, vw - w - pad));
                 const below = vh - t.bottom - gap - pad, above = t.top - gap - pad;
-                const up = menu.dataset.openUp === 'true' ? (above >= h || above > below) : (below < h && above > below);
+                const up = below < h && above > below;
                 let top = up ? t.top - gap - h : t.bottom + gap;
                 top = Math.max(pad, Math.min(top, vh - h - pad));
                 menu.style.left = (left - origin.left) + 'px';
@@ -325,9 +318,6 @@
             place();
             window.addEventListener('scroll', place, true);
             window.addEventListener('resize', place);
-        },
-        detach: function (menu) {
-            if (menu && menu._hfKeyDown) menu.removeEventListener('keydown', menu._hfKeyDown);
         },
 
         // Menu opened by a long press (mobile C3 row): the finger still rests on the screen, and the
