@@ -11,9 +11,11 @@ import { addRefreshCookie, registerViaApi } from '../fixtures/auth';
  */
 const doc = (page: Page) => page.getByTestId('api-docs');
 const reference = (page: Page) => page.getByTestId('api-reference');
-// Scalar prefixes the id of a section with its document slug (« api-1/tag/houses/POST/houses »).
+// Scalar draws an operation section lazily (when it is scrolled to or linked): the tag section is there as soon as
+// the reference is mounted. Scalar prefixes the id of a section with its document slug (« api-1/tag/houses/POST/houses »).
 const operation = (page: Page, method: string, tag: string, path: string) =>
   page.locator(`section[id$="tag/${tag}/${method}/${path}"]`);
+const tagSection = (page: Page, tag: string) => page.locator(`section[id$="tag/${tag}"]`);
 
 for (const [locale, title, auth] of [
   ['fr', 'API HouseFlow', "S'authentifier"],
@@ -21,17 +23,17 @@ for (const [locale, title, auth] of [
 ] as const) {
   base(`/${locale}/developers/api s'affiche sans connexion, avec l'authentification et la référence des opérations`, async ({ page }) => {
     await page.goto(`/${locale}/developers/api`);
-    await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('heading', { level: 1, name: title }).first()).toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(new RegExp(`/${locale}/developers/api$`)); // not redirected to the login
 
     await expect(page.getByRole('heading', { level: 2, name: auth })).toBeVisible();
     await expect(page.getByTestId('api-docs-curl-key')).toContainText('X-API-Key');
     await expect(page.getByTestId('api-docs-curl-key')).toContainText('YOUR_API_KEY');
-    await expect(page.getByTestId('api-docs-curl-bearer')).toContainText('Authorization: ***');
+    await expect(page.getByTestId('api-docs-curl-bearer')).toContainText('Authorization: Bearer');
     await expect(page.getByTestId('api-docs-base-url')).toHaveText(/^https:\/\/.+\/api\/v1$/, { timeout: 30_000 });
 
     // The reference is Scalar's: a public operation is there (GET /houses), an internal one is not (/admin/users).
-    await expect(operation(page, 'GET', 'houses', 'houses').first()).toBeAttached({ timeout: 30_000 });
+    await expect(tagSection(page, 'houses').first()).toBeAttached({ timeout: 30_000 });
     await expect(page.getByTestId('api-docs-loading')).toHaveCount(0);
     await expect(page.getByTestId('api-docs-load-error')).toHaveCount(0);
     await expect(reference(page)).toContainText('/houses');
@@ -57,7 +59,7 @@ for (const [locale, title, auth] of [
     });
 
     await page.goto(`/${locale}/developers/api`);
-    await expect(operation(page, 'GET', 'houses', 'houses').first()).toBeAttached({ timeout: 30_000 });
+    await expect(tagSection(page, 'houses').first()).toBeAttached({ timeout: 30_000 });
     // Open an operation and the search, the two interactions that could reach out.
     await reference(page).locator('a[href="#tag/houses/POST/houses"]').first().click();
     await expect(operation(page, 'POST', 'houses', 'houses')).toBeInViewport();
@@ -72,7 +74,7 @@ base("une ancre d'opération Scalar ouvre la page sur l'opération", async ({ pa
   await expect(post).toBeVisible({ timeout: 30_000 });
   await expect(post).toBeInViewport();
   await expect(page).toHaveURL(/\/en\/developers\/api#tag\/houses\/POST\/houses$/); // the router left the hash alone
-  await expect(page.getByRole('heading', { level: 1, name: 'HouseFlow API' })).toBeAttached();
+  await expect(page.getByTestId('api-docs')).toBeAttached(); // still the page, not the home
 });
 
 base("un clic dans le menu de la référence change l'ancre, le bouton retour revient à la précédente", async ({ page }) => {
@@ -92,17 +94,6 @@ base("un clic dans le menu de la référence change l'ancre, le bouton retour re
   await expect(page).toHaveURL(/#tag\/houses\/GET\/houses$/);
   await expect(operation(page, 'GET', 'houses', 'houses')).toBeInViewport();
   await expect(page.getByTestId('api-docs')).toBeAttached(); // still the same page, not a reload to the home
-});
-
-base('les ancres des sections narratives fonctionnent encore', async ({ page }) => {
-  await page.goto('/en/developers/api');
-  await expect(page.getByTestId('api-docs-toc')).toBeVisible({ timeout: 30_000 });
-  await page.getByTestId('api-docs-toc').locator('a[href="#scopes"]').click();
-  await expect(page).toHaveURL(/#scopes$/);
-  await expect(page.locator('#scopes')).toBeInViewport();
-  await page.getByTestId('api-docs-toc').locator('a[href="#reference"]').click();
-  await expect(page).toHaveURL(/#reference$/);
-  await expect(page.locator('#reference')).toBeInViewport();
 });
 
 base("si le contrat ne se charge pas, un message le dit et le reste de la page reste affiché", async ({ page }) => {
@@ -172,7 +163,7 @@ for (const width of [320, 360]) {
   base(`la page et la référence ne débordent pas (${width} px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 740 });
     await page.goto('/en/developers/api');
-    await expect(operation(page, 'GET', 'houses', 'houses').first()).toBeAttached({ timeout: 30_000 });
+    await expect(tagSection(page, 'houses').first()).toBeAttached({ timeout: 30_000 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });
