@@ -69,11 +69,10 @@ tasks/                  # Connaissances de projet
 
 ## Environnements et livraison
 - **Preview par PR : le homelab** (docker compose sur la LXC `houseflow-preview`, `.github/workflows/preview.yml`,
-  `deploy/preview/README.md`, `docs/design/02-previews-homelab.md`). Aucune PR ne crée de ressource Azure :
-  l'ancienne preview Azure par PR (`pr-preview.yml`, reaper, `pr.tfvars`) a été supprimée (#353).
+  `deploy/preview/README.md`, `docs/design/02-previews-homelab.md`). Aucune PR ne crée de ressource Azure.
 - **Production : Azure**, via `pipeline.yml` sur `main` (plan, approbation `prod-approval` par Julien seul, apply).
 - **Preprod Azure : à la demande (#350)** — jobs `approve-preprod` et `preprod-*` de `pipeline.yml`,
-  `instances/preprod.tfvars`, `reaper.yml`, `scripts/ci/destroy-environment.sh`. Aucune PR n'y touche : c'est la
+  `infrastructure/terraform/environment/instances/preprod.tfvars`, `reaper.yml`, `scripts/ci/destroy-environment.sh`. Aucune PR n'y touche : c'est la
   version de `main` en cours de livraison qui est déployée, sur la topologie de production (région et SKU de
   `variables.tf`, sans repli) dans la souscription jetable, **seulement si** Julien approuve `preprod-approval`.
   Après `plan-prod`, deux approbations attendent en parallèle dans le même run : `prod-approval` (prod directe)
@@ -119,7 +118,7 @@ Les issues #132 à #139 (RGPD) sont la référence de qualité attendue.
   issues qui le portent sont traitées par l'équipe (product, architect, dev, review), lancée par `hf-dispatch`.
   Le circuit, les labels `status:*` (un seul par issue, qui désigne celui qui doit agir) et qui peut les
   changer sont décrits dans `docs/architecture/hf-dispatch-states.md` ; les agents ne changent ces labels
-  qu'avec `hf-state`. Il n'y a plus de label `needs:*`
+  qu'avec `hf-state`
 
 ### Le rôle de `specs/`
 `specs/` décrit le produit et l'architecture de façon durable (le QUOI). Il ne porte
@@ -163,7 +162,7 @@ Quand l'utilisateur dit « implémente » ou « go », ou quand un agent de l'é
      repartir d'une réponse donnée entre-temps.
 2. Créer une branche nommée `feature/<n>-<sujet-en-kebab-case>`
    (ex. `feature/201-fix-login-redirect`) — `<n>` est le numéro de l'issue
-3. Exécuter critère par critère (TodoWrite pour le suivi en session)
+3. Exécuter critère par critère
    - **API-first, aucun DTO d'API écrit à la main** (#554) : pour changer un endpoint, un champ ou un enum, modifier
      `specs/openapi.yaml` d'abord, régénérer (`scripts/generate-api.sh`), puis laisser le build imposer le reste, côté
      backend (`Application/Generated/Contracts.g.cs`, `API/Generated/Controllers.g.cs`) comme côté front
@@ -183,8 +182,8 @@ tour il évalue l'état de la branche/PR et renvoie l'étape suivante tant que l
 (max 8 itérations ; `touch /tmp/houseflow-ship-blocked` si un blocage réel dépend de l'utilisateur ;
 remise à zéro à chaque message utilisateur). Conventions détaillées : `.claude/skills/steward/SKILL.md`.
 1. Créer la PR vers `main` (titre clair, description référençant l'issue : `Closes #XX`)
-2. S'abonner aux événements de la PR (`subscribe_pr_activity`) et suivre **tous** les checks
-   (`PR Checks` : build, unit, integration, web, E2E ; `Preview (homelab)` ; Claude Approvals si présent)
+2. Suivre **tous** les checks de la PR
+   (`PR Checks` : build, unit, integration, web, E2E ; `Preview (homelab)` )
 3. Tant qu'un check est rouge ou qu'il y a un conflit : diagnostiquer (`gh run view --log-failed`),
    corriger, repasser la checklist, pousser, et recommencer — un push corrigé vaut mieux qu'un commentaire
 4. Traiter les commentaires de review (humains et bots) : corriger ou répondre
@@ -196,7 +195,6 @@ remise à zéro à chaque message utilisateur). Conventions détaillées : `.cla
 ## Task Tracking
 - **Tout** (features, bugs, dette, docs) : une issue GitHub, auto-documentée
 - Une issue = une unité livrable par une PR. Trop gros pour une PR → découper en plusieurs issues
-- TodoWrite pendant le développement pour le suivi en session, marquer terminé immédiatement
 - Capturer les leçons dans `tasks/lessons.md` après corrections
 - Ne PAS créer de fichiers de tâches locaux (backlog.md, sprint.md, etc.)
 
@@ -214,21 +212,21 @@ remise à zéro à chaque message utilisateur). Conventions détaillées : `.cla
 ## Knowledge Maintenance
 
 ### PROJECT_KNOWLEDGE.md
-- Living documentation of the project architecture, state, and details
-- Update automatically when making significant changes:
+- Documentation of the **current state** of the project (architecture, schema, commands); no dated journal: history lives
+  in Git and the PRs, work in progress in the issues
+- Update in the same PR when a change touches the current state:
   - Database schema changes (migrations)
   - New services or architectural changes
   - Test status changes
   - New configuration or environment setup
   - Bug fixes that reveal important patterns
   - Frontend structure or commands changes
-- Keep the "Recent Changes" section current with dated entries
-- Update "Last Updated" date when modifying the file
+- Update the "Last Updated" date when modifying the file
+- One home per topic: do not copy what `README.md` (quick start), `CLAUDE.md` (rules) or `specs/` (product, contract) own, link to it
 
 ### README.md
 - Quick start guide (kept minimal)
 - Update only when:
   - Quick start commands change
   - New troubleshooting scenarios are common
-  - Test counts change significantly
  
