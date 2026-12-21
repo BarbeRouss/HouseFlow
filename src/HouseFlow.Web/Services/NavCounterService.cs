@@ -76,7 +76,7 @@ public sealed class NavCounterService
     }
 
     /// <summary>Pushes the counters of a dashboard response a page already fetched (P07).</summary>
-    public void SetFrom(Dashboard dashboard) => Set(dashboard.ToHandleCount, dashboard.OverdueCount, dashboard.StatusTotal);
+    public void SetFrom(Dashboard dashboard) => Set(dashboard.ToHandleCount, dashboard.OverdueCount, dashboard.StatusTotal());
 
     /// <summary>Forgets the counters (logout, user switch).</summary>
     public void Reset()

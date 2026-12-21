@@ -38,9 +38,9 @@
             @if (HasGrid)
             {
                 <select class="hf-input hf-input-compact w-auto max-w-full font-semibold" aria-label="@T("typeModal.schedule")"
-                        data-testid="type-mode" value="@Mode" @onchange="OnModeChanged">
-                    <option value="@ScheduleModes.AfterLastTime">@T("typeModal.modeAfterLastTime")</option>
-                    <option value="@ScheduleModes.FixedDate">@T("typeModal.modeFixedDate")</option>
+                        data-testid="type-mode" value="@Mode.Wire()" @onchange="OnModeChanged">
+                    <option value="@ScheduleMode.AfterLastTime.Wire()">@T("typeModal.modeAfterLastTime")</option>
+                    <option value="@ScheduleMode.FixedDate.Wire()">@T("typeModal.modeFixedDate")</option>
                 </select>
             }
         </div>
@@ -179,7 +179,7 @@
     [Parameter] public EventCallback OnClose { get; set; }
 
     /// <summary>Device of a new type (create mode).</summary>
-    [Parameter] public string? DeviceId { get; set; }
+    [Parameter] public Guid? DeviceId { get; set; }
 
     /// <summary>Its name, shown under the title in create mode (edit mode uses Item.DeviceName).</summary>
     [Parameter] public string? DeviceName { get; set; }
@@ -194,7 +194,7 @@
     /// After a successful save. <paramref name="Created"/>: a creation (<paramref name="Maintenance"/> is then the type the API returned);
     /// <paramref name="LogIntervention"/>: the user chose « … et encoder une intervention », so the host opens M3 for the new type.
     /// </summary>
-    public sealed record TypeSaved(bool Created, MaintenanceDto? Maintenance, bool LogIntervention);
+    public sealed record TypeSaved(bool Created, Maintenance? Maintenance, bool LogIntervention);
 
     [Parameter] public EventCallback<TypeSaved> OnSaved { get; set; }
 
@@ -248,7 +248,7 @@
 
     private void OnFrequencyChanged(ChangeEventArgs e) => SelectFrequency(e.Value?.ToString() ?? "12");
 
-    private void OnModeChanged(ChangeEventArgs e) => SetFixed(e.Value?.ToString() == ScheduleModes.FixedDate);
+    private void OnModeChanged(ChangeEventArgs e) => SetFixed(e.Value?.ToString() == ScheduleMode.FixedDate.Wire());
 
     private void OpenMemo()
     {
@@ -442,7 +442,7 @@
     {
         if (!ShowsFirstDue || _preview?.First is not { } result) return null;
         return result is { NextDueDate: not null, DaysUntilDue: { } days }
-            ? DateFormatter.Relative(days, DateFormatter.ParseDate(result.NextDueDate), Locale, (k, a) => T(k, a))
+            ? DateFormatter.Relative(days, result.NextDueDate, Locale, (k, a) => T(k, a))
             : null;
     }
 
@@ -453,7 +453,7 @@
         !string.IsNullOrWhiteSpace(_name) && _name.Trim().Length <= 100
         && !MemoTooLong
         && (_none || _freq != Other || OtherMonths is >= 1 and <= IntervalRules.MaxMonths)
-        && (IsEdit || !string.IsNullOrEmpty(DeviceId));
+        && (IsEdit || DeviceId is not null);
 
     protected override void OnParametersSet()
     {
@@ -542,7 +542,7 @@
         }
     }
 
-    private string Mode => Fixed ? ScheduleModes.FixedDate : ScheduleModes.AfterLastTime;
+    private ScheduleMode Mode => Fixed ? ScheduleMode.FixedDate : ScheduleMode.AfterLastTime;
 
     private void OnDayChanged(ChangeEventArgs e) =>
         _anchorDay = int.TryParse(e.Value?.ToString(), out var d) ? d : null;
@@ -572,7 +572,7 @@
         var (anchorDay, anchorMonth, anchorYear) = Anchor;
         try
         {
-            MaintenanceDto? created = null;
+            Maintenance? created = null;
             if (Item is { } item)
             {
                 await Api.UpdateMaintenanceAsync(item.TypeId, new UpdateMaintenanceRequest
@@ -592,7 +592,7 @@
             }
             else
             {
-                created = await Api.CreateMaintenanceAsync(DeviceId!, new CreateMaintenanceRequest
+                created = await Api.CreateMaintenanceAsync(DeviceId!.Value, new CreateMaintenanceRequest
                 {
                     Name = _name.Trim(),
                     IntervalMonths = intervalMonths,

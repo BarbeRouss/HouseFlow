@@ -40,7 +40,7 @@
         {
             <form @onsubmit="Submit" @onsubmit:preventDefault="true" class="flex flex-col gap-[22px]">
                 @* Decorative: the colour is also shown on the house card once created. *@
-                <span class="hf-house-banner flex size-16 items-center justify-center rounded-banner" data-house-color="@_nextColor"
+                <span class="hf-house-banner flex size-16 items-center justify-center rounded-banner" data-house-color="@_nextColor.Wire()"
                       aria-hidden="true" data-testid="setup-house-tile">
                     <LucideIcon Name="house" Size="30" />
                 </span>
@@ -92,7 +92,7 @@
     private string? _error;
 
     /// <summary>Colour the API will give the new house (rotation); indigo until known.</summary>
-    private string _nextColor = HouseColorKeys.Indigo;
+    private HouseColorKey _nextColor = HouseColorKey.Indigo;
 
     protected override async Task OnInitializedAsync()
     {
@@ -106,7 +106,7 @@
                 Nav.NavigateTo($"/{Locale}/dashboard", replace: true);
                 return;
             }
-            if (!string.IsNullOrEmpty(houses.NextColorKey)) _nextColor = houses.NextColorKey;
+            _nextColor = houses.NextColorKey;
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
@@ -129,7 +129,7 @@
                 Name = _name.Trim(),
                 Address = string.IsNullOrWhiteSpace(_address) ? null : _address.Trim(),
             });
-            Nav.NavigateTo($"/{Locale}/setup/devices?house={Uri.EscapeDataString(house.Id)}");
+            Nav.NavigateTo($"/{Locale}/setup/devices?house={house.Id}");
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {

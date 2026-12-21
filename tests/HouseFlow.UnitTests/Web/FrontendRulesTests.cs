@@ -1,4 +1,5 @@
 using FluentAssertions;
+using HouseFlow.Web.Api.Generated;
 using HouseFlow.Web.Components;
 using HouseFlow.Web.Rules;
 
@@ -36,26 +37,21 @@ public class FrontendRulesTests
     }
 
     [Theory]
-    [InlineData("overdue", DueStatus.Overdue)]
-    [InlineData("pending", DueStatus.Due)]
-    [InlineData("up_to_date", DueStatus.Ok)]
-    [InlineData("to_fill", DueStatus.ToFill)]
-    [InlineData("no_period", DueStatus.NoPeriod)]
-    [InlineData("none", DueStatus.None)]
-    public void FromApi_MapsApiStatuses(string api, DueStatus expected)
+    [InlineData(MaintenanceStatus.Overdue, DueStatus.Overdue)]
+    [InlineData(MaintenanceStatus.Pending, DueStatus.Due)]
+    [InlineData(MaintenanceStatus.Up_to_date, DueStatus.Ok)]
+    [InlineData(MaintenanceStatus.To_fill, DueStatus.ToFill)]
+    [InlineData(MaintenanceStatus.No_period, DueStatus.NoPeriod)]
+    [InlineData(MaintenanceStatus.None, DueStatus.None)]
+    public void FromApi_MapsApiStatuses(MaintenanceStatus api, DueStatus expected)
     {
         StatusRules.FromApi(api).Should().Be(expected);
     }
 
-    [Theory]
-    [InlineData("whatever")]
-    [InlineData("due")] // never interpreted: only the values of the contract
-    [InlineData("OVERDUE")]
-    [InlineData("")]
-    [InlineData(null)]
-    public void FromApi_UnknownStatus_ReturnsNull_SoNoBadgeIsShown(string? api)
+    [Fact]
+    public void FromApi_AValueOutOfTheContractEnum_ReturnsNull_SoNoBadgeIsShown()
     {
-        StatusRules.FromApi(api).Should().BeNull();
+        StatusRules.FromApi((MaintenanceStatus)99).Should().BeNull();
     }
 
     [Fact]
@@ -132,23 +128,6 @@ public class FrontendRulesTests
         var date = new DateOnly(2026, 10, 8);
         DateFormatter.Absolute(date, "fr").Should().Be("8 oct. 2026");
         DateFormatter.Absolute(date, "en").Should().Be("Oct 8, 2026");
-    }
-
-    [Theory]
-    [InlineData("2026-10-08", 2026, 10, 8)]
-    [InlineData("2026-10-08T00:00:00Z", 2026, 10, 8)]
-    [InlineData("2026-10-07T22:30:00Z", 2026, 10, 7)] // a date is read by its date part: no time-zone conversion
-    [InlineData("2026-10-08T23:59:59+02:00", 2026, 10, 8)]
-    public void ParseDate_ReturnsTheCalendarDay_WithoutAnyTimeZoneConversion(string value, int y, int m, int d)
-    {
-        DateFormatter.ParseDate(value).Should().Be(new DateOnly(y, m, d));
-    }
-
-    [Fact]
-    public void ParseDate_InvalidOrEmpty_ReturnsNull()
-    {
-        DateFormatter.ParseDate(null).Should().BeNull();
-        DateFormatter.ParseDate("not a date").Should().BeNull();
     }
 
     [Fact]

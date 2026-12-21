@@ -120,8 +120,9 @@ configuration (`nswag-web-client.json`) et sa sortie commitée `src/HouseFlow.We
 (un client par tag OpenAPI, `HttpClient` injecté). Un champ renommé dans le contrat casse donc le build du front au
 lieu d'un écran en production. Le front garde à la main ce qui n'est pas le contrat : la session et le refresh
 (`AuthMessageHandler`, sur le `HttpClient` des clients générés), le retry, la conversion des erreurs HTTP en
-`ApiException` (`ApiErrorMapper`) et les états d'affichage. Périmètre branché à ce jour : le compte (tags `Auth`,
-`Users`, `Admin`, `ApiKeys`, `OAuth`) ; la maison suit (#554).
+`ApiException` (`ApiErrorMapper`) et les états d'affichage. Tous les tags sont branchés (compte, puis maison, #554) :
+aucun DTO d'API n'est écrit à la main dans le front, les pages utilisent les types générés (enums du contrat, `Guid`,
+`DateOnly`) et `Api/ContractValues.cs` fait le pont vers les valeurs du fil (classes CSS, clés de traduction).
 
 ---
 

@@ -6,25 +6,40 @@ using HouseFlow.Web.Rules;
 namespace HouseFlow.Web.Api;
 
 /// <summary>
-/// The front's API façade (all paths under /api/v1). The ACCOUNT scope (tags Auth, Users, Admin, ApiKeys, OAuth) is a thin
-/// layer over the clients generated from specs/openapi.yaml (Api/Generated, #553): the HTTP call and the types come from the
-/// contract, this class only turns the client's <see cref="GeneratedApiException"/> into the front's <see cref="ApiException"/>
-/// (<see cref="ApiErrorMapper"/>). The house scope is still hand-written below (#554 moves it).
+/// The front's API façade (all paths under /api/v1): a thin layer over the clients generated from specs/openapi.yaml
+/// (Api/Generated, #553 and #554). The HTTP call and the types come from the contract, this class only turns the client's
+/// <see cref="GeneratedApiException"/> into the front's <see cref="ApiException"/> (<see cref="ApiErrorMapper"/>) and adds the
+/// user's calendar day (<c>today</c>). The one hand-written call is the data export (a file, not a JSON).
 /// Session, refresh and retry are not here: <c>AuthMessageHandler</c> sits on the HttpClient of every call.
 /// </summary>
 public sealed class ApiService
 {
     private readonly HttpClient _http;
     private readonly IAuthClient _auth;
+    private readonly IHousesClient _houses;
+    private readonly IDevicesClient _devices;
+    private readonly IMaintenancesClient _maintenances;
+    private readonly IInterventionsClient _interventions;
+    private readonly IMembersClient _members;
+    private readonly IInvitationsClient _invitations;
     private readonly IUsersClient _users;
     private readonly IAdminClient _admin;
     private readonly IApiKeysClient _apiKeys;
     private readonly IOAuthClient _oauth;
 
-    public ApiService(HttpClient http, IAuthClient auth, IUsersClient users, IAdminClient admin, IApiKeysClient apiKeys, IOAuthClient oauth)
+    public ApiService(
+        HttpClient http, IAuthClient auth, IHousesClient houses, IDevicesClient devices, IMaintenancesClient maintenances,
+        IInterventionsClient interventions, IMembersClient members, IInvitationsClient invitations,
+        IUsersClient users, IAdminClient admin, IApiKeysClient apiKeys, IOAuthClient oauth)
     {
         _http = http;
         _auth = auth;
+        _houses = houses;
+        _devices = devices;
+        _maintenances = maintenances;
+        _interventions = interventions;
+        _members = members;
+        _invitations = invitations;
         _users = users;
         _admin = admin;
         _apiKeys = apiKeys;
@@ -52,74 +67,72 @@ public sealed class ApiService
 
     // ---------- Houses ----------
     // Every operation that computes a status or checks a date carries `today` (specs/openapi.yaml, parameter « today »):
-    // the user's own calendar day, since the API has no business clock. Wrapped once, here, by Today().
-    public Task<HousesListResponse> GetHousesAsync() => GetAsync<HousesListResponse>(Today("/api/v1/houses"));
-    public Task<HouseDetail> GetHouseAsync(string id) => GetAsync<HouseDetail>(Today($"/api/v1/houses/{id}"));
-    public Task<HouseDto> CreateHouseAsync(CreateHouseRequest req) => PostAsync<HouseDto>("/api/v1/houses", req);
-    public Task UpdateHouseAsync(string id, CreateHouseRequest req) => SendVoidAsync(HttpMethod.Put, $"/api/v1/houses/{id}", req);
-    public Task DeleteHouseAsync(string id) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/houses/{id}");
+    // the user's own calendar day, since the API has no business clock. Passed once per call, from ClientDate.
+    public Task<HousesListResponse> GetHousesAsync() => CallAsync(ct => _houses.GetHousesAsync(ClientDate.Today, ct));
+    public Task<HouseDetail> GetHouseAsync(Guid id) => CallAsync(ct => _houses.GetHouseAsync(id, ClientDate.Today, ct));
+    public Task<House> CreateHouseAsync(CreateHouseRequest req) => CallAsync(ct => _houses.CreateHouseAsync(req, ct));
+    public Task UpdateHouseAsync(Guid id, UpdateHouseRequest req) => CallAsync(ct => _houses.UpdateHouseAsync(req, id, ct));
+    public Task DeleteHouseAsync(Guid id) => CallAsync(ct => _houses.DeleteHouseAsync(id, ct));
 
     // ---------- Devices ----------
-    public Task<DeviceDetail> GetDeviceAsync(string id) => GetAsync<DeviceDetail>(Today($"/api/v1/devices/{id}"));
-    public Task<DeviceDto> CreateDeviceAsync(string houseId, CreateDeviceRequest req) => PostAsync<DeviceDto>(Today($"/api/v1/houses/{houseId}/devices"), req);
-    public Task UpdateDeviceAsync(string id, CreateDeviceRequest req) => SendVoidAsync(HttpMethod.Put, $"/api/v1/devices/{id}", req);
-    public Task DeleteDeviceAsync(string id) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/devices/{id}");
+    public Task<DeviceDetail> GetDeviceAsync(Guid id) => CallAsync(ct => _devices.GetDeviceAsync(id, ClientDate.Today, ct));
+    public Task<Device> CreateDeviceAsync(Guid houseId, CreateDeviceRequest req) =>
+        CallAsync(ct => _devices.CreateDeviceAsync(req, houseId, ClientDate.Today, ct));
+    public Task UpdateDeviceAsync(Guid id, UpdateDeviceRequest req) => CallAsync(ct => _devices.UpdateDeviceAsync(req, id, ct));
+    public Task DeleteDeviceAsync(Guid id) => CallAsync(ct => _devices.DeleteDeviceAsync(id, ct));
 
     // ---------- Maintenance ----------
-    public Task<MaintenanceDto> CreateMaintenanceAsync(string deviceId, CreateMaintenanceRequest req) =>
-        PostAsync<MaintenanceDto>(Today($"/api/v1/devices/{deviceId}/maintenances"), req);
+    public Task<Maintenance> CreateMaintenanceAsync(Guid deviceId, CreateMaintenanceRequest req) =>
+        CallAsync(ct => _maintenances.CreateMaintenanceAsync(req, deviceId, ClientDate.Today, ct));
     /// <summary>
     /// Due date and status the given maintenances would have if they were created now (M4, P06 previews): nothing is written, the
     /// API alone applies the due-date rules (ADR-004). Same order as <paramref name="items"/>.
     /// </summary>
     public async Task<List<MaintenancePreviewResult>> PreviewMaintenancesAsync(
         IReadOnlyList<MaintenancePreviewItem> items, CancellationToken ct = default) =>
-        (await PostAsync<MaintenancePreviewResponse>(Today("/api/v1/maintenances/preview"),
-            new MaintenancePreviewRequest { Items = items.ToList() }, ct)).Items;
-    public Task<InterventionsResponse> GetDeviceInterventionsAsync(string deviceId) =>
-        GetAsync<InterventionsResponse>($"/api/v1/devices/{deviceId}/interventions");
-    public Task<Intervention> CreateInterventionAsync(string maintenanceId, CreateInterventionRequest req) =>
-        PostAsync<Intervention>(Today($"/api/v1/maintenances/{maintenanceId}/interventions"), req);
+        (await CallAsync(c => _maintenances.PreviewMaintenancesAsync(
+            new MaintenancePreviewRequest { Items = items.ToList() }, ClientDate.Today, c), ct)).Items;
+    public Task<InterventionsResponse> GetDeviceInterventionsAsync(Guid deviceId) =>
+        CallAsync(ct => _interventions.GetDeviceInterventionsAsync(deviceId, ct));
+    public Task<InterventionCreated> CreateInterventionAsync(Guid maintenanceId, CreateInterventionRequest req) =>
+        CallAsync(ct => _interventions.CreateInterventionAsync(req, maintenanceId, ClientDate.Today, ct));
     /// <summary>P07: every task to handle (no limit) + R3 counters + next up-to-date task.</summary>
-    public Task<Dashboard> GetDashboardAsync() => GetAsync<Dashboard>(Today("/api/v1/dashboard"));
+    public Task<Dashboard> GetDashboardAsync() => CallAsync(ct => _maintenances.GetDashboardAsync(ClientDate.Today, ct));
 
     /// <summary>M4 edit (partial). Changing the interval recalculates the next due date.</summary>
-    public Task<MaintenanceDto> UpdateMaintenanceAsync(string maintenanceId, UpdateMaintenanceRequest req) =>
-        PutAsync<MaintenanceDto>(Today($"/api/v1/maintenances/{maintenanceId}"), req);
+    public Task<Maintenance> UpdateMaintenanceAsync(Guid maintenanceId, UpdateMaintenanceRequest req) =>
+        CallAsync(ct => _maintenances.UpdateMaintenanceAsync(req, maintenanceId, ClientDate.Today, ct));
 
-    public Task DeleteMaintenanceAsync(string maintenanceId) =>
-        SendVoidAsync(HttpMethod.Delete, $"/api/v1/maintenances/{maintenanceId}");
+    public Task DeleteMaintenanceAsync(Guid maintenanceId) => CallAsync(ct => _maintenances.DeleteMaintenanceAsync(maintenanceId, ct));
 
     /// <summary>M3 edit (owner, RW, tenant).</summary>
-    public Task<Intervention> UpdateInterventionAsync(string interventionId, UpdateInterventionRequest req) =>
-        PutAsync<Intervention>(Today($"/api/v1/interventions/{interventionId}"), req);
+    public Task<Intervention> UpdateInterventionAsync(Guid interventionId, UpdateInterventionRequest req) =>
+        CallAsync(ct => _interventions.UpdateInterventionAsync(req, interventionId, ClientDate.Today, ct));
 
     /// <summary>M3 « Supprimer » / C5 « Annuler » (owner, RW). The due date is recalculated (R2).</summary>
-    public Task DeleteInterventionAsync(string interventionId) =>
-        SendVoidAsync(HttpMethod.Delete, $"/api/v1/interventions/{interventionId}");
+    public Task DeleteInterventionAsync(Guid interventionId) => CallAsync(ct => _interventions.DeleteInterventionAsync(interventionId, ct));
 
     // ---------- Members / Invitations ----------
-    public Task<List<HouseMember>> GetMembersAsync(string houseId) => GetAsync<List<HouseMember>>($"/api/v1/houses/{houseId}/members");
+    public Task<List<HouseMember>> GetMembersAsync(Guid houseId) => CallAsync(ct => _members.GetHouseMembersAsync(houseId, ct));
     /// <summary>P14 : members and pending invitations of every house the caller owns (200 with no house otherwise).</summary>
-    public Task<AllCollaboratorsResponse> GetAllCollaboratorsAsync() => GetAsync<AllCollaboratorsResponse>("/api/v1/collaborators");
-    public Task<List<Invitation>> GetInvitationsAsync(string houseId) => GetAsync<List<Invitation>>($"/api/v1/houses/{houseId}/invitations");
-    public Task<Invitation> CreateInvitationAsync(string houseId, CreateInvitationRequest req) =>
-        PostAsync<Invitation>($"/api/v1/houses/{houseId}/invitations", req);
-    public Task<InvitationInfo> GetInvitationInfoAsync(string token) => GetAsync<InvitationInfo>($"/api/v1/invitations/{token}");
-    public Task<AcceptInvitationResponse> AcceptInvitationAsync(string token) =>
-        PostAsync<AcceptInvitationResponse>($"/api/v1/invitations/{token}/accept", null);
+    public Task<AllCollaboratorsResponse> GetAllCollaboratorsAsync() => CallAsync(ct => _members.GetAllCollaboratorsAsync(ct));
+    public Task<List<Invitation>> GetInvitationsAsync(Guid houseId) => CallAsync(ct => _invitations.GetHouseInvitationsAsync(houseId, ct));
+    public Task<Invitation> CreateInvitationAsync(Guid houseId, string email, HouseRole role) =>
+        CallAsync(ct => _invitations.CreateInvitationAsync(new CreateInvitationRequest { Email = email, Role = role.Wire() }, houseId, ct));
+    public Task<InvitationInfo> GetInvitationInfoAsync(string token) => CallAsync(ct => _invitations.GetInvitationInfoAsync(token, ct));
+    public Task<AcceptInvitationResponse> AcceptInvitationAsync(string token) => CallAsync(ct => _invitations.AcceptInvitationAsync(token, ct));
     /// <summary>P04 « Refuser » (the invitee).</summary>
-    public Task DeclineInvitationAsync(string token) =>
-        SendVoidAsync(HttpMethod.Post, $"/api/v1/invitations/{token}/decline");
+    public Task DeclineInvitationAsync(string token) => CallAsync(ct => _invitations.DeclineInvitationAsync(token, ct));
     /// <summary>M5 « Renvoyer » (owner): new token + expiry reset — the previous link stops working.</summary>
-    public Task<Invitation> ResendInvitationAsync(string invitationId) =>
-        PostAsync<Invitation>($"/api/v1/invitations/{invitationId}/resend", null);
+    public Task<Invitation> ResendInvitationAsync(Guid invitationId) => CallAsync(ct => _invitations.ResendInvitationAsync(invitationId, ct));
     /// <summary>M5 « Annuler l'invitation » (owner).</summary>
-    public Task RevokeInvitationAsync(string invitationId) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/invitations/{invitationId}");
-    public Task UpdateMemberRoleAsync(string memberId, string role) => SendVoidAsync(HttpMethod.Put, $"/api/v1/members/{memberId}/role", new { role });
-    public Task UpdateMemberPermissionsAsync(string memberId, bool? canLogInterventions, bool? canViewCosts) =>
-        SendVoidAsync(HttpMethod.Put, $"/api/v1/members/{memberId}/permissions", new { canLogInterventions, canViewCosts });
-    public Task RemoveMemberAsync(string memberId) => SendVoidAsync(HttpMethod.Delete, $"/api/v1/members/{memberId}");
+    public Task RevokeInvitationAsync(Guid invitationId) => CallAsync(ct => _invitations.CancelInvitationAsync(invitationId, ct));
+    public Task UpdateMemberRoleAsync(Guid memberId, HouseRole role) =>
+        CallAsync(ct => _members.UpdateMemberRoleAsync(new UpdateMemberRoleRequest { Role = role.Wire() }, memberId, ct));
+    public Task UpdateMemberPermissionsAsync(Guid memberId, bool? canLogInterventions, bool? canViewCosts) =>
+        CallAsync(ct => _members.UpdateMemberPermissionsAsync(
+            new UpdateMemberPermissionsRequest { CanLogInterventions = canLogInterventions, CanViewCosts = canViewCosts }, memberId, ct));
+    public Task RemoveMemberAsync(Guid memberId) => CallAsync(ct => _members.RemoveMemberAsync(memberId, ct));
 
     // ---------- Settings / API keys ----------
     public Task<UserSettings> UpdateUserSettingsAsync(UserSettings settings) => CallAsync(ct => _users.UpdateUserSettingsAsync(settings, ct));
@@ -212,48 +225,15 @@ public sealed class ApiService
     /// the hand-written calls (<see cref="ApiErrorMapper"/>), so every screen keeps its messages and its branching on
     /// the status and the ProblemDetails <c>code</c>.
     /// </summary>
-    private static async Task<T> CallAsync<T>(Func<CancellationToken, Task<T>> call)
+    private static async Task<T> CallAsync<T>(Func<CancellationToken, Task<T>> call, CancellationToken ct = default)
     {
-        try { return await call(CancellationToken.None); }
+        try { return await call(ct); }
         catch (GeneratedApiException ex) { throw ApiErrorMapper.FromGenerated(ex); }
     }
 
-    private static async Task CallAsync(Func<CancellationToken, Task> call)
+    private static async Task CallAsync(Func<CancellationToken, Task> call, CancellationToken ct = default)
     {
-        try { await call(CancellationToken.None); }
+        try { await call(ct); }
         catch (GeneratedApiException ex) { throw ApiErrorMapper.FromGenerated(ex); }
-    }
-
-    private async Task<T> GetAsync<T>(string url)
-    {
-        using var resp = await _http.GetAsync(url);
-        return await ReadAsync<T>(resp);
-    }
-
-    private async Task<T> PostAsync<T>(string url, object? body, CancellationToken ct = default)
-    {
-        using var resp = await _http.PostAsJsonAsync(url, body, ct);
-        return await ReadAsync<T>(resp);
-    }
-
-    private async Task<T> PutAsync<T>(string url, object? body)
-    {
-        using var resp = await _http.PutAsJsonAsync(url, body);
-        return await ReadAsync<T>(resp);
-    }
-
-    private async Task SendVoidAsync(HttpMethod method, string url, object? body = null)
-    {
-        using var req = new HttpRequestMessage(method, url);
-        if (body is not null) req.Content = JsonContent.Create(body);
-        using var resp = await _http.SendAsync(req);
-        if (!resp.IsSuccessStatusCode) throw await ApiErrorMapper.FromResponseAsync(resp);
-    }
-
-    private static async Task<T> ReadAsync<T>(HttpResponseMessage resp)
-    {
-        if (!resp.IsSuccessStatusCode) throw await ApiErrorMapper.FromResponseAsync(resp);
-        var value = await resp.Content.ReadFromJsonAsync<T>();
-        return value ?? throw new ApiException((int)resp.StatusCode, "Empty response");
     }
 }

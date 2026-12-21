@@ -8455,7 +8455,7 @@ namespace HouseFlow.Web.Api.Generated
 
         [System.Text.Json.Serialization.JsonPropertyName("colorKey")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<HouseColorKey>))]
-        public HouseColorKey ColorKey { get; set; } = default!;
+        public HouseColorKey? ColorKey { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -8493,7 +8493,7 @@ namespace HouseFlow.Web.Api.Generated
 
         [System.Text.Json.Serialization.JsonPropertyName("colorKey")]
         [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter<HouseColorKey>))]
-        public HouseColorKey ColorKey { get; set; } = default!;
+        public HouseColorKey? ColorKey { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 

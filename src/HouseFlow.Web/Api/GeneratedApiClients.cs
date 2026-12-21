@@ -13,7 +13,6 @@ public static class GeneratedApiClients
     /// The generated operations are relative to the server URL of the contract (<c>…/api/v1</c>, trailing slash required):
     /// the clients get their own HttpClient, behind the same <see cref="AuthMessageHandler"/> (bearer token, cookies, session
     /// refresh on 401, retry of idempotent calls) as the one of <see cref="ApiService"/>.
-    /// Only the clients of the account scope are registered here; #554 adds the others.
     /// </summary>
     public static IServiceCollection AddGeneratedApiClients(this IServiceCollection services, string apiBaseUrl)
     {
@@ -22,6 +21,12 @@ public static class GeneratedApiClients
             .AddHttpMessageHandler<AuthMessageHandler>();
 
         services.AddScoped<IAuthClient>(sp => new AuthClient(Http(sp)));
+        services.AddScoped<IHousesClient>(sp => new HousesClient(Http(sp)));
+        services.AddScoped<IDevicesClient>(sp => new DevicesClient(Http(sp)));
+        services.AddScoped<IMaintenancesClient>(sp => new MaintenancesClient(Http(sp)));
+        services.AddScoped<IInterventionsClient>(sp => new InterventionsClient(Http(sp)));
+        services.AddScoped<IMembersClient>(sp => new MembersClient(Http(sp)));
+        services.AddScoped<IInvitationsClient>(sp => new InvitationsClient(Http(sp)));
         services.AddScoped<IUsersClient>(sp => new UsersClient(Http(sp)));
         services.AddScoped<IAdminClient>(sp => new AdminClient(Http(sp)));
         services.AddScoped<IApiKeysClient>(sp => new ApiKeysClient(Http(sp)));

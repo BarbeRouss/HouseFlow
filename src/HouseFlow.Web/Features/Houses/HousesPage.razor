@@ -59,11 +59,11 @@
 
     private void OnLoaded(HousesListResponse list)
     {
-        _ownsHouse = list.Houses.Any(h => h.UserRole == HouseRoles.Owner);
+        _ownsHouse = list.Houses.Any(h => h.UserRole == HouseRole.Owner.Wire());
         SkeletonCounts.Set(SkeletonCountCache.Keys.Houses, list.Houses.Count);
     }
 
-    private void OnCreated(string houseId)
+    private void OnCreated(Guid houseId)
     {
         _creating = false;
         Nav.NavigateTo($"/{Locale}/houses/{houseId}");

@@ -31,15 +31,15 @@
                 @foreach (var member in data.Members)
                 {
                     var name = FullName(member);
-                    var removable = CanManageMembers && member.Role != HouseRoles.Owner;
-                    <div class="border-b border-divider py-3" data-testid="member-row" data-role="@member.Role" @key="member.Id">
+                    var removable = CanManageMembers && member.Role != HouseRole.Owner;
+                    <div class="border-b border-divider py-3" data-testid="member-row" data-role="@member.Role.Wire()" @key="member.Id">
                     <div class="flex items-center gap-3">
                         <Avatar Name="@name" Size="38" Decorative="true" />
                         <div class="flex min-w-0 flex-1 flex-col">
-                            <span class="truncate text-[15px] font-semibold text-foreground">@(member.UserId == Tokens.User?.Id ? T("members.you", new { name }) : name)</span>
+                            <span class="truncate text-[15px] font-semibold text-foreground">@(string.Equals(member.UserId.ToString(), Tokens.User?.Id, StringComparison.OrdinalIgnoreCase) ? T("members.you", new { name }) : name)</span>
                             <span class="truncate text-[13px] text-muted-foreground">@member.Email</span>
                         </div>
-                        @if (member.Role == HouseRoles.Owner)
+                        @if (member.Role == HouseRole.Owner)
                         {
                             <span class="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap px-2.5 text-sm font-semibold text-foreground">
                                 @T("houses.owner") <LucideIcon Name="lock" Size="14" Class="text-muted-foreground" />
@@ -52,10 +52,10 @@
                         else
                         {
                             <select class="@RoleSelectClass" aria-label="@T("members.roleOf", new { name })"
-                                    data-testid="member-role" value="@member.Role" @onchange="e => ChangeRoleAsync(member, e.Value?.ToString())">
+                                    data-testid="member-role" value="@member.Role.Wire()" @onchange="e => ChangeRoleAsync(member, ContractValues.ToHouseRole(e.Value?.ToString()))">
                                 @foreach (var role in InvitableRoles)
                                 {
-                                    <option value="@role">@T(HouseRoleLabels.Key(role))</option>
+                                    <option value="@role.Wire()">@T(HouseRoleLabels.Key(role))</option>
                                 }
                             </select>
                         }
@@ -70,7 +70,7 @@
                             <span class="w-8 shrink-0" aria-hidden="true"></span>
                         }
                     </div>
-                    @if (CanManageMembers && member.Role == HouseRoles.Tenant)
+                    @if (CanManageMembers && member.Role == HouseRole.Tenant)
                     {
                         @* Tenant rights (owner only): aligned under the name, saved at once. *@
                         <fieldset class="mt-1 flex flex-wrap gap-x-5 pl-[50px]" data-testid="member-permissions">
@@ -140,22 +140,22 @@
                    @bind="_email" @bind:event="oninput" />
             @if (CanManageMembers)
             {
-                <select class="hf-input hf-input-compact w-auto min-w-0 flex-1 font-semibold sm:flex-none" aria-label="@T("members.roleLabel")" data-testid="invite-role" @bind="_role">
+                <select class="hf-input hf-input-compact w-auto min-w-0 flex-1 font-semibold sm:flex-none" aria-label="@T("members.roleLabel")" data-testid="invite-role" value="@_role.Wire()" @onchange="e => _role = ContractValues.ToHouseRole(e.Value?.ToString()) ?? DefaultRole">
                     @foreach (var role in InvitableRoles)
                     {
-                        <option value="@role">@T(HouseRoleLabels.Key(role))</option>
+                        <option value="@role.Wire()">@T(HouseRoleLabels.Key(role))</option>
                     }
                 </select>
             }
             else
             {
-                <span class="inline-flex h-11 flex-1 items-center whitespace-nowrap rounded-[10px] bg-segment px-3 text-sm font-semibold text-foreground sm:flex-none" data-testid="invite-role-fixed">@T(HouseRoleLabels.Key(HouseRoles.Tenant))</span>
+                <span class="inline-flex h-11 flex-1 items-center whitespace-nowrap rounded-[10px] bg-segment px-3 text-sm font-semibold text-foreground sm:flex-none" data-testid="invite-role-fixed">@T(HouseRoleLabels.Key(HouseRole.Tenant))</span>
             }
             <button type="submit" class="hf-btn hf-btn-primary shrink-0 max-sm:flex-1" data-testid="invite-submit" disabled="@(!EmailValid || _inviting)">
                 <BusyLabel Busy="_inviting">@T("members.createInvitation")</BusyLabel>
             </button>
         </div>
-        <p class="text-[13px] leading-snug text-muted-foreground" data-testid="invite-role-description">@T($"members.roleDescriptions.{_role}")</p>
+        <p class="text-[13px] leading-snug text-muted-foreground" data-testid="invite-role-description">@T($"members.roleDescriptions.{_role.Wire()}")</p>
     </div>
 </Modal>
 
@@ -167,7 +167,7 @@
 @code {
     [Parameter] public bool Open { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }
-    [Parameter, EditorRequired] public string HouseId { get; set; } = "";
+    [Parameter, EditorRequired] public Guid HouseId { get; set; }
     [Parameter] public string HouseName { get; set; } = "";
 
     /// <summary>Owner (capabilities.canManageMembers). False: RW restricted mode — read-only members, tenant invitations only.</summary>
@@ -179,7 +179,7 @@
     private const string RoleSelectClass =
         "hf-input w-auto h-11 shrink-0 rounded-[9px] pl-2.5 pr-8 text-sm font-semibold max-sm:text-base sm:h-9 focus:pl-[9px] [background-position:right_10px_center]";
 
-    private static readonly string[] InvitableRoles = { HouseRoles.CollaboratorRW, HouseRoles.CollaboratorRO, HouseRoles.Tenant };
+    private static readonly HouseRole[] InvitableRoles = { HouseRole.CollaboratorRW, HouseRole.CollaboratorRO, HouseRole.Tenant };
     private static readonly System.Text.RegularExpressions.Regex EmailPattern =
         new(@"^[^@\s]+@[^@\s]+\.[^@\s]+$", System.Text.RegularExpressions.RegexOptions.Compiled);
 
@@ -188,7 +188,7 @@
 
     private AsyncSection<MembersData>? _section;
     private string _email = "";
-    private string _role = HouseRoles.CollaboratorRW;
+    private HouseRole _role = HouseRole.CollaboratorRW;
     private bool _inviting;
     private string? _error;
     private ShownLink? _link;
@@ -197,12 +197,12 @@
     // Set when a link was just shown: its « Copier le lien » takes the focus (the « Inviter » /
     // « Renvoyer » button that had it is disabled meanwhile) — the next step, announced by its label.
     private bool _focusLink;
-    private string? _rowBusy;
+    private Guid? _rowBusy;
     private HouseMember? _removing;
     private string? _removeError;
     private bool _wasOpen;
 
-    private string DefaultRole => CanManageMembers ? HouseRoles.CollaboratorRW : HouseRoles.Tenant;
+    private HouseRole DefaultRole => CanManageMembers ? HouseRole.CollaboratorRW : HouseRole.Tenant;
 
     private bool EmailValid => EmailPattern.IsMatch(_email.Trim());
     private string RemovingName => _removing is null ? "" : FullName(_removing);
@@ -243,7 +243,7 @@
         var email = _email.Trim();
         try
         {
-            var invitation = await Api.CreateInvitationAsync(HouseId, new CreateInvitationRequest { Email = email, Role = CanManageMembers ? _role : HouseRoles.Tenant });
+            var invitation = await Api.CreateInvitationAsync(HouseId, email, CanManageMembers ? _role : HouseRole.Tenant);
             ShowLink(invitation.Email ?? email, invitation.Token);
             _email = "";
             Toasts.Show(T("members.invitationCreated", new { email = invitation.Email ?? email }));
@@ -317,9 +317,9 @@
         }
     }
 
-    private async Task ChangeRoleAsync(HouseMember member, string? role)
+    private async Task ChangeRoleAsync(HouseMember member, HouseRole? picked)
     {
-        if (string.IsNullOrEmpty(role) || role == member.Role) return;
+        if (picked is not { } role || role == member.Role) return;
         _error = null;
         var previous = member.Role;
         try
@@ -328,7 +328,7 @@
             member.Role = role;
             Toasts.Show(T("toast.changesSaved"));
             // Tenant rights show or hide, and the API resets them when leaving Tenant.
-            if (previous == HouseRoles.Tenant || role == HouseRoles.Tenant) await ReloadAsync();
+            if (previous == HouseRole.Tenant || role == HouseRole.Tenant) await ReloadAsync();
             await OnChanged.InvokeAsync();
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)

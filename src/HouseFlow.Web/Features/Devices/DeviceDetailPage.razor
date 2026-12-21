@@ -31,7 +31,7 @@
                     </div>
                     <div class="flex flex-col gap-3.5">
                         <Skeleton Width="140px" Height="22px" />
-                        <SkeletonRows Count="SkeletonCounts.Get(SkeletonCountCache.Keys.DeviceTypes(DeviceId))" ShowTrailing="true" />
+                        <SkeletonRows Count="SkeletonCounts.Get(SkeletonCountCache.Keys.DeviceTypes(DeviceGuid))" ShowTrailing="true" />
                     </div>
                 </div>
             </Loading>
@@ -197,6 +197,9 @@
     [Parameter] public new string Locale { get; set; } = "fr";
     [Parameter] public string DeviceId { get; set; } = "";
 
+    /// <summary>The route's id; <see cref="Guid.Empty"/> for one that cannot exist (the load then answers P13 404).</summary>
+    private Guid DeviceGuid => Guid.TryParse(DeviceId, out var id) ? id : Guid.Empty;
+
     private AsyncSection<PageData>? _section;
     private MaintenanceActions? _actions;
     private IReadOnlyList<string>? _providers;
@@ -214,9 +217,9 @@
 
     private async Task<PageData> LoadAsync()
     {
-        if (!AppRoutes.IsResourceId(DeviceId)) throw AppRoutes.NotFound();
-        var deviceTask = Api.GetDeviceAsync(DeviceId);
-        var historyTask = Api.GetDeviceInterventionsAsync(DeviceId);
+        var id = AppRoutes.ParseResourceId(DeviceId);
+        var deviceTask = Api.GetDeviceAsync(id);
+        var historyTask = Api.GetDeviceInterventionsAsync(id);
         var device = await deviceTask;
         var history = await historyTask;
         var types = device.Maintenances.Select(t => MaintenanceRowItem.From(t, device)).ToList();
@@ -228,7 +231,7 @@
 
     /// <summary>C6: the next skeleton of this device has as many maintenance rows as this answer.</summary>
     private void OnLoaded(PageData data) =>
-        SkeletonCounts.Set(SkeletonCountCache.Keys.DeviceTypes(DeviceId), data.Types.Count);
+        SkeletonCounts.Set(SkeletonCountCache.Keys.DeviceTypes(DeviceGuid), data.Types.Count);
 
     private async Task ReloadAsync()
     {
@@ -239,7 +242,7 @@
     private static bool CanEditDevice(Capabilities caps) => caps.CanEditDevices;
 
     /// <summary>M2 edit saved: reload in place + « Modifications enregistrées ».</summary>
-    private async Task OnDeviceSaved(string _)
+    private async Task OnDeviceSaved(Guid _)
     {
         _editing = false;
         await ReloadAsync();
@@ -251,7 +254,7 @@
         var parts = new List<string>();
         var brandModel = string.Join(" ", new[] { device.Brand, device.Model }.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s!.Trim()));
         if (brandModel.Length > 0) parts.Add(brandModel);
-        if (DateFormatter.ParseDate(device.InstallDate) is { } installed)
+        if (device.InstallDate is { } installed)
             parts.Add(T(FeminineTypes.Contains(device.Type) ? "devicePage.installedFem" : "devicePage.installedMasc", new { year = installed.Year }));
         if (parts.Count == 0) parts.Add(DeviceCatalog.FallbackSubtitle(device.Type, device.Name, k => T(k)));
         return string.Join(" · ", parts.Where(p => p.Length > 0));
@@ -285,7 +288,7 @@
         }
     };
 
-    private void OpenTypeCreate(string deviceId, string deviceName, DeviceCatalog.Entry? suggestion = null) =>
+    private void OpenTypeCreate(Guid deviceId, string deviceName, DeviceCatalog.Entry? suggestion = null) =>
         _actions?.OpenTypeCreate(deviceId, deviceName, suggestion);
 
     /// <summary>« tous les ans » / « tous les 6 mois » (suggestion card).</summary>
@@ -316,7 +319,7 @@
         _deleteError = null;
         try
         {
-            await Api.DeleteDeviceAsync(DeviceId);
+            await Api.DeleteDeviceAsync(DeviceGuid);
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {

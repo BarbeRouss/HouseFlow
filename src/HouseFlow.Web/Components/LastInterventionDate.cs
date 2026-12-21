@@ -22,8 +22,4 @@ public static class LastInterventionDate
 
     /// <summary>False when the date is set and refused by <see cref="ErrorKey"/>; an empty date is valid.</summary>
     public static bool IsValid(DateOnly? date, DateOnly today) => ErrorKey(date, today) is null;
-
-    /// <summary>Request payload (<c>yyyy-MM-dd</c>), null when there is no date.</summary>
-    public static string? ToRequest(DateOnly? date) =>
-        date?.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 }

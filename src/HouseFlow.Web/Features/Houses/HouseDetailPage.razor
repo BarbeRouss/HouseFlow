@@ -26,11 +26,11 @@
                     <div class="hf-skeleton h-[130px] rounded-[18px]"></div>
                 </div>
                 <SkeletonHeader RingSize="56" />
-                <SkeletonRows Count="SkeletonCounts.Get(SkeletonCountCache.Keys.HouseDevices(HouseId))" ShowTile="true" ShowStatus="true" />
+                <SkeletonRows Count="SkeletonCounts.Get(SkeletonCountCache.Keys.HouseDevices(HouseGuid))" ShowTile="true" ShowStatus="true" />
             </div>
         </Loading>
         <ChildContent Context="house">
-            <div class="flex flex-col gap-[26px]" data-house-color="@house.ColorKey">
+            <div class="flex flex-col gap-[26px]" data-house-color="@house.ColorKey.Wire()">
                 @* ---- breadcrumb + banner ---- *@
                 <div class="flex flex-col gap-3.5">
                     <Breadcrumb Items="@(new[] { new Breadcrumb.Crumb(T("houses.title"), $"/{Locale}/houses") })" Current="@house.Name" />
@@ -182,12 +182,14 @@
     [Parameter] public new string Locale { get; set; } = "fr";
     [Parameter] public string HouseId { get; set; } = "";
 
-    private Task<HouseDetail> LoadHouseAsync() =>
-        AppRoutes.IsResourceId(HouseId) ? Api.GetHouseAsync(HouseId) : Task.FromException<HouseDetail>(AppRoutes.NotFound());
+    /// <summary>The route's id; <see cref="Guid.Empty"/> for one that cannot exist (the load then answers P13 404).</summary>
+    private Guid HouseGuid => Guid.TryParse(HouseId, out var id) ? id : Guid.Empty;
+
+    private async Task<HouseDetail> LoadHouseAsync() => await Api.GetHouseAsync(AppRoutes.ParseResourceId(HouseId));
 
     private AsyncSection<HouseDetail>? _section;
     private List<MemberName>? _members;
-    private string? _membersFor;
+    private Guid? _membersFor;
     private bool _membersLoading;
 
     private bool _editOpen, _membersOpen, _deleteOpen, _addDeviceOpen;
@@ -196,7 +198,7 @@
     protected override void OnParametersSet()
     {
         // Navigating to another house (e.g. from a link) keeps this component: close everything.
-        if (_membersFor is not null && _membersFor != HouseId)
+        if (_membersFor is not null && _membersFor != HouseGuid)
         {
             _editOpen = _membersOpen = _deleteOpen = _addDeviceOpen = false;
             _members = null;
@@ -213,14 +215,14 @@
 
     private async Task LoadMembersAsync()
     {
-        var houseId = HouseId;
+        var houseId = HouseGuid;
         _membersFor = houseId;
         // First call for this house: skeleton. A refresh after an invitation keeps the names on screen.
         _membersLoading = _members is null;
         try
         {
             var members = await Api.GetMembersAsync(houseId);
-            if (houseId != HouseId) return;
+            if (houseId != HouseGuid) return;
             _members = members.Select(m => new MemberName($"{m.FirstName} {m.LastName}".Trim(), m.FirstName.Trim())).ToList();
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
@@ -287,14 +289,14 @@
         }
     }
 
-    private async Task OnHouseSaved(string _)
+    private async Task OnHouseSaved(Guid _)
     {
         _editOpen = false;
         Toasts.Show(T("toast.changesSaved"));
         if (_section is not null) await _section.ReloadAsync();
     }
 
-    private void OnDeviceCreated(string deviceId)
+    private void OnDeviceCreated(Guid deviceId)
     {
         _addDeviceOpen = false;
         _ = NavCounter.RefreshAsync();

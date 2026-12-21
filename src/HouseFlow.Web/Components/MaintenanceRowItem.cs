@@ -17,22 +17,22 @@ public enum MaintenanceRowContext
 /// </summary>
 public sealed record MaintenanceRowItem
 {
-    public required string TypeId { get; init; }
+    public required Guid TypeId { get; init; }
     public required string Name { get; init; }
-    public required string DeviceId { get; init; }
+    public required Guid DeviceId { get; init; }
     public required string DeviceName { get; init; }
     /// <summary>Stored Device.Type — the C3 tile tint / icon on P07 (<see cref="DeviceVisuals"/>).</summary>
     public string? DeviceType { get; init; }
     public string? HouseName { get; init; }
-    public string? Status { get; init; }
-    public string? NextDueDate { get; init; }
+    public MaintenanceStatus? Status { get; init; }
+    public DateOnly? NextDueDate { get; init; }
     /// <summary>Days to <see cref="NextDueDate"/> as the API computes them (negative when late, 0 on the day); null without due date.</summary>
     public int? DaysUntilDue { get; init; }
-    public string? LastInterventionDate { get; init; }
+    public DateOnly? LastInterventionDate { get; init; }
     /// <summary>Calendar months between two due dates; null = « Sans période ».</summary>
     public int? IntervalMonths { get; init; } = 12;
-    /// <summary>AfterLastTime (default) | FixedDate — see <see cref="ScheduleModes"/>.</summary>
-    public string ScheduleMode { get; init; } = ScheduleModes.AfterLastTime;
+    /// <summary>AfterLastTime (default) | FixedDate.</summary>
+    public ScheduleMode ScheduleMode { get; init; } = ScheduleMode.AfterLastTime;
     public int? AnchorDay { get; init; }
     public int? AnchorMonth { get; init; }
     /// <summary>Year of the first occurrence of a « À date fixe » grid whose interval does not divide 12 months (2 ans, Autre); null otherwise.</summary>
@@ -55,7 +55,7 @@ public sealed record MaintenanceRowItem
     public bool CanViewCosts { get; init; } = true;
 
     /// <summary>The state the API sent (overdue, pending, up_to_date, to_fill, no_period); null for an unknown value: no badge.</summary>
-    public DueStatus? DueStatus => StatusRules.FromApi(Status);
+    public DueStatus? DueStatus => Status is { } status ? StatusRules.FromApi(status) : null;
 
     /// <summary>P07 row: rights from the task's <see cref="DueDate.Capabilities"/> (none → read-only).</summary>
     public static MaintenanceRowItem From(DueDate t) => new()
@@ -66,12 +66,12 @@ public sealed record MaintenanceRowItem
         DeviceName = t.DeviceName,
         DeviceType = t.DeviceType,
         HouseName = t.HouseName,
-        Status = t.Status,
+        Status = t.Status.ToStatus(),
         NextDueDate = t.NextDueDate,
         DaysUntilDue = t.DaysUntilDue,
         LastInterventionDate = t.LastInterventionDate,
         IntervalMonths = t.IntervalMonths,
-        ScheduleMode = t.ScheduleMode,
+        ScheduleMode = t.ScheduleMode.ToMode(),
         AnchorDay = t.AnchorDay,
         AnchorMonth = t.AnchorMonth,
         AnchorYear = t.AnchorYear,
@@ -90,12 +90,12 @@ public sealed record MaintenanceRowItem
         DeviceName = device.Name,
         DeviceType = device.Type,
         HouseName = device.HouseName,
-        Status = t.Status,
+        Status = t.Status.ToStatus(),
         NextDueDate = t.NextDueDate,
         DaysUntilDue = t.DaysUntilDue,
         LastInterventionDate = t.LastInterventionDate,
         IntervalMonths = t.IntervalMonths,
-        ScheduleMode = t.ScheduleMode,
+        ScheduleMode = t.ScheduleMode.ToMode(),
         AnchorDay = t.AnchorDay,
         AnchorMonth = t.AnchorMonth,
         AnchorYear = t.AnchorYear,

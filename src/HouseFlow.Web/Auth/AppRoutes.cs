@@ -19,6 +19,9 @@ public static class AppRoutes
     /// </summary>
     public static bool IsResourceId(string? id) => Guid.TryParse(id, out _);
 
+    /// <summary>The GUID of a route or query id; throws <see cref="NotFound"/> (P13) for an id that cannot exist.</summary>
+    public static Guid ParseResourceId(string? id) => Guid.TryParse(id, out var guid) ? guid : throw NotFound();
+
     /// <summary>What a detail GET throws for an id that cannot exist (see <see cref="IsResourceId"/>): P13 404.</summary>
     public static Api.ApiException NotFound() => new(404, "Not found", Api.ApiErrorCodes.NotFound);
 

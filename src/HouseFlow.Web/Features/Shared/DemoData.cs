@@ -22,20 +22,20 @@ public static class DemoData
     /// <summary>First name of the demo user (« Bonjour Marc », avatar « MR »).</summary>
     public const string UserName = "Marc Renard";
 
-    public static Api.Dashboard Build(DateOnly today, Func<string, string> t)
+    public static Api.Generated.Dashboard Build(DateOnly today, Func<string, string> t)
     {
         var spa = t("landing.demo.houseSpa");
         var namur = t("landing.demo.houseNamur");
         var tasks = new List<DueDate>
         {
-            Item("demo-chimney", t("landing.demo.chimney"), "demo-stove", t("landing.demo.stove"), "Poêle à Bois",
-                spa, today.AddDays(-OverdueDays), -OverdueDays, "overdue", t("landing.demo.chimneyMemo")),
-            Item("demo-boiler", t("landing.demo.boilerService"), "demo-boiler-device", t("landing.demo.boiler"), "Chaudière Gaz",
-                namur, today.AddDays(DueInDays), DueInDays, "pending"),
-            Item("demo-smoke", t("landing.demo.smokeTest"), "demo-smoke-device", t("landing.demo.smoke"), "Détecteur de Fumée",
-                namur, today.AddDays(SmokeTestInDays), SmokeTestInDays, "pending"),
+            Item(1, t("landing.demo.chimney"), 2, t("landing.demo.stove"), "Poêle à Bois",
+                spa, today.AddDays(-OverdueDays), -OverdueDays, DueDateStatus.Overdue, t("landing.demo.chimneyMemo")),
+            Item(3, t("landing.demo.boilerService"), 4, t("landing.demo.boiler"), "Chaudière Gaz",
+                namur, today.AddDays(DueInDays), DueInDays, DueDateStatus.Pending),
+            Item(5, t("landing.demo.smokeTest"), 6, t("landing.demo.smoke"), "Détecteur de Fumée",
+                namur, today.AddDays(SmokeTestInDays), SmokeTestInDays, DueDateStatus.Pending),
         };
-        return new Api.Dashboard
+        return new Api.Generated.Dashboard
         {
             Tasks = tasks,
             ToHandleCount = 3,
@@ -43,21 +43,26 @@ public static class DemoData
             PendingCount = 2,
             UpToDateCount = UpToDate,
             TotalCount = Total,
+            Status = MaintenanceStatus.Overdue,
+            ToFill = [],
         };
     }
 
-    private static DueDate Item(string id, string name, string deviceId, string device, string deviceType,
-        string house, DateOnly due, int daysUntilDue, string status, string? memo = null) => new()
+    /// <summary>Fixed identifiers: the demo has no API, nothing to look up.</summary>
+    private static Guid DemoId(int n) => new(n, 0, 0, new byte[8]);
+
+    private static DueDate Item(int id, string name, int deviceId, string device, string deviceType,
+        string house, DateOnly due, int daysUntilDue, DueDateStatus status, string? memo = null) => new()
     {
-        MaintenanceId = id,
+        MaintenanceId = DemoId(id),
         MaintenanceName = name,
-        DeviceId = deviceId,
+        DeviceId = DemoId(deviceId),
         DeviceName = device,
         DeviceType = deviceType,
-        HouseId = "demo-house",
+        HouseId = DemoId(7),
         HouseName = house,
         Status = status, // states, days and order are written down: the public preview has no API (ADR-004 §4)
-        NextDueDate = due.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+        NextDueDate = due,
         DaysUntilDue = daysUntilDue, // written down as well: no API, no date subtraction in the front end
         IntervalMonths = 12,
         CanLogInterventions = true,
