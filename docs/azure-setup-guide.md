@@ -10,24 +10,23 @@ guide n'est que la procédure pour passer d'une souscription vide à un premier 
 
 > Commandes en **PowerShell** (Windows, macOS et Linux).
 
-> **Où tourne quoi (#353, #350).** Azure porte la **production** et la **preprod**. Les previews de PR tournent sur le
-> homelab (`preview.yml`, §5b pour leur seul accès à Azure : la lecture du dump). La preprod est la version de `main`
-> en cours de livraison, déployée par `pipeline.yml` (jobs `preprod-*`) à la demande, dans le même run que la production ; il
-> n'existe pas d'environnement Azure par PR. La souscription « jetable », son service principal `sp-preview` et
+> **Où tourne quoi.** Azure porte la **production** et la **preprod**. La preprod est la version de `main` en cours de
+> livraison, déployée à la demande par `pipeline.yml` (jobs `preprod-*`) dans le même run que la production. Les previews
+> de PR et le staging tournent sur le homelab (`preview.yml`, `staging.yml`, [`02-previews-homelab.md`](design/02-previews-homelab.md)) :
+> leur seul accès à Azure est la lecture du dump (§5b). La souscription « jetable », son service principal `sp-preview` et
 > l'environnement GitHub `preview` sont ceux de la preprod et de `reaper.yml`.
 
 ## Ce que ce bootstrap doit produire
 
 Deux souscriptions dans le **même tenant** Entra : l'une porte la production, l'autre les
-environnements non permanents (la preprod, #350 — c'étaient auparavant les environnements de pull
-request). La frontière est une souscription et non un resource group parce qu'un environnement non
-permanent crée ses propres resource groups : le service principal qui en a le droit l'a forcément à
-l'échelle de la souscription, et aucun tag mal posé ni bug de filtre ne peut lui faire franchir cette limite.
+environnements non permanents (la preprod). La frontière est une souscription et non un resource
+group parce qu'un environnement non permanent crée son propre resource group : le service principal
+qui en a le droit l'a forcément à l'échelle de la souscription, et aucun tag mal posé ni bug de
+filtre ne peut lui faire franchir cette limite.
 
-Il n'y a que ces deux sortes d'environnement. Un environnement de PR étant complet — son réseau,
-son serveur PostgreSQL, son Container Apps Environment, produits par le même `terraform apply` que
-la production — il éprouve un changement d'infrastructure dans la PR qui l'introduit ; un
-environnement de validation permanent ne prouverait rien de plus et se facturerait en continu.
+Il n'y a que ces deux sortes d'environnement. La preprod est complète — son réseau, son serveur
+PostgreSQL, son Container Apps Environment, produits par le même `terraform apply` que la production :
+elle éprouve la version de `main` avant la production, et n'existe que le temps d'un run.
 
 Dans chacune :
 
@@ -86,7 +85,7 @@ souscription neuve.
 Le nom d'un storage account est unique au niveau mondial : les deux souscriptions ne peuvent pas
 porter le même. Il n'est pas dans le code Terraform, dont les deux racines servent les deux
 souscriptions, mais **en constante dans chaque workflow** — `pipeline.yml` connaît celui de la
-production (celui de la souscription jetable, `sthouseflowtfstateeph`, est dans les jobs `preprod-*` et dans `reaper.yml`, #350) — et
+production (celui de la souscription jetable, `sthouseflowtfstateeph`, est dans les jobs `preprod-*` et dans `reaper.yml`) — et
 passe de là en `-backend-config`.
 
 En constante plutôt qu'en secret, pour deux raisons. Ce n'est pas un identifiant d'accès : le
@@ -125,7 +124,7 @@ Un conteneur de chaque côté, `tfstate`, et trois clés par instance — une pa
 | Souscription | Clés |
 |---|---|
 | production | `shared.tfstate`, `environment-prod.tfstate`, `dns-prod.tfstate`, `custom-domains-prod.tfstate` |
-| jetable | `environment-preprod.tfstate`, `dns-preprod.tfstate`, `custom-domains-preprod.tfstate` (la preprod, #350 ; supprimés à sa destruction) |
+| jetable | `environment-preprod.tfstate`, `dns-preprod.tfstate`, `custom-domains-preprod.tfstate` (la preprod ; supprimés à sa destruction) |
 
 `shared.tfstate` n'existe que du côté production : c'est la seule souscription où la racine
 `shared` est appliquée.
@@ -144,13 +143,6 @@ n'en est qu'un résumé. Le détail du contenu et des arbitrages :
 `HouseFlow Deployer` est assignable à la souscription, et non à un resource group, parce qu'un
 environnement jetable crée le sien : son nom n'est pas connu à l'avance, donc aucune assignation
 plus étroite n'est possible. C'est ce qui lui vaut `resourceGroups/write` et `/delete`.
-
-> **`HouseFlow Shared Tenant` a été supprimé.** Il ne portait plus que
-> `Microsoft.KeyVault/vaults/read` sur `rg-houseflow-shared-prod`, or la racine `environment` ne lit
-> plus le Key Vault par data source — l'URI du coffre est dérivée de son nom
-> (`TF_VAR_key_vault_name`), précisément pour qu'un environnement jetable n'ait aucun droit de
-> plan de gestion sur le coffre de production. Si une assignation résiduelle existe dans le
-> tenant, elle peut être retirée sans conséquence.
 
 Une définition de rôle custom est unique par **annuaire**, pas par souscription : son nom ne peut
 exister qu'une fois dans le tenant, et c'est `assignableScopes` qui décide où elle peut être
@@ -307,7 +299,7 @@ az role assignment create --assignee $APP["preview"] --role "Storage Blob Data C
 ```
 
 `sp-preview` est seul dans la souscription jetable : le droit de supprimer un resource group n'a de
-valeur que là, jamais en production. Seuls les jobs `preprod-*` de `pipeline.yml` et `reaper.yml` (#350) l'utilisent.
+valeur que là, jamais en production. Seuls les jobs `preprod-*` de `pipeline.yml` et `reaper.yml` l'utilisent.
 
 `Storage Blob Data Contributor` est posé **par conteneur** et jamais sur le compte : les backends
 Terraform s'authentifient en AAD sur le plan de données (`use_azuread_auth`), et le nettoyage du
@@ -367,17 +359,6 @@ az role assignment create `
   --condition-version "2.0"
 ```
 
-**Installation existante** (condition posée avant l'ajout de `db-dumps`, au seul
-`Key Vault Secrets User`) : sans cette mise à jour, `apply-shared` échoue en `AuthorizationFailed`
-sur `azurerm_role_assignment.dumps_writer`. Remplacer l'attribution — une condition ne se modifie
-pas en place avec `az` :
-
-```powershell
-az role assignment delete --assignee $APP["prod"] --role "Role Based Access Control Administrator" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod"
-# puis la commande `az role assignment create` ci-dessus, avec la nouvelle condition
-```
-
 `Storage Blob Data Contributor` est ainsi distribuable au scope de `rg-houseflow-shared-prod`, donc
 aussi sur le conteneur `tfstate`. C'est un droit que `sp-prod` possède déjà lui-même, sur ce
 même conteneur : la condition ne lui ouvre rien qu'il ne puisse déjà faire.
@@ -417,7 +398,7 @@ az role assignment create `
 
 ### 5a. `id-houseflow-dumps-reader` — les données de prod pseudonymisées
 
-Même indirection, pour la même raison : le job `dbtools restore` d'un environnement de PR attache
+Même indirection, pour la même raison : le job `dbtools restore` de la preprod attache
 `id-houseflow-dumps-reader` pour télécharger le dump pseudonymisé que la production publie chaque
 nuit dans `db-dumps`. Son homologue de production, `id-houseflow-dumps-writer`, est créée par la
 racine `shared` avec `Storage Blob Data Contributor` (§4a). Les noms disent les droits, pour qu'on
@@ -437,17 +418,17 @@ az role assignment create `
 ```
 
 Le conteneur est créé par le premier `apply-shared` : comme pour le certificat, cette attribution
-vient après le premier run de `pipeline.yml` (§9). Sans elle, le job de restauration d'une PR
+vient après le premier run de `pipeline.yml` (§9). Sans elle, le job de restauration de la preprod
 échoue en HTTP 403 et fait échouer son déploiement.
 
 Le sens de la dépendance compte : le jetable lit le permanent, jamais l'inverse. Aucune identité
 de la souscription de production n'a quoi que ce soit dans l'autre, et aucune identité jetable
-ne peut écrire dans `db-dumps` — une PR ne peut donc pas substituer le dump que les autres
-restaureront.
+ne peut écrire dans `db-dumps` — la preprod ne peut donc pas substituer le dump que les autres
+consommateurs restaureront.
 
 ### 5b. Identifiant fédéré de `id-houseflow-dumps-reader` — les previews du homelab
 
-Les previews de PR tournent sur la LXC du homelab (`preview.yml`, issue #352) : son job `deploy` lit
+Les previews de PR et le staging tournent sur la LXC du homelab (`preview.yml`, `staging.yml`) : leur job `deploy` lit
 `latest.dump` avec **cette même identité**, par OIDC — aucun secret stocké sur la LXC ni dans GitHub. Il
 faut lui donner une confiance pour le sujet de l'environnement GitHub `preview-homelab`
 (gratuit, hors Terraform comme l'identité) :
@@ -535,8 +516,7 @@ foreach ($sub in $SUB_PROD, $SUB_EPHEMERAL) {
 Remove-Item allowed-resources-params.json
 ```
 
-`Microsoft.App/jobs` porte les jobs `dbtools` (dump nocturne en prod, restauration dans chaque
-PR). `Microsoft.Resources/resourceGroups` est indispensable depuis que chaque environnement crée
+`Microsoft.App/jobs` porte les jobs `dbtools` (dump nocturne en prod, restauration à la création de la preprod). `Microsoft.Resources/resourceGroups` est indispensable depuis que chaque environnement crée
 le sien.
 
 > **Mise à jour d'une assignation** : la supprimer et la recréer
@@ -544,8 +524,8 @@ le sien.
 
 ### 6b. SKU PostgreSQL
 
-Chaque environnement a son propre serveur : un SKU laissé à `GP_Standard_D2s` sur un gabarit de
-PR se multiplierait par le nombre de PR ouvertes. C'est la policy qui borne la facture, pas la
+Chaque environnement a son propre serveur : un SKU `GP_Standard_D2s` laissé dans un `.tfvars`
+doublerait la facture de la preprod à chaque livraison. C'est la policy qui borne la facture, pas la
 relecture des `.tfvars`.
 
 ```powershell
@@ -581,9 +561,9 @@ Remove-Item pg-sku-rules.json
 
 ### 6c. Quota de vCores de la souscription jetable
 
-Un environnement Azure non permanent crée un Flexible Server : le quota de vCores de la souscription
-plafonne le nombre d'instances simultanées. La preprod (#350) plafonne à 2 Container Apps Environments dans la région (`MAX_PREPROD_ENVS`) et écrit le quota régional constaté dans le résumé de son job `preprod-infra`. Les previews de PR, elles,
-sont sur la LXC du homelab, sans plafond (alerte mémoire `PreviewHostMemoryHigh`).
+La preprod crée un Flexible Server : le quota de vCores de la souscription plafonne le nombre
+d'instances simultanées. Elle plafonne à 2 Container Apps Environments dans la région
+(`MAX_PREPROD_ENVS`) et écrit le quota régional constaté dans le résumé de son job `preprod-infra`.
 
 ## 7. Credentials externes
 
@@ -618,7 +598,16 @@ enregistrements : les mêmes credentials servent aux deux.
 
 ### 8a. Environnements
 
-Trois pour Azure : `prod` et `prod-approval` limités à `main`, `preview` (souscription jetable : preprod et reaper) ouvert à toutes les branches. S'y ajoute `preview-homelab` (§5b), sans secret.
+| Environnement | Rôle | Branches | Reviewer |
+|---|---|---|---|
+| `prod` | jobs Azure de production de `pipeline.yml`, `bastion.yml` | `main` seule | aucun, par construction |
+| `prod-approval` | gate d'approbation de la production | `main` seule | le mainteneur |
+| `preprod-approval` | gate d'approbation de la preprod, en parallèle de `prod-approval` | `main` seule | le mainteneur |
+| `preview` | jobs `preprod-*` de `pipeline.yml`, `reaper.yml` (souscription jetable) | toutes | aucun |
+| `preview-homelab` | `preview.yml`, `staging.yml` : lecture du dump, sans secret (§5b) | toutes | aucun |
+| `staging` | affichage du dernier déploiement du staging homelab ; aucun secret, aucune règle | — | — |
+
+`staging` est créé par GitHub au premier run de `staging.yml`.
 
 > **La limitation de branche est la protection principale de la production, pas un réglage
 > cosmétique.** Sur un événement `pull_request`, GitHub exécute le workflow **tel qu'il est dans
@@ -630,12 +619,12 @@ Trois pour Azure : `prod` et `prod-approval` limités à `main`, `preview` (sous
 > les droits de `sp-prod`. Même chose via `gh workflow run --ref <branche>`. Avec la politique de
 > branche, GitHub refuse de démarrer le job et ne délivre aucun token.
 >
-> `preview` reste ouvert — le déploiement d'une PR tourne forcément depuis une branche de PR — et c'est
-> acceptable depuis que `sp-preview` n'a de droits que dans la souscription jetable.
+> `preview` reste ouvert à toutes les branches, ce qui est acceptable parce que `sp-preview` n'a de
+> droits que dans la souscription jetable.
 
 **Via l'UI** : Settings → Environments → New environment.
 - `prod` : Deployment branches and tags → Selected branches → `main`. Pas de required reviewer.
-- `prod-approval` : Required reviewers → le mainteneur ; même restriction de branche.
+- `prod-approval` et `preprod-approval` : Required reviewers → le mainteneur ; même restriction de branche.
 - `preview` : créer, ne rien configurer.
 
 ```powershell
@@ -651,37 +640,39 @@ gh api --method POST "repos/$GITHUB_REPO/environments/prod/deployment-branch-pol
 Remove-Item env-branch-only.json
 
 $maintainerId = gh api users/BarbeRouss --jq ".id"
-$prodApprovalBody = @{
+$approvalBody = @{
   reviewers = @(@{ type = "User"; id = [int]$maintainerId })
   deployment_branch_policy = @{ protected_branches = $false; custom_branch_policies = $true }
 } | ConvertTo-Json -Depth 5
-$prodApprovalBody | Out-File -Encoding utf8 prod-approval-env.json
-gh api --method PUT "repos/$GITHUB_REPO/environments/prod-approval" --input prod-approval-env.json
-Remove-Item prod-approval-env.json
-gh api --method POST "repos/$GITHUB_REPO/environments/prod-approval/deployment-branch-policies" -f name='main'
+$approvalBody | Out-File -Encoding utf8 approval-env.json
+foreach ($envName in "prod-approval", "preprod-approval") {
+  gh api --method PUT "repos/$GITHUB_REPO/environments/$envName" --input approval-env.json | Out-Null
+  gh api --method POST "repos/$GITHUB_REPO/environments/$envName/deployment-branch-policies" -f name='main' | Out-Null
+}
+Remove-Item approval-env.json
 
-# Vérification : les deux environnements sensibles ne listent que `main`.
-foreach ($envName in "prod", "prod-approval") {
+# Vérification : les environnements sensibles ne listent que `main`.
+foreach ($envName in "prod", "prod-approval", "preprod-approval") {
   "$envName : " + (gh api "repos/$GITHUB_REPO/environments/$envName/deployment-branch-policies" --jq '[.branch_policies[].name] | join(", ")')
 }
 ```
 
 ### 8b. Secrets d'environnement
 
-Relevés dans le workflow qui touche Azure : `pipeline.yml`. Les lignes `preview` sont lues par les jobs `preprod-*` de
-`pipeline.yml` et par `reaper.yml` (#350).
+Relevés dans les workflows qui touchent Azure : `pipeline.yml`, `bastion.yml` (`prod`) et `reaper.yml`. Les lignes
+`preview` sont lues par les jobs `preprod-*` de `pipeline.yml` et par `reaper.yml`.
 
 | Environnement | Secret | Valeur | Consommé par |
 |---|---|---|---|
 | `prod` | `AZURE_CLIENT_ID` | app `houseflow-github-prod` | `pipeline.yml` |
 | `prod` | `AZURE_SUBSCRIPTION_ID` | `$SUB_PROD` | `pipeline.yml` |
 | `prod` | `JWT_KEY` | clé de signature JWT, 32 caractères au moins | `pipeline.yml` |
-| `prod` | `BASTION_SSH_PUBLIC_KEY` | `~/.ssh/id_ed25519.pub` | `pipeline.yml` |
-| `preview` | `AZURE_CLIENT_ID` | app `houseflow-github-preview` | jobs `preprod-*`, `reaper.yml` (#350) |
-| `preview` | `AZURE_SUBSCRIPTION_ID` | `$SUB_EPHEMERAL` | jobs `preprod-*`, `reaper.yml` (#350) |
-| `preview` | `JWT_KEY` | clé distincte, données de démonstration | jobs `preprod-*`, `reaper.yml` (#350) |
+| `prod` | `BASTION_SSH_PUBLIC_KEY` | `~/.ssh/id_ed25519.pub` | `pipeline.yml` (`plan-prod`) |
+| `preview` | `AZURE_CLIENT_ID` | app `houseflow-github-preview` | jobs `preprod-*`, `reaper.yml` |
+| `preview` | `AZURE_SUBSCRIPTION_ID` | `$SUB_EPHEMERAL` | jobs `preprod-*`, `reaper.yml` |
+| `preview` | `JWT_KEY` | clé distincte, données de démonstration | jobs `preprod-*` |
 
-`prod-approval` ne porte aucun secret : son job est vide et n'appelle rien.
+`prod-approval` et `preprod-approval` ne portent aucun secret : leur job est vide et n'appelle rien.
 
 Les deux `JWT_KEY` portent le même nom parce qu'elles alimentent la même variable Terraform
 (`TF_VAR_jwt_key`). **Ce n'est pas le nom qui isole les clés** mais la portée : un secret
@@ -689,15 +680,11 @@ d'environnement n'est lisible que par un job qui déclare cet environnement, et 
 contient la clé en clair. Une clé de production qui s'y retrouverait serait lisible par n'importe
 quelle instance non permanente.
 
-> **`AZURE_SUBSCRIPTION_ID` est aujourd'hui un secret de _dépôt_, et c'est ce qui manque pour que
-> la séparation des souscriptions soit réelle.** Tant qu'il n'est pas posé au niveau de chaque
-> environnement, les trois workflows résolvent le même identifiant et déploient tout dans la même
-> souscription : le cloisonnement décrit ici est alors une intention, pas un fait. Poser les deux
-> secrets d'environnement ci-dessus, puis **supprimer** le secret de dépôt — tant qu'il existe, un
-> environnement auquel on aurait oublié le sien y retombe silencieusement.
+> **Ne pas poser `AZURE_SUBSCRIPTION_ID` au niveau du dépôt.** Les workflows résolvent ce nom : un secret de
+> dépôt servirait de repli silencieux à un environnement auquel on aurait oublié le sien, et déploierait dans
+> la mauvaise souscription.
 
-`preview` n'a pas de `BASTION_SSH_PUBLIC_KEY` : on n'ouvre pas de tunnel SSH vers une base qui ne
-contient que des données pseudonymisées.
+`preview` n'a pas de `BASTION_SSH_PUBLIC_KEY` : la preprod n'a pas de bastion (`bastion_enabled = false`).
 
 ```powershell
 gh secret set AZURE_CLIENT_ID --repo $GITHUB_REPO --env prod    --body $APP["prod"]
@@ -737,6 +724,7 @@ Entra est la même personne, et la zone DNS comme le registre d'images sont part
 | `OVH_APPLICATION_KEY` | §7c |
 | `LETSENCRYPT_EMAIL` | contact du compte ACME (repli `admin@houseflow.cloud`) |
 | `KEY_VAULT_NAME` | facultatif, `kv-houseflow` par défaut |
+| `POSTHOG_KEY` | clé publique du projet PostHog, lue au plan et à l'apply de la production seulement ([ADR-001](architecture/adr-001-product-analytics-posthog.md)) ; absente, l'analytique reste coupée |
 
 `KEY_VAULT_NAME` existe parce qu'un nom de coffre est unique au niveau mondial et reste réservé
 sept jours après une suppression : en changer permet de repartir sans attendre une purge, qui est
@@ -773,7 +761,9 @@ gh secret set ENTRA_ADMIN_NAME --repo $GITHUB_REPO --body $ENTRA_NAME
 
 gh variable set OVH_APPLICATION_KEY --repo $GITHUB_REPO
 gh variable set LETSENCRYPT_EMAIL --repo $GITHUB_REPO --body "admin@houseflow.cloud"
-gh variable set KEY_VAULT_NAME --repo $GITHUB_REPO --body $KEY_VAULT
+# Facultatif : seulement pour repartir sous un autre nom de coffre.
+# gh variable set KEY_VAULT_NAME --repo $GITHUB_REPO --body "<autre-nom>"
+gh variable set POSTHOG_KEY --repo $GITHUB_REPO
 ```
 
 ## 9. Premier run
@@ -784,11 +774,11 @@ gh workflow run pipeline.yml --repo $GITHUB_REPO --ref main -f force_infra=true
 
 L'enchaînement : `build` → `apply-shared` (Key Vault, `id-houseflow-cert-prod`, conteneur `db-dumps`)
 → `certificate` (émission Let's Encrypt et import dans le coffre) → `plan-prod` → **approbation**
-→ `apply-prod`.
+→ `apply-prod`, puis `apply-prod-dns` et `apply-prod-custom-domains`.
 
-L'approbation arrive **après** le plan, et c'est l'essentiel du dispositif : un environnement de
-PR est toujours créé depuis zéro, donc il prouve que le code produit une infrastructure qui
-fonctionne, jamais que ce même code appliqué à l'état existant de la production est inoffensif.
+L'approbation arrive **après** le plan, et c'est l'essentiel du dispositif : la preprod est toujours
+créée depuis zéro, donc elle prouve que le code produit une infrastructure qui fonctionne, jamais
+que ce même code appliqué à l'état existant de la production est inoffensif.
 Un `replace` du serveur PostgreSQL n'apparaît que dans un plan contre la prod. Le job `apply-prod`
 consomme le fichier de plan approuvé : si l'état a bougé entre-temps, Terraform refuse plutôt que
 d'appliquer autre chose que ce qui a été lu.
@@ -808,7 +798,7 @@ az containerapp job start -n job-dbtools-dump -g rg-houseflow-prod
 ```
 
 Avant ce premier dump, une preview du homelab démarre sur ses seules données de démo — `preview.sh up`
-le signale et réussit. Procédure et logs : [`dbtools/README.md`](../dbtools/README.md).
+le signale et réussit (`scripts/preview/preview.sh`). Procédure et logs : [`dbtools/README.md`](../dbtools/README.md).
 
 Le chemin « environnement jetable » se vérifie de bout en bout au premier run de `pipeline.yml` sur `main` : les jobs
 `preprod-*` créent `rg-houseflow-preprod`, restaurent le dump, lient les domaines et passent la fumée, puis
@@ -827,8 +817,8 @@ gh workflow run pipeline.yml --repo $GITHUB_REPO --ref main -f force_certificate
 
 Les serveurs sont en accès privé, sans adresse publique. Un Container App bastion sert de tunnel
 SSH ; il n'existe que sur les instances qui l'activent (`bastion_enabled`), soit la seule
-production. Un environnement de PR n'en a pas : on n'ouvre pas de tunnel vers une base qui vit
-quatre heures et ne contient que des données pseudonymisées.
+production. La preprod n'en a pas : on n'ouvre pas de tunnel vers une base qui ne vit que le temps
+d'un run et ne contient que des données pseudonymisées.
 
 **Le bastion est arrêté par défaut, démarré à la demande, et s'arrête tout seul au bout d'une
 heure au plus** (#384). Arrêté (`Stopped`), il n'a aucun réplica, ne coûte rien et une connexion
@@ -878,8 +868,8 @@ $env:PGPASSWORD = $token
 psql "host=localhost port=5432 dbname=houseflow_prod user=$ENTRA_NAME sslmode=require"
 ```
 
-La base porte le nom de l'instance, tirets remplacés par des soulignés : `houseflow_prod`,
-`houseflow_pr_123`.
+La base porte le nom de l'instance, tirets remplacés par des soulignés : `houseflow_prod`
+(`houseflow_preprod` pour la preprod).
 
 **Via DBeaver** — onglet SSH : hôte `$bastion`, port `2222`, utilisateur `bastion`,
 authentification par clé publique (`~/.ssh/id_ed25519`). Onglet Main : hôte `$pg`, port `5432`,
@@ -898,309 +888,11 @@ az keyvault purge   --name kv-houseflow --location $LOCATION   # libère le nom,
 Préférer `recover` : purger oblige à réémettre le certificat, donc à consommer une des cinq
 émissions hebdomadaires autorisées par Let's Encrypt. Troisième issue si ni l'une ni l'autre
 n'est praticable — la purge demande un administrateur de la souscription : repartir sous un autre
-nom de coffre, ce que la variable `key_vault_name` de la racine `shared` autorise (voir la mise
-en garde du §8c sur les trois valeurs à changer ensemble). Le provider azurerm est délibérément
+nom de coffre, ce que la variable `key_vault_name` de la racine `shared` autorise (la variable de dépôt `KEY_VAULT_NAME`
+du §8c pilote les trois consommateurs à la fois). Le provider azurerm est délibérément
 configuré avec `purge_soft_delete_on_destroy = false` et `recover_soft_deleted_key_vaults =
 false` — ces deux options appellent l'API des coffres supprimés, de niveau souscription, et c'est
 une décision qui mérite un humain.
-
-## 12. Migrer une installation existante vers les noms 2026-09 (#230)
-
-Avant #230, `rg-houseflow-shared` et `id-houseflow-cert` portaient **le même nom dans les deux
-souscriptions**, avec un contenu et des droits différents — d'où des manipulations manuelles
-(bootstrap, attributions de rôle, débogage) qui visaient régulièrement la mauvaise souscription.
-Cette section migre une installation déjà bootstrappée vers `rg-houseflow-shared-prod` /
-`-ephemeral` et `id-houseflow-cert-prod` / `-ephemeral`, sans réémettre le certificat ni perdre de
-state.
-
-> **Ceci s'exécute à la main, par un humain avec des droits d'administrateur sur les deux
-> souscriptions** (`Owner` ou `User Access Administrator` + `Contributor` — `HouseFlow Deployer` ne
-> suffit pas : déplacer une ressource et recréer des attributions RBAC dépasse son scope
-> délibérément restreint). Ni CI ni un agent automatisé n'a ces droits ni ce contexte. Lire toute
-> la section avant de lancer la première commande — l'ordre compte, et une étape sautée laisse
-> l'installation dans un état où `apply-shared`/`plan-prod` échouent jusqu'à son rattrapage.
-
-**Prérequis** : le code de ce dépôt (Terraform + workflows) qui porte les nouveaux noms est déjà
-sur `main` ou checked-out localement ; `$SUB_PROD`, `$SUB_EPHEMERAL`, `$LOCATION`, `$ST_PROD`,
-`$ST_EPHEMERAL` définis comme au §1 ; `az login` avec les droits ci-dessus.
-
-### 12.1. Geler les écritures
-
-Aucun `apply-shared`, `plan-prod`/`apply-prod` ne doit tourner pendant la
-migration — un apply lancé entre deux étapes lirait un resource group ou un backend à moitié
-déplacé et échouerait, potentiellement en laissant un state verrouillé. Le plus simple : choisir
-une fenêtre sans PR ouverte, ne pas merger sur `main`, et ne pas déclencher `pipeline.yml`
-manuellement le temps de la migration. Il n'est pas nécessaire de désactiver les workflows tant
-que personne ne les déclenche.
-
-### 12.2. Créer les deux nouveaux resource groups
-
-```powershell
-az account set --subscription $SUB_PROD
-az group create --name rg-houseflow-shared-prod --location $LOCATION
-
-az account set --subscription $SUB_EPHEMERAL
-az group create --name rg-houseflow-shared-ephemeral --location $LOCATION
-```
-
-### 12.3. Déplacer le Key Vault et les deux storage accounts
-
-Un storage account et un Key Vault se déplacent avec `az resource move` sans changer de nom ni
-d'URI, et **sans perte de données ni de secrets** — c'est le chemin sûr pour `kv-houseflow` (le
-certificat n'est pas réémis) et pour les comptes de states (`$ST_PROD`, `$ST_EPHEMERAL`, donc les
-blobs `shared.tfstate`, `environment-prod.tfstate`, `environment-pr-*.tfstate`, `db-dumps/*`).
-
-```powershell
-az account set --subscription $SUB_PROD
-$oldRgProd = "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared"
-$newRgProd = "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod"
-
-az resource move --destination-group rg-houseflow-shared-prod --ids `
-  "$oldRgProd/providers/Microsoft.Storage/storageAccounts/$ST_PROD" `
-  "$oldRgProd/providers/Microsoft.KeyVault/vaults/kv-houseflow"
-
-az account set --subscription $SUB_EPHEMERAL
-$oldRgEph = "/subscriptions/$SUB_EPHEMERAL/resourceGroups/rg-houseflow-shared"
-
-az resource move --destination-group rg-houseflow-shared-ephemeral --ids `
-  "$oldRgEph/providers/Microsoft.Storage/storageAccounts/$ST_EPHEMERAL"
-```
-
-`az resource move` refuse si une ressource porte un lock `CanNotDelete`/`ReadOnly` — aucune n'en
-porte ici (les locks du §7/`protection.tf` ne couvrent que les resource groups d'environnement, pas
-`rg-houseflow-shared`). Vérifier le résultat avant de continuer :
-
-```powershell
-az storage account show --name $ST_PROD --query resourceGroup -o tsv       # rg-houseflow-shared-prod
-az keyvault show --name kv-houseflow --query resourceGroup -o tsv          # rg-houseflow-shared-prod
-az storage account show --name $ST_EPHEMERAL --subscription $SUB_EPHEMERAL --query resourceGroup -o tsv  # rg-houseflow-shared-ephemeral
-```
-
-### 12.4. Recréer les identités du certificat et du dump — ne pas les déplacer
-
-Contrairement au Key Vault et au storage, le déplacement d'une identité managée **ne garantit pas
-la conservation de son `principalId`** (l'object ID Entra), et toute l'indirection du §5 et du §5a
-repose sur ce `principalId` précis dans une attribution de rôle côté production. Plutôt que de
-vérifier au cas par cas, les recréer dans le nouveau groupe est plus sûr et pas plus long. Les
-deux identités concernées côté jetable sont `id-houseflow-cert` (qui change de nom) et
-`id-houseflow-dumps-reader` (qui garde son nom et change seulement de resource group — c'est
-pourtant une recréation, pas un déplacement : `az identity` ne se déplace pas proprement).
-
-```powershell
-# Prod : les identités gérées par la racine `shared` (id-houseflow-cert, id-houseflow-dumps-writer)
-# sont recréées par Terraform lui-même (elles sont dans son state), pas à la main — voir §12.5.
-# Ici, seules les deux identités jetables :
-az account set --subscription $SUB_EPHEMERAL
-az identity delete --name id-houseflow-cert --resource-group rg-houseflow-shared
-$certIdentityPrincipal = az identity create --name id-houseflow-cert-ephemeral `
-  --resource-group rg-houseflow-shared-ephemeral --location $LOCATION --query principalId -o tsv
-
-az identity delete --name id-houseflow-dumps-reader --resource-group rg-houseflow-shared
-$dumpsIdentityPrincipal = az identity create --name id-houseflow-dumps-reader `
-  --resource-group rg-houseflow-shared-ephemeral --location $LOCATION --query principalId -o tsv
-```
-
-Garder `$certIdentityPrincipal` et `$dumpsIdentityPrincipal` : ils servent aux deux attributions
-ci-dessous, puis de nouveau au §12.6. En cas de session perdue :
-`az identity show --subscription $SUB_EPHEMERAL -g rg-houseflow-shared-ephemeral -n <nom> --query principalId -o tsv`.
-
-Les deux attributions côté production (`Key Vault Secrets User` sur le secret du certificat,
-`Storage Blob Data Reader` sur le conteneur `db-dumps`) visent des ressources qui **vivent encore
-dans `rg-houseflow-shared`** si la migration jetable est faite avant la migration de production
-(§12.3 pour la prod). Dans ce cas, utiliser l'ancien nom de groupe ; si la prod a déjà été
-déplacée, utiliser `rg-houseflow-shared-prod` :
-
-```powershell
-$rgProdNow = "rg-houseflow-shared"          # ou "rg-houseflow-shared-prod" si la prod est déjà migrée
-
-az account set --subscription $SUB_PROD
-az role assignment create `
-  --assignee-object-id $certIdentityPrincipal --assignee-principal-type ServicePrincipal `
-  --role "Key Vault Secrets User" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/$rgProdNow/providers/Microsoft.KeyVault/vaults/kv-houseflow/secrets/wildcard-houseflow-cloud"
-
-az role assignment create `
-  --assignee-object-id $dumpsIdentityPrincipal --assignee-principal-type ServicePrincipal `
-  --role "Storage Blob Data Reader" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/$rgProdNow/providers/Microsoft.Storage/storageAccounts/$ST_PROD/blobServices/default/containers/db-dumps"
-```
-
-**Si la prod n'était pas encore migrée à ce moment-là**, ces deux attributions deviennent
-orphelines au `az resource move` du Key Vault et du storage de production (§12.3) : un déplacement
-ne transporte pas les attributions posées sur la ressource ou ses enfants. Elles sont refaites au
-§12.6 sur `rg-houseflow-shared-prod`.
-
-### 12.5. Migrer les states Terraform et laisser `shared` recréer ses identités
-
-`rg-houseflow-shared`, la stack `shared` et la racine `environment` (état `environment-prod`)
-utilisent toutes trois un backend `azurerm` : leur pointer le nouveau resource group réattache le
-même state, sans le recréer, puisque le storage account et les blobs n'ont pas bougé (§12.3).
-
-```powershell
-az account set --subscription $SUB_PROD
-
-cd infrastructure/terraform/shared
-terraform init -reconfigure `
-  -backend-config="resource_group_name=rg-houseflow-shared-prod" `
-  -backend-config="storage_account_name=$ST_PROD"
-
-cd ../environment
-terraform init -reconfigure `
-  -backend-config="resource_group_name=rg-houseflow-shared-prod" `
-  -backend-config="storage_account_name=$ST_PROD" `
-  -backend-config="key=environment-prod.tfstate"
-```
-
-Le Key Vault (`azurerm_key_vault.main`) et l'identité du certificat de production
-(`azurerm_user_assigned_identity.certificate`) sont, eux, **gérés par Terraform** dans le state
-`shared` : leur ARM ID encode le resource group, donc il a changé sous eux au moment du
-déplacement (§12.3) — Terraform les croit détruits tant que le state pointe l'ancien ID. Pour le
-Key Vault, réimporter sous le nouvel ID évite tout remplacement (c'est précisément ce que
-`tf-plan-guard.sh` interdirait sinon) :
-
-```powershell
-# Toujours dans infrastructure/terraform/shared, après le init -reconfigure ci-dessus.
-terraform state rm azurerm_key_vault.main
-terraform import azurerm_key_vault.main `
-  "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod/providers/Microsoft.KeyVault/vaults/kv-houseflow"
-```
-
-Pour l'identité du certificat, la logique du §12.4 s'applique aussi côté production — recréer
-plutôt que réimporter, puisque son `principalId` n'est pas garanti stable et que c'est lui qui
-compte pour l'attribution du secret :
-
-```powershell
-terraform state rm azurerm_user_assigned_identity.certificate
-terraform state rm azurerm_role_assignment.certificate_secret   # scope obsolète, sera recréée
-```
-
-Le prochain `terraform plan` (§12.7) recréera alors `id-houseflow-cert-prod` sous son nouveau nom
-et sa nouvelle attribution — c'est le remplacement attendu, pas un des trois que
-`tf-plan-guard.sh` protège (Key Vault, storage, PostgreSQL).
-
-`azurerm_user_assigned_identity.dumps` (`id-houseflow-dumps-writer`) et
-`azurerm_role_assignment.dumps_writer` sont dans le même cas que le certificat : leur RG a changé
-sous eux, donc même traitement (`state rm` des deux, recréation au prochain apply) — leur nom ne
-change pas, seul leur resource group.
-
-```powershell
-terraform state rm azurerm_user_assigned_identity.dumps
-terraform state rm azurerm_role_assignment.dumps_writer
-```
-
-`azurerm_storage_container.db_dumps` est un conteneur du storage account, dont l'ID inclut lui
-aussi le resource group du compte parent (`data.azurerm_storage_account.tfstate`, qui se
-re-résout par nom sans rien à faire) :
-
-```powershell
-terraform state rm azurerm_storage_container.db_dumps
-terraform import azurerm_storage_container.db_dumps `
-  "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod/providers/Microsoft.Storage/storageAccounts/$ST_PROD/blobServices/default/containers/db-dumps"
-```
-
-Bien importer sous l'**ID Resource Manager** et non l'URL `https://…blob.core.windows.net/db-dumps` :
-la ressource est déclarée avec `storage_account_id` (azurerm 4.x), et l'URL l'importerait sous
-`storage_account_name` — le plan suivant remplacerait alors le conteneur, dump compris.
-
-### 12.6. Reposer les attributions RBAC de `sp-prod` et `sp-preview`
-
-Les rôles du §4 et du §4a sont scopés au resource group par son nom : ils ne suivent pas un
-renommage de resource group, il faut les recréer sur le nouveau scope puis retirer les anciens.
-
-```powershell
-az account set --subscription $SUB_PROD
-
-az role assignment create --assignee $APP["prod"] --role "Key Vault Certificates Officer" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod"
-az role assignment create --assignee $APP["prod"] --role "Key Vault Secrets Officer" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod"
-az role assignment create --assignee $APP["prod"] --role "Storage Blob Data Contributor" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod/providers/Microsoft.Storage/storageAccounts/$ST_PROD/blobServices/default/containers/tfstate"
-
-# Condition ABAC (§4a) — se recrée, ne se modifie pas en place :
-az role assignment create `
-  --assignee $APP["prod"] `
-  --role "Role Based Access Control Administrator" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod" `
-  --condition $condition `
-  --condition-version "2.0"
-# ($condition est la même variable qu'au §4a.)
-
-# Attributions des identités jetables côté production (§12.4) — à refaire une fois le
-# Key Vault et le storage déplacés, même si elles avaient été posées avant sur l'ancien scope :
-az role assignment create `
-  --assignee-object-id $certIdentityPrincipal --assignee-principal-type ServicePrincipal `
-  --role "Key Vault Secrets User" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod/providers/Microsoft.KeyVault/vaults/kv-houseflow/secrets/wildcard-houseflow-cloud"
-az role assignment create `
-  --assignee-object-id $dumpsIdentityPrincipal --assignee-principal-type ServicePrincipal `
-  --role "Storage Blob Data Reader" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod/providers/Microsoft.Storage/storageAccounts/$ST_PROD/blobServices/default/containers/db-dumps"
-
-az account set --subscription $SUB_EPHEMERAL
-az role assignment create --assignee $APP["preview"] --role "Storage Blob Data Contributor" `
-  --scope "/subscriptions/$SUB_EPHEMERAL/resourceGroups/rg-houseflow-shared-ephemeral/providers/Microsoft.Storage/storageAccounts/$ST_EPHEMERAL/blobServices/default/containers/tfstate"
-```
-
-Les anciennes identités de production (`id-houseflow-cert`, `id-houseflow-dumps-writer`, toujours
-dans `rg-houseflow-shared`) restent attachées au CAE de prod et au job de dump jusqu'à
-l'`apply-prod` qui suit le merge. Leurs rôles sur le secret et sur `db-dumps` sont devenus orphelins
-au déplacement : les reposer **temporairement** sur le nouveau scope, sinon le CAE perd l'accès au
-certificat et le dump nocturne échoue en 403 entre-temps. Ils disparaissent avec l'ancien resource
-group au §12.8.
-
-```powershell
-az account set --subscription $SUB_PROD
-$oldCert  = az identity show -g rg-houseflow-shared -n id-houseflow-cert         --query principalId -o tsv
-$oldDumps = az identity show -g rg-houseflow-shared -n id-houseflow-dumps-writer --query principalId -o tsv
-az role assignment create --assignee-object-id $oldCert --assignee-principal-type ServicePrincipal `
-  --role "Key Vault Secrets User" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod/providers/Microsoft.KeyVault/vaults/kv-houseflow/secrets/wildcard-houseflow-cloud"
-az role assignment create --assignee-object-id $oldDumps --assignee-principal-type ServicePrincipal `
-  --role "Storage Blob Data Contributor" `
-  --scope "/subscriptions/$SUB_PROD/resourceGroups/rg-houseflow-shared-prod/providers/Microsoft.Storage/storageAccounts/$ST_PROD/blobServices/default/containers/db-dumps"
-```
-
-Retirer ensuite les attributions posées sur l'ancien scope (mêmes rôles, `--scope` avec
-`rg-houseflow-shared` sans suffixe) une fois le plan du §12.7 vérifié propre — les garder plus
-longtemps ne coûte rien, une attribution sur un resource group vide n'ouvre aucun accès.
-
-### 12.7. Vérifier avant d'aller plus loin
-
-```powershell
-cd infrastructure/terraform/shared
-terraform plan -out=tfplan
-terraform show -json tfplan > plan.json
-bash ../../../scripts/ci/tf-plan-guard.sh protected plan.json
-```
-
-Le plan doit montrer la recréation de `id-houseflow-cert-prod`, `id-houseflow-dumps-writer` et
-leurs deux attributions (attendu, ce sont des identités, pas les ressources protégées), et
-**aucun** remplacement du Key Vault ni du storage. Si le garde-fou échoue ou si le plan montre
-autre chose, ne pas `apply` — reprendre l'étape en cause plutôt que forcer.
-
-Une fois ce plan propre appliqué (`terraform apply tfplan`), lancer un `plan-prod` normal
-(`environment`, §9) et vérifier qu'il ne montre, lui non plus, aucun remplacement du serveur
-PostgreSQL — il ne devrait rien montrer du tout côté PostgreSQL, puisque cette migration ne touche
-que le stack partagé.
-
-### 12.8. Nettoyer
-
-Seulement après un `pipeline.yml` vert de bout en bout et une preview de PR verte (les deux
-critères d'acceptation de l'issue) :
-
-```powershell
-az account set --subscription $SUB_PROD
-# Attributions sur l'ancien scope (§12.6), puis le resource group lui-même une fois vide.
-az group delete --name rg-houseflow-shared --yes
-
-az account set --subscription $SUB_EPHEMERAL
-az group delete --name rg-houseflow-shared --yes
-```
-
-`az group delete` sur un resource group qui ne contient plus rien (tout a été déplacé ou recréé
-ailleurs) est sans risque de perte de données — c'est une suppression de contenant vide, pas de
-contenu.
 
 ## Récapitulatif des protections
 
@@ -1212,8 +904,8 @@ Couche 3 — Pipeline         Plan publié et lu AVANT l'approbation ; apply du 
 Couche 4 — Azure RBAC       Rôles custom sans `roleAssignments/write` ; state par conteneur
 Couche 5 — Azure Policy     Allowlist de types de ressources + SKU PostgreSQL burstable
 Couche 6 — Terraform        `tf-plan-guard.sh` refuse la destruction d'une ressource protégée
-Couche 7 — Locks            `CanNotDelete` sur le resource group et la base de production
-Couche 8 — (réservée)       Le reaper par tag `ttl` (`reaper.yml`, #350), souscription jetable seulement
+Couche 7 — Locks            `CanNotDelete` sur la base de production (`protection.tf`)
+Couche 8 — Reaper            Nettoyage par tag `ttl` (`reaper.yml`), souscription jetable seulement
 Couche 9 — Réseau           Un VNet par environnement, PostgreSQL sans accès public
 Couche 10 — Auth            Entra ID exclusif, aucun mot de passe de base de données
 ```

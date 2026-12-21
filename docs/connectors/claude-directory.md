@@ -4,7 +4,7 @@ Ready-to-paste material to submit the HouseFlow connector at <https://claude.ai/
 
 Sources read on 2026-12-04: <https://claude.com/docs/connectors/building/submission> and <https://claude.com/docs/connectors/building/review-criteria>.
 
-**Status of this kit.** The texts and the production measurements below are done. The verification checklist (section 9) is **not filled yet** and must be run by BarbeRouss: the kit is **not verified** until every row is ticked. Section 8 also lists a deployment point to settle before submitting.
+**Status of this kit.** The texts and the production measurements below are done. The verification checklist (section 9) is **not filled yet** and must be run by BarbeRouss: the kit is **not verified** until every row is ticked.
 
 ## 1. Listing name
 
@@ -16,20 +16,20 @@ HouseFlow
 
 ## 2. One-liner
 
-Limit: 200 characters. Measured: **117**.
+Limit: 200 characters. Measured: **121**.
 
 ```text
-Ask Claude about your home maintenance: houses, devices, past interventions and upcoming tasks, and log what you did.
+Ask Claude about your home maintenance: houses, devices, past interventions and upcoming due dates, and log what you did.
 ```
 
 ## 3. Description
 
-Limit: 2,000 characters. Measured: **1351**. It describes the 10 tools of the server (6 read, 4 write) as in `src/HouseFlow.API/Mcp/HouseFlowTools.cs`, no more and no less.
+Limit: 2,000 characters. Measured: **1345**. It describes the 10 tools of the server (6 read, 4 write) as in `src/HouseFlow.API/Mcp/HouseFlowTools.cs`, no more and no less.
 
 ```text
 HouseFlow keeps the maintenance of your home on track: houses, devices (boiler, heat pump, roof…), the interventions carried out and the next due dates. This connector lets Claude work with your own HouseFlow data, in plain language.
 
-Read (6 tools): list your houses with their maintenance status, open a house with its devices, list the devices of a house, open a device with its maintenance types and next due dates, get the history of the interventions carried out on a device with the total spent, and list the upcoming maintenance tasks across all your houses, overdue ones first.
+Read (6 tools): list your houses with their maintenance status, open a house with its devices, list the devices of a house, open a device with its maintenances and their next due dates, get the history of the interventions carried out on a device with the total spent, and list the upcoming due dates across all your houses, overdue ones first.
 
 Write (4 tools): record an intervention that was carried out (date, cost, provider, notes), correct an intervention already recorded, add a device to a house, and change a device (name, type, brand, model, installation day).
 
@@ -82,7 +82,7 @@ HTTP status checked on 2026-12-04 with read-only requests (`curl`, no login). **
 | Item | URL | HTTP | Rendered content (browser) |
 |---|---|---|---|
 | MCP server | `https://api.houseflow.cloud/mcp` | `GET` 405; unauthenticated `POST` 401 with `WWW-Authenticate: Bearer resource_metadata="https://api.houseflow.cloud/.well-known/oauth-protected-resource"` | Not applicable (that is the expected answer of an OAuth-protected MCP server; the 405 is a `GET` on a `POST` endpoint) |
-| Documentation (public connector page, #401) | `https://www.houseflow.cloud/en/developers/claude` | 200 | **Not deployed yet:** renders "This page doesn't exist". See section 8. |
+| Documentation (public connector page, #401) | `https://www.houseflow.cloud/en/developers/claude` | 200 | Rendered on 2026-12-21: "Connect HouseFlow to Claude" page. |
 | Privacy policy | `https://www.houseflow.cloud/en/privacy` | 200 | "Privacy Policy" page, shows `privacy@houseflow.cloud` |
 | Terms | `https://www.houseflow.cloud/en/terms` | 200 | "Terms of Service" page |
 | Support contact | `privacy@houseflow.cloud` (published in the privacy policy and in the footer box of the public legal and connector pages; `GdprPolicy.PrivacyContactEmail`) | Not applicable (email address) | Not applicable |
@@ -97,7 +97,7 @@ HTTP status checked on 2026-12-04 with read-only requests (`curl`, no login). **
 
 ### 8.1 Replicas and cold start
 
-- Terraform: `api_min_replicas = local.is_permanent ? 1 : 0` (`infrastructure/terraform/environment/main.tf:103`), applied to the API Container App (`apps.tf:81`, `min_replicas = local.api_min_replicas`). Production is the permanent environment (`instances/prod.tfvars`: `expires_at = ""`), so **minimum replicas in production = 1**.
+- Terraform: `api_min_replicas = local.is_permanent ? 1 : 0` (`infrastructure/terraform/environment/main.tf`, locals), applied to the API Container App (`apps.tf`, `min_replicas = local.api_min_replicas`). Production is the permanent environment (`instances/prod.tfvars`: `expires_at = ""`), so **minimum replicas in production = 1**.
 - Deployed value: **not read.** The agent VM has no Azure access (`az` is not installed, no credentials), so the Container App setting itself was not queried. The value above is the Terraform value only. To confirm: `az containerapp show -n <api app> -g rg-houseflow-prod --query properties.template.scale.minReplicas`.
 - Because the minimum is 1, the app does not scale to zero: the "after idle" measurement is **not applicable and was not run** (nothing to wait for, and the agent does not sleep). The warm measurements below are therefore the representative ones.
 
@@ -118,10 +118,6 @@ Notes:
 - No account, no credential and no valid registration was used or created on production.
 - Not measured: the time of a full OAuth flow with a real client (needs a login), and the time of tool calls (need a token). Both belong to the checklist below.
 
-### 8.3 Deployment point to settle before submitting
-
-On 2026-12-04 (about 20:40 UTC) the production deployment of `main` (pipeline run 47413798414, commit `2160034`) was **waiting for approval** (jobs "Approbation prod" and "Approbation preprod"), and the earlier runs that carried #400 (tool titles and errors, 17:44 UTC) and #401 (public connector page, 18:25 UTC) were cancelled. The last successful `main` pipeline run (47381936452, commit `2605859`, 16:58 UTC) predates both. As a result production did **not yet** serve the connector page (see section 7, checked in a browser), and the tools deployed on `https://api.houseflow.cloud/mcp` are probably not yet the final 10 tools described here; this could not be checked, since listing the tools needs a token. **Before submitting:** approve the production deployment of `main` (BarbeRouss only), then re-check the connector page URL in a browser and run the checklist below against that deployment.
-
 ## 9. Verification checklist (to fill in by BarbeRouss)
 
 Needs a Claude account that can add a custom connector and a **dedicated HouseFlow test account holding sample data only** (a house, two devices, a few interventions). Never put credentials in the portal or in this repo. The agent that prepared this kit could run none of these rows (no Claude account, no production login); **every box below is empty on purpose.**
@@ -133,10 +129,10 @@ Columns "MCP Inspector" (<https://modelcontextprotocol.io/docs/tools/inspector>,
 | `list_houses` | Read (`houses:read`) | “List my houses.” ``{}`` | The houses you can access, each with name, address and maintenance status; paging fields `total`, `offset`, `hasMore`. | [ ] | [ ] | |
 | `get_house` | Read (`houses:read`) | “Give me the details of my main house.” ``{ "houseId": "<id from list_houses>" }`` | Address, status and the devices of that house with their maintenance status. | [ ] | [ ] | |
 | `list_devices` | Read (`houses:read`) | “Which devices are in my main house?” ``{ "houseId": "<id>" }`` | The devices of the house with their maintenance status; paging fields. | [ ] | [ ] | |
-| `get_device` | Read (`houses:read`) | “Show me the boiler: what maintenance does it need?” ``{ "deviceId": "<id from list_devices>" }`` | The device with its maintenance types (ids) and their next due dates. | [ ] | [ ] | |
+| `get_device` | Read (`houses:read`) | “Show me the boiler: what maintenance does it need?” ``{ "deviceId": "<id from list_devices>" }`` | The device with its maintenances (ids) and their next due dates. | [ ] | [ ] | |
 | `list_interventions` | Read (`houses:read`) | “When was my boiler last serviced and how much did I spend on it?” ``{ "deviceId": "<id>" }`` | The interventions of the device (date, cost, provider, notes), newest first, with the total spent; paging fields. | [ ] | [ ] | |
-| `list_due_dates` | Read (`houses:read`) | “Which maintenance tasks are coming up?” ``{}`` | Due dates across all houses, overdue ones first, with house and device; paging fields. | [ ] | [ ] | |
-| `log_intervention` | Write (`houses:write`) | “Log that my boiler was serviced yesterday by Dupont Heating for €120.” ``{ "deviceId": "<id>", "maintenanceId": "<id from get_device>", "date": "yyyy-MM-dd", "cost": 120, "provider": "Dupont Heating" }`` | A new intervention is created and visible in the HouseFlow app; the next due date of that maintenance type moves forward. | [ ] | [ ] | |
+| `list_due_dates` | Read (`houses:read`) | “Which maintenance is coming up?” ``{}`` | Due dates across all houses, overdue ones first, with house and device; paging fields. | [ ] | [ ] | |
+| `log_intervention` | Write (`houses:write`) | “Log that my boiler was serviced yesterday by Dupont Heating for €120.” ``{ "deviceId": "<id>", "maintenanceId": "<id from get_device>", "date": "yyyy-MM-dd", "cost": 120, "provider": "Dupont Heating" }`` | A new intervention is created and visible in the HouseFlow app; the next due date of that maintenance moves forward. | [ ] | [ ] | |
 | `update_intervention` | Write (`houses:write`) | “Correct that intervention: the cost was €135.” ``{ "deviceId": "<id>", "interventionId": "<id from list_interventions>", "cost": 135 }`` | The intervention is updated, other fields unchanged; visible in the HouseFlow app. | [ ] | [ ] | |
 | `create_device` | Write (`houses:write`) | “Add a heat pump to my main house, installed on 15 March 2024.” ``{ "houseId": "<id>", "name": "Heat pump", "type": "Autre", "installDate": "2024-03-15" }`` | A new device in that house, visible in the HouseFlow app. | [ ] | [ ] | |
 | `update_device` | Write (`houses:write`) | “Rename the heat pump to ‘Heat pump garage’.” ``{ "deviceId": "<id>", "name": "Heat pump garage" }`` | The device is renamed, other fields unchanged. | [ ] | [ ] | |
@@ -149,6 +145,6 @@ Cross-cutting rows:
 | Read-only connection can still read | The 6 read tools answer | [ ] | [ ] | |
 | Revoking the connector: HouseFlow, Settings, Connected apps, Revoke; then ask Claude for the list of houses | The call fails (invalid or revoked token); Claude asks to reconnect; reconnecting works | [ ] | [ ] | |
 | Unauthenticated request | `POST https://api.houseflow.cloud/mcp` without token answers 401 with `WWW-Authenticate` pointing to the protected-resource metadata (read by the agent: yes, 2026-12-04) | [ ] | not applicable | |
-| Connector page | `https://www.houseflow.cloud/en/developers/claude` renders the page with the 10 tools (after the deployment of section 8.3) | not applicable | [ ] | |
+| Connector page | `https://www.houseflow.cloud/en/developers/claude` renders the page with the 10 tools | not applicable | [ ] | |
 
 Final statement to write once everything is ticked: "All rows verified on <date> by <name> against production commit <sha>." Until then, this kit is **not verified**.
