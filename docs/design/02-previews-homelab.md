@@ -13,7 +13,7 @@ Azure paie en plus un Flexible Server, un CAE, une Static Web App et des logs.
 
 | | PREVIEW (toute PR du dépôt, hors Dependabot) | STAGING (`main`, permanent, #411) | PREPROD (`main`, à la demande) | PROD |
 |---|---|---|---|---|
-| Où | LXC `houseflow-preview` (arm64, 6 Gio, VLAN 150) | la même LXC | souscription Azure jetable — **livrée (#350)** | Azure |
+| Où | LXC `houseflow-preview` (arm64, 6 Gio, VLAN 150) | la même LXC | souscription Azure jetable (#350) | Azure |
 | Pile | projet compose `pr-<n>` : web, api, postgres, restore du dump | projet compose `staging`, même pile | topologie de prod, un seul environnement | inchangée |
 | Noms | `<n>.pr.houseflow.cloud`, `api-<n>.pr.houseflow.cloud` | `staging.houseflow.cloud`, `api-staging.houseflow.cloud` | `preprod.houseflow.cloud`, `api-preprod.houseflow.cloud` | inchangés |
 | Déclencheur | PR ouverte / poussée | chaque push sur `main`, sans approbation (`staging.yml`) | approbation `preprod-approval` | approbation `prod-approval` |
@@ -21,9 +21,8 @@ Azure paie en plus un Flexible Server, un CAE, une Static Web App et des logs.
 | Fin | `down` à la fermeture + TTL 7 jours | jamais (remplacée au déploiement suivant) | destruction en fin de run + TTL 4 h | — |
 | Plafond | aucun (alerte mémoire `PreviewHostMemoryHigh`) | une pile de plus en permanence (≈ 240 Mio au repos) | 2 CAE (orphelin ou suppression en cours) | — |
 
-**État au 2026-11-25.** Le code des previews Azure a été retiré (#353) : plus aucune PR ne crée de ressource Azure.
-La preprod (#350) a été reconstruite depuis l'historique git (`git show ebd2f6f^:<chemin>`), mais sous une autre
-forme que l'ancienne preview par PR : voir la section suivante.
+Aucune PR ne crée de ressource Azure (#353). La preprod (#350) n'est pas une preview par PR : voir la section
+« Preprod Azure ».
 
 ## Staging : `main` en permanence sur le homelab (#411)
 
@@ -40,8 +39,8 @@ dans le même run : aucun second pipeline.
 - **`staging` ≠ `preprod`** : `staging` est l'environnement du homelab (suit `main`, permanent, gratuit) ; `preprod`
   est celui d'Azure (à la demande, topologie de production).
 - **Prérequis hors dépôt (BarbeRouss, une fois, sans coût)** : le wildcard `*.pr.houseflow.cloud` ne couvre pas ces
-  noms. (1) OVH, zone `houseflow.cloud` : deux CNAME `staging` et `api-staging` vers `traefik.internal.` (comme
-  `*.pr` ; la zone n'est pas gérée de façon exhaustive par Terraform, pas de dérive de plan). (2) Traefik du
+  noms. (1) DNS (zone `houseflow.cloud`, chez OVH) : deux CNAME `staging` et `api-staging` vers `traefik.internal.` (comme
+  `*.pr`), posés à la main : la racine Terraform `dns` ne gère que les enregistrements des environnements Azure. (2) Traefik du
   homelab : un certificat Let's Encrypt (DNS-01) pour ces deux noms — pas le wildcard `*.houseflow.cloud`, qui est
   celui de la production — et la même route que les previews (`geoblock-be`, vers le Traefik de la LXC). Le
   déploiement et `verify.sh` passent par le Traefik de la LXC (en-tête `Host`) : ils réussissent sans ces deux

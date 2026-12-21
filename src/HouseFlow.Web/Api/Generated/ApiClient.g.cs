@@ -248,7 +248,7 @@ namespace HouseFlow.Web.Api.Generated
                             {
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure\n(production, previews) uniquement.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives en production et dans les\nenvironnements de type `Staging` (preprod Azure, previews et staging du homelab) uniquement :\npas en d\u00e9veloppement local, en test ni en CI.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
@@ -461,7 +461,7 @@ namespace HouseFlow.Web.Api.Generated
                             {
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure\n(production, previews) uniquement.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives en production et dans les\nenvironnements de type `Staging` (preprod Azure, previews et staging du homelab) uniquement :\npas en d\u00e9veloppement local, en test ni en CI.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
@@ -6115,7 +6115,7 @@ namespace HouseFlow.Web.Api.Generated
                             {
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure\n(production, previews) uniquement.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives en production et dans les\nenvironnements de type `Staging` (preprod Azure, previews et staging du homelab) uniquement :\npas en d\u00e9veloppement local, en test ni en CI.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
@@ -6254,7 +6254,7 @@ namespace HouseFlow.Web.Api.Generated
                             {
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure\n(production, previews) uniquement.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives en production et dans les\nenvironnements de type `Staging` (preprod Azure, previews et staging du homelab) uniquement :\npas en d\u00e9veloppement local, en test ni en CI.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
@@ -6351,7 +6351,7 @@ namespace HouseFlow.Web.Api.Generated
                             {
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure\n(production, previews) uniquement.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives en production et dans les\nenvironnements de type `Staging` (preprod Azure, previews et staging du homelab) uniquement :\npas en d\u00e9veloppement local, en test ni en CI.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
@@ -6484,7 +6484,7 @@ namespace HouseFlow.Web.Api.Generated
                             {
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure\n(production, previews) uniquement.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives en production et dans les\nenvironnements de type `Staging` (preprod Azure, previews et staging du homelab) uniquement :\npas en d\u00e9veloppement local, en test ni en CI.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
@@ -6596,7 +6596,7 @@ namespace HouseFlow.Web.Api.Generated
                             {
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
-                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives dans les environnements Azure\n(production, previews) uniquement.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                            throw new GeneratedApiException<ErrorResponse>("Limite de d\u00e9bit atteinte (`rate_limited`), header `Retry-After` (secondes, expos\u00e9 en CORS)\nrepris dans le corps (`retryAfter`). Transitoire : r\u00e9essayer apr\u00e8s ce d\u00e9lai. Limites par client (adresse IP, /64 en IPv6) : login + register\n5/min, refresh + logout 60/min, `/oauth/*` 60/min, `/connect/token` 30/min,\n`/connect/register` 5/min, tout endpoint 200/min. Actives en production et dans les\nenvironnements de type `Staging` (preprod Azure, previews et staging du homelab) uniquement :\npas en d\u00e9veloppement local, en test ni en CI.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
