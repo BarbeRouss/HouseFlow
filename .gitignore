@@ -40,8 +40,12 @@ appsettings.Staging.json
 src/HouseFlow.Web/wwwroot/appsettings.json
 
 # Generated at every build by HouseFlow.Web's GenerateApiDocs MSBuild target from specs/openapi.yaml
-# (tools/HouseFlow.ApiDocs, #399): the downloadable contract and the model of /developers/api.
+# (tools/HouseFlow.ApiDocs, #399): the public contract shown by /developers/api (#557) and the digest read by the MCP docs server.
 src/HouseFlow.Web/wwwroot/developers/
+
+# Self-hosted Scalar API Reference bundle (#557), copied from node_modules at every build by HouseFlow.Web's
+# CopyScalarBundle MSBuild target (npm run build:scalar).
+src/HouseFlow.Web/wwwroot/lib/
 
 # OS files
 .DS_Store

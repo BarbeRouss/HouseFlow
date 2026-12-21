@@ -13,13 +13,14 @@ WORKDIR /app
 ENV ASPNETCORE_HTTP_PORTS=3000
 EXPOSE 3000
 
-# Tailwind CSS (wwwroot/css/app.css is generated, not committed).
+# Tailwind CSS (wwwroot/css/app.css is generated, not committed) and the Scalar API Reference bundle (#557: pinned npm
+# package copied to wwwroot/lib/scalar, self-hosted, never a CDN).
 FROM node:22-alpine@sha256:c610fcdfb1d5b4740dd70c284ed3cb16bb857e0f7166196e36a5501df7a3aa32 AS css
 WORKDIR /web
 COPY src/HouseFlow.Web/package.json src/HouseFlow.Web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY src/HouseFlow.Web/ ./
-RUN npm run build:css
+RUN npm run build:css && npm run build:scalar
 
 FROM mcr.microsoft.com/dotnet/sdk:11.0@sha256:65f3c7c6a25a239ab3e6719f2896147e7b68242ff2d8818dd70498bde6ef8bea AS build
 WORKDIR /src
@@ -35,6 +36,7 @@ COPY specs/openapi.yaml /specs/openapi.yaml
 COPY src/HouseFlow.Web/ HouseFlow.Web/
 COPY src/HouseFlow.WebHost/ HouseFlow.WebHost/
 COPY --from=css /web/wwwroot/css/app.css HouseFlow.Web/wwwroot/css/app.css
+COPY --from=css /web/wwwroot/lib/scalar HouseFlow.Web/wwwroot/lib/scalar
 # SkipTailwindCss: app.css comes from the `css` stage; the MSBuild target would otherwise re-run on the
 # mtime comparison (unreliable with the layer cache) and fail, the SDK image having no npm.
 # SkipNswagGeneration: the generated API client (Api/Generated/ApiClient.g.cs, #553) is committed, the image has no nswag tool.

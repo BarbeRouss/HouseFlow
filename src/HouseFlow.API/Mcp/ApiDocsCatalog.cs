@@ -19,8 +19,8 @@ public sealed record ApiDocsPage<T>(IReadOnlyList<T> Items, int Page, int PageSi
     [property: JsonIgnore(Condition = JsonIgnoreCondition.Never)] int? NextPage, string? Message);
 
 /// <summary>
-/// The public API documentation as the MCP documentation server serves it (#396): the very file the
-/// <c>/developers/api</c> page renders (<c>api-reference.json</c>, generated at build time from
+/// The public API documentation as the MCP documentation server serves it (#396): the digest of the
+/// public contract (<c>api-reference.json</c>, same source as the <c>/developers/api</c> page, generated at build time from
 /// <c>specs/openapi.yaml</c> by <c>tools/HouseFlow.ApiDocs</c> and embedded in this assembly), loaded once and kept in
 /// memory. Only the operations the generator selected (accepting an API key, not hidden) are in it: any other
 /// operation is neither listed, searched nor returned. Immutable, so one instance serves every request.

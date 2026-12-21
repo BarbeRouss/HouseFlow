@@ -242,7 +242,7 @@ et les tools sont choisis **à chaque requête** d'après le chemin (`ConfigureS
 
 - **`/mcp-docs` est un chemin frère de `/mcp`, pas `/mcp/docs`** : le défi 401 et la ressource OAuth se déclenchent sur `StartsWithSegments("/mcp")`,
   un sous-chemin les aurait hérités. À conserver : aucune route `/mcp/...` ne doit servir de contenu public.
-- **Même source que la page `/{locale}/developers/api`** : `api-reference.json`, généré à chaque build depuis `specs/openapi.yaml` par
+- **Même source que la page `/{locale}/developers/api`** (qui affiche le contrat public `houseflow-api.openapi.json` avec Scalar, #557) : `api-reference.json`, généré à chaque build depuis `specs/openapi.yaml` par
   `tools/HouseFlow.ApiDocs` (cible MSBuild `GenerateApiDocs` de `HouseFlow.API.csproj`, sortie sous `obj/`), embarqué dans l'assembly
   et chargé une fois au démarrage dans `ApiDocsCatalog` (singleton immuable). Aucune copie écrite à la main ; publier un changement de contrat
   = redéployer l'API (comme la page). Le filtre est celui du générateur : une opération qui refuse les clés d'API (`ApiKeyAuth` absent ou
