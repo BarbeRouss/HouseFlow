@@ -302,21 +302,6 @@ builder.Services.AddHouseFlowMcp();
 // Data Protection key ring in the database (issue #503, ADR-005): kept across restarts, shared by every replica.
 builder.Services.AddHouseFlowDataProtection();
 
-// NSwag OpenAPI
-builder.Services.AddOpenApiDocument(config =>
-{
-    config.Title = "HouseFlow API";
-    config.Version = "v1";
-    config.Description = "API for the HouseFlow Home Maintenance Application";
-    config.AddSecurity("Bearer", new NSwag.OpenApiSecurityScheme
-    {
-        Type = NSwag.OpenApiSecuritySchemeType.Http,
-        Scheme = "bearer",
-        BearerFormat = "JWT",
-        Description = "JWT Authorization header using the Bearer scheme."
-    });
-});
-
 // CORS — configurable via CORS__ORIGINS environment variable (comma-separated)
 var corsOrigins = Environment.GetEnvironmentVariable("CORS__ORIGINS")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
     ?? ["http://localhost:3000", "https://localhost:3000"];
@@ -430,12 +415,6 @@ if (hangfireEnabled)
 }
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
-    app.UseOpenApi();
-    app.UseSwaggerUi();
-}
-
 // Apex domain → www (issue #217): first, so that these requests skip the whole API edge. Not
 // registered unless ApexRedirect:Host is configured (production only).
 if (ApexRedirectOptions.From(app.Configuration) is { Enabled: true } apexRedirect)

@@ -65,7 +65,7 @@ case "$ACTION" in
     ;;
   wait)
     for i in $(seq 1 90); do
-      code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$API_PORT/swagger/index.html" 2>/dev/null)
+      code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:$API_PORT/health" 2>/dev/null)
       [[ "$code" =~ ^(200|301|302)$ ]] && { echo "api ready"; exit 0; }
       sleep 2
     done
