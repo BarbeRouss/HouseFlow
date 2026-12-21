@@ -297,10 +297,8 @@ previews du homelab (`preview.sh up`, lecture OIDC), puis l'API applique les mig
 ces données. Détail : `specs/infrastructure.md`, `dbtools/README.md`.
 
 La production n'est pas un cas particulier du code : c'est l'instance dont l'échéance est vide, ce
-dont découlent le verrou de la base et le réplica d'API maintenu. Ces deux-là ne sont pas
-des réglages mais des conséquences : en faire des variables rendrait représentable l'environnement à
-la fois à échéance et verrouillé, c'est-à-dire une base promise à une destruction qu'elle ne peut
-pas subir. Un état qu'on ne peut pas écrire est un état qu'on ne peut pas atteindre par erreur.
+dont découlent le verrou de la base et le réplica d'API maintenu (conséquences, pas réglages :
+voir [`specs/infrastructure.md`](infrastructure.md)).
 
 C'est aussi ce qui rendra un changement d'infrastructure éprouvable avant la production (la preprod, #350) :
 une montée de version majeure de PostgreSQL, un changement de SKU ou de subnet s'appliquera d'abord sur un
