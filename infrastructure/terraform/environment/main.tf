@@ -33,19 +33,6 @@ terraform {
       source  = "Azure/azapi"
       version = "~> 2.0"
     }
-    # Plus aucune ressource `ovh` ni `time` dans cette racine depuis #238 : elles
-    # sont passées aux racines `dns` et `domains`. Les deux providers restent le
-    # temps que chaque state existant détruise les siennes — Terraform ne sait pas
-    # supprimer une ressource dont le provider a disparu. À retirer une fois la
-    # prod déployée avec #238.
-    ovh = {
-      source  = "ovh/ovh"
-      version = "~> 2.0"
-    }
-    time = {
-      source  = "hashicorp/time"
-      version = "~> 0.12"
-    }
   }
 
   # Le storage account, la clé et le resource group sont passés en
@@ -75,13 +62,6 @@ provider "azurerm" {
 provider "azapi" {
   use_oidc        = true
   subscription_id = var.subscription_id
-}
-
-# Credentials OVH (OVH_ENDPOINT, OVH_APPLICATION_KEY, OVH_APPLICATION_SECRET,
-# OVH_CONSUMER_KEY) lus depuis l'environnement — jamais en variable Terraform,
-# qui les ferait fuiter dans le plan et le state.
-provider "ovh" {
-  endpoint = "ovh-eu"
 }
 
 data "azurerm_client_config" "current" {}
