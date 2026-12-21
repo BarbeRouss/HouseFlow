@@ -29,7 +29,7 @@
          @onpointerdown="() => _pressedOnBackdrop = true" @onclick="OnBackdropClick" data-testid="modal-backdrop">
         <div @ref="_panel" role="dialog" aria-modal="true" aria-labelledby="@(Title is null ? null : _titleId)"
              aria-label="@(Title is null ? AriaLabel : null)" tabindex="-1" data-testid="@TestId"
-             class="relative flex max-h-[92vh] w-full @MaxWidth flex-col overflow-y-auto rounded-t-[22px] bg-card text-foreground shadow-sheet outline-hidden dark:border dark:border-border sm:rounded-[20px] sm:shadow-modal"
+             class="relative flex max-h-[92vh] w-full sm:max-w-[520px] flex-col overflow-y-auto rounded-t-[22px] bg-card text-foreground shadow-sheet outline-hidden dark:border dark:border-border sm:rounded-[20px] sm:shadow-modal"
              style="padding-bottom: env(safe-area-inset-bottom)"
              @onclick:stopPropagation="true" @onpointerdown:stopPropagation="true">
             @* Bottom-sheet handle (< 640 px), decorative. *@
@@ -98,7 +98,7 @@
                            « Annuler » → secondary → primary, stays the tab order): the long secondary label wraps on two lines under 640 px instead of being cut. *@
                         <div class="flex gap-2.5 @(SecondaryLabel is null ? "sm:ml-auto" : "flex-col-reverse sm:flex-1")">
                             <button type="button" class="hf-btn max-sm:flex-1 max-sm:min-h-[50px] max-sm:rounded-xl max-sm:text-base hf-btn-outline sm:border-transparent sm:bg-transparent" data-modal-cancel disabled="@Busy" @onclick="RequestClose">
-                                @(CancelLabel ?? T("common.cancel"))
+                                @T("common.cancel")
                             </button>
                             @if (SecondaryLabel is not null)
                             {
@@ -146,9 +146,6 @@
 
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    /// <summary>Tailwind max-width applied from 640 px (full width bottom sheet below).</summary>
-    [Parameter] public string MaxWidth { get; set; } = "sm:max-w-[520px]";
-
     // ---- structured mode ----
     [Parameter] public string? Title { get; set; }
 
@@ -163,7 +160,6 @@
     [Parameter] public string? PrimaryLabel { get; set; }
 
     [Parameter] public string? PrimaryTestId { get; set; }
-    [Parameter] public string? CancelLabel { get; set; }
 
     /// <summary>Primary action (button or Enter).</summary>
     [Parameter] public EventCallback OnSubmit { get; set; }
@@ -220,9 +216,6 @@
 
     [Parameter] public string TestId { get; set; } = "modal";
 
-    /// <summary>False: a backdrop click does not close (Esc and "Annuler" still do).</summary>
-    [Parameter] public bool CloseOnBackdrop { get; set; } = true;
-
     private readonly string _key = Guid.NewGuid().ToString("N");
     private readonly string _titleId = "modal-title-" + Guid.NewGuid().ToString("N")[..8];
     private ElementReference _panel;
@@ -270,7 +263,7 @@
     {
         var pressedOnBackdrop = _pressedOnBackdrop;
         _pressedOnBackdrop = false;
-        return CloseOnBackdrop && pressedOnBackdrop ? RequestClose() : Task.CompletedTask;
+        return pressedOnBackdrop ? RequestClose() : Task.CompletedTask;
     }
 
     // Enter in a field submits the form (browser implicit submission, blocked when the primary

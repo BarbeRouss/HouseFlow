@@ -293,7 +293,6 @@ public class GeneratedHouseScopeTests
         foreach (var mode in Enum.GetValues<ScheduleMode>())
         {
             mode.Wire().Should().Be(JsonValue(mode));
-            ContractValues.ToScheduleMode(mode.Wire()).Should().Be(mode);
         }
         foreach (var mode in Enum.GetValues<MaintenanceScheduleMode>()) mode.ToMode().Wire().Should().Be(JsonValue(mode));
         foreach (var mode in Enum.GetValues<DueDateScheduleMode>()) mode.ToMode().Wire().Should().Be(JsonValue(mode));

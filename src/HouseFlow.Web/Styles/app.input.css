@@ -420,15 +420,6 @@
   .hf-btn-link { @apply h-auto min-h-11 px-0 border-transparent bg-transparent text-primary-text enabled:hover:underline; }
   .hf-btn-hero { @apply h-auto min-h-[50px] px-[22px] py-[15px] rounded-xl text-base shadow-hero; }
 
-  /* Under 640 px: visually hidden but still in the tab order and the accessibility tree, shown
-     while focused. Declared after .hf-btn* so it wins at equal specificity. */
-  @media (width < 40rem) {
-    .hf-sr-until-focus:not(:focus) {
-      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
-      clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0;
-    }
-  }
-
   /* ---- Fields (README « Champs ») ----
      <label class="hf-label">Email <span class="hf-optional">· facultatif</span></label>
      <input class="hf-input" />  (50 px) · add .hf-input-compact for 44 px (P06, M5)
@@ -491,7 +482,6 @@
   .hf-card { @apply rounded-2xl border border-border bg-card; }
   .hf-box { @apply overflow-hidden rounded-2xl border border-border bg-card; }
   .hf-row { @apply flex items-center gap-3.5 px-4 py-3.5 border-b border-divider last:border-b-0; }
-  .hf-group-label { @apply px-4 pt-3.5 pb-1 text-[13px] font-bold uppercase tracking-[0.06em] text-muted-foreground; }
 
   /* Form-level error banner (P02, modals): late-soft, no border. */
   .hf-alert-error { @apply rounded-[10px] bg-late-soft px-3.5 py-3 text-sm font-medium text-late; }

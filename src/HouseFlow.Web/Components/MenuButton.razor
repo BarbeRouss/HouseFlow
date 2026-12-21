@@ -24,7 +24,7 @@
         @* Floating panel: `fixed`, placed next to the trigger by hf.menu.attach, so a clipping
            container (.hf-box is overflow-hidden) or a scroll area never crops it. *@
         <div @ref="_menu" role="@(Navigation ? null : "menu")" aria-label="@AriaLabel" data-hf-menu
-             data-align="@(AlignEnd ? "end" : "start")" data-open-up="@(OpenUp ? "true" : "false")"
+             data-align="@(AlignEnd ? "end" : "start")"
              class="fixed z-40 min-w-[13rem] max-w-[calc(100vw-1rem)] overflow-hidden rounded-xl border border-border bg-card py-1.5 text-foreground shadow-popover"
              @onclick="Close">
             <CascadingValue Value="this" IsFixed="true">
@@ -42,7 +42,6 @@
     [Parameter] public string? TriggerClass { get; set; }
     [Parameter] public string? AriaLabel { get; set; }
     [Parameter] public bool AlignEnd { get; set; } = true;
-    [Parameter] public bool OpenUp { get; set; }
     [Parameter] public bool Navigation { get; set; }
     [Parameter] public string? Class { get; set; }
     [Parameter] public string? TestId { get; set; }

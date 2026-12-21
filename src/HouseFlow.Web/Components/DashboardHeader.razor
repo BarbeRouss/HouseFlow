@@ -4,8 +4,7 @@
    (30/38/44) · « dont {r} en retard » with an 8 px `late` dot (hidden when 0) — or « Tout est à jour »
    + « Prochain : … » — and, on the right (wraps under the title when space runs out), the score card:
    ring 64 « x/y » + « entretiens à jour » / « sur {n} maisons ». Shared by P07 and the P01 preview
-   (DemoData), so the preview follows P07 automatically; ScoreCard="false" renders the bare ring
-   (RingSize) as in the preview mockup. *@
+   (DemoData), so the preview follows P07 automatically. *@
 <div class="flex flex-wrap items-end justify-between gap-[18px] @Class" data-testid="dashboard-header">
     <div class="min-w-0">
         @if (!string.IsNullOrWhiteSpace(Greeting))
@@ -36,23 +35,16 @@
     @* No « 0/0 » ring when the houses have no maintenance at all (same rule as P09). *@
     @if (Summary.StatusTotal() > 0)
     {
-        @if (ScoreCard)
-        {
-            <div class="flex items-center gap-3.5 rounded-2xl border border-border bg-card py-2.5 pl-2.5 pr-[18px]" data-testid="dashboard-score">
-                <ProgressRing UpToDate="Summary.UpToDateCount" Total="Summary.StatusTotal()" ShowLabel="false" Size="RingSize" />
-                <div>
-                    <p class="text-[15px] font-semibold leading-snug text-foreground">@T("score.maintenancesUpToDate")</p>
-                    @if (HousesCount is { } houses)
-                    {
-                        <p class="text-sm text-muted-foreground" data-testid="dashboard-score-houses">@T("dashboard.scoreHouses", new { count = houses })</p>
-                    }
-                </div>
-            </div>
-        }
-        else
-        {
+        <div class="flex items-center gap-3.5 rounded-2xl border border-border bg-card py-2.5 pl-2.5 pr-[18px]" data-testid="dashboard-score">
             <ProgressRing UpToDate="Summary.UpToDateCount" Total="Summary.StatusTotal()" ShowLabel="false" Size="RingSize" />
-        }
+            <div>
+                <p class="text-[15px] font-semibold leading-snug text-foreground">@T("score.maintenancesUpToDate")</p>
+                @if (HousesCount is { } houses)
+                {
+                    <p class="text-sm text-muted-foreground" data-testid="dashboard-score-houses">@T("dashboard.scoreHouses", new { count = houses })</p>
+                }
+            </div>
+        </div>
     }
 </div>
 
@@ -64,9 +56,6 @@
 
     /// <summary>Visible houses for « sur {n} maisons » (line hidden when null).</summary>
     [Parameter] public int? HousesCount { get; set; }
-
-    /// <summary>Ring inside the bordered score card (P07); false = the bare ring (P01 preview).</summary>
-    [Parameter] public bool ScoreCard { get; set; } = true;
 
     [Parameter] public int RingSize { get; set; } = 64;
 

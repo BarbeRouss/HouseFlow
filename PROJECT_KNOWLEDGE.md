@@ -347,10 +347,10 @@ Utilities: `hf-hero` (P01, 38/52/56), `hf-h1` (app pages, 30/38/44), `hf-h1-form
 - fields `hf-label` (+ `<span class="hf-optional">· facultatif</span>`), `hf-input` (50 px, 16 px text, focus = 2 px
   `primary` border, `aria-invalid="true"` for errors, chevron on `select.hf-input`), `hf-input-compact` (44 px: P06, M5),
   `hf-help`, `hf-field-error`, `hf-checkbox`, `hf-segmented` / `hf-segment` (`role="radio"` + `aria-checked`), `hf-link`;
-- surfaces `hf-card`, `hf-box` + `hf-row` (framed lists, 14 × 16 padding, `divider`), `hf-group-label`, `hf-alert-error`;
+- surfaces `hf-card`, `hf-box` + `hf-row` (framed lists, 14 × 16 padding, `divider`), `hf-alert-error`;
 - status pill `<span class="hf-pill" data-status="late|due|ok|none"><span class="hf-dot"></span>…</span>`;
 - `hf-skeleton` (`border` fill, 1 → 0.5 opacity pulse over 1.2 s, off with `prefers-reduced-motion`), `hf-tabbar-space`
-  (room for the mobile tab bar), `hf-sr-until-focus`.
+  (room for the mobile tab bar).
 
 **App icon** (`specs/ux/assets` → `wwwroot/icons/icon-{ok,due,late,none}.svg` for the header logo ≥ 32 px,
 `favicon-*.svg` for `<link rel="icon" id="hf-favicon">`; C2PA metadata stripped): house-calendar tile whose calendar
@@ -2064,7 +2064,7 @@ OAuth 2.1*; contract: `specs/openapi.yaml` (tag `OAuth`).
 - **Mobile long-press ⋯ menu:** `hf.menu.swallowNextClick` drops the synthetic click on finger lift (menu stays open,
   nothing underneath fires); the next real press cancels it.
 - **Floating ⋯ menus (`MenuButton`, `hf.menu.float`):** the panel is `position: fixed`, placed from the trigger's
-  rect (below, or above when there is no room / `OpenUp`; aligned end/start; 8 px inside the viewport; the mobile tab
+  rect (below, or above when there is no room; aligned end/start; 8 px inside the viewport; the mobile tab
   bar `[data-hf-tabbar]` is the floor), re-placed on scroll/resize — never cropped by `.hf-box` (`overflow-hidden`)
   or a scroll area. Compensates a transformed ancestor (modal panel) that becomes the containing block of `fixed`.
 - **Modal focus (`hf.modal`, `Modal.razor`):** Esc handled at document level for the top modal; focus kept inside
