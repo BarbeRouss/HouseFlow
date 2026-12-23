@@ -5,13 +5,17 @@ Lancée toutes les 5 min par une tâche planifiée Hermes en mode "monitor" (san
 Chaque exécution :
   1. interroge https://api.houseflow.cloud/health et ajoute un échantillon au journal JSONL ;
   2. évalue l'état de la prod (OK / INCIDENT) avec une hystérésis (voir `evaluate`) ;
-  3. imprime UNE ligne stable, sans horodatage : `STATE=OK` ou `STATE=INCIDENT`.
+  3. ping le battement de cœur (dead man's switch, #592) si une URL est configurée : « la sonde tourne » ;
+  4. imprime UNE ligne stable, sans horodatage : `STATE=OK` ou `STATE=INCIDENT`.
 
 Hermes ne réveille un agent que lorsque cette sortie change : une alerte par incident, un
 message "rétabli" au retour à OK. Toute erreur inattendue sort sur stderr avec un code != 0
 (visible dans `hermes cron runs`) et n'imprime rien sur stdout : jamais de fausse alerte.
 
-Python 3, bibliothèque standard seulement. Documentation : docs/operations/hangfire-alert.md
+Battement de cœur : URL dans `HF_PROBE_HEARTBEAT_URL`, sinon première ligne de
+`~/.config/houseflow/heartbeat-url` (hors dépôt) ; variable définie mais vide = désactivé. Sans URL : aucun ping. Un ping raté ne change ni la sortie ni le code de sortie.
+
+Python 3, bibliothèque standard seulement. Documentation : docs/operations/hangfire-alert.md, docs/operations/monitoring.md
 """
 from __future__ import annotations
 
@@ -34,6 +38,8 @@ STATE_INCIDENT = "INCIDENT"
 DEFAULT_URL = "https://api.houseflow.cloud/health"
 DEFAULT_CONTROL_URL = "https://api.github.com"
 HTTP_TIMEOUT_S = 10
+HEARTBEAT_TIMEOUT_S = 5
+HEARTBEAT_FILE = Path(".config") / "houseflow" / "heartbeat-url"  # relatif au répertoire personnel
 RETENTION_S = 2 * 3600
 
 
@@ -163,12 +169,43 @@ def run(env=os.environ, now=None):
     return state
 
 
+def heartbeat_url(env=os.environ, home=None):
+    """URL du battement de cœur : variable d'environnement, sinon fichier hors dépôt, sinon None.
+
+    Une variable définie mais vide désactive le battement (tâche d'essai) : le fichier n'est alors pas lu.
+    """
+    if "HF_PROBE_HEARTBEAT_URL" in env:
+        return env["HF_PROBE_HEARTBEAT_URL"].strip() or None
+    try:
+        lines = ((home or Path.home()) / HEARTBEAT_FILE).read_text(encoding="utf-8").splitlines()
+    except (OSError, ValueError, RuntimeError):
+        return None
+    return lines[0].strip() or None if lines else None
+
+
+def send_heartbeat(url):
+    """Ping GET de l'URL de battement. Tout échec est avalé (une ligne sur stderr au plus, jamais sur stdout)."""
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "houseflow-health-probe"})
+        with urllib.request.urlopen(req, timeout=HEARTBEAT_TIMEOUT_S) as resp:
+            resp.read(256)
+    except Exception as e:  # service injoignable, timeout, HTTP 5xx : jamais fatal pour la sonde
+        # Le type seulement : le message d'une URLError peut contenir l'URL, qui est un secret.
+        print(f"hangfire_probe: battement de cœur non envoyé ({type(e).__name__})", file=sys.stderr)
+
+
 def main():
     try:
         state = run()
     except Exception as e:  # sortie en erreur, rien sur stdout : Hermes signale la panne de la sonde
         print(f"hangfire_probe: {type(e).__name__}: {e}", file=sys.stderr)
-        return 1
+        return 1  # pas de battement : une sonde qui plante en boucle finit par déclencher « sonde muette »
+    try:
+        url = heartbeat_url()
+        if url:
+            send_heartbeat(url)
+    except Exception as e:  # le battement ne doit jamais faire échouer la sonde
+        print(f"hangfire_probe: battement de cœur ignoré ({type(e).__name__})", file=sys.stderr)
     print(f"STATE={state}")
     return 0
 

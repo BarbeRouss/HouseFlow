@@ -1,6 +1,6 @@
 # HouseFlow - Project Knowledge Base
 
-**Last Updated**: 2026-12-21 (#590)
+**Last Updated**: 2026-12-23 (#592)
 
 This file describes the current state of the project only. History lives in Git and in the PRs; work in progress lives in
 the issues. Rules (workflow, RGPD, lessons) are in `CLAUDE.md` and `tasks/lessons.md`.
@@ -87,7 +87,8 @@ Target and detail: `specs/infrastructure.md`, `infrastructure/rbac/README.md`, `
 - **Containers run as non-root** (`USER $APP_UID` in the API and WebHost Dockerfiles, `USER postgres` in dbtools); CI fails if
   `id -u` is 0.
 - **Production alert**: a model-less `/health` probe run by a Hermes cron posts to Discord when production fails
-  (`scripts/ops/`, `docs/operations/hangfire-alert.md`).
+  (`scripts/ops/`, `docs/operations/hangfire-alert.md`). The VM probe sends a heartbeat (dead man's switch,
+  Healthchecks.io) and UptimeRobot probes `api`/`www` from outside: see `docs/operations/monitoring.md` (secrets outside the repo).
 - **Startup guards** (`API/Configuration/StartupGuards.cs`): `DEMO_MODE` in Production and `CORS__ORIGINS=*` outside
   Development are refused at startup.
 

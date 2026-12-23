@@ -76,6 +76,7 @@ if [ -n "$test_url" ]; then
 #!/usr/bin/env bash
 # Généré par install-hangfire-alert.sh --test : sonde d'essai, jamais la prod.
 export HF_PROBE_URL='${test_url}' HF_PROBE_STATE_DIR='${STATE_DIR}'
+export HF_PROBE_HEARTBEAT_URL=   # l'essai ne ping jamais le vrai battement de cœur (#592)
 export HF_PROBE_WINDOW_MIN=5 HF_PROBE_MIN_SAMPLES=2 HF_PROBE_RECOVERY_MIN=2 HF_PROBE_RECOVERY_SAMPLES=1
 exec python3 '${SCRIPTS_DIR}/hangfire_probe.py'
 EOF

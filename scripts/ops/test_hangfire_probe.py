@@ -184,5 +184,121 @@ class MainTests(unittest.TestCase):
         self.assertIn("disk full", err.getvalue())
 
 
+class _FakeResponse:
+    def __init__(self, status=200):
+        self.status = status
+
+    def read(self, n=-1):
+        return b"OK"
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+class HeartbeatTests(unittest.TestCase):
+    """Battement de cœur (#592) : urlopen est remplacé, aucun réseau."""
+
+    URL = "https://hc-ping.com/00000000-0000-0000-0000-000000000000"
+
+    def setUp(self):
+        self.calls = []
+        self.fail_with = None
+        self.tmp = tempfile.TemporaryDirectory()
+        self.home = Path(self.tmp.name)
+        self.addCleanup(self.tmp.cleanup)
+        self.real = (p.urllib.request.urlopen, p.run, p.heartbeat_url)
+        self.addCleanup(self._restore)
+        p.urllib.request.urlopen = self._urlopen
+        p.heartbeat_url = lambda env=None, home=None: self.url
+
+    def _restore(self):
+        p.urllib.request.urlopen, p.run, p.heartbeat_url = self.real
+
+    url = URL
+
+    def _urlopen(self, req, timeout=None):
+        self.calls.append((req.full_url, timeout))
+        if self.fail_with is not None:
+            raise self.fail_with
+        return _FakeResponse()
+
+    def _main(self, state=p.STATE_OK):
+        import contextlib
+        import io
+        out, err = io.StringIO(), io.StringIO()
+        p.run = lambda *a, **k: state
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = p.main()
+        return code, out.getvalue(), err.getvalue()
+
+    def write_file(self, text):
+        f = self.home / p.HEARTBEAT_FILE
+        f.parent.mkdir(parents=True)
+        f.write_text(text, encoding="utf-8")
+
+    # --- résolution de l'URL (la vraie fonction)
+    def test_no_url_configured(self):
+        self.assertIsNone(self.real[2]({}, home=self.home))
+
+    def test_url_from_env(self):
+        self.assertEqual(self.real[2]({"HF_PROBE_HEARTBEAT_URL": " " + self.URL + " "}, home=self.home), self.URL)
+
+    def test_url_from_file_first_line(self):
+        self.write_file(self.URL + "\nignored\n")
+        self.assertEqual(self.real[2]({}, home=self.home), self.URL)
+
+    def test_env_wins_over_file(self):
+        self.write_file("https://file.example/ping\n")
+        self.assertEqual(self.real[2]({"HF_PROBE_HEARTBEAT_URL": self.URL}, home=self.home), self.URL)
+
+    def test_empty_env_disables_even_with_file(self):
+        self.write_file(self.URL + "\n")
+        self.assertIsNone(self.real[2]({"HF_PROBE_HEARTBEAT_URL": ""}, home=self.home))
+
+    def test_empty_file_is_no_url(self):
+        self.write_file("")
+        self.assertIsNone(self.real[2]({}, home=self.home))
+
+    # --- main()
+    def test_no_url_no_network_call(self):
+        self.url = None
+        code, out, err = self._main()
+        self.assertEqual((code, out, err, self.calls), (0, "STATE=OK\n", "", []))
+
+    def test_ping_when_ok(self):
+        code, out, _ = self._main(p.STATE_OK)
+        self.assertEqual((code, out), (0, "STATE=OK\n"))
+        self.assertEqual(self.calls, [(self.URL, p.HEARTBEAT_TIMEOUT_S)])
+
+    def test_ping_when_incident(self):
+        code, out, _ = self._main(p.STATE_INCIDENT)
+        self.assertEqual((code, out), (0, "STATE=INCIDENT\n"))
+        self.assertEqual(len(self.calls), 1)
+
+    def test_ping_errors_never_fail_the_probe(self):
+        import socket
+        errors = [socket.timeout("timed out"), p.urllib.error.URLError("unreachable " + self.URL),
+                  p.urllib.error.HTTPError(self.URL, 500, "boom", {}, None), OSError("down")]
+        for err in errors:
+            with self.subTest(err=type(err).__name__):
+                self.fail_with = err
+                code, out, stderr = self._main()
+                self.assertEqual((code, out), (0, "STATE=OK\n"))
+                self.assertNotIn("hc-ping.com", stderr)  # l'URL est un secret : jamais journalisée
+                self.assertLessEqual(len(stderr.splitlines()), 1)
+
+    def test_crash_sends_no_heartbeat(self):
+        import contextlib
+        import io
+        p.run = lambda *a, **k: (_ for _ in ()).throw(OSError("disk full"))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = p.main()
+        self.assertEqual((code, out.getvalue(), self.calls), (1, "", []))
+
+
 if __name__ == "__main__":
     unittest.main()

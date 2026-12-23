@@ -4,6 +4,9 @@ Filet de sécurité de #504 : prévenir BarbeRouss sur Discord (#houseflow, avec
 sur plus de la moitié des sondes d'une heure, afin de ne plus découvrir après coup un arrêt de Hangfire comme celui de
 #502 (~35 h sans purge RGPD). Coût : 0 € (VM `houseflow-dev` existante, aucune ressource Azure ni service payant).
 
+> Cette alerte est le niveau 1 de la supervision de la prod. Les deux autres niveaux (sonde externe, battement de cœur
+> de la sonde) sont décrits dans [monitoring.md](./monitoring.md).
+
 ## Principe
 
 ```
@@ -114,8 +117,10 @@ n'est posté sur Discord (`--failure-deliver local`) : pas de fausse alerte « p
 
 ## Limites connues
 
-- **Pas de surveillance de la surveillance** : si la VM `houseflow-dev` ou le gateway Hermes est arrêté, il n'y a plus
-  d'alerte. Une VM sans Internet n'est pas confondue avec une panne de la prod (échantillons `unknown`).
+- **Surveillance de la surveillance** : si la VM `houseflow-dev` ou le gateway Hermes est arrêté, cette alerte se tait.
+  Deux filets indépendants de la VM la complètent depuis #592 (battement de cœur et sonde externe) : voir
+  [monitoring.md](./monitoring.md). Une VM sans Internet n'est pas confondue avec une panne de la prod (échantillons
+  `unknown`).
 - `/health` ne distingue pas Hangfire d'un autre check en échec : le message dit « prod en échec » et ne nomme Hangfire que
   si les logs le montrent.
 - L'agent lit les logs de PostHog avec un outil MCP PostHog. Il est configuré dans les profils Hermes `architect` et
