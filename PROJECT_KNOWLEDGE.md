@@ -1,6 +1,6 @@
 # HouseFlow - Project Knowledge Base
 
-**Last Updated**: 2026-12-23 (#592)
+**Last Updated**: 2026-12-24 (#595)
 
 This file describes the current state of the project only. History lives in Git and in the PRs; work in progress lives in
 the issues. Rules (workflow, RGPD, lessons) are in `CLAUDE.md` and `tasks/lessons.md`.
@@ -86,6 +86,10 @@ Target and detail: `specs/infrastructure.md`, `infrastructure/rbac/README.md`, `
   `pseudonymize.sql` if personal), or the test fails.
 - **Containers run as non-root** (`USER $APP_UID` in the API and WebHost Dockerfiles, `USER postgres` in dbtools); CI fails if
   `id -u` is 0.
+- **Health probes** (ADR-006, #595): `/alive` checks nothing (the process answers: Container Apps restarts the API only if it
+  hangs); `/health` checks the database; `/health/jobs` is Healthy while the last fully successful `data-retention` pass is
+  under 36 h old (date written by `RecurringJobSuccessFilter` in the Hangfire storage, hash `houseflow:job-watch`; start marker
+  written at boot; always 200 when Hangfire is disabled). A Hangfire failure never restarts the API.
 - **Production alert**: a model-less `/health` probe run by a Hermes cron posts to Discord when production fails
   (`scripts/ops/`, `docs/operations/hangfire-alert.md`). The VM probe sends a heartbeat (dead man's switch,
   Healthchecks.io) and UptimeRobot probes `api`/`www` from outside: see `docs/operations/monitoring.md` (secrets outside the repo).
@@ -155,7 +159,7 @@ tests/  HouseFlow.UnitTests, HouseFlow.IntegrationTests (real PostgreSQL)
   `ApiVersionHeaderTests` and the `api-contract` CI job (`scripts/ci/check-api-contract.sh`) fail. A contract break goes to
   BarbeRouss first.
 - **Authorization**: the fallback policy requires an authenticated user, so every public route needs an explicit
-  `[AllowAnonymous]`. `HttpEdge:AllowedHosts` answers 400 for other `Host` values, except `/alive` and `/health`. A new REST
+  `[AllowAnonymous]`. `HttpEdge:AllowedHosts` answers 400 for other `Host` values, except `/alive` and `/health` (`/health/jobs` is not exempt: its caller uses the API host). A new REST
   route or MCP tool needs a row in `RestAuthorizationMatrix` / `McpAuthorizationMatrix` (integration tests, completeness
   checks). Permissions R5 have a single source, `Application/Common/HousePermissions.cs`, exposed to the UI as
   `capabilities`. Security audit and fixes: `docs/security/audit-2026-12-20.md`.
@@ -501,7 +505,7 @@ both policy-version constants), the retention policy/job and the subprocessors l
   secrets nor third-party identities; 1 export/hour → 429; audit `DataExport`; CSV neutralises spreadsheet formulas),
   `POST /users/me/consent` (re-acceptance of the current version), `POST /auth/register` (`consentAccepted` must be `true`).
 - **Retention** (`DataRetentionJob`, Hangfire daily 03:00 UTC, section `DataRetention` of `appsettings.json`, batched,
-  idempotent): IP truncation after 30 days on audit logs, refresh tokens and API keys (`IpAddressAnonymizer`); revoked or
+  idempotent; a pass with a failed rule throws so that Hangfire replays it and `/health/jobs` sees no success): IP truncation after 30 days on audit logs, refresh tokens and API keys (`IpAddressAnonymizer`); revoked or
   expired refresh tokens and revoked or expired API keys purged after 30 days; audit logs anonymised after 1 year, deleted after 3
   years; soft-deleted entities, expired invitations and unused OAuth clients after 30 days; idle `LoginThrottle` rows after
   24 h. Inactive accounts (3 years): manual procedure.

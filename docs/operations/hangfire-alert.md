@@ -7,6 +7,32 @@ sur plus de la moitié des sondes d'une heure, afin de ne plus découvrir après
 > Cette alerte est le niveau 1 de la supervision de la prod. Les deux autres niveaux (sonde externe, battement de cœur
 > de la sonde) sont décrits dans [monitoring.md](./monitoring.md).
 
+## Depuis #595 : `/health/jobs` et plus de redémarrage automatique
+
+L'API ne redémarre plus quand Hangfire a un souci (`/alive` ne contrôle que le processus, ADR-006). Trois sondes d'API :
+
+| Route | Veut dire |
+|---|---|
+| `/alive` | le processus répond (sondes de Container Apps) |
+| `/health` | la base répond (c'est la sonde de ce document) |
+| `/health/jobs` | la dernière purge RGPD **entièrement réussie** date de moins de 36 h (200 hors production) |
+
+`/health` n'oscille donc plus à cause de Hangfire : il ne voit plus Hangfire du tout. La purge est surveillée par une 4ᵉ sonde
+HTTP(s) UptimeRobot, `houseflow-jobs` vers `https://api.houseflow.cloud/health/jobs` (5 min, mêmes contacts que les autres).
+
+Une alerte `/health/jobs` veut dire « pas de passe entièrement réussie depuis 36 h » : purge arrêtée **ou** au moins une règle
+en échec (la passe est alors rejouée par Hangfire, puis reste en échec). Si `/health` alerte en même temps, la base est
+injoignable : la traiter d'abord. Marche à suivre :
+
+1. PostHog Logs : `Data retention` (le message `Data retention: <règle> failed` nomme la règle ; `Data retention completed` donne
+   le nombre d'échecs) et `BackgroundServerProcess is still in the Failed state` (serveur Hangfire arrêté) ;
+2. si le serveur Hangfire est arrêté : redémarrer la révision (`az containerapp revision restart`), puis vérifier
+   `curl -i https://api.houseflow.cloud/health/jobs` après la passe suivante de 3 h (la purge est idempotente, une nuit manquée
+   est rattrapée) ;
+3. si une règle échoue : corriger la cause (la passe est rejouée la même nuit).
+
+Compromis assumé : une panne que seul un redémarrage guérit attend cette action manuelle.
+
 ## Principe
 
 ```
@@ -25,9 +51,8 @@ fois précédente et ne réveille l'agent que si elle change : une alerte par in
 
 ## Règle et seuils
 
-La règle porte sur `/health` dans son ensemble : `/health` répond en texte brut `Healthy` / `Unhealthy`, sans détail par
-check (c'est voulu : un endpoint public n'expose pas le détail). Le contexte « c'est Hangfire » vient des logs
-(`BackgroundServerProcess is still in the Failed state`).
+La règle porte sur `/health` (la base) dans son ensemble : `/health` répond en texte brut `Healthy` / `Unhealthy`, sans détail par
+check (c'est voulu : un endpoint public n'expose pas le détail). Le détail (base, réseau) vient des logs.
 
 Un échantillon est :
 
@@ -41,9 +66,8 @@ Un échantillon est :
 | `OK` -> `INCIDENT` | au moins **6** échantillons connus sur les **60** dernières minutes **et** plus de la moitié en `fail` |
 | `INCIDENT` -> `OK` | **30** dernières minutes sans aucun `fail`, avec au moins **3** échantillons `ok` |
 
-« Plus de la moitié » plutôt que « en continu » : depuis #504, l'API redémarre après 10 min sans heartbeat Hangfire, donc
-pendant une panne persistante `/health` oscille (sain juste après chaque redémarrage). Le retour à `OK` exige une demi-heure
-propre pour que ces rebonds ne ferment pas l'incident. Avec une sonde toutes les 5 min, une panne continue est donc signalée
+« Plus de la moitié » plutôt que « en continu » : une base qui rebondit fait osciller `/health`. Le retour à `OK` exige une
+demi-heure propre pour que ces rebonds ne ferment pas l'incident. Avec une sonde toutes les 5 min, une panne continue est donc signalée
 environ 35 min après son début (7 échecs sur 12 échantillons).
 
 Les seuils se changent par variables d'environnement de la sonde (`HF_PROBE_WINDOW_MIN`, `HF_PROBE_MIN_SAMPLES`,
@@ -121,8 +145,8 @@ n'est posté sur Discord (`--failure-deliver local`) : pas de fausse alerte « p
   Deux filets indépendants de la VM la complètent depuis #592 (battement de cœur et sonde externe) : voir
   [monitoring.md](./monitoring.md). Une VM sans Internet n'est pas confondue avec une panne de la prod (échantillons
   `unknown`).
-- `/health` ne distingue pas Hangfire d'un autre check en échec : le message dit « prod en échec » et ne nomme Hangfire que
-  si les logs le montrent.
+- `/health` ne contrôle que la base : cette sonde ne voit plus Hangfire (c'est le rôle de `/health/jobs`, #595). Le message
+  dit « prod en échec » et ne nomme la cause que si les logs la montrent.
 - L'agent lit les logs de PostHog avec un outil MCP PostHog. Il est configuré dans les profils Hermes `architect` et
   `product`, **pas** dans `dev` (la clé API PostHog n'est pas copiée d'un profil à l'autre). Sans cet outil, le message
   indique « logs PostHog non consultés » et l'alerte reste valable (depuis quand, code HTTP, nombre d'échecs). Pour avoir

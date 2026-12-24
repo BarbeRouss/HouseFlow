@@ -25,7 +25,7 @@ public class RestRouteCompletenessTests
     private const string ApiPrefix = "/api/v1";
 
     /// <summary>
-    /// What is left out of the matrix, and why. Closed list: <c>/health</c>, <c>/alive</c>, OpenAPI, <c>/mcp</c> and its
+    /// What is left out of the matrix, and why. Closed list: <c>/health</c>, <c>/health/jobs</c>, <c>/alive</c>, OpenAPI, <c>/mcp</c> and its
     /// metadata routes (the MCP tools are #530), the OpenIddict endpoints <c>/connect/*</c> and <c>/.well-known/*</c>
     /// (tested in <c>OAuth/</c>). No route of <c>/api/v1</c> can be excluded.
     /// </summary>
@@ -38,6 +38,7 @@ public class RestRouteCompletenessTests
     private static readonly Exclusion[] Exclusions =
     [
         new("/health", "liveness probe, no data", null, "MapHealthChecks(\"/health\""),
+        new("/health/jobs", "background-jobs probe, no data", null, "MapHealthChecks(\"/health/jobs\""),
         new("/alive", "liveness probe, no data", null, "MapHealthChecks(\"/alive\""),
         new("/mcp", "MCP tools: covered by the MCP matrix (#530)", null, "MapHouseFlowMcp(", "MapMcp(OAuthResources.McpPath", "MapMcp(DocsPath"),
         new("/.well-known/oauth-protected-resource", "MCP metadata route: covered by #530", null, "MapGet(ProtectedResourceMetadataPath"),

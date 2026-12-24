@@ -211,7 +211,8 @@ builder.Services.AddScoped<DemoDataSeeder>();
 // for a job (CleanupExpiredInvitationsJob) that only needs to run in Production. Every
 // other environment (local dev, CI, preprod, ephemeral PR envs) opts out via this flag
 // instead of paying that background load for nothing.
-// Health checks: DbContext everywhere; the Hangfire server check (tag "live") is added below in production.
+// Health checks: DbContext everywhere; the background-jobs freshness check (tag "jobs", served by /health/jobs
+// only) is added below in production. Nothing about Hangfire reaches /alive or /health (#595).
 var healthChecks = builder.Services.AddHealthChecks().AddDbContextCheck<HouseFlowDbContext>();
 var hangfireEnabled = false;
 if (builder.Configuration.GetValue<bool>("Hangfire:Enabled"))
@@ -222,6 +223,7 @@ if (builder.Configuration.GetValue<bool>("Hangfire:Enabled"))
         .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
         .UseSimpleAssemblyNameTypeSerializer()
         .UseRecommendedSerializerSettings()
+        .UseFilter(new RecurringJobSuccessFilter(serviceProvider.GetRequiredService<TimeProvider>()))
         .UsePostgreSqlStorage(
             options => options.UseConnectionFactory(
                 new DataSourceConnectionFactory(serviceProvider.GetRequiredService<NpgsqlDataSource>())),
@@ -229,9 +231,8 @@ if (builder.Configuration.GetValue<bool>("Hangfire:Enabled"))
 
     builder.Services.AddHangfireServer();
 
-    // Restarts the API (Container Apps liveness probe on /alive) when the Hangfire server stays down.
-    builder.Services.AddSingleton<HangfireHealthCheck>();
-    healthChecks.AddCheck<HangfireHealthCheck>("hangfire", tags: ["live"]);
+    // /health/jobs: alert when the nightly purge has not fully succeeded for 36 h. No automatic restart.
+    healthChecks.AddCheck<JobsHealthCheck>("jobs", tags: ["jobs"]);
 }
 
 // JWT Authentication
@@ -409,6 +410,11 @@ if (hangfireEnabled)
         job => job.ExecuteAsync(CancellationToken.None),
         retentionOptions.Cron);
 
+    // Starting point of /health/jobs: a fresh storage (or the first deployment of this check) gets 36 h
+    // before the alert, the time for the first pass to write the real date.
+    using (var storageConnection = app.Services.GetRequiredService<JobStorage>().GetConnection())
+        JobWatch.EnsureStart(storageConnection, JobWatch.DataRetentionJobId, app.Services.GetRequiredService<TimeProvider>().GetUtcNow());
+
     // Le nettoyage des invitations est désormais une règle de DataRetentionJob : retire
     // l'ancienne tâche récurrente restée enregistrée dans le stockage Hangfire.
     jobManager.RemoveIfExists("cleanup-expired-invitations");
@@ -439,10 +445,19 @@ app.UseMiddleware<AuditContextMiddleware>();
 app.MapControllers();
 app.MapHouseFlowMcp();
 
-app.MapHealthChecks("/health").AllowAnonymous();
+// /alive: the process answers (no check, so no restart for a database or background-job problem).
+// /health: the database. /health/jobs: freshness of the nightly purge (200 when Hangfire is disabled).
+app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = c => !c.Tags.Contains("jobs")
+}).AllowAnonymous();
+app.MapHealthChecks("/health/jobs", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
+{
+    Predicate = c => c.Tags.Contains("jobs")
+}).AllowAnonymous();
 app.MapHealthChecks("/alive", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
-    Predicate = c => c.Tags.Contains("live") // Only the liveness-tagged checks (hangfire, in production)
+    Predicate = _ => false
 }).AllowAnonymous();
 
 app.Run();
