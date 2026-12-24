@@ -6,7 +6,7 @@
 |---|---|
 | **Responsable de traitement** | **Rouss Consulting SRL** (service HouseFlow) |
 | **Contact vie privée** | `privacy@houseflow.cloud` |
-| **Date** | 2026-12-23 |
+| **Date** | 2026-12-24 |
 | **Version** | 1.6 |
 | **Revue** | annuelle, et à chaque ajout ou changement de sous-traitant |
 
@@ -22,12 +22,10 @@
 | [**PostHog**](#3-bis-posthog-mesure-daudience) *(en production ; mesure d'audience du navigateur uniquement avec le consentement ; événements MCP et journaux de l'API côté serveur sans consentement, intérêt légitime)* | Mesure d'audience et enregistrement de sessions ; mesure d'usage des serveurs MCP ; journaux applicatifs de l'API (PostHog Logs) | Événements d'usage anonymes, textes et champs masqués ; événements MCP sans identifiant de personne ni IP ; journaux techniques de l'API (identifiants techniques, sans e-mail ni IP) ; **aucune** donnée de compte en clair | Francfort (UE), société américaine | Adéquation EU-US DPF + CCT | PostHog DPA, signé le 2026-12-12 (voir § 3 bis) |
 | **GitHub** *(non sous-traitant — voir [§ 3](#3-github))* | Dépôt de code, CI/CD, registre d'images de conteneurs | **Aucune donnée personnelle d'utilisateur** | États-Unis / mondial | Sans objet | **Aucun contrat requis** (Art. 28 inapplicable) |
 
-**Quatre destinataires techniques (OVH et Anthropic qualifiés le 2026-09-23, UptimeRobot et Healthchecks.io le 2026-12-23) :**
+**Deux destinataires techniques, qualifiés le 2026-09-23 :**
 
 - **OVH** — héberge les **zones DNS** du service. Un hébergeur DNS autoritaire ne traite **aucune donnée applicative** : il résout des noms, il ne voit ni les requêtes des utilisateurs ni leur contenu. **Non sous-traitant** au sens de l'Art. 28, mentionné ici par exigence d'exhaustivité.
 - **Anthropic** — les agents Claude Code qui travaillent sur le dépôt (l'ancien workflow `claude-issue.yml`, supprimé le 2026-11-05, en était une forme) **lisent le dépôt**. Ce dépôt étant public et ne contenant **aucune donnée personnelle d'utilisateur** (le journal des demandes de droits est tenu **hors dépôt**, voir [§ 4 du journal](./rights-requests-log.md#4-journal-des-demandes)), il n'y a pas de traitement de données d'utilisateur pour le compte du responsable. **Non sous-traitant** en l'état. **Ce constat devient faux** si une donnée personnelle d'utilisateur est un jour versionnée : la règle de tenue hors dépôt est la mesure qui le garantit.
-- **UptimeRobot** (UptimeRobot s.r.o., Slovaquie, offre gratuite) — sonde de l'extérieur, toutes les 5 minutes, les deux adresses **publiques** `https://api.houseflow.cloud/health` et `https://www.houseflow.cloud/`, et alerte l'éditeur (Discord, e-mail) si elles ne répondent plus (#592). Il ne reçoit **aucune requête d'utilisateur ni aucun contenu** : il appelle des adresses publiques comme n'importe quel visiteur, et ne voit que le code HTTP et le délai de réponse. Les seules données personnelles sont celles du **compte de l'éditeur** (adresse e-mail professionnelle), pour son propre usage. **Non sous-traitant** pour les données des utilisateurs. Conditions vérifiées le 2026-12-23 : usage commercial autorisé sur l'offre gratuite.
-- **Healthchecks.io** (SIA Monkey See Monkey Do, Lettonie, offre Hobbyist gratuite, hébergement chez Hetzner ; le site précis n'est pas indiqué dans leur politique de confidentialité, consultée le 2026-12-23) — reçoit un ping HTTP sans contenu toutes les 5 minutes de la VM de supervision (« battement de cœur ») et alerte l'éditeur s'il s'arrête (#592). Il ne voit **ni donnée de HouseFlow ni donnée d'utilisateur** : seulement l'heure des pings et l'adresse IP de la VM. Les seules données personnelles sont celles du **compte de l'éditeur** (adresse e-mail professionnelle). **Non sous-traitant** pour les données des utilisateurs.
 
 **Un destinataire choisi par l'utilisateur, qualifié le 2026-11-11 (accès MCP, #307) :**
 
@@ -38,7 +36,7 @@ En dehors d'eux, HouseFlow n'utilise :
 - **aucun autre outil d'analytics** que PostHog (§ 3 bis, production seulement ; avec consentement pour le navigateur) : ni Google Analytics, ni Matomo, ni Plausible, ni aucun équivalent ;
 - **aucun fournisseur d'emailing transactionnel** (l'envoi d'emails n'est pas implémenté) ;
 - **aucun outil de support ou de ticketing tiers** (le support est assuré par messagerie directe) ;
-- **aucun outil d'APM ni de collecte de journaux ou d'erreurs tiers** (ni Sentry, ni Datadog, ni New Relic) : la supervision se limite aux deux sondes de disponibilité ci-dessus, qui ne voient aucune donnée d'utilisateur ;
+- **aucun outil de supervision ou d'APM tiers qui reçoive des données d'utilisateur** (ni Sentry, ni Datadog, ni New Relic). Une sonde de disponibilité externe (UptimeRobot) appelle seulement des URL publiques (`/health`, page d'accueil), sans authentification et sans donnée d'utilisateur : ce n'est pas un sous-traitant, aucun DPA n'est requis (voir `docs/operations/monitoring.md`) ;
 - **aucun CDN, aucun service de paiement, aucun réseau publicitaire.**
 
 Cette sobriété est **délibérée** : elle réduit mécaniquement la surface de conformité, supprime toute question de transfert hors EEE au-delà des deux fournisseurs listés, et limite les traceurs non exemptés à celui de PostHog, déposé seulement après le consentement recueilli par le bandeau (§ 3 bis).
@@ -349,7 +347,7 @@ Un nouveau sous-traitant ne peut être mis en production qu'après avoir franchi
 | 1.3 | 2026-12-12 | **PostHog** : usage étendu (#451) aux événements **côté serveur** de l'API (usage des outils MCP), anonymes, **sans consentement** (intérêt légitime) ; la mention « uniquement avec consentement » ne vise plus que la mesure d'audience du navigateur. DPA signé le 2026-12-12 (date indiquée par l'éditeur). |
 | 1.4 | 2026-12-12 | **PostHog** (#449) : seuls les paramètres de campagne `utm_*` sont conservés dans les adresses envoyées (liste blanche, `@` refusé, 100 caractères) ; DPA **signé le 2026-12-12** (copie dans l'application PostHog) ; « Discard client IP data » **activé**. |
 | 1.5 | 2026-12-12 | **PostHog** reçoit aussi les **journaux applicatifs de l'API** (#450) : PostHog Logs, production uniquement, **sans consentement** (intérêt légitime, TR-04), sans e-mail ni IP, 14 jours de rétention. La mention « uniquement avec le consentement » ne vise plus que la mesure d'audience. |
-| 1.6 | 2026-12-23 | **UptimeRobot** et **Healthchecks.io** ajoutés (#592) comme **destinataires techniques non sous-traitants** : sonde de disponibilité externe de deux adresses publiques et battement de cœur de la VM de supervision, aucune donnée d'utilisateur. La mention « aucun outil de supervision tiers » est reformulée. Pas de changement de la politique de confidentialité. |
+| 1.6 | 2026-12-24 | Précision (#592) : une sonde de disponibilité externe (UptimeRobot) n'appelle que des URL publiques, sans donnée d'utilisateur ; ce n'est pas un sous-traitant, aucun ajout à la liste. Seule la phrase « aucun outil de supervision ou d'APM tiers » est corrigée. |
 
 ---
 

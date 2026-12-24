@@ -246,7 +246,7 @@ Trois routes anonymes, en texte brut (`Healthy` / `Unhealthy`), sans détail (#5
 
 Une panne des tâches de fond ne redémarre jamais l'API (l'API de prod n'a qu'un réplica : un redémarrage est une coupure
 pour les utilisateurs) : elle se signale par `/health/jobs`, et se traite à la main. Voir
-`docs/architecture/adr-006-background-jobs-health.md` et `docs/operations/hangfire-alert.md`.
+`docs/architecture/adr-006-background-jobs-health.md` et `docs/operations/monitoring.md`.
 
 ## Racines Terraform
 
