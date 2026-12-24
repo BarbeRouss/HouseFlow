@@ -1,6 +1,6 @@
 # HouseFlow - Project Knowledge Base
 
-**Last Updated**: 2026-12-24 (#595)
+**Last Updated**: 2026-12-24 (#592)
 
 This file describes the current state of the project only. History lives in Git and in the PRs; work in progress lives in
 the issues. Rules (workflow, RGPD, lessons) are in `CLAUDE.md` and `tasks/lessons.md`.
@@ -90,8 +90,9 @@ Target and detail: `specs/infrastructure.md`, `infrastructure/rbac/README.md`, `
   hangs); `/health` checks the database; `/health/jobs` is Healthy while the last fully successful `data-retention` pass is
   under 36 h old (date written by `RecurringJobSuccessFilter` in the Hangfire storage, hash `houseflow:job-watch`; start marker
   written at boot; always 200 when Hangfire is disabled). A Hangfire failure never restarts the API.
-- **Production alert**: a model-less `/health` probe run by a Hermes cron posts to Discord when production fails
-  (`scripts/ops/`, `docs/operations/hangfire-alert.md`).
+- **Production alert**: an external UptimeRobot probe (Free plan, outside the VM and Azure) calls `/health`, the `www`
+  home page and `houseflow.cloud`, and alerts Discord #houseflow and e-mail; a 4th probe on `/health/jobs` is created
+  once #595 is deployed (`docs/operations/monitoring.md`).
 - **Startup guards** (`API/Configuration/StartupGuards.cs`): `DEMO_MODE` in Production and `CORS__ORIGINS=*` outside
   Development are refused at startup.
 

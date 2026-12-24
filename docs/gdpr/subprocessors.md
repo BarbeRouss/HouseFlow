@@ -6,8 +6,8 @@
 |---|---|
 | **Responsable de traitement** | **Rouss Consulting SRL** (service HouseFlow) |
 | **Contact vie privée** | `privacy@houseflow.cloud` |
-| **Date** | 2026-12-12 |
-| **Version** | 1.4 |
+| **Date** | 2026-12-24 |
+| **Version** | 1.6 |
 | **Revue** | annuelle, et à chaque ajout ou changement de sous-traitant |
 
 > **Rappel.** L'article 28(1) interdit de faire appel à un sous-traitant qui ne présenterait pas de **garanties suffisantes**, et l'article 28(3) impose un **contrat écrit** couvrant huit obligations précises. Répondre « notre hébergeur est conforme au RGPD » n'exonère de rien : la conformité incombe au **responsable de traitement**, qui doit démontrer avoir choisi, encadré et vérifié chacun de ses sous-traitants.
@@ -36,7 +36,7 @@ En dehors d'eux, HouseFlow n'utilise :
 - **aucun autre outil d'analytics** que PostHog (§ 3 bis, production seulement ; avec consentement pour le navigateur) : ni Google Analytics, ni Matomo, ni Plausible, ni aucun équivalent ;
 - **aucun fournisseur d'emailing transactionnel** (l'envoi d'emails n'est pas implémenté) ;
 - **aucun outil de support ou de ticketing tiers** (le support est assuré par messagerie directe) ;
-- **aucun outil de supervision ou d'APM tiers** (ni Sentry, ni Datadog, ni New Relic) ;
+- **aucun outil de supervision ou d'APM tiers qui reçoive des données d'utilisateur** (ni Sentry, ni Datadog, ni New Relic). Une sonde de disponibilité externe (UptimeRobot) appelle seulement des URL publiques (`/health`, page d'accueil), sans authentification et sans donnée d'utilisateur : ce n'est pas un sous-traitant, aucun DPA n'est requis (voir `docs/operations/monitoring.md`) ;
 - **aucun CDN, aucun service de paiement, aucun réseau publicitaire.**
 
 Cette sobriété est **délibérée** : elle réduit mécaniquement la surface de conformité, supprime toute question de transfert hors EEE au-delà des deux fournisseurs listés, et limite les traceurs non exemptés à celui de PostHog, déposé seulement après le consentement recueilli par le bandeau (§ 3 bis).
@@ -347,6 +347,7 @@ Un nouveau sous-traitant ne peut être mis en production qu'après avoir franchi
 | 1.3 | 2026-12-12 | **PostHog** : usage étendu (#451) aux événements **côté serveur** de l'API (usage des outils MCP), anonymes, **sans consentement** (intérêt légitime) ; la mention « uniquement avec consentement » ne vise plus que la mesure d'audience du navigateur. DPA signé le 2026-12-12 (date indiquée par l'éditeur). |
 | 1.4 | 2026-12-12 | **PostHog** (#449) : seuls les paramètres de campagne `utm_*` sont conservés dans les adresses envoyées (liste blanche, `@` refusé, 100 caractères) ; DPA **signé le 2026-12-12** (copie dans l'application PostHog) ; « Discard client IP data » **activé**. |
 | 1.5 | 2026-12-12 | **PostHog** reçoit aussi les **journaux applicatifs de l'API** (#450) : PostHog Logs, production uniquement, **sans consentement** (intérêt légitime, TR-04), sans e-mail ni IP, 14 jours de rétention. La mention « uniquement avec le consentement » ne vise plus que la mesure d'audience. |
+| 1.6 | 2026-12-24 | Précision (#592) : une sonde de disponibilité externe (UptimeRobot) n'appelle que des URL publiques, sans donnée d'utilisateur ; ce n'est pas un sous-traitant, aucun ajout à la liste. Seule la phrase « aucun outil de supervision ou d'APM tiers » est corrigée. |
 
 ---
 
