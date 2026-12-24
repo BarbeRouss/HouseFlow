@@ -188,6 +188,8 @@ resource "azurerm_container_app" "api" {
           value = env.value
         }
       }
+      # /alive ne contrôle que le processus : une panne de Hangfire ou de la base ne redémarre jamais l'API (#595).
+      # La purge nocturne est surveillée par /health/jobs (sonde externe).
       # Hangfire ne tourne qu'en prod (l'unique instance permanente) : ailleurs
       # il ne ferait que polir PostgreSQL en fond pour un job de nettoyage qui
       # n'a rien à nettoyer sur une base éphémère (issue #218).

@@ -32,6 +32,7 @@ public class PublicRoutesTests
         ["POST", "/connect/token"],
         ["POST", "/connect/register"],
         ["GET", "/health"],
+        ["GET", "/health/jobs"],
         ["GET", "/alive"],
         ["GET", "/.well-known/oauth-authorization-server"],
         ["GET", "/.well-known/openid-configuration"],

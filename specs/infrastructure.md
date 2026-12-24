@@ -234,6 +234,20 @@ l'ordre sans annulation — incompatible avec `cancel-in-progress: true`, jamais
 jobs. Le verrou reste court par ailleurs, la file n'ayant d'intérêt que si l'attente elle-même
 reste raisonnable.
 
+## Sondes de santé de l'API
+
+Trois routes anonymes, en texte brut (`Healthy` / `Unhealthy`), sans détail (#595) :
+
+| Route | Contrôle | Qui l'appelle |
+|---|---|---|
+| `/alive` | aucun : 200 tant que le processus répond | sondes `liveness_probe` et `startup_probe` de Container Apps (`apps.tf`) |
+| `/health` | la base de données | sonde externe, pipeline |
+| `/health/jobs` | fraîcheur de la dernière purge RGPD entièrement réussie (moins de 36 h) ; toujours 200 hors production, où Hangfire est désactivé | sonde externe |
+
+Une panne des tâches de fond ne redémarre jamais l'API (l'API de prod n'a qu'un réplica : un redémarrage est une coupure
+pour les utilisateurs) : elle se signale par `/health/jobs`, et se traite à la main. Voir
+`docs/architecture/adr-006-background-jobs-health.md` et `docs/operations/hangfire-alert.md`.
+
 ## Racines Terraform
 
 ```

@@ -394,7 +394,7 @@ Description exigée par l'**Art. 30(1)(g)** — état réel de l'implémentation
 |---|---|
 | Sauvegardes | Azure PostgreSQL Flexible Server, **restauration dans le temps (PITR)** — `backup_retention_days = 7`, `geo_redundant_backup_enabled = false` (les sauvegardes restent dans la région West Europe, donc dans l'EEE). |
 | Test de restauration | **Obligation Art. 32(1)(c) : à planifier et à dater au moins une fois par an.** Dernier test réalisé : *[à compléter]*. |
-| Sondes de santé | `/health` (avec vérification de la base) et `/alive`. |
+| Sondes de santé | `/health` (vérification de la base), `/health/jobs` (fraîcheur de la dernière purge, sans détail) et `/alive` (le processus répond). Aucune donnée personnelle. |
 | Journaux de plateforme | Azure Container Apps → Log Analytics, rétention **30 jours** (`retention_in_days = 30`). |
 
 ### C.5 — Traçabilité

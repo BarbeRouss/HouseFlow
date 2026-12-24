@@ -103,7 +103,7 @@ Les durées automatisées sont portées par la section `DataRetention` de `src/H
 | **Fréquence** | **Quotidienne, à 03:00 UTC** — heure creuse, hors des pics d'utilisation |
 | **Idempotence** | Chaque passe est bornée par une date de coupure calculée à l'exécution ; une exécution répétée ne produit aucun effet supplémentaire. |
 | **Journalisation** | Chaque exécution consigne les volumes traités par catégorie (IP tronquées, jetons supprimés, clés supprimées, entrées anonymisées, entrées purgées). **Ce journal est la preuve d'accountability que l'autorité demandera** : il démontre que la durée annoncée est effectivement appliquée. |
-| **Résilience** | Chaque règle s'exécute dans son propre bloc d'erreur : l'échec d'une règle n'empêche pas les autres. Les mises à jour se font par `ExecuteUpdate`/`ExecuteDelete` (aucune entrée d'audit générée par la purge elle-même). |
+| **Résilience** | Chaque règle s'exécute dans son propre bloc d'erreur : l'échec d'une règle n'empêche pas les autres. La passe est ensuite marquée en échec (exception en fin de passe) et Hangfire la rejoue : la tâche est idempotente. `/health/jobs` alerte si aucune passe entièrement réussie n'a eu lieu depuis 36 h. Les mises à jour se font par `ExecuteUpdate`/`ExecuteDelete` (aucune entrée d'audit générée par la purge elle-même). |
 
 **Ordre d'exécution des règles** (tel qu'implémenté dans `DataRetentionJob.BuildRules` — règles indépendantes, chacune dans son propre bloc d'erreur) :
 
