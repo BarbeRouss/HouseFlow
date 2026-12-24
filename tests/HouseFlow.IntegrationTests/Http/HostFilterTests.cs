@@ -51,6 +51,7 @@ public class HostFilterTests
             app.MapGet("/api/ping", () => "pong");
             app.MapGet("/alive", () => "alive");
             app.MapGet("/health", () => "healthy");
+            app.MapGet("/health/jobs", () => "healthy");
             await app.StartAsync();
 
             var address = app.Services.GetRequiredService<IServer>().Features
@@ -119,6 +120,9 @@ public class HostFilterTests
         await using var host = await FilteredHost.StartAsync(ApiHost);
 
         (await host.GetAsync("/alive/x", "evil.test")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        // /health/jobs is called by the external probe on the API host, not by Azure: it is not exempt (#595).
+        (await host.GetAsync("/health/jobs", "evil.test")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
+        (await host.GetAsync("/health/jobs", ApiHost)).StatusCode.Should().Be(HttpStatusCode.OK);
         (await host.GetAsync("/api/ping?x=/alive", "evil.test")).StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }
 

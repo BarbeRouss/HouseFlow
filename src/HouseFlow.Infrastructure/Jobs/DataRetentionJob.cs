@@ -28,7 +28,7 @@ namespace HouseFlow.Infrastructure.Jobs;
 ///   <item><b>Idempotent</b> : deux exécutions successives produisent le même état ; une
 ///   règle déjà appliquée n'affecte plus aucune ligne.</item>
 ///   <item><b>Résilient</b> : chaque règle s'exécute dans son propre try/catch ; l'échec
-///   d'une règle n'empêche pas les suivantes (et l'exécution suivante rattrapera).</item>
+///   d'une règle n'empêche pas les suivantes ; la passe se termine alors par une exception (Hangfire la rejoue, #595).</item>
 ///   <item><b>Par lots</b> : toutes les écritures se font par paquets de
 ///   <see cref="DataRetentionOptions.BatchSize"/> lignes pour éviter les verrous longs.</item>
 ///   <item><b>Sans effet de bord sur l'audit</b> : toutes les écritures passent par
@@ -64,7 +64,7 @@ public class DataRetentionJob
         var startedAt = _timeProvider.GetUtcNow().UtcDateTime;
         var rules = BuildRules(startedAt).ToList();
         var total = 0;
-        var failures = 0;
+        var failedRules = new List<string>();
 
         foreach (var (rule, action) in rules)
         {
@@ -80,15 +80,22 @@ public class DataRetentionJob
             }
             catch (Exception ex)
             {
-                failures++;
+                failedRules.Add(rule);
                 _logger.LogError(ex, "Data retention: {Rule} failed — the remaining rules still run", rule);
             }
         }
 
         _logger.LogInformation(
             "Data retention completed: {Count} rows affected across {RuleCount} rules ({FailureCount} failed) in {ElapsedMs} ms",
-            total, rules.Count, failures,
+            total, rules.Count, failedRules.Count,
             (long)(_timeProvider.GetUtcNow().UtcDateTime - startedAt).TotalMilliseconds);
+
+        // Une passe n'est réussie que si toutes les règles l'ont été : Hangfire la marque Failed et la rejoue
+        // (la tâche est idempotente), et /health/jobs ne voit aucun succès tant qu'une règle échoue (#595).
+        // Le message ne porte que des compteurs et des noms de règles ; le détail est dans les logs.
+        if (failedRules.Count > 0)
+            throw new InvalidOperationException(
+                $"Data retention: {failedRules.Count} of {rules.Count} rules failed ({string.Join(", ", failedRules)})");
     }
 
     private IEnumerable<(string Rule, Func<CancellationToken, Task<int>> Action)> BuildRules(DateTime now)

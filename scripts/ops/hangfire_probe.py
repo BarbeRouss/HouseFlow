@@ -60,7 +60,7 @@ def evaluate(samples, previous_state, now, config=Config()):
 
     Fonction pure, sans réseau ni fichier.
     - OK -> INCIDENT : au moins `min_samples` échantillons connus sur `window_s` et plus de la
-      moitié en échec (et non "en continu" : #504 redémarre l'API, /health oscille pendant la panne).
+      moitié en échec (et non "en continu" : une base qui rebondit fait osciller /health).
     - INCIDENT -> OK : seulement si `recovery_s` ne contient que des échantillons sains
       (au moins `recovery_min_samples`). Sinon l'incident continue (pas de rebond).
     Les échantillons `unknown` (VM hors ligne) sont ignorés dans les deux cas.

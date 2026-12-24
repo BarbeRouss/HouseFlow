@@ -5,6 +5,7 @@ using HouseFlow.Core.Enums;
 using HouseFlow.Infrastructure.Data;
 using HouseFlow.Infrastructure.Jobs;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -413,6 +414,41 @@ public class DataRetentionJobTests
         var stored = await verify.AuditLogs.AsNoTracking().Where(a => ids.Contains(a.Id)).ToListAsync();
         stored.Should().HaveCount(7);
         stored.Should().OnlyContain(a => a.IpAddress == "203.0.113.0");
+    }
+
+    /// <summary>
+    /// Une règle en échec n'empêche pas les suivantes, mais la passe n'est pas réussie : l'exception fait passer
+    /// la tâche Hangfire en <c>Failed</c> (rejeu), et <c>/health/jobs</c> ne voit alors aucun succès (#595).
+    /// </summary>
+    [Fact]
+    public async Task ExecuteAsync_WhenARuleFails_RunsTheOtherRulesThenThrows()
+    {
+        await using var seed = await _fixture.CreateDbContextAsync();
+        var log = NewAuditLog(DateTime.UtcNow.AddDays(-Defaults.IpAnonymizeAfterDays - 1), "203.0.113.42");
+        seed.AuditLogs.Add(log);
+        await seed.SaveChangesAsync();
+
+        var options = new DbContextOptionsBuilder<HouseFlowDbContext>()
+            .UseNpgsql(await _fixture.GetDatabaseConnectionStringAsync())
+            .AddInterceptors(new FailCommandsOn("LoginThrottles"))
+            .Options;
+        await using var failing = new HouseFlowDbContext(options);
+
+        var act = () => CreateJob(failing).ExecuteAsync();
+
+        var thrown = await act.Should().ThrowAsync<InvalidOperationException>();
+        thrown.Which.Message.Should().Contain("1 of ").And.Contain("delete stale login throttles");
+        (await ReloadAsync(log.Id)).IpAddress.Should().Be("203.0.113.0", "the rules before and after the failing one still ran");
+    }
+
+    private sealed class FailCommandsOn(string text) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            System.Data.Common.DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default) =>
+            command.CommandText.Contains(text, StringComparison.OrdinalIgnoreCase)
+                ? throw new InvalidOperationException("simulated failure")
+                : base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
     }
 
     // ----------------------------------------------------------------------- Helpers

@@ -58,12 +58,12 @@ listed under [Known limitations](#known-limitations), never above.
 - **Authenticated by default**: a fallback policy requires a signed-in user on every endpoint that declares no
   authorization, so a route added without `[Authorize]` answers 401. Anonymity is declared with an explicit
   `[AllowAnonymous]` / `.AllowAnonymous()`: `register`, `login`, `refresh`, `GET /invitations/{token}`,
-  `/connect/authorize`, `/connect/token`, `/connect/register`, `/health`, `/alive`, `/mcp-docs` and
+  `/connect/authorize`, `/connect/token`, `/connect/register`, `/health`, `/health/jobs`, `/alive`, `/mcp-docs` and
   `/.well-known/oauth-protected-resource*` (the OpenIddict discovery and key documents are served before
   authorization). A request to an unknown route without credentials gets 401, not 404.
 - **Accepted hosts**: the `Host` header must be one of `HttpEdge:AllowedHosts` (the API's own host names, set per
   environment), otherwise 400, so that the URLs built from it (consent page, protected-resource metadata)
-  cannot be steered. `/health` and `/alive` are exempt (the platform probes send the pod address); an empty
+  cannot be steered. `/health` and `/alive` are exempt (the platform probes send the pod address; `/health/jobs` is not, its caller uses the API host); an empty
   list disables the filter. The default Azure host name (`*.azurecontainerapps.io`) is not accepted.
 - The REST authorization is tested operation by operation (9 actors x 51 operations), with a completeness guard
   that fails the CI when a route is not classified.
