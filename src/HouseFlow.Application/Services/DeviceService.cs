@@ -196,7 +196,9 @@ public class DeviceService : IDeviceService
         // Idempotent: a device that is already archived keeps the date it was archived on.
         if (!device.IsArchived)
         {
-            device.ArchivedAt = DateTime.UtcNow;
+            // PostgreSQL keeps microseconds: truncate so the response matches what later reads return.
+            var now = DateTime.UtcNow;
+            device.ArchivedAt = new DateTime(now.Ticks - now.Ticks % 10, DateTimeKind.Utc);
             await _context.SaveChangesAsync();
         }
 
