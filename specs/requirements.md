@@ -11,6 +11,7 @@ Référence pour tout nouveau code, outil MCP ou texte : un terme veut dire la m
 | Une réalisation enregistrée d'un entretien | **intervention** | **intervention** | `Intervention` (table `Interventions`) ; routes `/maintenances/{maintenanceId}/interventions`, `/interventions/{interventionId}`, `/devices/{deviceId}/interventions` ; champs `lastIntervention`, `lastInterventionDate`, `canLogInterventions` ; outils MCP `list_interventions`, `log_intervention`, `update_intervention` | « Dernière intervention », « Historique des interventions », « Intervention enregistrée » |
 | Le nombre de mois entre deux échéances d'un entretien | **intervalle** (affiché comme une **fréquence** : « 1 mois », « 1 an », « Autre : 7 mois ») | **interval** (**frequency**) | `Maintenance.IntervalMonths` (colonne `IntervalMonths`, entier nullable) ; champ `intervalMonths` (1 à 120, `null` = « Sans période ») ; les libellés de fréquence ne sont pas stockés, l'interface les déduit du nombre de mois | « Tous les 6 mois », « Tous les 2 ans », « Sans période » |
 | La date à laquelle l'entretien doit être refait | **échéance** | **due date** | `DueDate` ; champ `tasks` de `GET /dashboard` ; champ `nextDueDate` ; outil MCP `list_due_dates` | « Prochaine échéance : 12 oct. 2027 » |
+| Un appareil décommissionné (vendu, remplacé, démonté) dont on garde l'historique | **archiver** (réversible : **réactiver**) | **archive** (**reactivate**) | `Device.ArchivedAt` (nul = actif) ; routes `POST /devices/{deviceId}/archive` et `/unarchive` ; champ `archivedAt` ; paramètre `includeArchived` ; code d'erreur `device_archived` (409) | « Archiver l'appareil », « Archivé le 12 oct. 2026 », « Appareils archivés (2) » |
 | Un entretien avec période (« après la dernière fois ») qui n'a encore aucune intervention : pas d'échéance, pas de statut | **À renseigner** | **To fill in** | `nextDueDate` nul et statut `none` ; `MaintenanceSnapshot.NeedsFirstIntervention` ; clé i18n `status.toFill` | Badge neutre « À renseigner » |
 
 Règle : on ne dit plus « dernier entretien » ni « prochain entretien » ; « intervention » ne désigne que ce qui a été fait
@@ -46,7 +47,7 @@ i18n et les `data-testid` gardent leurs noms. Les pages légales suivent le mêm
 | Entité | Actions |
 |--------|---------|
 | **Maison** | Créer, modifier, supprimer (illimitées) ; chaque maison a une couleur |
-| **Appareil** | Créer, modifier, supprimer par maison |
+| **Appareil** | Créer, modifier, supprimer par maison ; archiver (décommissionner en gardant l'historique) et réactiver |
 | **Entretien** | Définir les entretiens récurrents par appareil |
 | **Intervention** | Enregistrer les interventions réalisées d'un entretien |
 
@@ -189,6 +190,14 @@ l'utilisateur, pas à minuit UTC. Deux utilisateurs de fuseaux différents voien
 retard » à des heures différentes ; c'est assumé. Un client sans navigateur (clé API, MCP, tâches planifiées, démo)
 n'envoie pas `today` : l'API prend la date UTC du jour, et refuse (400) une valeur à plus de 2 jours de cette date. Les
 instants réels (création, connexion, journaux) restent en UTC, avec leur heure.
+
+**Appareil archivé (#598).** Archiver un appareil (propriétaire et collaborateur en écriture) le sort des listes par défaut, des statuts,
+des compteurs, du score, de l'état de la maison, de l'accueil et de la section « À renseigner » : c'est comme s'il n'existait pas. Son
+historique, ses mémos et ses coûts sont conservés et consultables ; sa fiche est en lecture seule (aucune écriture : 409 `device_archived`),
+sauf « Réactiver » et « Supprimer ». Ses entretiens n'ont ni échéance ni statut (`none`) : seule la dernière intervention est affichée. Réactiver
+l'appareil le remet partout, les échéances étant toujours dérivées de l'historique (un entretien en retard au moment de l'archivage l'est
+toujours s'il n'a pas été fait depuis). Les appareils archivés figurent dans les exports (`archivedAt`) ; supprimer l'appareil ou la maison les
+supprime avec leur historique. La page d'une maison les liste sous les appareils actifs (section repliée « Appareils archivés (n) », masquée si n = 0).
 
 Un entretien **sans période** ou **« À renseigner »** (période, « après la dernière fois », aucune intervention) n'a pas de
 statut : il est ignoré par le statut d'un appareil, d'une maison et de l'icône de l'app, par leurs compteurs (en retard / à

@@ -82,7 +82,9 @@ public record ExportDeviceDto(
     string? Model,
     DateOnly? InstallDate,
     DateTime CreatedAt,
-    IReadOnlyList<ExportMaintenanceDto> Maintenances
+    IReadOnlyList<ExportMaintenanceDto> Maintenances,
+    // Null for an active device; an archived one is always part of the export.
+    DateTime? ArchivedAt = null
 );
 
 /// <summary>

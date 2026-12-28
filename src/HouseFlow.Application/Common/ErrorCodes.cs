@@ -21,6 +21,9 @@ public static class ErrorCodes
     public const string Forbidden = "forbidden";
     public const string NotFound = "not_found";
 
+    /// <summary>409 on a write to an archived device (or to one of its maintenances / interventions): unarchive it first.</summary>
+    public const string DeviceArchived = "device_archived";
+
     /// <summary>401 without a more specific code: missing/expired access token, or an account that no longer exists.</summary>
     public const string Unauthorized = "unauthorized";
 

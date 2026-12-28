@@ -30,6 +30,7 @@ public static class ContractValues
         MaintenanceWithStatusStatus.Pending => MaintenanceStatus.Pending,
         MaintenanceWithStatusStatus.To_fill => MaintenanceStatus.To_fill,
         MaintenanceWithStatusStatus.No_period => MaintenanceStatus.No_period,
+        MaintenanceWithStatusStatus.None => MaintenanceStatus.None,
         _ => MaintenanceStatus.Up_to_date,
     };
 

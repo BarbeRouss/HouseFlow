@@ -40,6 +40,7 @@ public class DeviceService : IDeviceService
                 d.HouseId,
                 HouseName = d.House!.Name,
                 d.CreatedAt,
+                d.ArchivedAt,
                 MaintenancesCount = d.Maintenances.Count,
                 TotalSpent = d.Maintenances.SelectMany(mt => mt.Interventions).Sum(i => (decimal?)i.Cost),
                 HasAnyCost = d.Maintenances.SelectMany(mt => mt.Interventions).Any(i => i.Cost != null),
@@ -75,10 +76,12 @@ public class DeviceService : IDeviceService
             }
         ).ToListAsync();
 
+        // An archived device keeps its history but its types have no due date and no status (the calculator decides:
+        // status none, every state counter at 0), so the page shows them as they are, without any state.
         var snapshots = typeRows
             .Select(r => new MaintenanceSnapshot(r.Id, r.Name, r.IntervalMonths,
                 r.ScheduleMode, r.AnchorDay, r.AnchorMonth, r.AnchorYear, deviceId,
-                r.CreatedAt, r.LastInterventionDate, r.Notes))
+                r.CreatedAt, r.LastInterventionDate, r.Notes, device.ArchivedAt != null))
             .ToList();
 
         var summary = _calculator.Summarize(snapshots);
@@ -110,7 +113,8 @@ public class DeviceService : IDeviceService
             access.Role!.Value.ToString(),
             HousePermissions.Capabilities(access),
             summary.ToFill,
-            summary.NoPeriod
+            summary.NoPeriod,
+            device.ArchivedAt
         );
     }
 
@@ -144,16 +148,7 @@ public class DeviceService : IDeviceService
 
         await _context.SaveChangesAsync();
 
-        return new DeviceDto(
-            device.Id,
-            device.Name,
-            device.Type,
-            device.Brand,
-            device.Model,
-            device.InstallDate,
-            device.HouseId,
-            device.CreatedAt
-        );
+        return ToDto(device);
     }
 
     public async Task<DeviceDto?> UpdateDeviceAsync(Guid deviceId, UpdateDeviceRequestDto request, Guid userId)
@@ -162,6 +157,7 @@ public class DeviceService : IDeviceService
         if (device == null) return null;
 
         await _memberService.EnsureAccessAsync(device.HouseId, userId, HousePermissions.Editors);
+        DeviceArchive.EnsureNotArchived(device);
 
         // Replacement semantics: the optional fields take the value sent (null clears them); the
         // required name and type are kept when omitted.
@@ -174,16 +170,7 @@ public class DeviceService : IDeviceService
 
         await _context.SaveChangesAsync();
 
-        return new DeviceDto(
-            device.Id,
-            device.Name,
-            device.Type,
-            device.Brand,
-            device.Model,
-            device.InstallDate,
-            device.HouseId,
-            device.CreatedAt
-        );
+        return ToDto(device);
     }
 
     public async Task<bool> DeleteDeviceAsync(Guid deviceId, Guid userId)
@@ -193,9 +180,57 @@ public class DeviceService : IDeviceService
 
         await _memberService.EnsureAccessAsync(device.HouseId, userId, HousePermissions.Editors);
 
+        // An archived device can still be deleted, with its history.
         _context.Devices.Remove(device);
         await _context.SaveChangesAsync();
         return true;
     }
 
+    public async Task<DeviceDto?> ArchiveDeviceAsync(Guid deviceId, Guid userId)
+    {
+        var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);
+        if (device == null) return null;
+
+        await _memberService.EnsureAccessAsync(device.HouseId, userId, HousePermissions.Editors);
+
+        // Idempotent: a device that is already archived keeps the date it was archived on.
+        if (!device.IsArchived)
+        {
+            // PostgreSQL keeps microseconds: truncate so the response matches what later reads return.
+            var now = DateTime.UtcNow;
+            device.ArchivedAt = new DateTime(now.Ticks - now.Ticks % 10, DateTimeKind.Utc);
+            await _context.SaveChangesAsync();
+        }
+
+        return ToDto(device);
+    }
+
+    public async Task<DeviceDto?> UnarchiveDeviceAsync(Guid deviceId, Guid userId)
+    {
+        var device = await _context.Devices.FirstOrDefaultAsync(d => d.Id == deviceId);
+        if (device == null) return null;
+
+        await _memberService.EnsureAccessAsync(device.HouseId, userId, HousePermissions.Editors);
+
+        // Nothing to recompute: the due dates are derived on read from the history, which was kept.
+        if (device.IsArchived)
+        {
+            device.ArchivedAt = null;
+            await _context.SaveChangesAsync();
+        }
+
+        return ToDto(device);
+    }
+
+    private static DeviceDto ToDto(Device device) => new(
+        device.Id,
+        device.Name,
+        device.Type,
+        device.Brand,
+        device.Model,
+        device.InstallDate,
+        device.HouseId,
+        device.CreatedAt,
+        device.ArchivedAt
+    );
 }

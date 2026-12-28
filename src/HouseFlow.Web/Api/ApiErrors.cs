@@ -63,6 +63,8 @@ public static class ApiErrorCodes
     public const string OwnInvitation = "own_invitation";
     /// <summary>Account deletion 400: the password confirmation is wrong.</summary>
     public const string WrongPassword = "wrong_password";
+    /// <summary>409 on a write to an archived device (or one of its maintenances / records): archived in another tab or by someone else.</summary>
+    public const string DeviceArchived = "device_archived";
     public const string Forbidden = "forbidden";
     public const string NotFound = "not_found";
     /// <summary>Generic 400 (model validation, business rule on the input without a dedicated code).</summary>

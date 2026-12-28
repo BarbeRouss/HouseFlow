@@ -95,7 +95,8 @@ namespace HouseFlow.Contracts
         /// <br/>`invalid_credentials`, `account_restricted`, `invalid_refresh_token`, `email_taken`,
         /// <br/>`export_rate_limited`, `invitation_invalid`, `invitation_email_mismatch`,
         /// <br/>`invitation_already_pending`, `invitation_limit_reached`, `already_member`,
-        /// <br/>`own_invitation`, `wrong_password`, `login_throttled`. Codes génériques par statut : 400
+        /// <br/>`own_invitation`, `wrong_password`, `login_throttled`, `device_archived` (409, écriture sur un appareil
+        /// <br/>archivé). Codes génériques par statut : 400
         /// <br/>`validation_failed`, 401 `unauthorized`, 403 `forbidden`, 404 `not_found`,
         /// <br/>429 `rate_limited`. Absent sur les 5xx.
         /// <br/>
@@ -527,19 +528,21 @@ namespace HouseFlow.Contracts
     /// État d'un entretien, d'un appareil, d'une maison ou de l'accueil (dates évaluées à la date `today` de l'appelant,
     /// <br/>voir Conventions). Le serveur décide de l'état ; le client ne fait que le traduire et le mettre en forme.
     /// <br/>
-    /// <br/>**Un entretien** a exactement une de ces cinq valeurs (jamais `none`) :
+    /// <br/>**Un entretien** a une de ces cinq valeurs, ou `none` s'il appartient à un appareil archivé (aucune échéance) :
     /// <br/>- overdue : En retard (`nextDueDate &lt; aujourd'hui`)
     /// <br/>- pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
     /// <br/>- up_to_date : À jour (`nextDueDate &gt; aujourd'hui + fenêtre`)
     /// <br/>- to_fill : « À renseigner » (avec période, « Après la dernière fois », aucune intervention) : pas d'échéance
     /// <br/>- no_period : « Sans période » (`intervalMonths` nul) : pas d'échéance
+    /// <br/>- none : appareil archivé (`Device.archivedAt`) : pas d'échéance, pas de statut
     /// <br/>La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
     /// <br/>3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois. Un entretien « À date fixe »
     /// <br/>sans intervention garde son échéance (la grille) : il a un des trois premiers états.
     /// <br/>
     /// <br/>**Un appareil, une maison, l'accueil** : le pire de `overdue` &gt; `pending` &gt; `up_to_date` parmi les entretiens qui
     /// <br/>en ont un ; sinon `to_fill` s'il y a au moins un entretien « À renseigner », sinon `no_period` s'il y a au
-    /// <br/>moins un entretien « Sans période », sinon `none` (aucun entretien).
+    /// <br/>moins un entretien « Sans période », sinon `none` (aucun entretien, ou appareil archivé). Les appareils archivés
+    /// <br/>et leurs entretiens sont exclus des statuts d'une maison et de l'accueil.
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -792,10 +795,11 @@ namespace HouseFlow.Contracts
     public partial class HouseDetail : HouseSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public HouseDetail(string? @address, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
+        public HouseDetail(string? @address, System.Collections.Generic.IEnumerable<DeviceSummary>? @archivedDevices, Capabilities? @capabilities, string? @city, HouseColorKey @colorKey, System.DateTime? @createdAt, System.Collections.Generic.IEnumerable<DeviceSummary>? @devices, int? @devicesCount, System.Collections.Generic.IEnumerable<string>? @deviceTypes, System.Guid? @id, int? @maintenancesCount, int? @membersCount, string? @name, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, int? @upToDateCount, string? @userRole, string? @zipCode)
             : base(address, city, colorKey, createdAt, devicesCount, deviceTypes, id, maintenancesCount, membersCount, name, noPeriodCount, overdueCount, pendingCount, status, toFillCount, upToDateCount, userRole, zipCode)
         {
             this.Devices = @devices;
+            this.ArchivedDevices = @archivedDevices;
             this.Capabilities = @capabilities;
         }
 
@@ -804,6 +808,15 @@ namespace HouseFlow.Contracts
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("devices")]
         public System.Collections.Generic.IEnumerable<DeviceSummary>? Devices { get; }
+
+        /// <summary>
+        /// Appareils archivés de la maison, triés par date d'archivage décroissante (le plus récent d'abord), puis nom.
+        /// <br/>Renseigné seulement avec `includeArchived=true`, `null` sinon. Leur `status` est `none` et leurs compteurs
+        /// <br/>d'état sont à 0 ; `maintenancesCount` reste le nombre réel d'entretiens.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("archivedDevices")]
+        public System.Collections.Generic.IEnumerable<DeviceSummary>? ArchivedDevices { get; }
 
         [System.Text.Json.Serialization.JsonPropertyName("capabilities")]
         public Capabilities? Capabilities { get; }
@@ -924,7 +937,7 @@ namespace HouseFlow.Contracts
     public partial class Device
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public Device(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, string? @model, string? @name, string? @type)
+        public Device(System.DateTime? @archivedAt, string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, string? @model, string? @name, string? @type)
         {
             this.Id = @id;
             this.Name = @name;
@@ -934,6 +947,7 @@ namespace HouseFlow.Contracts
             this.InstallDate = @installDate;
             this.HouseId = @houseId;
             this.CreatedAt = @createdAt;
+            this.ArchivedAt = @archivedAt;
         }
 
         [System.Text.Json.Serialization.JsonPropertyName("id")]
@@ -963,6 +977,15 @@ namespace HouseFlow.Contracts
         [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
         public System.DateTime? CreatedAt { get; }
 
+        /// <summary>
+        /// Date d'archivage (UTC), `null` pour un appareil actif. Un appareil archivé est décommissionné : il garde son
+        /// <br/>historique mais n'entre plus dans les listes par défaut, les statuts, les compteurs, le score ni l'accueil,
+        /// <br/>et refuse toute écriture (409, `device_archived`). Voir `POST /devices/{deviceId}/archive`.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("archivedAt")]
+        public System.DateTime? ArchivedAt { get; }
+
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
         [System.Text.Json.Serialization.JsonExtensionData]
@@ -981,8 +1004,8 @@ namespace HouseFlow.Contracts
     public partial class DeviceSummary : Device
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceSummary(string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, string? @type, int? @upToDateCount)
-            : base(brand, createdAt, houseId, id, installDate, model, name, type)
+        public DeviceSummary(System.DateTime? @archivedAt, string? @brand, System.DateTime? @createdAt, System.Guid? @houseId, System.Guid? @id, System.DateOnly? @installDate, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, string? @type, int? @upToDateCount)
+            : base(archivedAt, brand, createdAt, houseId, id, installDate, model, name, type)
         {
             this.Status = @status;
             this.PendingCount = @pendingCount;
@@ -1060,8 +1083,8 @@ namespace HouseFlow.Contracts
     public partial class DeviceDetail : DeviceSummary
     {
         [System.Text.Json.Serialization.JsonConstructor]
-        public DeviceDetail(string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
-            : base(brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, noPeriodCount, overdueCount, pendingCount, status, toFillCount, type, upToDateCount)
+        public DeviceDetail(System.DateTime? @archivedAt, string? @brand, Capabilities? @capabilities, System.DateTime? @createdAt, System.Guid? @houseId, string? @houseName, System.Guid? @id, System.DateOnly? @installDate, int? @interventionCount, System.Collections.Generic.IEnumerable<MaintenanceWithStatus>? @maintenances, int? @maintenancesCount, string? @model, string? @name, System.DateOnly? @nextDueDate, string? @nextMaintenanceName, int? @noPeriodCount, int? @overdueCount, int? @pendingCount, MaintenanceStatus? @status, int? @toFillCount, decimal? @totalSpent, string? @type, int? @upToDateCount, HouseRole? @userRole)
+            : base(archivedAt, brand, createdAt, houseId, id, installDate, maintenancesCount, model, name, nextDueDate, nextMaintenanceName, noPeriodCount, overdueCount, pendingCount, status, toFillCount, type, upToDateCount)
         {
             this.HouseName = @houseName;
             this.UserRole = @userRole;
@@ -1569,6 +1592,7 @@ namespace HouseFlow.Contracts
         /// <summary>
         /// État de l'entretien (voir `MaintenanceStatus`) : `to_fill` pour « À renseigner » (sans intervention,
         /// <br/>`AfterLastTime`), `no_period` pour « Sans période » (`intervalMonths` nul) ; ni l'un ni l'autre n'a d'échéance.
+        /// <br/>`none` : l'entretien d'un appareil archivé, sans échéance ni statut (`nextDueDate` et `daysUntilDue` nuls).
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
@@ -3106,7 +3130,9 @@ namespace HouseFlow.Contracts
         public object? Consent { get; }
 
         /// <summary>
-        /// Maisons possédées, avec devices → maintenances → interventions imbriqués
+        /// Maisons possédées, avec devices → maintenances → interventions imbriqués. Les appareils archivés y figurent
+        /// <br/>toujours, avec `archivedAt` (null pour un appareil actif) ; le `status` de leurs entretiens est `none`.
+        /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("houses")]
         public System.Collections.Generic.IEnumerable<object>? Houses { get; }
@@ -3440,6 +3466,9 @@ namespace HouseFlow.Contracts
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("no_period")]
         No_period = 4,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("none")]
+        None = 5,
 
     }
 

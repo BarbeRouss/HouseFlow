@@ -153,11 +153,15 @@
     "optional": "· optional",
     "submitAdd": "Add the device",
     "saveError": "Couldn't save the device. Please try again.",
-    "addShort": "Add"
+    "addShort": "Add",
+    "archivedTitle": "Archived devices ({count})",
+    "archivedOn": "Archived on {date}",
+    "archivedListLabel": "Archived devices"
   },
   "maintenance": {
     "lastDone": "Last: {date}",
     "neverRecorded": "Never recorded",
+    "lastIntervention": "Last intervention: {date}",
     "providerPlaceholder": "Company name",
     "providerHint": "Enter a company or business name, without personal contact details.",
     "notesSensitiveDataHint": "Do not enter sensitive data (health, etc.).",
@@ -352,7 +356,8 @@
     "notFoundTitle": "This page doesn't exist",
     "notFoundDescription": "The link may be old, or the item has been deleted.",
     "forbiddenTitle": "You don't have access to this page",
-    "forbiddenDescription": "It is reserved for other members. Ask the person who manages it for access."
+    "forbiddenDescription": "It is reserved for other members. Ask the person who manages it for access.",
+    "deviceArchived": "This device is archived: reactivate it to change it."
   },
   "claudeDoc": {
     "title": "Connect HouseFlow to Claude",
@@ -579,6 +584,8 @@
     "recordDeleted": "Record deleted",
     "changesSaved": "Changes saved",
     "deleted": "{name} deleted",
+    "archived": "{name} archived",
+    "unarchived": "{name} reactivated",
     "interventionRecorded": "Intervention recorded",
     "nextDue": "Next due date: {date}"
   },
@@ -692,7 +699,18 @@
     "colDate": "Date",
     "colMaintenance": "Task",
     "colProvider": "Provider",
-    "colCost": "Cost"
+    "colCost": "Cost",
+    "archive": "Archive the device",
+    "archivedBanner": "Archived on {date}",
+    "archivedHint": "Its history is kept. Its maintenances are no longer tracked.",
+    "unarchive": "Reactivate",
+    "unarchiveError": "Could not reactivate the device. Please try again."
+  },
+  "confirmArchive": {
+    "title": "Archive {name}?",
+    "message": "The device and its history are kept. Its maintenances are no longer tracked. You can reactivate it.",
+    "confirm": "Archive",
+    "error": "Could not archive the device. Please try again."
   },
   "catalog": {
     "types": {

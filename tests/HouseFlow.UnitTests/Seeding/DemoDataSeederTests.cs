@@ -50,7 +50,7 @@ public class DemoDataSeederTests
             .Include(t => t.Device)
             .Where(t => houseId == null || t.Device!.HouseId == houseId)
             .ToListAsync();
-        return types.Select(MaintenanceSnapshot.From).ToList();
+        return types.Select(t => MaintenanceSnapshot.From(t)).ToList();
     }
 
     [Fact]

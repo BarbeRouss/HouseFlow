@@ -60,10 +60,11 @@ public class HousesController : HousesControllerBase
     [ProducesResponseType(typeof(C.HouseDetail), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
     public override async Task<ActionResult<C.HouseDetail>> GetHouse(
-        Guid houseId, [FromQuery] DateOnly? today = null, CancellationToken cancellationToken = default)
+        Guid houseId, [FromQuery] DateOnly? today = null, [FromQuery] bool? includeArchived = false,
+        CancellationToken cancellationToken = default)
     {
         var userId = GetUserId();
-        var house = await _houseService.GetHouseDetailAsync(houseId, userId);
+        var house = await _houseService.GetHouseDetailAsync(houseId, userId, includeArchived ?? false);
 
         if (house == null)
         {

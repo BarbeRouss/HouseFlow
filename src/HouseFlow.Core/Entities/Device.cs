@@ -12,6 +12,14 @@ public class Device
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
 
+    /// <summary>
+    /// When the device was archived (UTC); null = active. An archived device keeps its history but leaves the lists, the
+    /// statuses, the counters and the score, and refuses every write (409) until it is unarchived or deleted.
+    /// </summary>
+    public DateTime? ArchivedAt { get; set; }
+
+    public bool IsArchived => ArchivedAt != null;
+
     // Navigation properties
     public Guid HouseId { get; set; }
     public House? House { get; set; }

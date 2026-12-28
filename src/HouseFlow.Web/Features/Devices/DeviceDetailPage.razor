@@ -15,7 +15,8 @@
    first, in a table (date · entretien · prestataire · coût, header on `surface-soft`, ≥ 640; under
    640 the date and provider move under the title), « Total : x € » (hidden when 0); row → M3 edit.
    Without CanViewCosts the provider and cost columns and the total are dropped (2 columns). R5 via the device
-   capabilities: forbidden actions are hidden. 404/403 → P13. *@
+   capabilities: forbidden actions are hidden. Archived device (#598): « Archivé le {date} » banner with « Réactiver »,
+   read-only (no edit, no add, no record), « Supprimer » kept; its rows have no state. 404/403 → P13. *@
 <div class="hf-gutter mx-auto flex w-full max-w-app flex-col gap-[26px] pb-11 pt-7" data-testid="device-page">
     <MaintenanceActions @ref="_actions" OnChanged="ReloadAsync" Providers="_providers">
         <AsyncSection @ref="_section" TItem="PageData" Load="LoadAsync" Key="DeviceId" OnLoaded="OnLoaded">
@@ -36,7 +37,13 @@
                 </div>
             </Loading>
             <ChildContent Context="data">
-                @{ var device = data.Device; var caps = device.Capabilities; }
+                @{
+                    var device = data.Device;
+                    var caps = device.Capabilities;
+                    // An archived device is read-only (P10, #598): nothing is added, edited or recorded; « Réactiver » and « Supprimer » stay.
+                    var archived = device.ArchivedAt is not null;
+                    var canWrite = caps.CanEditDevices && !archived;
+                }
                 <div class="flex flex-col gap-[26px]">
                     <Breadcrumb Items="@(new[]
                                 {
@@ -54,12 +61,13 @@
                                 <p class="mt-1.5 text-[15px] text-muted-foreground" data-testid="device-subtitle">@subtitle</p>
                             }
                         </div>
-                        @if (CanEditDevice(caps) || caps.CanDelete)
+                        @if (canWrite || caps.CanDelete)
                         {
                             <OverflowMenu Small="false" TestId="device-menu" AriaLabel="@T("common.moreActions")" TriggerClass="shrink-0 self-start sm:self-center">
-                                @if (CanEditDevice(caps))
+                                @if (canWrite)
                                 {
                                     <MenuItem OnClick="() => _editing = true" IconName="pencil" TestId="device-edit">@T("devicePage.edit")</MenuItem>
+                                    <MenuItem OnClick="OpenArchive" IconName="archive" TestId="device-archive">@T("devicePage.archive")</MenuItem>
                                 }
                                 @if (caps.CanDelete)
                                 {
@@ -69,11 +77,37 @@
                         }
                     </div>
 
+                    @if (device.ArchivedAt is { } archivedAt)
+                    {
+                        @* Archived: the date, what it means, and « Réactiver » (owner, RW). The state is announced (role=status). *@
+                        <div class="hf-card flex flex-wrap items-center gap-x-4 gap-y-3 px-5 py-4" role="status" data-testid="device-archived-banner">
+                            <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-soft text-muted-foreground" aria-hidden="true">
+                                <LucideIcon Name="archive" Size="20" />
+                            </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-base font-semibold text-foreground" data-testid="device-archived-on">@T("devicePage.archivedBanner", new { date = FormatDate(archivedAt) })</p>
+                                <p class="text-sm text-muted-foreground">@T("devicePage.archivedHint")</p>
+                                @if (_unarchiveError is not null)
+                                {
+                                    <p class="mt-1.5 text-sm text-late" role="alert" data-testid="device-unarchive-error">@_unarchiveError</p>
+                                }
+                            </div>
+                            @if (caps.CanEditDevices)
+                            {
+                                <button type="button" class="hf-btn hf-btn-outline shrink-0 gap-[7px]" data-testid="device-unarchive"
+                                        disabled="@_unarchiving" @onclick="UnarchiveAsync">
+                                    <LucideIcon Name="rotate-ccw" Size="18" aria-hidden="true" />
+                                    @T("devicePage.unarchive")
+                                </button>
+                            }
+                        </div>
+                    }
+
                     @* ---- maintenances ---- *@
                     <section class="flex flex-col gap-3.5" aria-labelledby="device-types-title">
                         <div class="flex items-center justify-between gap-3">
                             <h2 id="device-types-title" class="hf-h2 text-foreground">@T("devicePage.maintenances")</h2>
-                            @if (caps.CanEditDevices && data.Types.Count > 0)
+                            @if (canWrite && data.Types.Count > 0)
                             {
                                 <button type="button" class="hf-btn hf-btn-link gap-1.5 text-[15px]" data-testid="add-maintenance-type"
                                         aria-label="@T("maintenance.add")" @onclick="() => OpenTypeCreate(device.Id, device.Name)">
@@ -88,7 +122,7 @@
                                 <p class="text-base text-muted-foreground">@T("devicePage.noTypes")</p>
                                 @* The catalogue's usual maintenance is only suggested (creating the device created nothing):
                                    « Ajouter » opens M4 pre-filled, and nothing exists before it is saved. R5: same guard as « Ajouter un entretien ». *@
-                                @{ var suggestion = caps.CanEditDevices ? DeviceCatalog.Find(device.Type) : null; }
+                                @{ var suggestion = canWrite ? DeviceCatalog.Find(device.Type) : null; }
                                 @if (suggestion is not null)
                                 {
                                     <div class="hf-box w-full max-w-sm text-left" data-testid="maintenance-suggestion">
@@ -106,7 +140,7 @@
                                         </div>
                                     </div>
                                 }
-                                @if (caps.CanEditDevices)
+                                @if (canWrite)
                                 {
                                     <button type="button" class="hf-btn @(suggestion is null ? "hf-btn-primary" : "hf-btn-outline") gap-[7px]" data-testid="add-maintenance-type"
                                             @onclick="() => OpenTypeCreate(device.Id, device.Name)">
@@ -191,6 +225,11 @@
                    Message="@DeleteMessage(loaded)"
                    OnConfirm="DeleteDeviceAsync" Error="@_deleteError" />
     <DeviceModal Open="_editing" Device="loaded.Device" OnClose="() => _editing = false" OnSaved="OnDeviceSaved" />
+    @* Non-destructive confirmation: the device and its history are kept, it can be reactivated. *@
+    <ConfirmDialog Open="_archiving" OnClose="() => _archiving = false" TestId="device-archive-dialog" Destructive="false" Icon="archive"
+                   Title="@T("confirmArchive.title", new { name = loaded.Device.Name })"
+                   Message="@T("confirmArchive.message")" ConfirmLabel="@T("confirmArchive.confirm")"
+                   OnConfirm="ArchiveDeviceAsync" Error="@_archiveError" />
 }
 
 @code {
@@ -203,8 +242,8 @@
     private AsyncSection<PageData>? _section;
     private MaintenanceActions? _actions;
     private IReadOnlyList<string>? _providers;
-    private bool _editing, _deleting;
-    private string? _deleteError;
+    private bool _editing, _deleting, _archiving, _unarchiving;
+    private string? _deleteError, _archiveError, _unarchiveError;
 
     // French types that take the feminine « installée ».
     private static readonly HashSet<string> FeminineTypes = new(StringComparer.OrdinalIgnoreCase)
@@ -238,8 +277,6 @@
         if (_section is not null) await _section.ReloadAsync();
         await NavCounter.RefreshAsync();
     }
-
-    private static bool CanEditDevice(Capabilities caps) => caps.CanEditDevices;
 
     /// <summary>M2 edit saved: reload in place + « Modifications enregistrées ».</summary>
     private async Task OnDeviceSaved(Guid _)
@@ -311,6 +348,55 @@
     {
         _deleteError = null;
         _deleting = true;
+    }
+
+    private void OpenArchive()
+    {
+        _archiveError = null;
+        _archiving = true;
+    }
+
+    /// <summary>M-archive confirmed: the device leaves the lists and the statuses (API), the page reloads as read-only.</summary>
+    private async Task ArchiveDeviceAsync()
+    {
+        if (_section?.Value is not { } data) return;
+        _archiveError = null;
+        try
+        {
+            await Api.ArchiveDeviceAsync(DeviceGuid);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            // The state stays as it was; the dialog stays open for another try.
+            _archiveError = T("confirmArchive.error");
+            return;
+        }
+        _archiving = false;
+        await ReloadAsync();
+        Toasts.Show(new ToastMessage(T("toast.archived", new { name = data.Device.Name }), Array.Empty<ToastAction>(), TestId: "toast-archived"));
+    }
+
+    private async Task UnarchiveAsync()
+    {
+        if (_unarchiving) return;
+        _unarchiving = true;
+        _unarchiveError = null;
+        try
+        {
+            await Api.UnarchiveDeviceAsync(DeviceGuid);
+        }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
+        {
+            _unarchiveError = T("devicePage.unarchiveError");
+            return;
+        }
+        finally
+        {
+            _unarchiving = false;
+        }
+        var name = _section?.Value?.Device.Name ?? "";
+        await ReloadAsync();
+        Toasts.Show(new ToastMessage(T("toast.unarchived", new { name }), Array.Empty<ToastAction>(), TestId: "toast-unarchived"));
     }
 
     private async Task DeleteDeviceAsync()

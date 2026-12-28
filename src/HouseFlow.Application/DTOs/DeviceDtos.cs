@@ -11,7 +11,8 @@ public record DeviceDto(
     string? Model,
     DateOnly? InstallDate,
     Guid HouseId,
-    DateTime CreatedAt
+    DateTime CreatedAt,
+    DateTime? ArchivedAt = null
 );
 
 public record DeviceSummaryDto(
@@ -35,7 +36,9 @@ public record DeviceSummaryDto(
     // « À renseigner » types (a period, no intervention yet); included in MaintenancesCount, no status.
     int ToFillCount = 0,
     // « Sans période » types; included in MaintenancesCount, no status.
-    int NoPeriodCount = 0
+    int NoPeriodCount = 0,
+    // Archived device: status none, no counter, no due date (the list of archived devices only).
+    DateTime? ArchivedAt = null
 );
 
 public record DeviceDetailDto(
@@ -59,5 +62,6 @@ public record DeviceDetailDto(
     string UserRole,
     CapabilitiesDto Capabilities,
     int ToFillCount = 0,
-    int NoPeriodCount = 0
+    int NoPeriodCount = 0,
+    DateTime? ArchivedAt = null
 );

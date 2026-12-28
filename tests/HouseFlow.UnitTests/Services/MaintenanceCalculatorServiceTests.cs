@@ -363,6 +363,67 @@ public class MaintenanceCalculatorServiceTests
         result.Status.Should().Be("up_to_date");
     }
 
+    // An archived device keeps its history, but its types have no due date and no status, and count nowhere.
+    [Theory]
+    [InlineData(3, "overdue")]     // late when it was archived: still no status
+    [InlineData(0, "up_to_date")]
+    public void Classify_TypeOfArchivedDevice_IsNoneWithoutDueDate(int monthsSinceLast, string statusIfActive)
+    {
+        var active = Snapshot(1, last: Today.AddMonths(-monthsSinceLast));
+        _sut.Classify(active).Status.Should().Be(statusIfActive);
+
+        var archived = active with { DeviceArchived = true };
+
+        _sut.Classify(archived).Should().Be(new MaintenanceClassification("none", null, null));
+        _sut.CalculateNextDueDate(archived).Should().BeNull();
+        var result = _sut.CalculateMaintenanceWithStatus(archived);
+        result.Status.Should().Be("none");
+        result.NextDueDate.Should().BeNull();
+        result.DaysUntilDue.Should().BeNull();
+        result.LastInterventionDate.Should().Be(active.LastInterventionDate, "the history stays readable");
+    }
+
+    [Fact]
+    public void Classify_ArchivedDevice_ComesBackWithItsDueDatesWhenReactivated()
+    {
+        var late = Snapshot(1, last: Today.AddMonths(-3));
+
+        _sut.Classify(late with { DeviceArchived = true }).Status.Should().Be("none");
+        _sut.Classify(late with { DeviceArchived = false }).Status.Should().Be("overdue");
+    }
+
+    [Fact]
+    public void Summarize_TypesOfArchivedDevice_AreCountedNowhere()
+    {
+        var late = Snapshot(1, last: Today.AddMonths(-3));
+        var noPeriod = late with { IntervalMonths = null };
+        var toFill = Snapshot(1, last: null);
+
+        var summary = _sut.Summarize([late with { DeviceArchived = true }, noPeriod with { DeviceArchived = true }, toFill with { DeviceArchived = true }]);
+
+        summary.Should().Be(new MaintenanceStatusSummary(0, 0, 0, 0, "none"));
+        summary.All.Should().Be(0);
+    }
+
+    [Fact]
+    public void Summarize_ArchivedAndActive_OnlyTheActiveOnesCount()
+    {
+        var late = Snapshot(1, last: Today.AddMonths(-3));
+        var recent = Snapshot(12, last: Today);
+
+        var summary = _sut.Summarize([late with { DeviceArchived = true }, recent]);
+
+        summary.Status.Should().Be("up_to_date");
+        summary.Overdue.Should().Be(0);
+        summary.Total.Should().Be(1);
+    }
+
+    [Fact]
+    public void MostUrgent_IgnoresTypesOfArchivedDevice()
+    {
+        _sut.MostUrgent([Snapshot(1, last: Today.AddMonths(-3)) with { DeviceArchived = true }]).Should().BeNull();
+    }
+
     [Fact]
     public void CalculateMaintenanceWithStatus_OverdueInstance()
     {

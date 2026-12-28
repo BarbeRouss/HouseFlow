@@ -81,6 +81,28 @@ public class DevicesController : DevicesControllerBase
     }
 
     /// <summary>
+    /// Archiver un appareil
+    /// </summary>
+    [ProducesResponseType(typeof(C.Device), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public override async Task<ActionResult<C.Device>> ArchiveDevice(Guid deviceId, CancellationToken cancellationToken = default)
+    {
+        var device = await _deviceService.ArchiveDeviceAsync(deviceId, GetUserId());
+        return device == null ? NotFound() : Ok(device.ToContract());
+    }
+
+    /// <summary>
+    /// Réactiver un appareil archivé
+    /// </summary>
+    [ProducesResponseType(typeof(C.Device), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public override async Task<ActionResult<C.Device>> UnarchiveDevice(Guid deviceId, CancellationToken cancellationToken = default)
+    {
+        var device = await _deviceService.UnarchiveDeviceAsync(deviceId, GetUserId());
+        return device == null ? NotFound() : Ok(device.ToContract());
+    }
+
+    /// <summary>
     /// Supprimer un appareil
     /// </summary>
     [ProducesResponseType(StatusCodes.Status204NoContent)]

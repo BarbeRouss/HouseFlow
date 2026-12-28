@@ -80,12 +80,12 @@ public static class CsvExportWriter
     private static string BuildDevicesCsv(UserDataExportDto e)
     {
         var sb = new StringBuilder();
-        WriteRow(sb, "deviceId", "houseId", "houseName", "name", "type", "brand", "model", "installDate", "createdAt");
+        WriteRow(sb, "deviceId", "houseId", "houseName", "name", "type", "brand", "model", "installDate", "createdAt", "archivedAt");
         foreach (var h in e.Houses)
         {
             foreach (var d in h.Devices)
             {
-                WriteRow(sb, F(d.Id), F(h.Id), h.Name, d.Name, d.Type, d.Brand, d.Model, F(d.InstallDate), F(d.CreatedAt));
+                WriteRow(sb, F(d.Id), F(h.Id), h.Name, d.Name, d.Type, d.Brand, d.Model, F(d.InstallDate), F(d.CreatedAt), F(d.ArchivedAt));
             }
         }
         return sb.ToString();
@@ -227,8 +227,8 @@ public static class CsvExportWriter
         sb.AppendLine("Note : une valeur commençant par =, +, -, @ est préfixée d'une apostrophe (protection contre l'injection de formule dans un tableur) / values starting with =, +, -, @ are prefixed with an apostrophe (spreadsheet formula-injection protection).");
         AppendDictionary(sb, "houses.csv", "Les maisons dont vous êtes propriétaire.",
             "houseId, name, address, zipCode, city, country, createdAt");
-        AppendDictionary(sb, "devices.csv", "Les appareils de ces maisons.",
-            "deviceId, houseId, houseName, name, type, brand, model, installDate, createdAt");
+        AppendDictionary(sb, "devices.csv", "Les appareils de ces maisons, archivés compris (« archivedAt » : date d'archivage, vide pour un appareil actif).",
+            "deviceId, houseId, houseName, name, type, brand, model, installDate, createdAt, archivedAt");
         AppendDictionary(sb, "maintenances.csv", "Les entretiens récurrents définis par appareil. « status » est calculé par HouseFlow (donnée dérivée, hors portabilité).",
             "maintenanceId, deviceId, deviceName, houseId, name, intervalMonths, scheduleMode, anchorDay, anchorMonth, anchorYear, status, notes (mémo libre saisi par l'utilisateur)");
         AppendDictionary(sb, "interventions.csv", "L'historique des interventions.",

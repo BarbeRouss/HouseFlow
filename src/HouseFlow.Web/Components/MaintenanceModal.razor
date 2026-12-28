@@ -610,7 +610,7 @@
         }
         catch (Exception ex) when (ex is ApiException or HttpRequestException or TaskCanceledException)
         {
-            _error = T("typeModal.saveError");
+            _error = WriteErrorText(ex, "typeModal.saveError");
         }
         finally
         {

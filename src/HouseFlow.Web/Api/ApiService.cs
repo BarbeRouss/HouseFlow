@@ -69,7 +69,12 @@ public sealed class ApiService
     // Every operation that computes a status or checks a date carries `today` (specs/openapi.yaml, parameter « today »):
     // the user's own calendar day, since the API has no business clock. Passed once per call, from ClientDate.
     public Task<HousesListResponse> GetHousesAsync() => CallAsync(ct => _houses.GetHousesAsync(ClientDate.Today, ct));
-    public Task<HouseDetail> GetHouseAsync(Guid id) => CallAsync(ct => _houses.GetHouseAsync(id, ClientDate.Today, ct));
+    /// <summary>
+    /// <paramref name="includeArchived"/> fills <c>ArchivedDevices</c> (P09 « Appareils archivés »): one call, so the page's
+    /// skeleton covers it. The archived devices stay out of <c>Devices</c>, the counters and the statuses either way.
+    /// </summary>
+    public Task<HouseDetail> GetHouseAsync(Guid id, bool includeArchived = false) =>
+        CallAsync(ct => _houses.GetHouseAsync(id, ClientDate.Today, includeArchived ? true : null, ct));
     public Task<House> CreateHouseAsync(CreateHouseRequest req) => CallAsync(ct => _houses.CreateHouseAsync(req, ct));
     public Task UpdateHouseAsync(Guid id, UpdateHouseRequest req) => CallAsync(ct => _houses.UpdateHouseAsync(req, id, ct));
     public Task DeleteHouseAsync(Guid id) => CallAsync(ct => _houses.DeleteHouseAsync(id, ct));
@@ -80,6 +85,10 @@ public sealed class ApiService
         CallAsync(ct => _devices.CreateDeviceAsync(req, houseId, ClientDate.Today, ct));
     public Task UpdateDeviceAsync(Guid id, UpdateDeviceRequest req) => CallAsync(ct => _devices.UpdateDeviceAsync(req, id, ct));
     public Task DeleteDeviceAsync(Guid id) => CallAsync(ct => _devices.DeleteDeviceAsync(id, ct));
+    /// <summary>P10 « Archiver l'appareil »: decommissioned, the history is kept (idempotent). Owner and RW.</summary>
+    public Task<Device> ArchiveDeviceAsync(Guid id) => CallAsync(ct => _devices.ArchiveDeviceAsync(id, ct));
+    /// <summary>P10 « Réactiver »: the device is back in the lists, with its due dates derived from the history (idempotent).</summary>
+    public Task<Device> UnarchiveDeviceAsync(Guid id) => CallAsync(ct => _devices.UnarchiveDeviceAsync(id, ct));
 
     // ---------- Maintenance ----------
     public Task<Maintenance> CreateMaintenanceAsync(Guid deviceId, CreateMaintenanceRequest req) =>
