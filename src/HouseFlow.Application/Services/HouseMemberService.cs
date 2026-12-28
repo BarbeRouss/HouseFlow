@@ -244,7 +244,7 @@ public class HouseMemberService : IHouseMemberService
         {
             var devices = await _context.Devices
                 .AsNoTracking()
-                .Where(d => d.HouseId == invitation.HouseId)
+                .Where(d => d.HouseId == invitation.HouseId && d.ArchivedAt == null)
                 .Select(d => new { d.CreatedAt, d.Id, d.Type })
                 .ToListAsync();
             deviceTypes = DeviceChips.TypesInCreationOrder(devices.Select(d => (d.CreatedAt, d.Id, d.Type)));

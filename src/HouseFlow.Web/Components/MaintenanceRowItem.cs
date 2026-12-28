@@ -1,3 +1,4 @@
+using HouseFlow.Web.Api.Generated;
 using HouseFlow.Web.Api;
 using HouseFlow.Web.Rules;
 
@@ -82,6 +83,10 @@ public sealed record MaintenanceRowItem
         CanViewCosts = t.Capabilities?.CanViewCosts ?? false,
     };
 
+    /// <summary>
+    /// P10 row. An archived device is read-only: nothing is logged, edited or deleted in it (the API would answer 409
+    /// <c>device_archived</c>), whatever the role — the one place that rule is applied on this page.
+    /// </summary>
     public static MaintenanceRowItem From(MaintenanceWithStatus t, DeviceDetail device) => new()
     {
         TypeId = t.Id,
@@ -100,9 +105,9 @@ public sealed record MaintenanceRowItem
         AnchorMonth = t.AnchorMonth,
         AnchorYear = t.AnchorYear,
         Notes = t.Notes,
-        CanLog = device.Capabilities.CanLogInterventions,
-        CanEdit = device.Capabilities.CanEditDevices,
-        CanDelete = device.Capabilities.CanDelete,
+        CanLog = device.ArchivedAt is null && device.Capabilities.CanLogInterventions,
+        CanEdit = device.ArchivedAt is null && device.Capabilities.CanEditDevices,
+        CanDelete = device.ArchivedAt is null && device.Capabilities.CanDelete,
         CanViewCosts = device.Capabilities.CanViewCosts,
     };
 }

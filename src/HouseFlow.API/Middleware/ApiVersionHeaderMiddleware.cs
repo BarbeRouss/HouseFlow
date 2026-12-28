@@ -14,7 +14,7 @@ public static class ApiContract
     public static readonly PathString PathPrefix = new("/api/v1");
 
     /// <summary><c>info.version</c> of <c>specs/openapi.yaml</c>.</summary>
-    public const string Version = "0.13.0";
+    public const string Version = "0.14.0";
 }
 
 /// <summary>

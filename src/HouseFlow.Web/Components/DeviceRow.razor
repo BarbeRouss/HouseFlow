@@ -18,7 +18,12 @@
         {
             <span class="truncate text-sm text-muted-foreground" data-testid="device-row-subtitle">@subtitle</span>
         }
-        @if (Status is { } mobileStatus && StatusRules.HasDueDate(mobileStatus))
+        @if (Device.ArchivedAt is { } archivedAt)
+        {
+            @* Archived (P09 « Appareils archivés »): no state, no counter — only the date it was archived on. *@
+            <span class="text-[13px] text-muted-foreground" data-testid="device-row-archived">@T("devices.archivedOn", new { date = FormatDate(archivedAt) })</span>
+        }
+        else if (Status is { } mobileStatus && StatusRules.HasDueDate(mobileStatus))
         {
             <StatusBadge Status="mobileStatus" Plain="true" Text="@($"{T(StatusRules.LabelKey(mobileStatus))} · {Fraction}")" Class="mt-0.5 text-[13px] sm:hidden" />
         }
@@ -27,7 +32,11 @@
             <span class="mt-0.5 text-[13px] font-semibold text-muted-foreground sm:hidden" data-testid="device-row-no-status">@T(StatusRules.LabelKey(neutralMobile))</span>
         }
     </div>
-    @if (Status is { } status && StatusRules.HasDueDate(status))
+    @if (Device.ArchivedAt is not null)
+    {
+        @* Nothing on the right: the date under the name says it. *@
+    }
+    else if (Status is { } status && StatusRules.HasDueDate(status))
     {
         <StatusBadge Status="status" Class="max-sm:hidden" />
         <span class="w-20 shrink-0 text-right text-sm tabular-nums text-muted-foreground max-sm:hidden">@Fraction</span>

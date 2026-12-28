@@ -14,7 +14,8 @@
   framed ⋯ (owner: Modifier → M1, Membres → M5, Supprimer → M6 then P08 + toast; RW: Membres → M5,
   tenant invitations only); summary: ring 56 « x/y » + « entretiens à jour », member avatars (→ M5 when
   allowed) + « Marc et Sophie ». « Appareils »: C4 device rows sorted by status then due date,
-  « Ajouter » (R5: owner + RW) → M2 then P10. 404/403 → P13 (AsyncSection).
+  « Ajouter » (R5: owner + RW) → M2 then P10. Under the list, « Appareils archivés (n) » (#598): a collapsed
+  <details>, hidden when n = 0, one row per archived device (« Archivé le … », no state) → P10. 404/403 → P13 (AsyncSection).
 *@
 <div class="hf-gutter mx-auto flex w-full max-w-app flex-col gap-[26px] pb-11 pt-7" data-testid="house-page">
     <AsyncSection @ref="_section" TItem="HouseDetail" Load="LoadHouseAsync" Key="HouseId"
@@ -154,6 +155,25 @@
                         </div>
                     }
                 </section>
+
+                @* ---- archived devices (#598): collapsed, hidden when there is none; no state, only the date ---- *@
+                @if (house.ArchivedDevices is { Count: > 0 } archivedDevices)
+                {
+                    <details class="hf-card group overflow-hidden" data-testid="archived-devices">
+                        <summary class="flex min-h-12 cursor-pointer list-none items-center gap-2.5 px-4 py-3 text-[15px] font-semibold text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden"
+                                 data-testid="archived-devices-toggle">
+                            <LucideIcon Name="archive" Size="18" Class="shrink-0 text-muted-foreground" aria-hidden="true" />
+                            <span class="flex-1">@T("devices.archivedTitle", new { count = archivedDevices.Count })</span>
+                            <LucideIcon Name="chevron-down" Size="18" Class="shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
+                        </summary>
+                        <div class="border-t border-divider" role="list" aria-label="@T("devices.archivedListLabel")" data-testid="archived-devices-list">
+                            @foreach (var device in archivedDevices)
+                            {
+                                <DeviceRow @key="device.Id" Device="device" />
+                            }
+                        </div>
+                    </details>
+                }
             </div>
 
             @* ---- modals ---- *@
@@ -185,7 +205,8 @@
     /// <summary>The route's id; <see cref="Guid.Empty"/> for one that cannot exist (the load then answers P13 404).</summary>
     private Guid HouseGuid => Guid.TryParse(HouseId, out var id) ? id : Guid.Empty;
 
-    private async Task<HouseDetail> LoadHouseAsync() => await Api.GetHouseAsync(AppRoutes.ParseResourceId(HouseId));
+    // One call for the page, archived devices included (the skeleton covers it): they never count in the devices, statuses or counters.
+    private async Task<HouseDetail> LoadHouseAsync() => await Api.GetHouseAsync(AppRoutes.ParseResourceId(HouseId), includeArchived: true);
 
     private AsyncSection<HouseDetail>? _section;
     private List<MemberName>? _members;
@@ -263,9 +284,12 @@
         string.Join(", ", new[] { house.Address, string.Join(" ", new[] { house.ZipCode, house.City }.Where(s => !string.IsNullOrWhiteSpace(s))) }
             .Where(s => !string.IsNullOrWhiteSpace(s)));
 
-    private string DeleteMessage(HouseDetail house) => house.DevicesCount == 0
-        ? T("houses.deleteMessageEmpty")
-        : T("houses.deleteMessage", new { count = house.DevicesCount });
+    // DevicesCount only counts the active devices; deleting the house deletes the archived ones as well.
+    private string DeleteMessage(HouseDetail house)
+    {
+        var count = house.DevicesCount + (house.ArchivedDevices?.Count ?? 0);
+        return count == 0 ? T("houses.deleteMessageEmpty") : T("houses.deleteMessage", new { count });
+    }
 
     private void AskDelete()
     {

@@ -28,7 +28,7 @@ public interface IMaintenanceCalculatorService
     /// <summary>
     /// R1 classification of one type: <c>overdue</c> / <c>pending</c> / <c>up_to_date</c> with its due date and the days
     /// left (negative when late, 0 on the day), <c>to_fill</c> (« À renseigner ») or <c>no_period</c> (« Sans période »),
-    /// both without due date. The only place where a type gets its status.
+    /// both without due date, or <c>none</c> for a type of an archived device. The only place where a type gets its status.
     /// </summary>
     MaintenanceClassification Classify(MaintenanceSnapshot snapshot);
 

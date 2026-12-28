@@ -63,7 +63,9 @@ public record HouseDetailDto(
     IReadOnlyList<string> DeviceTypes,
     int MembersCount,
     int ToFillCount = 0,
-    int NoPeriodCount = 0
+    int NoPeriodCount = 0,
+    // Archived devices (status none, no counter), most recently archived first; null unless asked for (includeArchived).
+    IReadOnlyList<DeviceSummaryDto>? ArchivedDevices = null
 );
 
 /// <summary>

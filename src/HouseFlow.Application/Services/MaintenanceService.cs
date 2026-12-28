@@ -26,6 +26,7 @@ public class MaintenanceService : IMaintenanceService
         if (device == null) throw new KeyNotFoundException("Device not found");
 
         await _memberService.EnsureAccessAsync(device.HouseId, userId, HousePermissions.Editors);
+        DeviceArchive.EnsureNotArchived(device);
 
         var (maintenance, record) = MaintenanceFactory.Create(deviceId, request, _calculator);
 
@@ -45,6 +46,7 @@ public class MaintenanceService : IMaintenanceService
         if (maintenance?.Device == null) return null;
 
         await _memberService.EnsureAccessAsync(maintenance.Device.HouseId, userId, HousePermissions.Editors);
+        DeviceArchive.EnsureNotArchived(maintenance.Device);
 
         // Absent = unchanged; an explicit null = « Sans période ».
         var interval = request.IntervalMonths.IsSet ? request.IntervalMonths.Value : maintenance.IntervalMonths;
@@ -96,6 +98,7 @@ public class MaintenanceService : IMaintenanceService
         if (maintenance?.Device == null) return false;
 
         await _memberService.EnsureAccessAsync(maintenance.Device.HouseId, userId, HousePermissions.Editors);
+        DeviceArchive.EnsureNotArchived(maintenance.Device);
 
         _context.Maintenances.Remove(maintenance);
         await _context.SaveChangesAsync();
@@ -111,6 +114,7 @@ public class MaintenanceService : IMaintenanceService
         if (maintenance?.Device == null) throw new KeyNotFoundException("Maintenance type not found");
 
         var access = await EnsureCanLogAsync(maintenance.Device.HouseId, userId);
+        DeviceArchive.EnsureNotArchived(maintenance.Device);
 
         EnsureNotInFuture(request.Date);
 
@@ -199,6 +203,7 @@ public class MaintenanceService : IMaintenanceService
 
         // R5: whoever may log a record may also edit one (tenant included).
         var access = await EnsureCanLogAsync(instance.Maintenance.Device.HouseId, userId);
+        DeviceArchive.EnsureNotArchived(instance.Maintenance.Device);
 
         // Replacement semantics: the optional fields take the value sent (null clears them); the
         // required date is kept when omitted.
@@ -233,6 +238,7 @@ public class MaintenanceService : IMaintenanceService
 
         // R5: deleting a record is for the owner and RW collaborators, not tenants.
         await _memberService.EnsureAccessAsync(instance.Maintenance.Device.HouseId, userId, HousePermissions.Editors);
+        DeviceArchive.EnsureNotArchived(instance.Maintenance.Device);
 
         // R2: nothing to recompute here — the next due date is derived on read from the latest
         // remaining record, or from the type's no-history baseline once none is left.
@@ -269,7 +275,7 @@ public class MaintenanceService : IMaintenanceService
     private sealed record AllTasks(List<DueDateDto> Tasks, List<DueDateDto> ToFill, MaintenanceStatusSummary Summary);
 
     /// <summary>
-    /// Every maintenance type of every house the user can see, with its R1 status, sorted by next due
+    /// Every maintenance type of every active (not archived) device of every house the user can see, with its R1 status, sorted by next due
     /// date (overdue ones come first by construction), then by name. One SQL statement. The « À renseigner »
     /// ones (a period, no intervention: no due date yet) are returned apart, sorted by house, device, name;
     /// « Sans période » ones only feed the summary.
@@ -281,6 +287,8 @@ public class MaintenanceService : IMaintenanceService
             let d = t.Device!
             let h = d.House!
             where h.UserId == userId || h.Members.Any(m => m.UserId == userId)
+            // An archived device and its maintenances are not followed: no due date, no count, nothing to fill in.
+            where d.ArchivedAt == null
             select new
             {
                 t.Id,

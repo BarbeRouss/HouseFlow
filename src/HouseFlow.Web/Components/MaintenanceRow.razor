@@ -15,6 +15,8 @@
   - Row click → P10 (P07 only).
   - « Sans période »: no status, no due date. A neutral « Sans période » pill replaces the interval words and the due
     cell reads « Dernier : {date} » / « Jamais enregistré » in muted text (P10 only: P07 never lists them).
+  - Archived device (#598, status none): no state at all, the due cell reads « Dernière intervention : {date}» / « Jamais enregistré »
+    in muted text (no « Ajouter une intervention », no ⋯: the page is read-only).
   - « À renseigner » (#478: a period, no intervention yet, so no due date): no status either; the interval words stay and the due
     cell reads the neutral « À renseigner » (P10 only: P07 lists tasks with a due date).
   The state (status), the number of days and the order come from the API (ADR-004): this row only formats and translates them.
@@ -60,7 +62,14 @@
                 <span class="hf-pill shrink-0 py-0.5 text-xs" data-testid="maintenance-row-fixed-badge">@T("maintenance.fixedBadge")</span>
             }
         </span>
-        <StatusBadge Status="Item.DueStatus" Text="@DueText" Plain="true" Class="mt-0.5 text-[13px] sm:hidden" />
+        @if (IsArchived)
+        {
+            <span class="mt-0.5 text-[13px] text-muted-foreground sm:hidden" data-testid="maintenance-row-last">@ArchivedText</span>
+        }
+        else
+        {
+            <StatusBadge Status="Item.DueStatus" Text="@DueText" Plain="true" Class="mt-0.5 text-[13px] sm:hidden" />
+        }
         @if (HasMemo)
         {
             @* Memo for the next occurrence: 2 lines, « Voir plus » unfolds it (a button — keyboard and touch, no tooltip).
@@ -81,7 +90,14 @@
             </div>
         }
     </div>
-    <StatusBadge Status="Item.DueStatus" Text="@DueText" Plain="true" Class="text-[15px] max-sm:hidden" />
+    @if (IsArchived)
+    {
+        <span class="whitespace-nowrap text-[15px] text-muted-foreground max-sm:hidden" data-testid="maintenance-row-last">@ArchivedText</span>
+    }
+    else
+    {
+        <StatusBadge Status="Item.DueStatus" Text="@DueText" Plain="true" Class="text-[15px] max-sm:hidden" />
+    }
     @if (Item.CanLog)
     {
         <button type="button" data-testid="add-intervention"
@@ -142,6 +158,16 @@
     /// <summary>The 2-line clamp cannot be measured without JS: a memo with more than 2 lines or about 2 lines of text gets the toggle.</summary>
     private bool MemoIsLong => Item.Notes is { } n && (n.Length > 80 || n.Count(c => c == '\n') >= 2);
     private bool IsDashboard => Context == MaintenanceRowContext.Dashboard;
+
+    /// <summary>
+    /// A type of an archived device (status none): no due date, no state, no badge — only « Dernière intervention : date » (or
+    /// « Jamais enregistré »), never the « Aucun entretien » label.
+    /// </summary>
+    private bool IsArchived => Item.DueStatus == DueStatus.None;
+
+    private string ArchivedText => Item.LastInterventionDate is { } last
+        ? T("maintenance.lastIntervention", new { date = DateFormatter.Absolute(last, Locale) })
+        : T("maintenance.neverRecorded");
     private bool Navigates => IsDashboard && !Preview;
     private bool HasMenu => !Preview && !IsDashboard && (Item.CanEdit || Item.CanDelete);
     private string DeviceUrl => $"/{Locale}/devices/{Item.DeviceId}";

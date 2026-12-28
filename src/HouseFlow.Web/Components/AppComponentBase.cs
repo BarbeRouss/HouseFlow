@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using HouseFlow.Web.Api;
 using HouseFlow.Web.Localization;
 using HouseFlow.Web.Rules;
 
@@ -16,6 +17,13 @@ public abstract class AppComponentBase : ComponentBase, IDisposable
     protected string Locale => Loc.Locale;
 
     protected string T(string key, object? args = null) => Loc.T(key, args);
+
+    /// <summary>
+    /// Text of a failed write: the generic message <paramref name="fallbackKey"/>, except for the 409 <c>device_archived</c> (the device was
+    /// archived in another tab or by someone else) which says why and what to do.
+    /// </summary>
+    protected string WriteErrorText(Exception ex, string fallbackKey) =>
+        ex is ApiException { Code: ApiErrorCodes.DeviceArchived } ? T("errors.deviceArchived") : T(fallbackKey);
 
     // ---- R4 formatting (localized, never InvariantCulture) ----
 
