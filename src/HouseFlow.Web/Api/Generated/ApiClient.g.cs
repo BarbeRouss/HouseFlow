@@ -745,15 +745,19 @@ namespace HouseFlow.Web.Api.Generated
         /// <br/>de l'appelant et ses droits (`capabilities`, règle R5).
         /// <br/>Convention 403/404 (toute l'API) : 404 si la ressource n'existe pas, 403 si elle
         /// <br/>existe mais que l'appelant n'y a pas accès.
+        /// <br/>`devices`, `devicesCount`, `deviceTypes` et tous les compteurs et statuts ne portent que les appareils actifs ;
+        /// <br/>les appareils archivés ne sont listés (`archivedDevices`) qu'avec `includeArchived=true`.
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
         /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
         /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
         /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
+        /// <param name="includeArchived">`true` : remplit `archivedDevices` avec les appareils archivés de la maison. Défaut `false` (`archivedDevices` est
+        /// <br/>alors `null`). N'a aucun effet sur `devices`, `devicesCount`, `deviceTypes`, les compteurs ni les statuts.</param>
         /// <returns>Détail de la maison</returns>
         /// <exception cref="GeneratedApiException">A server side error occurred.</exception>
-        System.Threading.Tasks.Task<HouseDetail> GetHouseAsync(System.Guid houseId, System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<HouseDetail> GetHouseAsync(System.Guid houseId, System.DateOnly? today = null, bool? includeArchived = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
         /// <summary>
@@ -1002,15 +1006,19 @@ namespace HouseFlow.Web.Api.Generated
         /// <br/>de l'appelant et ses droits (`capabilities`, règle R5).
         /// <br/>Convention 403/404 (toute l'API) : 404 si la ressource n'existe pas, 403 si elle
         /// <br/>existe mais que l'appelant n'y a pas accès.
+        /// <br/>`devices`, `devicesCount`, `deviceTypes` et tous les compteurs et statuts ne portent que les appareils actifs ;
+        /// <br/>les appareils archivés ne sont listés (`archivedDevices`) qu'avec `includeArchived=true`.
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
         /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
         /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
         /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
+        /// <param name="includeArchived">`true` : remplit `archivedDevices` avec les appareils archivés de la maison. Défaut `false` (`archivedDevices` est
+        /// <br/>alors `null`). N'a aucun effet sur `devices`, `devicesCount`, `deviceTypes`, les compteurs ni les statuts.</param>
         /// <returns>Détail de la maison</returns>
         /// <exception cref="GeneratedApiException">A server side error occurred.</exception>
-        public virtual async System.Threading.Tasks.Task<HouseDetail> GetHouseAsync(System.Guid houseId, System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        public virtual async System.Threading.Tasks.Task<HouseDetail> GetHouseAsync(System.Guid houseId, System.DateOnly? today = null, bool? includeArchived = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
         {
             if (houseId == null)
                 throw new System.ArgumentNullException("houseId");
@@ -1033,6 +1041,10 @@ namespace HouseFlow.Web.Api.Generated
                     if (today != null)
                     {
                         urlBuilder_.Append(System.Uri.EscapeDataString("today")).Append('=').Append(System.Uri.EscapeDataString(today.Value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture))).Append('&');
+                    }
+                    if (includeArchived != null)
+                    {
+                        urlBuilder_.Append(System.Uri.EscapeDataString("includeArchived")).Append('=').Append(System.Uri.EscapeDataString(ConvertToString(includeArchived, System.Globalization.CultureInfo.InvariantCulture))).Append('&');
                     }
                     urlBuilder_.Length--;
 
@@ -1511,6 +1523,37 @@ namespace HouseFlow.Web.Api.Generated
         /// <exception cref="GeneratedApiException">A server side error occurred.</exception>
         System.Threading.Tasks.Task DeleteDeviceAsync(System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Archiver un appareil
+        /// </summary>
+        /// <remarks>
+        /// Décommissionne un appareil sans le supprimer (propriétaire ou collaborateur RW) : son historique, ses mémos et ses
+        /// <br/>coûts sont conservés, mais l'appareil et ses entretiens sortent des listes par défaut et du calcul des statuts,
+        /// <br/>compteurs, score et accueil (voir `Device.archivedAt`). Ses entretiens n'ont plus ni échéance ni statut
+        /// <br/>(`none`). L'appareil archivé reste lisible ; toute écriture est refusée (409, `device_archived`) sauf
+        /// <br/>`POST /devices/{deviceId}/unarchive` et `DELETE /devices/{deviceId}`.
+        /// <br/>Idempotent : archiver un appareil déjà archivé garde la date d'archivage d'origine.
+        /// </remarks>
+        /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <returns>Appareil archivé</returns>
+        /// <exception cref="GeneratedApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<Device> ArchiveDeviceAsync(System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Réactiver un appareil archivé
+        /// </summary>
+        /// <remarks>
+        /// Remet l'appareil dans les listes et dans le calcul des statuts (propriétaire ou collaborateur RW). Rien n'est
+        /// <br/>recalculé ni perdu : les échéances sont toujours dérivées de l'historique, un entretien en retard au moment de
+        /// <br/>l'archivage l'est donc toujours s'il n'a pas été fait depuis. Idempotent : réactiver un appareil actif ne change rien.
+        /// </remarks>
+        /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <returns>Appareil réactivé</returns>
+        /// <exception cref="GeneratedApiException">A server side error occurred.</exception>
+        System.Threading.Tasks.Task<Device> UnarchiveDeviceAsync(System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NSwag", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -1882,6 +1925,16 @@ namespace HouseFlow.Web.Api.Generated
                             throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("L\'appareil est archiv\u00e9 (`device_archived`) : on ne peut plus le modifier ni ajouter ou modifier un entretien ou une\nintervention. Le r\u00e9activer (`POST /devices/{deviceId}/unarchive`), ou le supprimer.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
                         {
                             var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
                             throw new GeneratedApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
@@ -1956,6 +2009,221 @@ namespace HouseFlow.Web.Api.Generated
                         if (status_ == 204)
                         {
                             return;
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("La ressource existe mais l\'appelant n\'a pas le r\u00f4le requis (`forbidden`, R5)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new GeneratedApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Archiver un appareil
+        /// </summary>
+        /// <remarks>
+        /// Décommissionne un appareil sans le supprimer (propriétaire ou collaborateur RW) : son historique, ses mémos et ses
+        /// <br/>coûts sont conservés, mais l'appareil et ses entretiens sortent des listes par défaut et du calcul des statuts,
+        /// <br/>compteurs, score et accueil (voir `Device.archivedAt`). Ses entretiens n'ont plus ni échéance ni statut
+        /// <br/>(`none`). L'appareil archivé reste lisible ; toute écriture est refusée (409, `device_archived`) sauf
+        /// <br/>`POST /devices/{deviceId}/unarchive` et `DELETE /devices/{deviceId}`.
+        /// <br/>Idempotent : archiver un appareil déjà archivé garde la date d'archivage d'origine.
+        /// </remarks>
+        /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <returns>Appareil archivé</returns>
+        /// <exception cref="GeneratedApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Device> ArchiveDeviceAsync(System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (deviceId == null)
+                throw new System.ArgumentNullException("deviceId");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Content = new System.Net.Http.StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "devices/{deviceId}/archive"
+                    urlBuilder_.Append("devices/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(deviceId, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/archive");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Device>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
+                        }
+                        else
+                        if (status_ == 403)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("La ressource existe mais l\'appelant n\'a pas le r\u00f4le requis (`forbidden`, R5)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 404)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        {
+                            var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
+                            throw new GeneratedApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
+                        }
+                    }
+                    finally
+                    {
+                        if (disposeResponse_)
+                            response_.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                if (disposeClient_)
+                    client_.Dispose();
+            }
+        }
+
+        /// <param name="cancellationToken">A cancellation token that can be used by other objects or threads to receive notice of cancellation.</param>
+        /// <summary>
+        /// Réactiver un appareil archivé
+        /// </summary>
+        /// <remarks>
+        /// Remet l'appareil dans les listes et dans le calcul des statuts (propriétaire ou collaborateur RW). Rien n'est
+        /// <br/>recalculé ni perdu : les échéances sont toujours dérivées de l'historique, un entretien en retard au moment de
+        /// <br/>l'archivage l'est donc toujours s'il n'a pas été fait depuis. Idempotent : réactiver un appareil actif ne change rien.
+        /// </remarks>
+        /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <returns>Appareil réactivé</returns>
+        /// <exception cref="GeneratedApiException">A server side error occurred.</exception>
+        public virtual async System.Threading.Tasks.Task<Device> UnarchiveDeviceAsync(System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken))
+        {
+            if (deviceId == null)
+                throw new System.ArgumentNullException("deviceId");
+
+            var client_ = _httpClient;
+            var disposeClient_ = false;
+            try
+            {
+                using (var request_ = new System.Net.Http.HttpRequestMessage())
+                {
+                    request_.Content = new System.Net.Http.StringContent(string.Empty, System.Text.Encoding.UTF8, "application/json");
+                    request_.Method = new System.Net.Http.HttpMethod("POST");
+                    request_.Headers.Accept.Add(System.Net.Http.Headers.MediaTypeWithQualityHeaderValue.Parse("application/json"));
+
+                    var urlBuilder_ = new System.Text.StringBuilder();
+                
+                    // Operation Path: "devices/{deviceId}/unarchive"
+                    urlBuilder_.Append("devices/");
+                    urlBuilder_.Append(System.Uri.EscapeDataString(ConvertToString(deviceId, System.Globalization.CultureInfo.InvariantCulture)));
+                    urlBuilder_.Append("/unarchive");
+
+                    PrepareRequest(client_, request_, urlBuilder_);
+
+                    var url_ = urlBuilder_.ToString();
+                    request_.RequestUri = new System.Uri(url_, System.UriKind.RelativeOrAbsolute);
+
+                    PrepareRequest(client_, request_, url_);
+
+                    var response_ = await client_.SendAsync(request_, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                    var disposeResponse_ = true;
+                    try
+                    {
+                        var headers_ = new System.Collections.Generic.Dictionary<string, System.Collections.Generic.IEnumerable<string>>();
+                        foreach (var item_ in response_.Headers)
+                            headers_[item_.Key] = item_.Value;
+                        if (response_.Content != null && response_.Content.Headers != null)
+                        {
+                            foreach (var item_ in response_.Content.Headers)
+                                headers_[item_.Key] = item_.Value;
+                        }
+
+                        ProcessResponse(client_, response_);
+
+                        var status_ = (int)response_.StatusCode;
+                        if (status_ == 200)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<Device>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            return objectResponse_.Object;
                         }
                         else
                         if (status_ == 403)
@@ -2374,6 +2642,16 @@ namespace HouseFlow.Web.Api.Generated
                             throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("L\'appareil est archiv\u00e9 (`device_archived`) : on ne peut plus le modifier ni ajouter ou modifier un entretien ou une\nintervention. Le r\u00e9activer (`POST /devices/{deviceId}/unarchive`), ou le supprimer.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
                         {
                             var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
                             throw new GeneratedApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
@@ -2626,6 +2904,16 @@ namespace HouseFlow.Web.Api.Generated
                             throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("L\'appareil est archiv\u00e9 (`device_archived`) : on ne peut plus le modifier ni ajouter ou modifier un entretien ou une\nintervention. Le r\u00e9activer (`POST /devices/{deviceId}/unarchive`), ou le supprimer.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
                         {
                             var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
                             throw new GeneratedApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
@@ -2720,6 +3008,16 @@ namespace HouseFlow.Web.Api.Generated
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
                             throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("L\'appareil est archiv\u00e9 (`device_archived`) : on ne peut plus le modifier ni ajouter ou modifier un entretien ou une\nintervention. Le r\u00e9activer (`POST /devices/{deviceId}/unarchive`), ou le supprimer.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
@@ -3176,6 +3474,16 @@ namespace HouseFlow.Web.Api.Generated
                             throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("L\'appareil est archiv\u00e9 (`device_archived`) : on ne peut plus le modifier ni ajouter ou modifier un entretien ou une\nintervention. Le r\u00e9activer (`POST /devices/{deviceId}/unarchive`), ou le supprimer.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
                         {
                             var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
                             throw new GeneratedApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
@@ -3302,6 +3610,16 @@ namespace HouseFlow.Web.Api.Generated
                             throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("L\'appareil est archiv\u00e9 (`device_archived`) : on ne peut plus le modifier ni ajouter ou modifier un entretien ou une\nintervention. Le r\u00e9activer (`POST /devices/{deviceId}/unarchive`), ou le supprimer.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
                         {
                             var responseData_ = response_.Content == null ? null : await ReadAsStringAsync(response_.Content, cancellationToken).ConfigureAwait(false);
                             throw new GeneratedApiException("The HTTP status code of the response was not expected (" + status_ + ").", status_, responseData_, headers_, null);
@@ -3398,6 +3716,16 @@ namespace HouseFlow.Web.Api.Generated
                                 throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
                             }
                             throw new GeneratedApiException<ErrorResponse>("Ressource inconnue, ou maison inexistante (`not_found`)", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
+                        }
+                        else
+                        if (status_ == 409)
+                        {
+                            var objectResponse_ = await ReadObjectResponseAsync<ErrorResponse>(response_, headers_, cancellationToken).ConfigureAwait(false);
+                            if (objectResponse_.Object == null)
+                            {
+                                throw new GeneratedApiException("Response was null which was not expected.", status_, objectResponse_.Text, headers_, null);
+                            }
+                            throw new GeneratedApiException<ErrorResponse>("L\'appareil est archiv\u00e9 (`device_archived`) : on ne peut plus le modifier ni ajouter ou modifier un entretien ou une\nintervention. Le r\u00e9activer (`POST /devices/{deviceId}/unarchive`), ou le supprimer.\n", status_, objectResponse_.Text, headers_, objectResponse_.Object, null);
                         }
                         else
                         {
@@ -8238,7 +8566,8 @@ namespace HouseFlow.Web.Api.Generated
         /// <br/>`invalid_credentials`, `account_restricted`, `invalid_refresh_token`, `email_taken`,
         /// <br/>`export_rate_limited`, `invitation_invalid`, `invitation_email_mismatch`,
         /// <br/>`invitation_already_pending`, `invitation_limit_reached`, `already_member`,
-        /// <br/>`own_invitation`, `wrong_password`, `login_throttled`. Codes génériques par statut : 400
+        /// <br/>`own_invitation`, `wrong_password`, `login_throttled`, `device_archived` (409, écriture sur un appareil
+        /// <br/>archivé). Codes génériques par statut : 400
         /// <br/>`validation_failed`, 401 `unauthorized`, 403 `forbidden`, 404 `not_found`,
         /// <br/>429 `rate_limited`. Absent sur les 5xx.
         /// <br/>
@@ -8581,19 +8910,21 @@ namespace HouseFlow.Web.Api.Generated
     /// État d'un entretien, d'un appareil, d'une maison ou de l'accueil (dates évaluées à la date `today` de l'appelant,
     /// <br/>voir Conventions). Le serveur décide de l'état ; le client ne fait que le traduire et le mettre en forme.
     /// <br/>
-    /// <br/>**Un entretien** a exactement une de ces cinq valeurs (jamais `none`) :
+    /// <br/>**Un entretien** a une de ces cinq valeurs, ou `none` s'il appartient à un appareil archivé (aucune échéance) :
     /// <br/>- overdue : En retard (`nextDueDate &lt; aujourd'hui`)
     /// <br/>- pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
     /// <br/>- up_to_date : À jour (`nextDueDate &gt; aujourd'hui + fenêtre`)
     /// <br/>- to_fill : « À renseigner » (avec période, « Après la dernière fois », aucune intervention) : pas d'échéance
     /// <br/>- no_period : « Sans période » (`intervalMonths` nul) : pas d'échéance
+    /// <br/>- none : appareil archivé (`Device.archivedAt`) : pas d'échéance, pas de statut
     /// <br/>La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
     /// <br/>3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois. Un entretien « À date fixe »
     /// <br/>sans intervention garde son échéance (la grille) : il a un des trois premiers états.
     /// <br/>
     /// <br/>**Un appareil, une maison, l'accueil** : le pire de `overdue` &gt; `pending` &gt; `up_to_date` parmi les entretiens qui
     /// <br/>en ont un ; sinon `to_fill` s'il y a au moins un entretien « À renseigner », sinon `no_period` s'il y a au
-    /// <br/>moins un entretien « Sans période », sinon `none` (aucun entretien).
+    /// <br/>moins un entretien « Sans période », sinon `none` (aucun entretien, ou appareil archivé). Les appareils archivés
+    /// <br/>et leurs entretiens sont exclus des statuts d'une maison et de l'accueil.
     /// <br/>
     /// </summary>
     [System.CodeDom.Compiler.GeneratedCode("NJsonSchema", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -8816,6 +9147,15 @@ namespace HouseFlow.Web.Api.Generated
         [System.Text.Json.Serialization.JsonPropertyName("devices")]
         public System.Collections.Generic.List<DeviceSummary> Devices { get; set; } = default!;
 
+        /// <summary>
+        /// Appareils archivés de la maison, triés par date d'archivage décroissante (le plus récent d'abord), puis nom.
+        /// <br/>Renseigné seulement avec `includeArchived=true`, `null` sinon. Leur `status` est `none` et leurs compteurs
+        /// <br/>d'état sont à 0 ; `maintenancesCount` reste le nombre réel d'entretiens.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("archivedDevices")]
+        public System.Collections.Generic.List<DeviceSummary>? ArchivedDevices { get; set; } = default!;
+
         [System.Text.Json.Serialization.JsonPropertyName("capabilities")]
         public Capabilities Capabilities { get; set; } = default!;
 
@@ -8934,6 +9274,15 @@ namespace HouseFlow.Web.Api.Generated
 
         [System.Text.Json.Serialization.JsonPropertyName("createdAt")]
         public System.DateTime CreatedAt { get; set; } = default!;
+
+        /// <summary>
+        /// Date d'archivage (UTC), `null` pour un appareil actif. Un appareil archivé est décommissionné : il garde son
+        /// <br/>historique mais n'entre plus dans les listes par défaut, les statuts, les compteurs, le score ni l'accueil,
+        /// <br/>et refuse toute écriture (409, `device_archived`). Voir `POST /devices/{deviceId}/archive`.
+        /// <br/>
+        /// </summary>
+        [System.Text.Json.Serialization.JsonPropertyName("archivedAt")]
+        public System.DateTime? ArchivedAt { get; set; } = default!;
 
         private System.Collections.Generic.IDictionary<string, object>? _additionalProperties;
 
@@ -9417,6 +9766,7 @@ namespace HouseFlow.Web.Api.Generated
         /// <summary>
         /// État de l'entretien (voir `MaintenanceStatus`) : `to_fill` pour « À renseigner » (sans intervention,
         /// <br/>`AfterLastTime`), `no_period` pour « Sans période » (`intervalMonths` nul) ; ni l'un ni l'autre n'a d'échéance.
+        /// <br/>`none` : l'entretien d'un appareil archivé, sans échéance ni statut (`nextDueDate` et `daysUntilDue` nuls).
         /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("status")]
@@ -10632,7 +10982,9 @@ namespace HouseFlow.Web.Api.Generated
         public object Consent { get; set; } = default!;
 
         /// <summary>
-        /// Maisons possédées, avec devices → maintenances → interventions imbriqués
+        /// Maisons possédées, avec devices → maintenances → interventions imbriqués. Les appareils archivés y figurent
+        /// <br/>toujours, avec `archivedAt` (null pour un appareil actif) ; le `status` de leurs entretiens est `none`.
+        /// <br/>
         /// </summary>
         [System.Text.Json.Serialization.JsonPropertyName("houses")]
         public System.Collections.Generic.List<object> Houses { get; set; } = default!;
@@ -10925,6 +11277,9 @@ namespace HouseFlow.Web.Api.Generated
 
         [System.Text.Json.Serialization.JsonStringEnumMemberName("no_period")]
         No_period = 4,
+
+        [System.Text.Json.Serialization.JsonStringEnumMemberName("none")]
+        None = 5,
 
     }
 

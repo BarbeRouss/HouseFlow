@@ -510,7 +510,7 @@ public class UserAccountService : IUserAccountService
                         t.Id,
                         t.Name,
                         t.IntervalMonths,
-                        _calculator.CalculateMaintenanceWithStatus(MaintenanceSnapshot.From(t)).Status,
+                        _calculator.CalculateMaintenanceWithStatus(MaintenanceSnapshot.From(t, d.IsArchived)).Status,
                         t.Interventions
                             .OrderBy(i => i.Date)
                             .Select(i => new ExportInterventionDto(
@@ -521,7 +521,8 @@ public class UserAccountService : IUserAccountService
                         t.AnchorMonth,
                         t.AnchorYear,
                         t.Notes))
-                    .ToList()))
+                    .ToList(),
+                d.ArchivedAt))
             .ToList());
 
     // ========================================================================

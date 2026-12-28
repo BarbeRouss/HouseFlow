@@ -62,6 +62,7 @@ public static partial class ContractMapping
         city: source.City,
         colorKey: ParseRequired<C.HouseColorKey>(source.ColorKey),
         createdAt: source.CreatedAt,
+        archivedDevices: source.ArchivedDevices is { } archived ? Map(archived, ToContract) : null,
         devices: Map(source.Devices, ToContract),
         devicesCount: source.DevicesCount,
         deviceTypes: source.DeviceTypes.ToList(),
@@ -90,6 +91,7 @@ public static partial class ContractMapping
     // ---------------------------------------------------------------------------------------- devices
 
     public static C.Device ToContract(this DeviceDto source) => new(
+        archivedAt: source.ArchivedAt,
         brand: source.Brand,
         createdAt: source.CreatedAt,
         houseId: source.HouseId,
@@ -100,6 +102,7 @@ public static partial class ContractMapping
         type: source.Type);
 
     public static C.DeviceSummary ToContract(this DeviceSummaryDto source) => new(
+        archivedAt: source.ArchivedAt,
         brand: source.Brand,
         createdAt: source.CreatedAt,
         houseId: source.HouseId,
@@ -126,6 +129,7 @@ public static partial class ContractMapping
     public static C.DeviceDetail ToContract(this DeviceDetailDto source)
     {
         var detail = new C.DeviceDetail(
+            archivedAt: source.ArchivedAt,
             brand: source.Brand,
             capabilities: source.Capabilities.ToContract(),
             createdAt: source.CreatedAt,

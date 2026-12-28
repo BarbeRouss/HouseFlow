@@ -153,11 +153,15 @@
     "optional": "· facultatif",
     "submitAdd": "Ajouter l'appareil",
     "saveError": "Impossible d'enregistrer l'appareil. Réessayez.",
-    "addShort": "Ajouter"
+    "addShort": "Ajouter",
+    "archivedTitle": "Appareils archivés ({count})",
+    "archivedOn": "Archivé le {date}",
+    "archivedListLabel": "Appareils archivés"
   },
   "maintenance": {
     "lastDone": "Dernier : {date}",
     "neverRecorded": "Jamais enregistré",
+    "lastIntervention": "Dernière intervention : {date}",
     "providerPlaceholder": "Nom de l'entreprise",
     "providerHint": "Indiquez une raison sociale ou un nom d'entreprise, sans coordonnées personnelles.",
     "notesSensitiveDataHint": "N'indiquez pas de données sensibles (santé, etc.).",
@@ -352,7 +356,8 @@
     "notFoundTitle": "Cette page n'existe pas",
     "notFoundDescription": "Le lien est peut-être ancien, ou l'élément a été supprimé.",
     "forbiddenTitle": "Vous n'avez pas accès à cette page",
-    "forbiddenDescription": "Elle est réservée à d'autres membres. Demandez l'accès à la personne qui gère cet espace."
+    "forbiddenDescription": "Elle est réservée à d'autres membres. Demandez l'accès à la personne qui gère cet espace.",
+    "deviceArchived": "Cet appareil est archivé : réactivez-le pour le modifier."
   },
   "claudeDoc": {
     "title": "Connecter HouseFlow à Claude",
@@ -579,6 +584,8 @@
     "recordDeleted": "Enregistrement supprimé",
     "changesSaved": "Modifications enregistrées",
     "deleted": "{name} supprimé",
+    "archived": "{name} archivé",
+    "unarchived": "{name} réactivé",
     "interventionRecorded": "Intervention enregistrée",
     "nextDue": "Prochaine échéance : {date}"
   },
@@ -692,7 +699,18 @@
     "colDate": "Date",
     "colMaintenance": "Entretien",
     "colProvider": "Prestataire",
-    "colCost": "Coût"
+    "colCost": "Coût",
+    "archive": "Archiver l'appareil",
+    "archivedBanner": "Archivé le {date}",
+    "archivedHint": "Son historique est conservé. Ses entretiens ne sont plus suivis.",
+    "unarchive": "Réactiver",
+    "unarchiveError": "Impossible de réactiver l'appareil. Réessayez."
+  },
+  "confirmArchive": {
+    "title": "Archiver {name} ?",
+    "message": "L'appareil et son historique sont conservés. Ses entretiens ne sont plus suivis. Vous pourrez le réactiver.",
+    "confirm": "Archiver",
+    "error": "Impossible d'archiver l'appareil. Réessayez."
   },
   "catalog": {
     "types": {

@@ -420,6 +420,45 @@ public class UserAccountServiceTests
     }
 
     [Fact]
+    public async Task ExportDataAsync_ArchivedDevice_IsExportedWithItsDateAndHistory_StatusNone()
+    {
+        using var context = new HouseFlowDbContext(_options);
+        var user = NewUser();
+        var house = NewHouse(user.Id, "Ma maison");
+        var archivedAt = DateTime.UtcNow.AddDays(-2);
+        var archived = new Device { Id = Guid.NewGuid(), Name = "Vieille chaudière", Type = "boiler", HouseId = house.Id, CreatedAt = DateTime.UtcNow.AddYears(-3), ArchivedAt = archivedAt };
+        var active = new Device { Id = Guid.NewGuid(), Name = "Chaudière", Type = "boiler", HouseId = house.Id, CreatedAt = DateTime.UtcNow.AddYears(-1) };
+        var type = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", IntervalMonths = 6, DeviceId = archived.Id, CreatedAt = DateTime.UtcNow.AddYears(-3) };
+        var activeType = new Maintenance { Id = Guid.NewGuid(), Name = "Révision", IntervalMonths = 6, DeviceId = active.Id, CreatedAt = DateTime.UtcNow.AddYears(-1) };
+        // Done long ago: overdue if the device were active.
+        var record = new Intervention { Id = Guid.NewGuid(), Date = DateOnly.FromDateTime(DateTime.UtcNow.AddYears(-2)), Cost = 80m, MaintenanceId = type.Id, CreatedAt = DateTime.UtcNow.AddYears(-2) };
+        context.Users.Add(user);
+        context.Houses.Add(house);
+        context.Devices.AddRange(archived, active);
+        context.Maintenances.AddRange(type, activeType);
+        context.Interventions.Add(record);
+        context.HouseMembers.Add(NewMember(house.Id, user.Id, HouseRole.Owner));
+        await context.SaveChangesAsync();
+
+        var export = await CreateService(context).ExportDataAsync(user.Id);
+
+        var devices = export.Houses.Single().Devices;
+        var exportedArchived = devices.Single(d => d.Id == archived.Id);
+        exportedArchived.ArchivedAt.Should().BeCloseTo(archivedAt, TimeSpan.FromSeconds(1));
+        var exportedType = exportedArchived.Maintenances.Single();
+        exportedType.Status.Should().Be("none");
+        exportedType.Interventions.Should().ContainSingle().Which.Cost.Should().Be(80m);
+        devices.Single(d => d.Id == active.Id).ArchivedAt.Should().BeNull();
+
+        using var archive = new System.IO.Compression.ZipArchive(new MemoryStream(CsvExportWriter.CreateZipArchive(export)));
+        using var reader = new StreamReader(archive.GetEntry("devices.csv")!.Open());
+        var csv = reader.ReadToEnd().Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToList();
+        csv[0].Should().EndWith(",archivedAt", "the new column goes last so that existing readers keep their positions");
+        csv.Single(l => l.Contains("Vieille chaudière")).Should().NotEndWith(",");
+        csv.Single(l => l.Contains(",Chaudière,")).Should().EndWith(",");
+    }
+
+    [Fact]
     public async Task ExportDataAsync_ReturnsEverySection()
     {
         using var context = new HouseFlowDbContext(_options);

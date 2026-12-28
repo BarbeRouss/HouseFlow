@@ -22,7 +22,9 @@ public sealed record MaintenanceSnapshot(
     DateTime CreatedAt,
     DateOnly? LastInterventionDate,
     // Memo for the next occurrence, not the intervention notes; carried through to the DTOs, unused by the calculator.
-    string? Notes = null
+    string? Notes = null,
+    // The device is archived: the type keeps its history but has no due date and no status (<c>none</c>), and counts nowhere.
+    bool DeviceArchived = false
 )
 {
     /// <summary>False for a « Sans période » type: no due date, no status, left out of every aggregate.</summary>
@@ -35,17 +37,17 @@ public sealed record MaintenanceSnapshot(
     public bool NeedsFirstIntervention => HasPeriod && !Schedule.IsFixedDate && LastInterventionDate is null;
 
     /// <summary>True when the type has a due date, hence a status: a period, and not « À renseigner ».</summary>
-    public bool HasDueDate => HasPeriod && !NeedsFirstIntervention;
+    public bool HasDueDate => !DeviceArchived && HasPeriod && !NeedsFirstIntervention;
 
     /// <summary>Period and fixed-date grid of this type, the input of every due-date computation.</summary>
     public MaintenanceSchedule Schedule => new(IntervalMonths, ScheduleMode, AnchorDay, AnchorMonth, AnchorYear);
 
     /// <summary>Snapshot of an entity whose <see cref="Maintenance.Interventions"/> are loaded.</summary>
-    public static MaintenanceSnapshot From(Maintenance type) => new(
+    public static MaintenanceSnapshot From(Maintenance type, bool deviceArchived = false) => new(
         type.Id, type.Name, type.IntervalMonths, type.ScheduleMode, type.AnchorDay, type.AnchorMonth, type.AnchorYear,
         type.DeviceId, type.CreatedAt,
         type.Interventions.Count == 0 ? null : type.Interventions.Max(i => i.Date),
-        type.Notes);
+        type.Notes, deviceArchived);
 }
 
 /// <summary>
@@ -89,6 +91,9 @@ public static class MaintenanceStatuses
     /// <summary>« Sans période »: no interval, hence no due date.</summary>
     public const string NoPeriod = "no_period";
 
-    /// <summary>Aggregate only (device, house, dashboard): no maintenance at all. Never the status of a maintenance type.</summary>
+    /// <summary>
+    /// No maintenance at all (aggregate of a device, a house, the dashboard), or a maintenance type of an archived
+    /// device (no due date, no status, left out of every aggregate).
+    /// </summary>
     public const string None = "none";
 }

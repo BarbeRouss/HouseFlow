@@ -35,7 +35,8 @@ public sealed class HouseFlowTools
         "Each maintenance has a status: overdue, pending (due soon), up_to_date, to_fill (a period but no intervention " +
         "recorded yet: no due date) or no_period (no period: no due date); daysUntilDue is the number of days to the due " +
         "date (negative when late, 0 on the day). A device, a house has the worst of overdue > pending > up_to_date, else " +
-        "to_fill, else no_period, else none (no maintenance), with a count per status.";
+        "to_fill, else no_period, else none (no maintenance), with a count per status. An archived device (decommissioned, \"archivedAt\" set) " +
+        "keeps its history but has the status none for itself and its maintenances (no due date) and counts in no status, counter or house list.";
 
     private readonly McpCaller _caller;
     private readonly RequestBusinessDate _businessDate;
@@ -137,17 +138,23 @@ public sealed class HouseFlowTools
 
     [McpServerTool(Name = "list_devices", Title = "List devices", ReadOnly = true, Destructive = false), Description(
         "Lists the devices (boiler, heat pump, roof...) of a house with their maintenance status, worst status first. " +
+        "Archived devices are left out unless includeArchived is true (they then come after the active ones, most recently archived first). " +
         StatusesDescription + " Use a house id from list_houses.")]
     public async Task<object> ListDevices(
         [Description("Id of the house.")] Guid houseId,
         [Description("Maximum number of devices to return (1-50, default 25).")] int? limit = null,
         [Description("Number of devices to skip, for paging.")] int? offset = null,
         [Description(TodayDescription)] string? today = null,
+        [Description("true to also list the archived devices, after the active ones. Default false.")] bool includeArchived = false,
         CancellationToken cancellationToken = default)
     {
         var userId = await _caller.BeginAsync("list_devices", OAuthScopes.HousesRead, cancellationToken);
         UseToday(today);
-        return await Guarded(Target.House, async () => Paginate((await _houses.GetHouseDetailAsync(houseId, userId) ?? throw new KeyNotFoundException()).Devices, limit, offset));
+        return await Guarded(Target.House, async () =>
+        {
+            var house = await _houses.GetHouseDetailAsync(houseId, userId, includeArchived) ?? throw new KeyNotFoundException();
+            return Paginate(house.Devices.Concat(house.ArchivedDevices ?? []), limit, offset);
+        });
     }
 
     [McpServerTool(Name = "get_device", Title = "Get device", ReadOnly = true, Destructive = false), Description(
@@ -346,7 +353,7 @@ public sealed class HouseFlowTools
     }
 
     [McpServerTool(Name = "update_device", Title = "Update a device", ReadOnly = false, Destructive = false, Idempotent = true), Description(
-        "Changes the name, type, brand, model or installation day of a device. Use a device id from list_devices. " +
+        "Changes the name, type, brand, model or installation day of a device (refused for an archived device). Use a device id from list_devices. " +
         "Only the fields you pass are changed; the others keep their value. To empty the brand or the model, pass an " +
         "empty string. Only call it for a change the user actually asked for.")]
     public async Task<object> UpdateDevice(
@@ -381,6 +388,6 @@ public sealed class HouseFlowTools
                 name?.Trim(),
                 type?.Trim());
             return await _devices.UpdateDeviceAsync(deviceId, request, userId) ?? throw new KeyNotFoundException();
-        });
+        }, businessRules: true); // an archived device refuses the change (409) and the model is told why
     }
 }

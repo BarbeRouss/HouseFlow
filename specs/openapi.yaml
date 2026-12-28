@@ -57,7 +57,7 @@ info:
       politique : elle peut changer sans montée de version. Toute autre opération est publique.
       Hors contrat et hors politique : `/connect/*`, `/.well-known/*` (OAuth 2.1, suivent les RFC),
       `/mcp` (protocole MCP), `/health`.
-  version: 0.13.0
+  version: 0.14.0
   contact:
     name: HouseFlow Team
 
@@ -402,9 +402,20 @@ paths:
         de l'appelant et ses droits (`capabilities`, règle R5).
         Convention 403/404 (toute l'API) : 404 si la ressource n'existe pas, 403 si elle
         existe mais que l'appelant n'y a pas accès.
+        `devices`, `devicesCount`, `deviceTypes` et tous les compteurs et statuts ne portent que les appareils actifs ;
+        les appareils archivés ne sont listés (`archivedDevices`) qu'avec `includeArchived=true`.
       tags: [Houses]
       parameters:
         - $ref: '#/components/parameters/today'
+        - name: includeArchived
+          in: query
+          required: false
+          description: |
+            `true` : remplit `archivedDevices` avec les appareils archivés de la maison. Défaut `false` (`archivedDevices` est
+            alors `null`). N'a aucun effet sur `devices`, `devicesCount`, `deviceTypes`, les compteurs ni les statuts.
+          schema:
+            type: boolean
+            default: false
       security:
         - bearerAuth: []
         - ApiKeyAuth: []
@@ -577,6 +588,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DeviceArchived'
 
     delete:
       operationId: deleteDevice
@@ -591,6 +604,65 @@ paths:
       responses:
         '204':
           description: Appareil supprimé
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /devices/{deviceId}/archive:
+    parameters:
+      - $ref: '#/components/parameters/deviceId'
+
+    post:
+      operationId: archiveDevice
+      summary: Archiver un appareil
+      x-summary-en: Archive a device
+      description: |
+        Décommissionne un appareil sans le supprimer (propriétaire ou collaborateur RW) : son historique, ses mémos et ses
+        coûts sont conservés, mais l'appareil et ses entretiens sortent des listes par défaut et du calcul des statuts,
+        compteurs, score et accueil (voir `Device.archivedAt`). Ses entretiens n'ont plus ni échéance ni statut
+        (`none`). L'appareil archivé reste lisible ; toute écriture est refusée (409, `device_archived`) sauf
+        `POST /devices/{deviceId}/unarchive` et `DELETE /devices/{deviceId}`.
+        Idempotent : archiver un appareil déjà archivé garde la date d'archivage d'origine.
+      tags: [Devices]
+      security:
+        - bearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Appareil archivé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /devices/{deviceId}/unarchive:
+    parameters:
+      - $ref: '#/components/parameters/deviceId'
+
+    post:
+      operationId: unarchiveDevice
+      summary: Réactiver un appareil archivé
+      x-summary-en: Unarchive a device
+      description: |
+        Remet l'appareil dans les listes et dans le calcul des statuts (propriétaire ou collaborateur RW). Rien n'est
+        recalculé ni perdu : les échéances sont toujours dérivées de l'historique, un entretien en retard au moment de
+        l'archivage l'est donc toujours s'il n'a pas été fait depuis. Idempotent : réactiver un appareil actif ne change rien.
+      tags: [Devices]
+      security:
+        - bearerAuth: []
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: Appareil réactivé
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -650,6 +722,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DeviceArchived'
 
   /maintenances/preview:
     post:
@@ -752,6 +826,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DeviceArchived'
 
     delete:
       operationId: deleteMaintenance
@@ -769,6 +845,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DeviceArchived'
 
   # ============================================================================
   # MAINTENANCE INSTANCES (US-033 (#179), US-034 (#180))
@@ -816,6 +894,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DeviceArchived'
 
   /interventions/{interventionId}:
     parameters:
@@ -859,6 +939,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DeviceArchived'
 
     delete:
       operationId: deleteIntervention
@@ -879,6 +961,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/DeviceArchived'
 
   # ============================================================================
   # DASHBOARD / UPCOMING TASKS
@@ -2006,6 +2090,14 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ErrorResponse'
+    DeviceArchived:
+      description: |
+        L'appareil est archivé (`device_archived`) : on ne peut plus le modifier ni ajouter ou modifier un entretien ou une
+        intervention. Le réactiver (`POST /devices/{deviceId}/unarchive`), ou le supprimer.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
     ServiceUnavailable:
       description: Échec transitoire de la base de données après nouvelles tentatives — réessayer
       content:
@@ -2079,7 +2171,8 @@ components:
             `invalid_credentials`, `account_restricted`, `invalid_refresh_token`, `email_taken`,
             `export_rate_limited`, `invitation_invalid`, `invitation_email_mismatch`,
             `invitation_already_pending`, `invitation_limit_reached`, `already_member`,
-            `own_invitation`, `wrong_password`, `login_throttled`. Codes génériques par statut : 400
+            `own_invitation`, `wrong_password`, `login_throttled`, `device_archived` (409, écriture sur un appareil
+            archivé). Codes génériques par statut : 400
             `validation_failed`, 401 `unauthorized`, 403 `forbidden`, 404 `not_found`,
             429 `rate_limited`. Absent sur les 5xx.
         errors:
@@ -2316,19 +2409,21 @@ components:
         État d'un entretien, d'un appareil, d'une maison ou de l'accueil (dates évaluées à la date `today` de l'appelant,
         voir Conventions). Le serveur décide de l'état ; le client ne fait que le traduire et le mettre en forme.
 
-        **Un entretien** a exactement une de ces cinq valeurs (jamais `none`) :
+        **Un entretien** a une de ces cinq valeurs, ou `none` s'il appartient à un appareil archivé (aucune échéance) :
         - overdue : En retard (`nextDueDate < aujourd'hui`)
         - pending : À faire (`aujourd'hui ≤ nextDueDate ≤ aujourd'hui + fenêtre`)
         - up_to_date : À jour (`nextDueDate > aujourd'hui + fenêtre`)
         - to_fill : « À renseigner » (avec période, « Après la dernière fois », aucune intervention) : pas d'échéance
         - no_period : « Sans période » (`intervalMonths` nul) : pas d'échéance
+        - none : appareil archivé (`Device.archivedAt`) : pas d'échéance, pas de statut
         La fenêtre vaut 10 % de la période de l'entretien (échéance − échéance précédente, minimum 1 jour) :
         3 à 4 jours pour 1 mois, 9-10 pour 3 mois, 18 pour 6 mois, 37 pour 12 mois. Un entretien « À date fixe »
         sans intervention garde son échéance (la grille) : il a un des trois premiers états.
 
         **Un appareil, une maison, l'accueil** : le pire de `overdue` > `pending` > `up_to_date` parmi les entretiens qui
         en ont un ; sinon `to_fill` s'il y a au moins un entretien « À renseigner », sinon `no_period` s'il y a au
-        moins un entretien « Sans période », sinon `none` (aucun entretien).
+        moins un entretien « Sans période », sinon `none` (aucun entretien, ou appareil archivé). Les appareils archivés
+        et leurs entretiens sont exclus des statuts d'une maison et de l'accueil.
 
     HouseRole:
       type: string
@@ -2438,6 +2533,15 @@ components:
                 Appareils de la maison, triés par le serveur : état agrégé (`status`) dans l'ordre `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`, puis nom (sans tenir compte de la casse)
               items:
                 $ref: '#/components/schemas/DeviceSummary'
+            archivedDevices:
+              type: array
+              nullable: true
+              description: |
+                Appareils archivés de la maison, triés par date d'archivage décroissante (le plus récent d'abord), puis nom.
+                Renseigné seulement avec `includeArchived=true`, `null` sinon. Leur `status` est `none` et leurs compteurs
+                d'état sont à 0 ; `maintenancesCount` reste le nombre réel d'entretiens.
+              items:
+                $ref: '#/components/schemas/DeviceSummary'
             capabilities:
               $ref: '#/components/schemas/Capabilities'
 
@@ -2531,6 +2635,14 @@ components:
         createdAt:
           type: string
           format: date-time
+        archivedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: |
+            Date d'archivage (UTC), `null` pour un appareil actif. Un appareil archivé est décommissionné : il garde son
+            historique mais n'entre plus dans les listes par défaut, les statuts, les compteurs, le score ni l'accueil,
+            et refuse toute écriture (409, `device_archived`). Voir `POST /devices/{deviceId}/archive`.
 
     DeviceSummary:
       description: Appareil avec statut pour la liste (C4)
@@ -2872,10 +2984,11 @@ components:
           properties:
             status:
               type: string
-              enum: [overdue, pending, up_to_date, to_fill, no_period]
+              enum: [overdue, pending, up_to_date, to_fill, no_period, none]
               description: |
                 État de l'entretien (voir `MaintenanceStatus`) : `to_fill` pour « À renseigner » (sans intervention,
                 `AfterLastTime`), `no_period` pour « Sans période » (`intervalMonths` nul) ; ni l'un ni l'autre n'a d'échéance.
+                `none` : l'entretien d'un appareil archivé, sans échéance ni statut (`nextDueDate` et `daysUntilDue` nuls).
             daysUntilDue:
               type: integer
               nullable: true
@@ -3626,7 +3739,9 @@ components:
           description: consentGivenAt, consentPolicyVersion
         houses:
           type: array
-          description: Maisons possédées, avec devices → maintenances → interventions imbriqués
+          description: |
+            Maisons possédées, avec devices → maintenances → interventions imbriqués. Les appareils archivés y figurent
+            toujours, avec `archivedAt` (null pour un appareil actif) ; le `status` de leurs entretiens est `none`.
           items:
             type: object
         memberships:

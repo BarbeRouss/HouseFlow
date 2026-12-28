@@ -204,6 +204,11 @@ public static class RestAuthorizationMatrix
             "owner and RW delete a device (R5)", needs: Needs.Device, dedicated: true),
         HouseOp(HttpMethod.Get, "/devices/{deviceId}/interventions", Access.Viewer, 200, i => $"/devices/{i.Device}/interventions",
             "any member reads the interventions of a device"),
+        // Archiving changes what every other row does with the device (writes are refused): each case gets a device of its own.
+        HouseOp(HttpMethod.Post, "/devices/{deviceId}/archive", Access.Editor, 200, i => $"/devices/{i.Device}/archive",
+            "owner and RW archive a device (same right as editing it)", needs: Needs.Device, dedicated: true),
+        HouseOp(HttpMethod.Post, "/devices/{deviceId}/unarchive", Access.Editor, 200, i => $"/devices/{i.Device}/unarchive",
+            "owner and RW unarchive a device (same right as editing it)", needs: Needs.Device, dedicated: true),
 
         // ---- maintenances
         HouseOp(HttpMethod.Post, "/devices/{deviceId}/maintenances", Access.Editor, 201, i => $"/devices/{i.Device}/maintenances",

@@ -1,6 +1,6 @@
 # HouseFlow - Project Knowledge Base
 
-**Last Updated**: 2026-12-24 (#595)
+**Last Updated**: 2026-12-28 (#598)
 
 This file describes the current state of the project only. History lives in Git and in the PRs; work in progress lives in
 the issues. Rules (workflow, RGPD, lessons) are in `CLAUDE.md` and `tasks/lessons.md`.
@@ -169,7 +169,7 @@ tests/  HouseFlow.UnitTests, HouseFlow.IntegrationTests (real PostgreSQL)
 ### MCP server and OAuth 2.1
 
 - `/mcp`: MCP server for AI clients (Claude), authorized by OAuth (OpenIddict) or an API key. Tools (`Mcp/HouseFlowTools.cs`):
-  `list_houses`, `get_house`, `list_devices`, `get_device`, `list_interventions`, `list_due_dates`, `log_intervention`,
+  `list_houses`, `get_house`, `list_devices` (`includeArchived`), `get_device`, `list_interventions`, `list_due_dates`, `log_intervention`,
   `update_intervention`, `create_device`, `update_device`. `/mcp-docs` (anonymous, rate limited) serves the API
   documentation tools (`list_operations`, `get_operation`, `search_documentation`, `get_authentication_guide`).
 - A new MCP tool also needs an `McpArgumentValidation.IdHints` entry per `Guid` parameter, a `ClaudeConnectorTools` entry and
@@ -217,6 +217,16 @@ tests/  HouseFlow.UnitTests, HouseFlow.IntegrationTests (real PostgreSQL)
 - Maintenance status values of the contract: `overdue`, `pending`, `to_fill`, `up_to_date`, `no_period`, `none`.
 - « Ajouter une intervention » on each C3 row opens M3 (date prefilled with today; cost, provider, notes optional; editable
   and deletable except by tenants; cost visibility follows `CanViewCosts`).
+- **Archived devices** (`Device.ArchivedAt`, UTC, null = active): `POST /devices/{id}/archive` and `/unarchive` (public, owner and RW,
+  idempotent: an archived device keeps its date). No global query filter: every read that is about *following* the devices
+  (`HouseService` list and detail, `MaintenanceService.GetAllTasksAsync` for the dashboard / « À renseigner » / MCP due dates,
+  the invitation chips) filters `ArchivedAt == null` explicitly, while the device page, history, export and deletes need them. The
+  rule « no due date, status `none` » lives once in the calculator (`MaintenanceSnapshot.DeviceArchived`), reused by the device page,
+  `archivedDevices` and the export. Writes to an archived device (update device, create / update / delete maintenance, create /
+  update / delete intervention) answer 409 `device_archived` through `DeviceArchive.EnsureNotArchived`, called after the access check;
+  delete stays allowed. `GET /houses/{id}?includeArchived=true` fills `HouseDetail.archivedDevices` (devices, counts, chips and
+  statuses never include them). MCP: `list_devices` takes `includeArchived`; no archive tool. Frontend: `MaintenanceRowItem.From`
+  makes an archived device's rows read-only, P09 has the collapsed « Appareils archivés » section, P10 the banner and « Réactiver ».
 - Status R1 and due dates R2 are computed server side at the caller's `today`; the dashboard P07 `/dashboard`
   (`GET /dashboard`) lists everything to handle across houses, including the « À renseigner » section.
 
@@ -241,7 +251,7 @@ Entities in `src/HouseFlow.Core/Entities/`, context `Infrastructure/Data/HouseFl
   `Revoked by user`, `Reuse detected`), `GraceUsedAt`; optimistic concurrency on PostgreSQL `xmin` (shadow property).
 - **House**: `Name`, `Address`, `ZipCode`, `City`, `Country` (optional), `ColorKey` (required, ≤ 16), `UserId` (owner).
   No organization layer.
-- **Device**: `Name`, `Type`, `Brand`, `Model`, `InstallDate` (`DateOnly?`), `HouseId`.
+- **Device**: `Name`, `Type`, `Brand`, `Model`, `InstallDate` (`DateOnly?`), `ArchivedAt` (`DateTime?`, null = active), `HouseId`.
 - **Maintenance**: `Name`, `IntervalMonths` (`int?`), `ScheduleMode`, `AnchorDay`, `AnchorMonth`, `AnchorYear`, `Notes`,
   `DeviceId`. There is no stored due date: it is computed.
 - **Intervention**: `Date` (`DateOnly`), `Cost` (`decimal?`), `Provider`, `Notes`, `MaintenanceId`.

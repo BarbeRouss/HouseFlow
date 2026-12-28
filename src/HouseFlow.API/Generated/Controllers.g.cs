@@ -141,15 +141,19 @@ namespace HouseFlow.API.Generated
         /// <br/>de l'appelant et ses droits (`capabilities`, règle R5).
         /// <br/>Convention 403/404 (toute l'API) : 404 si la ressource n'existe pas, 403 si elle
         /// <br/>existe mais que l'appelant n'y a pas accès.
+        /// <br/>`devices`, `devicesCount`, `deviceTypes` et tous les compteurs et statuts ne portent que les appareils actifs ;
+        /// <br/>les appareils archivés ne sont listés (`archivedDevices`) qu'avec `includeArchived=true`.
         /// </remarks>
         /// <param name="houseId">ID de la maison (UUID)</param>
         /// <param name="today">Date du jour de l'appelant (`yyyy-MM-dd`), c'est-à-dire sa date locale : le navigateur envoie la sienne.
         /// <br/>Le statut des entretiens, leurs fenêtres et la règle « pas dans le futur » s'évaluent à cette date.
         /// <br/>Facultatif : sans valeur, le serveur prend la date UTC du jour (clé API, MCP, scripts).
         /// <br/>Une date à plus de 2 jours de la date UTC du serveur est refusée (400, `validation_failed`).</param>
+        /// <param name="includeArchived">`true` : remplit `archivedDevices` avec les appareils archivés de la maison. Défaut `false` (`archivedDevices` est
+        /// <br/>alors `null`). N'a aucun effet sur `devices`, `devicesCount`, `deviceTypes`, les compteurs ni les statuts.</param>
         /// <returns>Détail de la maison</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("houses/{houseId}", Name = "getHouse")]
-        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HouseDetail>> GetHouse([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<HouseDetail>> GetHouse([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid houseId, [Microsoft.AspNetCore.Mvc.FromQuery] System.DateOnly? today = null, [Microsoft.AspNetCore.Mvc.FromQuery] bool? includeArchived = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
         /// <summary>
         /// Modifier une maison
@@ -233,6 +237,35 @@ namespace HouseFlow.API.Generated
         /// <returns>Appareil supprimé</returns>
         [Microsoft.AspNetCore.Mvc.HttpDelete, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}", Name = "deleteDevice")]
         public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.IActionResult> DeleteDevice([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <summary>
+        /// Archiver un appareil
+        /// </summary>
+        /// <remarks>
+        /// Décommissionne un appareil sans le supprimer (propriétaire ou collaborateur RW) : son historique, ses mémos et ses
+        /// <br/>coûts sont conservés, mais l'appareil et ses entretiens sortent des listes par défaut et du calcul des statuts,
+        /// <br/>compteurs, score et accueil (voir `Device.archivedAt`). Ses entretiens n'ont plus ni échéance ni statut
+        /// <br/>(`none`). L'appareil archivé reste lisible ; toute écriture est refusée (409, `device_archived`) sauf
+        /// <br/>`POST /devices/{deviceId}/unarchive` et `DELETE /devices/{deviceId}`.
+        /// <br/>Idempotent : archiver un appareil déjà archivé garde la date d'archivage d'origine.
+        /// </remarks>
+        /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <returns>Appareil archivé</returns>
+        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/archive", Name = "archiveDevice")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Device>> ArchiveDevice([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
+        /// <summary>
+        /// Réactiver un appareil archivé
+        /// </summary>
+        /// <remarks>
+        /// Remet l'appareil dans les listes et dans le calcul des statuts (propriétaire ou collaborateur RW). Rien n'est
+        /// <br/>recalculé ni perdu : les échéances sont toujours dérivées de l'historique, un entretien en retard au moment de
+        /// <br/>l'archivage l'est donc toujours s'il n'a pas été fait depuis. Idempotent : réactiver un appareil actif ne change rien.
+        /// </remarks>
+        /// <param name="deviceId">ID de l'appareil (UUID)</param>
+        /// <returns>Appareil réactivé</returns>
+        [Microsoft.AspNetCore.Mvc.HttpPost, Microsoft.AspNetCore.Mvc.Route("devices/{deviceId}/unarchive", Name = "unarchiveDevice")]
+        public abstract System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Device>> UnarchiveDevice([Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] System.Guid deviceId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 

@@ -639,6 +639,49 @@ public class McpServerTests
         (await db.AuditLogs.AnyAsync(a => a.UserId == user.Id && a.EntityType == "McpTool" && a.EntityId == "update_device")).Should().BeTrue();
     }
 
+    private async Task ArchiveDeviceAsync(TestUser user, Guid deviceId)
+    {
+        var api = _fixture.CreateApiClient();
+        api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", user.AccessToken);
+        (await api.PostAsync($"/api/v1/devices/{deviceId}/archive", null)).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
+    public async Task ListDevices_LeavesOutArchivedDevices_UnlessIncludeArchived_ThenAfterTheActiveOnes()
+    {
+        var (user, token) = await ConnectedUserAsync("houses:read houses:write");
+        var (houseId, archivedId) = await CreateHouseWithDeviceAsync(user);
+        var created = Content(await ResultAsync(await McpAsync(token, ToolCall("create_device", new { houseId, name = "VMC", type = "VMC" }))));
+        var activeId = created.GetProperty("id").GetGuid();
+        await ArchiveDeviceAsync(user, archivedId);
+
+        var byDefault = Content(await ResultAsync(await McpAsync(token, ToolCall("list_devices", new { houseId }))));
+        byDefault.GetProperty("items").EnumerateArray().Select(d => d.GetProperty("id").GetGuid()).Should().Equal(activeId);
+
+        var all = Content(await ResultAsync(await McpAsync(token, ToolCall("list_devices", new { houseId, includeArchived = true }))));
+        var items = all.GetProperty("items").EnumerateArray().ToList();
+        items.Select(d => d.GetProperty("id").GetGuid()).Should().Equal(activeId, archivedId);
+        items[1].GetProperty("archivedAt").ValueKind.Should().Be(JsonValueKind.String);
+        items[1].GetProperty("status").GetString().Should().Be("none");
+
+        var house = Content(await ResultAsync(await McpAsync(token, ToolCall("get_house", new { houseId }))));
+        house.GetProperty("devicesCount").GetInt32().Should().Be(1);
+    }
+
+    [Fact]
+    public async Task UpdateDevice_OnAnArchivedDevice_IsRefusedWithAMessageForTheModel()
+    {
+        var (user, token) = await ConnectedUserAsync("houses:read houses:write");
+        var (_, deviceId) = await CreateHouseWithDeviceAsync(user);
+        await ArchiveDeviceAsync(user, deviceId);
+
+        var error = await ErrorTextAsync(await McpAsync(token, ToolCall("update_device", new { deviceId, name = "Renommée" })));
+
+        error.Should().Contain("archived");
+        await using var db = await _fixture.CreateDbContextAsync();
+        (await db.Devices.AsNoTracking().SingleAsync(d => d.Id == deviceId)).Name.Should().Be("Chaudière MCP");
+    }
+
     [Fact]
     public async Task UpdateDevice_EmptyString_ClearsTheBrand()
     {

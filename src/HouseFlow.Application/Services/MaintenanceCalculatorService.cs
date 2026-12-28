@@ -39,6 +39,9 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
     public MaintenanceClassification Classify(MaintenanceSnapshot snapshot)
     {
+        // Archived device: no due date, no status, whatever the history says (it comes back when the device does).
+        if (snapshot.DeviceArchived) return new MaintenanceClassification(MaintenanceStatuses.None, null, null);
+
         if (CalculateNextDueDate(snapshot) is not { } due)
             return new MaintenanceClassification(
                 snapshot.HasPeriod ? MaintenanceStatuses.ToFill : MaintenanceStatuses.NoPeriod, null, null);
@@ -53,9 +56,11 @@ public class MaintenanceCalculatorService : IMaintenanceCalculatorService
 
         foreach (var snapshot in maintenances)
         {
-            // « À renseigner » and « Sans période »: no status, counted in no total.
+            // « À renseigner » and « Sans période »: no status, counted in no total. A type of an archived device
+            // (none) is not counted at all.
             switch (Classify(snapshot).Status)
             {
+                case MaintenanceStatuses.None: continue;
                 case MaintenanceStatuses.ToFill: toFill++; continue;
                 case MaintenanceStatuses.NoPeriod: noPeriod++; continue;
                 case MaintenanceStatuses.Overdue: overdue++; break;

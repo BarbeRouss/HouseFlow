@@ -41,7 +41,7 @@ public class HouseService : IHouseService
             from h in accessibleHouses
             from mt in (
                 from d in _context.Devices
-                where d.HouseId == h.Id
+                where d.HouseId == h.Id && d.ArchivedAt == null
                 from t in d.Maintenances
                 select new
                 {
@@ -62,7 +62,7 @@ public class HouseService : IHouseService
                 Role = h.UserId == userId
                     ? (HouseRole?)HouseRole.Owner
                     : h.Members.Where(m => m.UserId == userId).Select(m => (HouseRole?)m.Role).FirstOrDefault(),
-                DeviceCount = h.Devices.Count,
+                DeviceCount = h.Devices.Count(d => d.ArchivedAt == null),
                 MembersCount = 1 + h.Members.Count(m => m.UserId != h.UserId),
                 mt.IntervalMonths,
                 ScheduleMode = (ScheduleMode?)mt.ScheduleMode,
@@ -78,6 +78,7 @@ public class HouseService : IHouseService
         var devicesByHouse = (await (
             from h in accessibleHouses
             from d in h.Devices
+            where d.ArchivedAt == null
             select new { d.HouseId, d.Id, d.CreatedAt, d.Type }
         ).ToListAsync()).ToLookup(d => d.HouseId, d => (d.CreatedAt, d.Id, d.Type));
 
@@ -126,14 +127,15 @@ public class HouseService : IHouseService
         return new HousesListResponseDto(houseSummaries, nextColorKey);
     }
 
-    public async Task<HouseDetailDto?> GetHouseDetailAsync(Guid houseId, Guid userId)
+    public async Task<HouseDetailDto?> GetHouseDetailAsync(Guid houseId, Guid userId, bool includeArchived = false)
     {
         var houseInfo = await _context.Houses
             .AsNoTracking()
             .Where(h => h.Id == houseId)
             .Select(h => new
             {
-                h.Id, h.Name, h.Address, h.ZipCode, h.City, h.CreatedAt, h.ColorKey, DeviceCount = h.Devices.Count,
+                h.Id, h.Name, h.Address, h.ZipCode, h.City, h.CreatedAt, h.ColorKey,
+                DeviceCount = h.Devices.Count(d => d.ArchivedAt == null),
                 MembersCount = 1 + h.Members.Count(m => m.UserId != h.UserId)
             })
             .FirstOrDefaultAsync();
@@ -145,71 +147,25 @@ public class HouseService : IHouseService
         var access = await _memberService.GetAccessInfoAsync(houseId, userId);
         _memberService.EnsureAccess(access, HousePermissions.Viewers);
 
-        // Flat projection: one row per (device, maintenance type) of this house, single SQL statement.
-        var deviceRows = await (
-            from d in _context.Devices
-            where d.HouseId == houseId
-            from t in d.Maintenances.DefaultIfEmpty()
-            orderby d.Id
-            select new
-            {
-                d.Id,
-                d.Name,
-                d.Type,
-                d.Brand,
-                d.Model,
-                d.InstallDate,
-                d.CreatedAt,
-                MaintenancesCount = d.Maintenances.Count,
-                TypeName = t.Name,
-                t.IntervalMonths,
-                ScheduleMode = (ScheduleMode?)t.ScheduleMode,
-                t.AnchorDay,
-                t.AnchorMonth,
-                t.AnchorYear,
-                TypeCreatedAt = (DateTime?)t.CreatedAt,
-                LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date)
-            }
-        ).ToListAsync();
+        // Active devices only: they are the ones the statuses, the counters and the chips are about.
+        var active = await LoadDeviceSummariesAsync(houseId, archived: false);
+        var deviceSummaries = MaintenanceOrdering.ByAggregateStatus(
+            active.Select(x => x.Summary).ToList(), d => d.Status, d => d.Name, d => d.Id);
 
-        var snapshotsByDevice = deviceRows
-            .GroupBy(r => r.Id)
-            .Select(g => (Device: g.First(), Snapshots: g
-                .Where(r => r.TypeCreatedAt != null)
-                .Select(r => Snapshot(r.TypeName, r.IntervalMonths,
-                    r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.LastInterventionDate))
-                .ToList()))
-            .ToList();
+        // Archived devices, only when asked for: their types classify as none, so they have no status and no counter.
+        // Most recently archived first, then name.
+        List<DeviceSummaryDto>? archivedDevices = null;
+        if (includeArchived)
+        {
+            archivedDevices = (await LoadDeviceSummariesAsync(houseId, archived: true))
+                .Select(x => x.Summary)
+                .OrderByDescending(d => d.ArchivedAt)
+                .ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(d => d.Id)
+                .ToList();
+        }
 
-        var deviceSummaries = snapshotsByDevice
-            .Select(x =>
-            {
-                var summary = _calculator.Summarize(x.Snapshots);
-                var next = _calculator.MostUrgent(x.Snapshots);
-                return new DeviceSummaryDto(
-                    x.Device.Id,
-                    x.Device.Name,
-                    x.Device.Type,
-                    x.Device.Brand,
-                    x.Device.Model,
-                    x.Device.InstallDate,
-                    houseId,
-                    x.Device.CreatedAt,
-                    summary.Status,
-                    summary.Pending,
-                    x.Device.MaintenancesCount,
-                    summary.Overdue,
-                    summary.UpToDate,
-                    next?.NextDueDate,
-                    next?.Name,
-                    summary.ToFill,
-                    summary.NoPeriod
-                );
-            })
-            .ToList();
-        deviceSummaries = MaintenanceOrdering.ByAggregateStatus(deviceSummaries, d => d.Status, d => d.Name, d => d.Id);
-
-        var houseSummary = _calculator.Summarize(snapshotsByDevice.SelectMany(x => x.Snapshots));
+        var houseSummary = _calculator.Summarize(active.SelectMany(x => x.Snapshots));
 
         return new HouseDetailDto(
             houseInfo.Id,
@@ -231,8 +187,81 @@ public class HouseService : IHouseService
             DeviceChips.TypesInCreationOrder(deviceSummaries.Select(d => (d.CreatedAt, d.Id, d.Type))),
             houseInfo.MembersCount,
             houseSummary.ToFill,
-            houseSummary.NoPeriod
+            houseSummary.NoPeriod,
+            archivedDevices
         );
+    }
+
+    /// <summary>
+    /// The devices of a house (the active ones, or the archived ones) with their maintenance snapshots and their summary.
+    /// Flat projection: one row per (device, maintenance type), single SQL statement. A type of an archived device is
+    /// classified none by the calculator, so an archived device has the status none and no counter.
+    /// </summary>
+    private async Task<List<(DeviceSummaryDto Summary, List<MaintenanceSnapshot> Snapshots)>> LoadDeviceSummariesAsync(
+        Guid houseId, bool archived)
+    {
+        var deviceRows = await (
+            from d in _context.Devices
+            where d.HouseId == houseId && (d.ArchivedAt != null) == archived
+            from t in d.Maintenances.DefaultIfEmpty()
+            orderby d.Id
+            select new
+            {
+                d.Id,
+                d.Name,
+                d.Type,
+                d.Brand,
+                d.Model,
+                d.InstallDate,
+                d.CreatedAt,
+                d.ArchivedAt,
+                MaintenancesCount = d.Maintenances.Count,
+                TypeName = t.Name,
+                t.IntervalMonths,
+                ScheduleMode = (ScheduleMode?)t.ScheduleMode,
+                t.AnchorDay,
+                t.AnchorMonth,
+                t.AnchorYear,
+                TypeCreatedAt = (DateTime?)t.CreatedAt,
+                LastInterventionDate = t.Interventions.Max(i => (DateOnly?)i.Date)
+            }
+        ).ToListAsync();
+
+        return deviceRows
+            .GroupBy(r => r.Id)
+            .Select(g =>
+            {
+                var device = g.First();
+                var snapshots = g
+                    .Where(r => r.TypeCreatedAt != null)
+                    .Select(r => Snapshot(r.TypeName, r.IntervalMonths,
+                        r.ScheduleMode!.Value, r.AnchorDay, r.AnchorMonth, r.AnchorYear, r.TypeCreatedAt!.Value, r.LastInterventionDate,
+                        deviceArchived: archived))
+                    .ToList();
+                var summary = _calculator.Summarize(snapshots);
+                var next = _calculator.MostUrgent(snapshots);
+                var dto = new DeviceSummaryDto(
+                    device.Id,
+                    device.Name,
+                    device.Type,
+                    device.Brand,
+                    device.Model,
+                    device.InstallDate,
+                    houseId,
+                    device.CreatedAt,
+                    summary.Status,
+                    summary.Pending,
+                    device.MaintenancesCount,
+                    summary.Overdue,
+                    summary.UpToDate,
+                    next?.NextDueDate,
+                    next?.Name,
+                    summary.ToFill,
+                    summary.NoPeriod,
+                    device.ArchivedAt);
+                return (dto, snapshots);
+            })
+            .ToList();
     }
 
     /// <summary>
@@ -241,10 +270,11 @@ public class HouseService : IHouseService
     /// </summary>
     private static MaintenanceSnapshot Snapshot(
         string? name, int? intervalMonths, ScheduleMode scheduleMode,
-        int? anchorDay, int? anchorMonth, int? anchorYear, DateTime createdAt, DateOnly? lastInterventionDate) =>
+        int? anchorDay, int? anchorMonth, int? anchorYear, DateTime createdAt, DateOnly? lastInterventionDate,
+        bool deviceArchived = false) =>
         new(Guid.Empty, name ?? string.Empty, intervalMonths, scheduleMode, anchorDay, anchorMonth, anchorYear,
             Guid.Empty, createdAt,
-            lastInterventionDate);
+            lastInterventionDate, null, deviceArchived);
 
     public async Task<HouseDto> CreateHouseAsync(CreateHouseRequestDto request, Guid userId)
     {
